@@ -1,6 +1,6 @@
 # WB-1.1.1: Solution skeleton, tenancy base and design system (calibration batch)
 
-**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 1 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 1 | **Status:** DONE 2026-11-15 12:55 | **Points planned:** 6 | **Budget:** 90% of the day
 
 ## Goal
 An empty but production-shaped solution runs locally with one command: .NET API, PostgreSQL with migrations, React admin shell with the design system, and the multi-tenant base every later table uses.

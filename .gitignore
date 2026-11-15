@@ -1,0 +1,57 @@
+# Secrets and local config (never commit)
+.env
+.env.*
+!.env.example
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.tfvars
+!*.tfvars.example
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+out/
+bin/
+obj/
+__pycache__/
+.venv/
+.pytest_cache/
+.dart_tool/
+.gradle/
+target/
+
+# Live usage numbers and the session budget (machine and session specific)
+.dev-pipeline/usage.json
+.dev-pipeline/usage.json.tmp
+.dev-pipeline/budget.json
+.dev-pipeline/STOP
+.dev-pipeline/batch.json
+
+# Run kit: local state and built phone apps
+mobile-publish/
+run/.first-run-done
+run/pids.json
+key.properties
+
+# Reference-site screenshots are working material (they contain third-party content)
+.dev-pipeline/reference/screenshots/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
+run/smoke-report.md
+
+# Personal Claude overrides (machine-specific, never shared)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# test run output
+TestResults/
+*.trx

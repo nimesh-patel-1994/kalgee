@@ -1,0 +1,313 @@
+# Backend Scope of Work — ERPKalagee
+
+> What the backend builder must deliver. Stack comes from `SystemDesign.md` header; coding
+> standards come from the stack profile skill it names. Owned by the `backend-scope` skill.
+> Header: `backend: dotnet`, `database: postgresql`, profiles `stack-dotnet`, `stack-postgresql`. Scope: PH-1 only.
+> MS-1.1 items are complete; MS-1.2 to MS-1.4 items are one line each (`@WB-` tag) and are detailed at that milestone's G2.
+> Cloud is not decided (SD-010), so local-development infrastructure (docker-compose dev database, mail catcher, CI) is part of this scope (BE-006).
+
+## 1. Scope items
+
+### MS-1.1 Foundation and access (full detail)
+
+- BE-001 [IMPLEMENTED 2026-11-15 12:30] @PH-1 @WB-1.1.1 Solution skeleton with clean layers and architecture tests
+  - Implements: REQ-NFR-011, TS-001, SD-100, SD-101
+  - Files/modules expected: `Kalgee.sln`; `src/Kalgee.Api`, `src/Kalgee.Application`, `src/Kalgee.Domain`, `src/Kalgee.Infrastructure`, `src/Kalgee.Migrations`; `tests/Kalgee.UnitTests`, `tests/Kalgee.IntegrationTests`, `tests/Kalgee.ArchitectureTests`; `Directory.Build.props` (nullable, `TreatWarningsAsErrors`, analyzers), `Directory.Packages.props` (central package versions), `.editorconfig`, `dotnet-tools.json` (dotnet-ef).
+  - Done when: `dotnet build -warnaserror` and `dotnet format --verify-no-changes` pass; architecture tests prove Domain references no framework, Application does not reference Infrastructure or Api, no MediatR/CQRS handler types exist (BE-T-001).
+- BE-002 [IMPLEMENTED 2026-11-15 12:30] @PH-1 @WB-1.1.1 Persistence base: `AppDbContext`, base entity, audit columns, concurrency token, migrations assembly, `companies` stub
+  - Implements: REQ-NFR-001, REQ-NFR-005, TS-001, SD-103, SD-104
+  - Files/modules expected: `Infrastructure/Persistence/AppDbContext.cs`, `Persistence/Configurations/*`, `Persistence/Interceptors/AuditColumnsInterceptor.cs`, `Domain/Common/Entity.cs`, `ITenantOwned`, `IAudited`; `Application/Common/IClock.cs`; snake_case naming convention; UUID v7 ids; `xmin` concurrency token; first migration with `companies` (id, name, status, audit columns).
+  - Done when: migrations apply to an empty PostgreSQL container; server stamps `created_*`/`updated_*`; a stale `version` update returns 409 (BE-T-002 to BE-T-004).
+- BE-003 [IMPLEMENTED 2026-11-15 12:30] @PH-1 @WB-1.1.1 Tenancy base: tenant context, convention-based global filter, cross-tenant write guard, filter-bypass allow-list
+  - Implements: REQ-NFR-001, TS-001, SD-105
+  - Files/modules expected: `Application/Common/ITenantContext.cs`, `Api/Middleware/TenantResolutionMiddleware.cs`, `Infrastructure/Persistence/TenantQueryFilterConvention.cs`, `Persistence/Interceptors/TenantGuardInterceptor.cs`, `[AllowCrossTenantQuery]` marker + architecture test.
+  - Done when: AC WB-1.1.1 "two companies' rows, query for A returns no B row" passes; writes of another company's row throw; missing tenant fails closed (BE-T-005 to BE-T-008).
+- BE-004 [IMPLEMENTED 2026-11-15 12:30] @PH-1 @WB-1.1.1 Platform plumbing: Serilog, global problem-details handler, `/health`, OpenAPI contract test
+  - Implements: REQ-NFR-011, REQ-NFR-009, TS-001, SD-107, SD-110
+  - Files/modules expected: `Api/Program.cs` pipeline (order as TS-001 step 2), `Api/Errors/ProblemDetailsExceptionHandler.cs` + `ProblemCodes.cs`, `Application/Common/Errors/*` (typed exceptions: `NotFound`, `Conflict`, `BusinessRule`, `Forbidden`), `Infrastructure/Logging/RedactionPolicy.cs`, `Api/Health/*`, `tests/Kalgee.IntegrationTests/Contract/OpenApiContractTests.cs`.
+  - Done when: `/health` 200/503; every error is problem+json with `code` and `traceId`; the generated OpenAPI matches `docs/api-contract.yaml` for implemented operations (BE-T-009 to BE-T-012).
+- BE-005 [IMPLEMENTED 2026-11-15 12:30] @PH-1 @WB-1.1.1 API conventions: `/v1` route groups, paging standard, sort whitelist, idempotency filter and `idempotency_keys`
+  - Implements: REQ-NFR-009, TS-001, SD-107
+  - Files/modules expected: `Api/Endpoints/V1RouteGroup.cs`, `Application/Common/Paging/PageRequest.cs`, `PageResult<T>`, `SortSpec` (whitelist per query), `Api/Filters/IdempotencyFilter.cs`, `Infrastructure/Idempotency/*`, migration for `idempotency_keys`, daily cleanup in a hosted service; shared test helper `IdempotencyAssertions` (AC WB-1.1.1: applied to real create endpoints).
+  - Done when: list without paging params returns a bounded first page with paging fields; same key twice → one record, second call returns the first result; different body → 422; concurrent same key → one 201 and a replay or 409 (BE-T-013 to BE-T-019).
+- BE-006 [IMPLEMENTED 2026-11-15 12:40] @PH-1 @WB-1.1.1 Local run kit and CI (local-dev infrastructure, no cloud)
+  - Implements: REQ-NFR-011, TS-001, SD-007
+  - Files/modules expected: `docker-compose.dev.yml` (PostgreSQL 17 with a named volume, Mailpit SMTP 1025 / UI 8025), `.env.example` (dev-only values, no real secrets), `.gitignore` entries for `.env`, run-kit entries in `run/run.json` for `start.cmd` (db → migrations → API on 5000 → admin on 5173), `.github/workflows/ci.yml` (restore, build `-warnaserror`, format, test with Docker, `dotnet list package --vulnerable --include-transitive`, admin `npm ci`/lint/tsc/test/build/Playwright smoke, `npm audit --audit-level=high`, gitleaks), `run/secret-scan.ps1`.
+  - Done when: AC WB-1.1.1 "fresh clone, `start.cmd`, health and admin shell answer within 2 minutes" (smoke, BE-T-020); CI green on a pull request.
+- BE-007 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Users, identifier normalisation, Argon2id hashing, Super Admin seeder
+  - Implements: REQ-002, REQ-NFR-002, TS-002
+  - Files/modules expected: `Domain/Users/User.cs` (status, role kind, lockout behaviour), `Domain/Users/EmailAddress.cs`, `MobileNumber.cs` (E.164 +91), `Application/Auth/IPasswordHasher.cs`, `Infrastructure/Security/Argon2idPasswordHasher.cs` (library choice reported by the builder, e.g. Konscious.Security.Cryptography), `Infrastructure/Seed/SuperAdminSeeder.cs` (config + user-secrets), migration for `users`.
+  - Done when: no readable password in the table (AC REQ-NFR-002 #2); identifiers normalise; duplicates refused (BE-T-021 to BE-T-023).
+- BE-008 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Login, JWT issuance, refresh rotation with reuse detection, web cookie vs mobile body, lockout, security events
+  - Implements: REQ-002, REQ-003, REQ-NFR-002, REQ-NFR-009, TS-002
+  - Files/modules expected: `Application/Auth/AuthService.cs` (`LoginAsync`, `RefreshAsync`), `Application/Auth/Dtos/*`, validators, `Infrastructure/Security/JwtTokenService.cs`, `RefreshTokenService.cs`, `Api/Endpoints/AuthEndpoints.cs` (cookie handling, `X-Requested-With` check), migration for `user_sessions`; rate-limit policy `login` (10/min/IP).
+  - Done when: AC WB-1.1.2 #1 (sign in with mobile reaches dashboard: 200 with tokens) and #2 (6th attempt after 5 failures refused with a clear message) pass; rotation and reuse detection proven (BE-T-024 to BE-T-030).
+- BE-009 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Session management: per-request session check with idle timeout, list/revoke/logout/logout-all, push token per device
+  - Implements: REQ-003, REQ-NFR-009, TS-002
+  - Files/modules expected: `Api/Middleware/SessionValidationMiddleware.cs` (15 s cache, eviction on revoke), `Application/Auth/SessionService.cs`, `Application/Devices/DeviceService.cs`, `Api/Endpoints/SessionEndpoints.cs`, `DeviceEndpoints.cs`.
+  - Done when: AC WB-1.1.2 #3 (logout-all stops both refresh tokens), #4 (30 min idle → signed out, server side), #5 (device name listed, push token removed on logout) pass (BE-T-031 to BE-T-036).
+- BE-010 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Password recovery, invite links and change password; email sender
+  - Implements: REQ-002, TS-002
+  - Files/modules expected: `Application/Auth/PasswordService.cs`, `Application/Common/IEmailSender.cs`, `Infrastructure/Email/SmtpEmailSender.cs` (Mailpit in dev), `Infrastructure/Email/Templates/*` (reset, invite), migration for `password_reset_tokens`; rate-limit policies `forgot`, `reset`.
+  - Done when: AC REQ-002 #2 (reset link → new password works, old refused) passes; no enumeration (BE-T-037 to BE-T-040).
+- BE-011 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Module catalogue, staff roles, effective permissions with grant ceiling, authorisation policies, `/me/permissions`
+  - Implements: REQ-001, TS-003
+  - Files/modules expected: migrations for `modules` (seed), `roles`, `role_permissions`, `user_roles`; `Domain/Access/PermissionSet.cs` (union, intersection, `IsSubsetOf`), `Application/Access/PermissionService.cs` (cache keyed by `permissions_version`), `Application/Access/RoleService.cs`, `Api/Authorization/PermissionPolicyProvider.cs`, `PermissionRequirementHandler.cs`, endpoint extensions `RequirePermission`, `RequireCompanyAdmin`, `RequireSuperAdmin`; fallback policy = authenticated; `Api/Endpoints/RoleEndpoints.cs`, `MeEndpoints.cs` (permissions).
+  - Done when: AC WB-1.1.3 #1 (view-only role: API 403 on create/edit/delete, proven on the `staff` module in MS-1.1 and on Products in WB-1.4.5) and #2 (admin without export cannot grant export) pass; one generated 403 test per endpoint × missing action (BE-T-041 to BE-T-046).
+- BE-012 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Platform-level Company Admin roles (Super Admin defines module access for Company Admins)
+  - Implements: REQ-001, TS-003
+  - Files/modules expected: migrations for `admin_roles`, `admin_role_permissions` (seed "Company Admin – full"), `Application/Access/AdminRoleService.cs`, `Api/Endpoints/Platform/AdminRoleEndpoints.cs`; bump `companies.permissions_version` of affected companies on change.
+  - Done when: Super Admin CRUD works, Company Admin effective permissions follow the assigned admin role, non-Super-Admin calls get 403 (BE-T-047).
+- BE-013 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Staff users: create with invite, edit, deactivate/activate, role assignment
+  - Implements: REQ-001, TS-003
+  - Files/modules expected: `Application/Staff/StaffService.cs`, DTOs and validators, `Api/Endpoints/StaffEndpoints.cs`; deactivate revokes sessions through `SessionService`; hook point `ILimitService` (no-op until BE-024).
+  - Done when: AC REQ-001 #3 (deactivated user cannot sign in) passes; a Company Admin cannot manage themselves or another company's roles (BE-T-048 to BE-T-050).
+- BE-014 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Audit trail: interceptor, masking, append-only trigger, query endpoint
+  - Implements: REQ-004, REQ-NFR-005, TS-004
+  - Files/modules expected: migration for `audit_log` + trigger `trg_audit_log_append_only`, `Infrastructure/Persistence/Interceptors/AuditInterceptor.cs`, attributes `[AuditMasked]`, `[NotAudited]`, `Application/Audit/IAuditWriter.cs` (domain and security events), `Application/Audit/AuditQueryService.cs`, `Api/Endpoints/AuditEndpoints.cs`.
+  - Done when: AC WB-1.1.3 #3 (any create or edit → who, when, old and new values) passes; entries cannot be changed (BE-T-051 to BE-T-054).
+- BE-015 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Profile (`/me`) and file upload/download foundation
+  - Implements: REQ-001, REQ-126, TS-003
+  - Files/modules expected: `Application/Profile/ProfileService.cs`, `Application/Files/FileService.cs` (magic-byte sniffing, size limits per purpose), `Application/Common/IFileStorage.cs`, `Infrastructure/Files/LocalDiskFileStorage.cs` (root outside the web root from configuration), migration for `files`, `Api/Endpoints/MeEndpoints.cs`, `FileEndpoints.cs`; Kestrel/form limits set per endpoint.
+  - Done when: avatar upload/view works; too large → 413 with the limit; wrong type → 415; another company's file → 404 (BE-T-055 to BE-T-057).
+- BE-016 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Companies: CRUD, GSTIN/PAN validation and uniqueness, state code, status actions with history, soft delete
+  - Implements: REQ-005, REQ-006, REQ-085, REQ-009, TS-005
+  - Files/modules expected: `Domain/Companies/Company.cs` (status transitions), `Domain/Tax/Gstin.cs` (format, state code, mod-36 checksum), `Domain/Tax/Pan.cs`, `Application/Companies/CompanyService.cs`, `CompanyStatusService.cs`, validators, `Api/Endpoints/Platform/CompanyEndpoints.cs`, migration completing `companies` + `company_status_history`; login refusal for suspended/deleted companies wired into `AuthService`.
+  - Done when: AC WB-1.1.4 #1 (duplicate GSTIN refused) and #2 (invalid GSTIN → field error, nothing saved), AC REQ-005 #2 (suspend → Suspended + history), AC REQ-006 #1, #2, #3 pass (BE-T-058 to BE-T-065).
+- BE-017 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Company Admin: create (exactly one), edit, reset credentials
+  - Implements: REQ-005, REQ-001, TS-005
+  - Files/modules expected: `Application/Companies/CompanyAdminService.cs`, partial unique index `ux_users_company_admin`, endpoints under `/v1/platform/companies/{companyId}/admin`.
+  - Done when: AC WB-1.1.4 #3 (second Admin refused) and AC REQ-005 #3 (old password refused after reset) pass (BE-T-066, BE-T-067).
+- BE-018 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 'Login as' (impersonation) with audit attribution; company usage overview
+  - Implements: REQ-007, TS-006
+  - Files/modules expected: `Application/Companies/ImpersonationService.cs`, JWT `act` claim support in `JwtTokenService`, `RequireSuperAdmin` refusing `act` tokens, `Application/Companies/UsageService.cs`, endpoints `startImpersonation`, `endImpersonation`, `getCompanyUsage`.
+  - Done when: AC WB-1.1.4 #4 (change while impersonating → audit names the Super Admin and the company) passes; usage shows the user count (BE-T-068 to BE-T-071).
+- BE-019 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 GST state reference data
+  - Implements: REQ-085, TS-005
+  - Files/modules expected: migration seed `gst_states`, `Api/Endpoints/ReferenceEndpoints.cs`.
+  - Done when: list returns codes and names, used by the GSTIN validator (BE-T-072).
+- BE-020 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.5 Milestone integration: cross-tenant regression suite, mobile-readiness and backward-compatibility checks, demo seed
+  - Implements: REQ-NFR-001, REQ-NFR-009, TS-007
+  - Files/modules expected: `tests/Kalgee.IntegrationTests/CrossTenant/CrossTenantSuite.cs` (endpoint enumeration via `EndpointDataSource`; exclusions only with `[CrossTenantExempt("reason")]`), `tests/Kalgee.IntegrationTests/Contract/MobileReadinessTests.cs`, oasdiff step in CI against the contract approved at the last gate (`docs/api-contract.approved.yaml` is produced by the orchestrator at G2, not by the builder), `tools/DevSeed` (dev-only demo data, refuses to run outside Development).
+  - Done when: AC WB-1.1.5 #2 (company-A token, company-B id → 404/403 on every endpoint) and #3 (mobile-readiness check passes for every endpoint built so far) pass (BE-T-073 to BE-T-075).
+
+### MS-1.2 Subscriptions and platform administration (item level)
+- BE-021 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Plans and plan limits CRUD (`plans`, `plan_limits`; two plan types × weekly/monthly/yearly) — REQ-008, TS-008
+- BE-022 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Subscription lifecycle state machine and actions with history (`subscriptions`, `subscription_events`; assign, upgrade, downgrade, renew, pause, cancel) — REQ-009, TS-008
+- BE-023 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Job runner (`BackgroundService` + `job_runs` + advisory lock) and the daily expiry/grace/suspension job — REQ-009, TS-008
+- BE-024 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Plan limit service (staff, products, orders/month, eCommerce, modules) wired into creates and `/me/permissions` — REQ-010, REQ-008, TS-009
+- BE-025 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Fair-use rate limiting per company and usage metering (`usage_counters`) — REQ-010, TS-009
+- BE-026 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Notification service (in-app + email, `notifications`, `notification_preferences`) and the 7/3/1-day reminder job — REQ-123, REQ-009, TS-009
+- BE-027 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.3 Subscription GST invoices: numbering per financial year, tax from platform settings, PDF, invoice on renewal (`subscription_invoices`, `document_sequences`) — REQ-011, TS-010
+- BE-028 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.3 Manual payments, payment history, Razorpay order and signed webhook with renewal (`subscription_payments`, `webhook_events`) — REQ-011, TS-010
+- BE-029 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Platform dashboard and reports (revenue, churn, plan distribution) — REQ-013, TS-011
+- BE-030 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Announcements and maintenance notices with per-user dismissal — REQ-014, TS-011
+- BE-031 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Compliance profiles and global category master — REQ-015, REQ-083, TS-011
+- BE-032 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Platform settings and the shared encrypted secret store (`platform_settings`, `secret_values`, AES-256-GCM, masked last 4, access logged); storage provider setting for `IFileStorage` — REQ-016, REQ-NFR-008, TS-011
+- BE-033 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Super Admin activity log query — REQ-004, REQ-007, TS-011
+- BE-034 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Company offboarding: export job (zip of CSV + files) and retention deletion job (`offboarding_requests`) — REQ-017, TS-011
+- BE-035 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.5 Milestone integration: subscription journey with a fake clock, limits across modules, payment renewal, MS-1.1 regression, cross-tenant and mobile-readiness re-run — REQ-008 to REQ-011, REQ-NFR-001, TS-020
+
+### MS-1.3 Company setup and master data (item level)
+- BE-036 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company profile and settings for the Company Admin (`company_settings`; GSTIN/PAN read-only; stock rules read-only; idle-timeout override) — REQ-059, REQ-006, TS-012
+- BE-037 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Master Configuration with toggles, key fields, provider validation hooks (stubs), active rule, masked reads and access log (`master_configuration`) — REQ-060, REQ-NFR-008, TS-012
+- BE-038 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company subscription view (plan, usage vs limits, renewal date, invoices) — REQ-059, TS-012
+- BE-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories and sub-categories (own + global read-only, compliance profile) (`categories`) — REQ-020, TS-013
+- BE-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands (`brands`) — REQ-020, TS-013
+- BE-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Units and conversions with the conversion service (`units`, `unit_conversions`) — REQ-020, TS-013
+- BE-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers with GSTIN validation and state code (`suppliers`) — REQ-020, REQ-085, TS-013
+- BE-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Country-aware tax master with India GST seed (`tax_systems`, `tax_rates`, `hsn_codes`) — REQ-021, TS-014
+- BE-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Company tax defaults, default-change propagation, apply-to-selected, `TaxCalculator` (inclusive/exclusive), `tax_rate_changes` audit — REQ-062, TS-014
+- BE-045 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Place-of-supply service (CGST+SGST vs IGST from state codes) — REQ-085, TS-014
+- BE-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Import framework: template, upload, background validation, preview, row fix, re-validate, idempotent confirm, audit (`import_jobs`, `import_rows`) — REQ-022, TS-015
+- BE-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Export framework (xlsx/csv, formula-safe) — REQ-022, TS-015
+- BE-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Import/export definitions for categories, brands, units and suppliers — REQ-022, TS-015
+- BE-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.5 Milestone integration: company setup from zero incl. imports, MS-1.1/1.2 regression, cross-tenant re-run — REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, TS-020
+
+### MS-1.4 Products and the stock engine (item level; the engine design is fixed in TS-017)
+- BE-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product master with prices, tax pre-fill, HSN, compliance by profile, images (resize), attachments limits (`products`, `product_images`, `product_compliance`); creates the `stock_items` row — REQ-023, REQ-083, REQ-084, REQ-126, TS-016
+- BE-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock schema migration: `stock_items`, `inventory_lots`, `stock_batches`, `stock_movements` (append-only trigger), `stock_adjustments`, `approval_requests`, CHECK constraints and the TS-017 indexes — REQ-024, REQ-032, TS-017
+- BE-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 `StockPostingService` + `FefoAllocator`: ordered `FOR UPDATE` item locks, lock timeout, all-or-nothing postings, ledger with `balance_after`, error mapping (`insufficient-stock`, `stock-busy`) — REQ-024, REQ-025, REQ-033, TS-017
+- BE-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock (lots and batches, Idempotency-Key required) — REQ-024, REQ-032, TS-017
+- BE-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustments with reason and approval value; approval inbox (approve runs the posting with a fresh check, reject) — REQ-026, TS-017
+- BE-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock queries: on hand per item and per lot/batch, ledger, FEFO allocation preview — REQ-024, REQ-032, REQ-033, TS-017
+- BE-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw material master, manual stock-in lots, price history (latest, weighted average) (`raw_materials`, `price_history`) — REQ-031, TS-018
+- BE-057 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock through the engine (`packing_items`) — REQ-037, TS-018
+- BE-058 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Label master with stock; wastage/spoilage/misprint postings and wastage list (`labels`) — REQ-037, REQ-031, TS-018
+- BE-059 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Alert rules and the daily alert job (low stock once per breach, expiry 30/15/7 configurable), notifications (`alert_rules`, `alerts`) — REQ-027, REQ-037, TS-019
+- BE-060 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Stock valuation at cost and at selling price; batch-wise expiry view — REQ-028, REQ-027, TS-019
+- BE-061 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Barcode/QR images and label-sheet PDF — REQ-029, TS-019
+- BE-062 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Product import/export definition with HSN and tax rates (reuses BE-046/BE-047) — REQ-084, REQ-062, TS-019
+- BE-063 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.5 Phase integration: product → opening stock → adjustment with approval → valuation → alerts journey, full PH-1 regression, cross-tenant suite, REQ-001 AC 1 on Products, `/security-audit` scanners — REQ-023 to REQ-033, REQ-NFR-001, TS-020
+
+## 2. Coding standards
+Base: `stack-dotnet` and `stack-postgresql` profiles. Project-specific rules (each traces to an `SD` decision):
+- **Layers (SD-100):** endpoints live in `Kalgee.Api/Endpoints/<Feature>Endpoints.cs` as minimal-API route groups under `/v1`; they validate (FluentValidation endpoint filter), call **one** application service method and map the result. No business logic, no `DbContext` in endpoints.
+- **Use cases (SD-101):** one application service per feature (`StaffService`, `CompanyService`, `StockPostingService`, …) with one method per use case; services depend on `IAppDbContext` and small interfaces owned by Application. No MediatR, no command/query handler classes, no generic repository over EF (EF `DbSet` is the repository, SD preference `repository-via-efcore`).
+- **Validation:** one FluentValidation validator per request DTO; business rules that need data (uniqueness, grant ceiling, stock) live in the service or domain and throw typed errors mapped to problem codes in one place (`ProblemCodes.cs`).
+- **Data access (SD-103, SD-104):** `AsNoTracking` for reads; projections to DTOs with `Select`; no lazy loading; raw SQL only through `FromSql`/`ExecuteSql` with interpolated parameters (the stock lock query is the only planned case in PH-1); every new query is listed in the tech spec index table; money `numeric(18,2)`, unit cost `numeric(18,4)`, quantity `numeric(18,3)`; times `timestamptz` from `IClock`.
+- **Tenancy (SD-105):** tenant entities implement `ITenantOwned`; never set `CompanyId` by hand; `IgnoreQueryFilters` only in classes marked `[AllowCrossTenantQuery("reason")]`.
+- **Stock (SD-106):** quantities change only through `StockPostingService`; domain setters for quantities are `internal`.
+- **API (SD-107):** paged lists via `PageRequest`/`PageResult<T>`; sort fields from a per-query whitelist; creates accept `Idempotency-Key` through `IdempotencyFilter`; edits require `version`; route ids named `{xxxId}` (the cross-tenant suite relies on it).
+- **Cross-cutting (SD-110):** Serilog structured logging with the redaction policy; `ILogger<T>` message templates (no string interpolation); async with `CancellationToken` everywhere; options pattern for configuration (`AuthOptions`, `FileStorageOptions`, `IdempotencyOptions`).
+- **Tests:** xUnit, `Method_Scenario_ExpectedResult`, `[Trait("Scenario","BE-T-nnn")]`; integration tests use `WebApplicationFactory` + Testcontainers PostgreSQL 17 and a fake `IClock`; NSubstitute only at boundaries (email, clock, file storage). New test dependencies are reported by the builder.
+- **Coding discipline:** smallest complete change; shortcuts marked `shortcut(<ID>)`.
+
+## 3. Technical flow
+Request lifecycle (TS-001 step 2): forwarded headers → Serilog request log → exception handler → HTTPS/HSTS → security headers → CORS → rate limiter (`login`, `forgot`, `reset`; per-company fair use from WB-1.2.2) → JWT authentication → `SessionValidationMiddleware` (revoked or idle → 401) → `TenantResolutionMiddleware` (`ITenantContext` from `cid`) → authorization (fallback authenticated; `perm:<module>:<action>`, `CompanyAdmin`, `SuperAdmin`) → endpoint filters (validation → idempotency) → endpoint → application service → `AppDbContext` (global filter; interceptors: audit columns → tenant guard → audit log) → PostgreSQL. Errors are typed exceptions → problem details in the global handler. Writes that span several aggregates (stock postings, company suspension with session revocation, idempotent creates) run in one explicit transaction opened by the service (idempotency record written in the same transaction).
+
+## 4. Code review guidelines
+- BE-REV-001 Layer rules hold (SD-100): Domain has no framework references, Application does not reference Infrastructure/Api, endpoints contain no business logic or `DbContext`; architecture tests green.
+- BE-REV-002 Use cases are application service methods; no MediatR, CQRS handlers, or generic repositories (SD-101, developer decision).
+- BE-REV-003 Every request DTO has a FluentValidation validator; every error leaves through the global handler as problem+json with a `code` from `ProblemCodes` (SD-107).
+- BE-REV-004 EF use: `AsNoTracking` reads, DTO projections, no lazy loading, no N+1, raw SQL parameterised only; migrations reviewed as SQL and reversible (SD-103, SD-104).
+- BE-REV-005 Every new query appears in the tech spec index table with its index; index names `ix_`/`ux_`, `company_id` first on tenant tables (SD-104).
+- BE-REV-006 Every tenant table has `company_id` and implements `ITenantOwned`; no `IgnoreQueryFilters` outside `[AllowCrossTenantQuery]` classes; referenced ids resolved through filtered sets (SD-105, SEC-003).
+- BE-REV-007 Every list is paged (max 100) with whitelisted sort; every create accepts `Idempotency-Key` (required on stock postings, approvals, payments); edits require `version`; all routes under `/v1` (SD-107, REQ-NFR-009).
+- BE-REV-008 Generated OpenAPI matches `docs/api-contract.yaml` for touched operations; nothing implemented that the contract lacks.
+- BE-REV-009 No breaking change (removed field, changed type or status code, new required input) to any `/v1` operation; the mobile app (PH-6) cannot be force-updated; breaking changes need a new version and the developer's decision.
+- BE-REV-010 Money `numeric(18,2)`, quantities `numeric(18,3)`, `timestamptz` UTC from `IClock`, never client clock for server times.
+- BE-REV-011 Stock quantities change only through `StockPostingService`; item rows locked in id order before any read of holdings (SD-106).
+- BE-REV-012 Async all the way with `CancellationToken`; no `.Result`/`.Wait()`; no swallowed exceptions.
+- BE-REV-013 Coding discipline: no speculative options or code; shortcuts marked and reported.
+- BE-REV-014 Every endpoint has an explicit policy (`RequirePermission`, `RequireCompanyAdmin`, `RequireSuperAdmin` or `AllowAnonymous` with a rate-limit policy); the `x-permission`/`x-auth` of the contract matches (SEC-BE-006).
+- BE-REV-015 Passwords, tokens and reset links follow SEC-BE-001 to SEC-BE-005 (Argon2id parameters, HS256 pinned, hashed refresh/reset tokens, rotation and revocation points).
+- BE-REV-016 Audit: changed entities are `IAudited`; sensitive properties `[AuditMasked]`; audit written in the same transaction (SEC-005).
+- BE-REV-017 Logs carry no passwords, tokens, keys, full email/mobile, bank or salary data; redaction policy covers new DTO properties (SEC-006).
+- BE-REV-018 Responses are DTOs from an allow-list (never entities); no `passwordHash`, token hashes or secret values in any response; no stack traces outside Development (SEC-BE-008).
+- BE-REV-019 Uploads: type by content, size limit per purpose, random storage key outside the web root, downloads with `nosniff` and `Content-Disposition` (SEC-BE-013).
+- BE-REV-020 Security headers, CORS allow-list, cookie flags and rate-limit policies match SEC-010 to SEC-013; no `AllowAnyOrigin` with credentials.
+- BE-REV-021 Database access uses the least-privileged application role; append-only triggers on `audit_log` and `stock_movements` are not bypassed (SEC-BE-009).
+- BE-REV-022 Platform endpoints refuse impersonation tokens; impersonated changes are attributed to the Super Admin (SEC-008).
+- BE-REV-023 From MS-1.2: webhooks verify signatures on the raw body and deduplicate events; secrets go only through the secret store (AES-256-GCM, masked, access logged); imports enforce size/row/zip limits and exports neutralise formulas; outbound calls only through named `HttpClient`s with fixed provider hosts (SEC-BE-011, SEC-BE-012, SEC-BE-014, SEC-015).
+- Security items: see `security.md` sections "Cross-cutting", "Backend" and "Platform and abuse controls".
+
+## 5. Unit test scenarios
+Unit = Domain/Application without database; integration = WebApplicationFactory + PostgreSQL container. AC = acceptance criterion of the named batch.
+
+| ID | Target | Scenario | Expected | Covers |
+|----|--------|----------|----------|--------|
+| BE-T-001 | Architecture | layer references; MediatR/handler types | Domain refs only BCL; Application not → Infrastructure/Api; none found | BE-001 |
+| BE-T-002 | Migrations (int.) | apply all migrations to an empty database | success; all tables and columns snake_case | BE-002 |
+| BE-T-003 | AuditColumnsInterceptor (int.) | create and update with client-sent `createdAt` | server times from fake clock, client value ignored; `created_by` = user | BE-002 |
+| BE-T-004 | Concurrency (int.) | PATCH with stale `version` | 409 `conflict-version`, row unchanged | BE-002 |
+| BE-T-005 | Tenant filter (int.) | rows of companies A and B, query as A | only A rows (AC WB-1.1.1 #2) | BE-003 |
+| BE-T-006 | TenantGuardInterceptor (int.) | modify/delete a B row with tenant A | `CrossTenantWriteException`, nothing saved | BE-003 |
+| BE-T-007 | TenantGuardInterceptor (unit) | add entity with `CompanyId` = B under tenant A | `company_id` set to A | BE-003 |
+| BE-T-008 | Tenant context (int.) | query a tenant set with no tenant (anonymous path) | `TenantContextMissingException`, 500 not data | BE-003 |
+| BE-T-009 | /health (int.) | DB up / container stopped | 200 healthy / 503 unhealthy | BE-004 |
+| BE-T-010 | Exception handler (int.) | endpoint throws unexpected exception (Production env) | 500 problem+json, `traceId`, no stack trace | BE-004 |
+| BE-T-011 | Validation (int.) | invalid body | 400 `validation-failed` with `errors` per field | BE-004 |
+| BE-T-012 | Contract (int.) | compare generated OpenAPI with `docs/api-contract.yaml` | implemented operations match paths, schemas, status codes | BE-004 |
+| BE-T-013 | Paging (int.) | list endpoint without paging params | page 1, pageSize 25, `totalCount`, `hasNextPage` (AC WB-1.1.1 #4) | BE-005 |
+| BE-T-014 | Paging (unit) | pageSize 101; page 0 | 400 | BE-005 |
+| BE-T-015 | Sort (unit) | sort on a non-whitelisted field | 400 | BE-005 |
+| BE-T-016 | Idempotency (int.) | same create twice with one key | one record; second response = first status and body (AC WB-1.1.1 #5) | BE-005 |
+| BE-T-017 | Idempotency (int.) | same key, different body | 422 `idempotency-key-reused` | BE-005 |
+| BE-T-018 | Idempotency (int.) | two concurrent requests, same key | one 201; the other 409 `idempotency-in-progress` or a replay; one record | BE-005 |
+| BE-T-019 | Idempotency (int.) | same key used by two different users | two independent records | BE-005 |
+| BE-T-020 | Run kit (smoke) | fresh clone, `start.cmd` | `/health` and admin shell answer within 2 minutes (AC WB-1.1.1 #1) | BE-006 |
+| BE-T-021 | Argon2idPasswordHasher (unit + int.) | hash and verify; read `users` table | PHC `$argon2id$` string; verify true/false; no plaintext (AC REQ-NFR-002 #2) | BE-007 |
+| BE-T-022 | EmailAddress / MobileNumber (unit) | " A@B.com ", "9800000000", "+91 98000 00000", "12345" | "a@b.com", "+919800000000" twice, invalid | BE-007 |
+| BE-T-023 | Users (int.) | second user with same email / mobile | 409 `email-taken` / `mobile-taken` | BE-007 |
+| BE-T-024 | AuthService (int.) | login with mobile + password | 200, access token with `sid`/`cid`/`rk`, session row (AC WB-1.1.2 #1) | BE-008 |
+| BE-T-025 | AuthService (int.) | wrong password; unknown identifier | identical 401 `invalid-credentials` bodies | BE-008 |
+| BE-T-026 | Lockout (int.) | 5 failures, then 6th with correct password; after 15 min (fake clock) | 429 `login-locked` with `Retry-After` (AC WB-1.1.2 #2); later 200 | BE-008 |
+| BE-T-027 | AuthService (int.) | login of an inactive (deactivated) or invited user | 403 `account-inactive` (AC REQ-001 #3) | BE-008 |
+| BE-T-028 | Refresh (int.) | refresh rotates; reuse old token after 10 s | new pair; reuse → 401 and session revoked; reuse within 10 s → 409 `refresh-race` | BE-008 |
+| BE-T-029 | Web cookie (int.) | web login; refresh with cookie with/without `X-Requested-With` | cookie HttpOnly, Secure, SameSite=Strict, Path=/v1/auth, no body token; without header 403 | BE-008 |
+| BE-T-030 | Security events (int.) | login, failed login, lockout, logout | audit/security entries without password or token; log sink has masked identifier | BE-008 |
+| BE-T-031 | SessionService (int.) | two sessions, logout-all | both refresh tokens 401 (AC WB-1.1.2 #3) | BE-009 |
+| BE-T-032 | Idle timeout (int.) | last activity 31 min ago (fake clock); API call and refresh | 401 `session-expired`, session revoked (AC WB-1.1.2 #4, server side) | BE-009 |
+| BE-T-033 | Devices (int.) | mobile login with device name + push token; list; logout that session | device listed by name; `push_token` null after logout (AC WB-1.1.2 #5) | BE-009 |
+| BE-T-034 | SessionService (int.) | revoke another user's session id | 404 | BE-009 |
+| BE-T-035 | DeviceService (int.) | same push token registered by a second session | token only on the second session | BE-009 |
+| BE-T-036 | SessionValidationMiddleware (int.) | revoke session, reuse its unexpired access token | 401 on the next request (cache evicted) | BE-009 |
+| BE-T-037 | PasswordService (int.) | forgot for unknown and known identifier | both 202; email only for the known active user | BE-010 |
+| BE-T-038 | PasswordService (int.) | reset with valid token | new password works, old refused, all sessions revoked (AC REQ-002 #2) | BE-010 |
+| BE-T-039 | PasswordService (int.) | expired, used or unknown token | 400 `invalid-reset-token` | BE-010 |
+| BE-T-040 | PasswordService (int.) | change password wrong current / right current | 422 `invalid-current-password` / 204 and other sessions revoked, current kept | BE-010 |
+| BE-T-041 | Permissions (int.) | staff role `staff:view` only; GET, POST, PATCH, deactivate staff | GET 200; others 403 (AC WB-1.1.3 #1 on `staff`) | BE-011 |
+| BE-T-042 | RoleService (int.) | Company Admin role without `export`; create staff role with `export` | 422 `permission-not-grantable` listing it (AC WB-1.1.3 #2) | BE-011 |
+| BE-T-043 | PermissionSet (unit) | union of two roles; ceiling intersection after admin role reduced | effective = union ∩ admin set | BE-011 |
+| BE-T-044 | PermissionService (int.) | change a role, call again at once | new permissions apply on the next request | BE-011 |
+| BE-T-045 | Policies (int., generated) | for every endpoint with `x-permission`, a user lacking exactly that action | 403 | BE-011 |
+| BE-T-046 | Policies (int.) | staff and Company Admin call `/v1/platform/*`; anonymous calls a protected route | 403; 401 | BE-011 |
+| BE-T-047 | AdminRoleService (int.) | Super Admin CRUD; Company Admin calls it; admin role without `staff:create` | works; 403; that Company Admin gets 403 on createStaff | BE-012 |
+| BE-T-048 | StaffService (int.) | create staff | status invited, invite email in Mailpit fake, audit entry; login before set-password 403 | BE-013 |
+| BE-T-049 | StaffService (int.) | deactivate an active staff member with 2 sessions | sessions revoked; sign-in refused (AC REQ-001 #3); activate restores | BE-013 |
+| BE-T-050 | StaffService (int.) | Company Admin deactivates self; assigns a role id of company B | 422; 404 | BE-013 |
+| BE-T-051 | AuditInterceptor (int.) | create then edit a staff user | entries with actor, time, old and new values (AC WB-1.1.3 #3) | BE-014 |
+| BE-T-052 | AuditInterceptor (int.) | change a password / token hash | value shown as `***` | BE-014 |
+| BE-T-053 | Audit trigger (int.) | `UPDATE`/`DELETE` on `audit_log` via SQL | exception, row unchanged | BE-014 |
+| BE-T-054 | AuditQueryService (int.) | query as company A; range > 366 days | no B entries; 400 | BE-014 |
+| BE-T-055 | FileService (int.) | 1.5 MB PNG; 3 MB PNG; EXE renamed .png | 201; 413 with `maxBytes`; 415 | BE-015 |
+| BE-T-056 | Files (int.) | company A downloads a company-B file | 404 | BE-015 |
+| BE-T-057 | ProfileService (int.) | PATCH /me name and photo | updated, audit entry; email not changeable here | BE-015 |
+| BE-T-058 | Gstin (unit) | `27AAPFU0939F1ZV`, `24AAAAA0000A1Z8`, `24AAAAA0000A1Z5` (bad checksum), bad format, state 00/40, lower-case input | valid, valid, invalid, invalid, invalid, normalised | BE-016 |
+| BE-T-059 | CompanyService (int.) | second company with the same GSTIN / same PAN | 409 `gstin-taken` (AC WB-1.1.4 #1) / 409 `pan-taken` (AC REQ-006 #2) | BE-016 |
+| BE-T-060 | CompanyService (int.) | invalid GSTIN format | 400 with error on `gstin`, no row (AC WB-1.1.4 #2, REQ-085 #1) | BE-016 |
+| BE-T-061 | Pan (unit) | PAN not equal to GSTIN chars 3-12 | invalid (OQ-T5) | BE-016 |
+| BE-T-062 | CompanyStatusService (int.) | suspend active company; login of its user; reactivate | Suspended + history row (AC REQ-005 #2); 403 `company-suspended`; back to active | BE-016 |
+| BE-T-063 | CompanyService (int.) | Super Admin corrects GSTIN; Company Admin token calls updateCompany | audit old/new (AC REQ-006 #3); 403 | BE-016 |
+| BE-T-064 | CompanyService (int.) | soft-delete; list; new company with the deleted GSTIN | hidden; 409 `gstin-taken` | BE-016 |
+| BE-T-065 | Company (unit) | GSTIN 24… | `state_code` 24 | BE-016 |
+| BE-T-066 | CompanyAdminService (int.) | second Admin; two concurrent creates | 409 `company-admin-exists` (AC WB-1.1.4 #3); exactly one created | BE-017 |
+| BE-T-067 | CompanyAdminService (int.) | reset credentials, then login with old password | refused (AC REQ-005 #3); sessions revoked; reset email sent | BE-017 |
+| BE-T-068 | ImpersonationService (int.) | login-as, edit a staff user | audit `actor` = Super Admin, `via_impersonation`, company id (AC WB-1.1.4 #4) | BE-018 |
+| BE-T-069 | ImpersonationService (int.) | token after 30 min; refresh attempt; end | 401; no refresh token; session revoked | BE-018 |
+| BE-T-070 | Policies (int.) | impersonation token calls `/v1/platform/companies`; Company Admin starts impersonation | 403; 403 | BE-018 |
+| BE-T-071 | UsageService (int.) | company with 3 users and 2 files | users 3, storage = sum of sizes, products 0 | BE-018 |
+| BE-T-072 | Reference (int.) | list GST states | contains 24 Gujarat and 27 Maharashtra; paged | BE-019 |
+| BE-T-073 | CrossTenantSuite (int.) | every id route with A token and B ids; lists with A token | 404/403; no B ids (AC WB-1.1.5 #2) | BE-020 |
+| BE-T-074 | MobileReadinessTests | contract scan | `/v1` paths, paged lists, `Idempotency-Key` on creates, device fields on login, push-token ops (AC WB-1.1.5 #3) | BE-020 |
+| BE-T-075 | Backward compatibility (CI) | oasdiff current vs approved contract | no breaking change in `v1` | BE-020 |
+| BE-T-076 | PlanService (int.) | plan with weekly, monthly, yearly cycles | each with price, trial days, limits (AC REQ-008 #1) | BE-021 |
+| BE-T-077 | Subscription (unit) | upgrade mid-cycle | new limits at once, event in history (AC WB-1.2.1 #2) | BE-022 |
+| BE-T-078 | Expiry job (int., fake clock) | monthly plan ending today, 3 grace days, run on day 4 | company Suspended, users cannot sign in (AC WB-1.2.1 #1) | BE-023 |
+| BE-T-079 | LimitService (int.) | plan with 5 staff, create the 6th | 422 `plan-limit-reached` with limit and upgrade hint (AC WB-1.2.2 #1) | BE-024 |
+| BE-T-080 | Rate limiting (int.) | company A over its rate, company B calls | A 429, B 200 (AC WB-1.2.2 #2) | BE-025 |
+| BE-T-081 | Reminder job (int.) | subscription expiring in 3 days; email preference off | in-app + email (AC WB-1.2.2 #3); in-app only (AC REQ-123 #2) | BE-026 |
+| BE-T-082 | Invoice numbering (unit) | consecutive numbers, FY reset, > 16 chars | consecutive, reset, refused | BE-027 |
+| BE-T-083 | Webhook (int.) | valid signature; wrong signature; duplicate event | paid + renewed (AC WB-1.2.3 #1); 400 + logged (#2); processed once | BE-028 |
+| BE-T-084 | Dashboard (int.) | 10 companies, 7 active, 3 expired | 10 / 7 / 3; expiring-soon list (AC REQ-013) | BE-029 |
+| BE-T-085 | Announcements (int.) | maintenance notice, Company Admin signs in, dismisses | shown until dismissed (AC WB-1.2.4 #1) | BE-030 |
+| BE-T-086 | Global categories (int.) | Food profile category used by a company | fields of the FSSAI profile returned (AC REQ-015) | BE-031 |
+| BE-T-087 | Secret store (int.) | save key, read settings, read DB directly | masked last 4; no clear text in DB (AC REQ-016 #1, REQ-NFR-008 #1) | BE-032 |
+| BE-T-088 | Platform audit (int.) | Super Admin actions in a company, filter by company | each listed with time and user (AC REQ-004 #2) | BE-033 |
+| BE-T-089 | Offboarding (int., fake clock) | export finishes; retention date not reached / reached | download available; no deletion / deletion (AC WB-1.2.4 #2) | BE-034 |
+| BE-T-090 | Journey (int.) | trial → active → expiring → expired → suspended; payment renews | as described in WB-1.2.5 | BE-035 |
+| BE-T-091 | CompanyProfile (int.) | Company Admin PATCH with gstin field; stock rules update | GSTIN ignored/refused; FEFO and no-negative unchanged (AC REQ-059 #1) | BE-036 |
+| BE-T-092 | MasterConfiguration (int.) | WhatsApp on without keys; reload after keys; staff opens it | inactive with message (AC WB-1.3.1 #1); last 4 only (#2); 403 (AC REQ-060 #3) | BE-037 |
+| BE-T-093 | Subscription view (int.) | 5-staff plan with 3 staff | 3 of 5 and renewal date (AC REQ-059 #2) | BE-038 |
+| BE-T-094 | Categories (int.) | list with global Food + own; edit global | both listed; 403/422 (AC WB-1.3.2 #1) | BE-039 |
+| BE-T-095 | Brands (int.) | duplicate brand name in one company / in two companies | 409 / allowed | BE-040 |
+| BE-T-096 | UnitConversion (unit) | 1 box = 12 pcs, convert 2 boxes | 24 pcs (AC WB-1.3.2 #2) | BE-041 |
+| BE-T-097 | Suppliers (int.) | supplier with valid / invalid GSTIN | state code derived / 400 | BE-042 |
+| BE-T-098 | Tax master (int.) | new company opens tax settings; add a second system | GST rates, HSN, INR (AC REQ-021 #1); GST rows unchanged (#2) | BE-043 |
+| BE-T-099 | TaxDefaults (int.) | default 6+6, one product 2.5+2.5, default → 9+9; tax-inclusive 112 at 12% | only default products change (AC WB-1.3.3 #1); taxable 100 + tax 12; change audited | BE-044 |
+| BE-T-100 | PlaceOfSupply (unit) | seller 24, buyer 27; both 24 | IGST (AC WB-1.3.3 #2); CGST+SGST | BE-045 |
+| BE-T-101 | Import (int.) | file with one unknown-unit row; confirm twice | that row invalid, others valid (AC WB-1.3.4 #1); nothing imported twice (#2) | BE-046 |
+| BE-T-102 | Export (int.) | export suppliers; cell "=1+1" | all suppliers in xlsx/csv (AC REQ-022 #3); cell prefixed | BE-047 |
+| BE-T-103 | Import definitions (int.) | import each of categories, brands, units, suppliers | rows upserted by natural key, audited | BE-048 |
+| BE-T-104 | Journey (int.) | company set up from zero incl. imports | WB-1.3.5 demo steps pass | BE-049 |
+| BE-T-105 | Product validation (unit + int.) | MRP 100 selling 105; HSN 3 digits; Food product without FSSAI fields; Other category | refused; refused; refused; no compliance required (AC WB-1.4.1, REQ-083) | BE-050 |
+| BE-T-106 | Stock schema (int.) | direct SQL sets `qty_on_hand = -1`; UPDATE on `stock_movements` | CHECK violation; trigger exception | BE-051 |
+| BE-T-107 | FefoAllocator (unit) | batches 10 Jan and 20 Jan, allocate 5; null expiry; ties; pinned batch; shortfall | 10 Jan first (AC WB-1.4.2 #1); nulls last; by received_at; pinned only; `Shortfall(available)` | BE-052 |
+| BE-T-108 | StockPostingService (int., concurrency) | 3 on hand, two parallel 2-unit reductions via barrier, 25 iterations | exactly one success, one 422 `insufficient-stock`; final 1; ledger sum 1 (AC WB-1.4.2 #2) | BE-052 |
+| BE-T-109 | StockPostingService (int.) | two multi-item postings in opposite item order, in parallel | both complete, no deadlock | BE-052 |
+| BE-T-110 | Ledger property (int.) | seeded random 200 postings over 3 items | after each: item on hand = Σ deltas, holding qty = Σ its deltas, none negative (AC REQ-024 #2) | BE-052 |
+| BE-T-111 | StockPostingService (int.) | issue 4 with 3 on hand; lock held > 5 s by another transaction | 422 naming item and available 3 (AC REQ-025 #2); 409 `stock-busy` | BE-052 |
+| BE-T-112 | Opening stock (int.) | opening 50; same request twice with one key | ledger opening +50, on hand 50 (AC REQ-024 #1); one lot only; lot fields stored (AC REQ-032 #1) | BE-053 |
+| BE-T-113 | Adjustments (int.) | above approval value; without reason; approve after stock fell | stock changes only after approval (AC WB-1.4.2 #3); 400 (AC REQ-026 #2); request `failed` | BE-054 |
+| BE-T-114 | Stock queries (int.) | two batches of one product | quantity and price per batch in FEFO order (AC REQ-032 #2); preview matches allocator | BE-055 |
+| BE-T-115 | Price history (int.) | stock-in lots at 50 (10 kg) and 60 (30 kg) | latest 60, average 57.50 (AC WB-1.4.3 #1, see C-4) | BE-056 |
+| BE-T-116 | Packing (int.) | stock-in, adjust, ledger of a packing item | movements and on hand consistent | BE-057 |
+| BE-T-117 | Labels wastage (int.) | 20 labels misprinted; 5 kg spoilage of raw material | label stock −20, listed in wastage (AC WB-1.4.3 #2); RM −5 kg, wastage movement (AC REQ-031 #2) | BE-058 |
+| BE-T-118 | Alert job (int., fake clock) | min 10, stock 9, job runs twice; batch expiring in 15 days; packing item below min | one low-stock alert (AC WB-1.4.4 #1); one 15-day alert (AC REQ-027 #2); alert (AC REQ-037 #2) | BE-059 |
+| BE-T-119 | Valuation (int.) | 10 units cost 50, selling 80 | 500 at cost, 800 at selling (AC REQ-028) | BE-060 |
+| BE-T-120 | Barcode labels (int.) | print 10 labels for a product | PDF with 10 labels (AC REQ-029) | BE-061 |
+| BE-T-121 | Product import (int.) | row without HSN | marked invalid (AC WB-1.4.4 #2) | BE-062 |
+| BE-T-122 | Journey (int.) | product → opening stock → adjustment with approval → valuation → alerts; Products view-only role | all steps pass; REQ-001 AC 1 on Products (C-1) | BE-063 |
+
+Coverage target: 80% lines on `Kalgee.Domain` and `Kalgee.Application`; 100% branch coverage on `Gstin`, `FefoAllocator`, `PermissionSet` and `TaxCalculator`.

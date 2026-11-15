@@ -1,0 +1,79 @@
+// UI-002 / UI-T-003: RFC 7807 problem details from the API (contract schema `Problem`) as one UI shape.
+import type { FieldValues, Path, UseFormReturn } from 'react-hook-form'
+import type { components } from './schema'
+
+type ProblemBody = components['schemas']['Problem']
+
+export interface AppProblem {
+  status: number
+  /** Machine code, e.g. `gstin-taken`; `unknown` when the server sent no usable body. */
+  code: string
+  title: string
+  detail?: string
+  traceId?: string
+  /** Field path -> messages (validation only). */
+  fieldErrors: Record<string, string[]>
+}
+
+const GENERIC_TITLE = 'Something went wrong. Please try again.'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+/** Maps a problem+json body (or anything else, or nothing) and the HTTP status to an `AppProblem`. Never throws. */
+export function toProblem(body: unknown, status: number): AppProblem {
+  if (!isRecord(body)) {
+    return { status, code: 'unknown', title: GENERIC_TITLE, fieldErrors: {} }
+  }
+  const b = body as Partial<ProblemBody> & Record<string, unknown>
+  const type = str(b.type)
+  const code = str(b.code) ?? type?.split(':').pop() ?? 'unknown'
+  const fieldErrors: Record<string, string[]> = {}
+  if (isRecord(b.errors)) {
+    for (const [path, messages] of Object.entries(b.errors)) {
+      if (Array.isArray(messages)) fieldErrors[path] = messages.filter((m): m is string => typeof m === 'string')
+    }
+  }
+  return {
+    status: typeof b.status === 'number' ? b.status : status,
+    code,
+    // A 5xx title/detail may be technical: show the generic text and keep the trace id for support.
+    title: status >= 500 ? GENERIC_TITLE : (str(b.title) ?? GENERIC_TITLE),
+    detail: status >= 500 ? undefined : str(b.detail),
+    traceId: str(b.traceId),
+    fieldErrors,
+  }
+}
+
+/** Thrown by `unwrap` so TanStack Query hooks see a typed error. */
+export class ProblemError extends Error {
+  readonly problem: AppProblem
+  constructor(problem: AppProblem) {
+    super(problem.title)
+    this.name = 'ProblemError'
+    this.problem = problem
+  }
+}
+
+/** Sets each server field error (`errors.gstin` -> field `gstin`) on the React Hook Form form. */
+export function applyFieldErrors<T extends FieldValues>(
+  form: Pick<UseFormReturn<T>, 'setError'>,
+  problem: AppProblem,
+): void {
+  for (const [path, messages] of Object.entries(problem.fieldErrors)) {
+    if (messages.length === 0) continue
+    form.setError(path as Path<T>, { type: 'server', message: messages.join(' ') })
+  }
+}
+
+/** Retry only network failures and the two 409 codes that are safe to repeat (UI-002). */
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 2) return false
+  if (error instanceof TypeError) return true // fetch network failure
+  return error instanceof ProblemError && error.problem.status === 409 && ['stock-busy', 'refresh-race'].includes(error.problem.code)
+}

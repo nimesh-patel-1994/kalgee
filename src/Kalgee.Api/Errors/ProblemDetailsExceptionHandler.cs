@@ -1,0 +1,116 @@
+using System.Diagnostics;
+
+using Kalgee.Api.Middleware;
+using Kalgee.Application.Common.Errors;
+
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kalgee.Api.Errors;
+
+/// <summary>
+/// The one place where exceptions become problem+json (SD-107, SEC-BE-008): <c>type</c>, <c>title</c>, <c>status</c>,
+/// <c>code</c>, <c>traceId</c> and field <c>errors</c> only. Unexpected exceptions return a generic 500 with no internals.
+/// </summary>
+public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
+{
+    private readonly IHostEnvironment _environment;
+    private readonly ICorsService _cors;
+    private readonly ICorsPolicyProvider _corsPolicies;
+    private readonly IProblemDetailsService _problems;
+    private readonly ILogger<ProblemDetailsExceptionHandler> _logger;
+
+    public ProblemDetailsExceptionHandler(IProblemDetailsService problems, ILogger<ProblemDetailsExceptionHandler> logger, IHostEnvironment environment, ICorsService cors, ICorsPolicyProvider corsPolicies)
+    {
+        _environment = environment;
+        _cors = cors;
+        _corsPolicies = corsPolicies;
+        _problems = problems;
+        _logger = logger;
+    }
+
+    /// <summary>Adds <c>code</c>, <c>type</c> and <c>traceId</c> to every problem response, also those written by status-code pages.</summary>
+    public static void Customize(ProblemDetailsContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var problem = context.ProblemDetails;
+        if (!problem.Extensions.TryGetValue("code", out var code) || code is not string)
+        {
+            code = ProblemCodes.FromStatus(problem.Status ?? 500);
+            problem.Extensions["code"] = code;
+        }
+
+        problem.Type = ProblemCodes.TypePrefix + code;
+        problem.Extensions["traceId"] = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+    }
+
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(exception);
+
+        var problem = Map(exception);
+        if (problem.Status >= 500)
+        {
+            // Exception messages can hold secrets (connection strings, values): outside Development only type and traceId are logged.
+            var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+            if (_environment.IsDevelopment())
+            {
+                LogUnhandledDetailed(exception, traceId);
+            }
+            else
+            {
+                LogUnhandled(exception.GetType().FullName ?? "Exception", traceId);
+            }
+        }
+
+        // The exception middleware clears the response headers; put back the ones the earlier middleware set.
+        SecurityHeadersMiddleware.Apply(httpContext.Response);
+        var corsPolicy = await _corsPolicies.GetPolicyAsync(httpContext, null);
+        if (corsPolicy is not null)
+        {
+            _cors.ApplyResult(_cors.EvaluatePolicy(httpContext, corsPolicy), httpContext.Response);
+        }
+
+        httpContext.Response.StatusCode = problem.Status ?? 500;
+        return await _problems.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            ProblemDetails = problem,
+            Exception = exception,
+        });
+    }
+
+    private static ProblemDetails Map(Exception exception) => exception switch
+    {
+        ValidationFailedException v => Build(400, v.Code, "Validation failed", v.Message, v.Errors),
+        NotFoundException e => Build(404, e.Code, "Not found", e.Message),
+        ForbiddenException e => Build(403, e.Code, "Forbidden", e.Message),
+        ConflictException e => Build(409, e.Code, "Conflict", e.Message),
+        BusinessRuleException e => Build(422, e.Code, "Business rule refused", e.Message),
+        DbUpdateConcurrencyException => Build(409, ProblemCodes.ConflictVersion, "Conflict", "The record was changed by someone else. Reload and try again."),
+        BadHttpRequestException e => Build(e.StatusCode, ProblemCodes.FromStatus(e.StatusCode), "Bad request", "The request could not be read."),
+        _ => Build(500, ProblemCodes.InternalError, "Internal error", null),
+    };
+
+    private static ProblemDetails Build(int status, string code, string title, string? detail, IReadOnlyDictionary<string, string[]>? errors = null)
+    {
+        var problem = new ProblemDetails { Status = status, Title = title, Detail = detail };
+        problem.Extensions["code"] = code;
+        if (errors is not null)
+        {
+            problem.Extensions["errors"] = errors;
+        }
+
+        return problem;
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception {ExceptionType} (traceId {TraceId})")]
+    private partial void LogUnhandled(string exceptionType, string traceId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception (traceId {TraceId})")]
+    private partial void LogUnhandledDetailed(Exception exception, string traceId);
+}

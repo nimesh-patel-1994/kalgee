@@ -41,3 +41,7 @@ WB-1.1.1 (solution, tenancy base, shell).
 
 ## Definition of done
 Built, reviewed and tested within the batch budget; closed out (statuses, changelog, calibration row with `make-plan.ps1 -Action close`). Anything unfinished is CARRIED-OVER to the next batch with the developer's OK.
+
+## Carried over from WB-1.1.1
+- UI-001: done after the close-out (Hallmark source lint 0 FAIL, 2026-11-15 14:05); only the Hallmark render tier is still unverified (needs puppeteer-core).
+- Minor review notes to fold in: a chunked request body over 1 MB returns 500 instead of 413 (CHANGELOG known shortcut); wrap the exception handler body so a failure inside it is logged (review m2).

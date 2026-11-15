@@ -1,0 +1,879 @@
+# User Requirements — ERPKalagee
+
+> Source of truth for WHAT the product must do. Owned by the `requirements` skill.
+> Status tags: see `status-tracker` skill. Format: `ID [STATUS YYYY-MM-DD HH:MM]`.
+> Imported from `Initial-Requirement/FeatureListing.md` v1.5 (references `§n.n`, decisions `§9 #n`) and the delivery plan in `Initial-Requirement/` (plan root). Phase tags `@PH-n` and work batch tags `@WB-p.m.b` follow the plan; `@backlog` marks Release 2 items (priority `Won't now`, no phase).
+
+## 1. Vision and goals
+Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and traders in India. One shared Admin Panel lets a Super Admin run the platform and lets each company (Company Admin and Company Staff) run inventory, purchasing, production, sales with GST invoicing, expenses, payroll, marketing, exhibitions and the monthly CA filing pack; each company on the eCommerce plan also gets its own storefront website, and Company Admins and Staff get an ERP Mobile App for daily work on the move. Company data is fully isolated. Success for Release 1: about 10 companies at launch (50 to 60 products each) run their daily business on the platform with correct stock (lots, batches, FEFO, never negative) and GST-compliant invoices and CA packs, the web system goes live at the end of PH-5 and the mobile app follows in PH-6.
+
+## 2. Users and roles
+| Role | Description | Key needs |
+|------|-------------|-----------|
+| Super Admin | Platform owner; one for the whole platform (§2, §3) | Manage companies, plans and subscriptions, platform settings and global categories; full access to any company's data with every action audited; define Company Admin roles. Web only. |
+| Company Admin | Exactly one per company; full access to own company (§2) | Configure the company and Master Configuration, staff and staff roles, run all modules, reports, payroll, CA pack and the store. Web panel and ERP Mobile App. |
+| Company Staff | Many per company; access limited to the permissions the Company Admin grants (§2) | Daily operations within granted modules; every staff member sees own salary slips and maintains own bank details. Web panel and ERP Mobile App. |
+| Customer | Registers and orders on one company's storefront only (§2, §5) | Browse, buy (Razorpay or COD), track orders, returns, reviews, complaints, privacy choices. Storefront website only. |
+| Chartered Accountant (CA) read-only | **Release 2.** Read-only login linked to one company (§2, §4.17, §13) | View and download invoices, bills, expense and GST ledger reports. Not built in Release 1 (see REQ-067); in Release 1 the CA receives the monthly pack by email. |
+
+## 3. Functional requirements
+<!-- One line per requirement. Each must be testable. -->
+
+### 3.1 Users, roles and access (§2)
+- REQ-001 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.3 Access is controlled by configurable roles at two levels: the Super Admin defines roles and module access for Company Admins, and the Company Admin defines roles for own staff (view, create, edit, delete, export per module) and can never grant more than they hold. The Company Admin creates, edits and deactivates staff users and assigns roles; every user has a profile with photo and contact details.
+  - priority: Must · ref: §2, §3.3, §4.16, §9 #2
+  - Acceptance criteria:
+    - Given a staff role with 'Products: view' only, when that staff member opens Products, then they can view but every create, edit and delete control is hidden and the API returns 403.
+    - Given a Company Admin whose own role lacks 'export', when they edit a staff role, then 'export' cannot be granted.
+    - Given a deactivated staff user, when they try to sign in, then sign-in is refused.
+- REQ-002 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.2 Users sign in with email or mobile number plus password, can recover a forgotten password through an emailed reset link, and can change their password.
+  - priority: Must · ref: §2
+  - Acceptance criteria:
+    - Given a user with mobile 98xxxxxxx and a password, when they sign in with the mobile number, then they reach the dashboard.
+    - Given a user who requested a reset, when they open the emailed link and set a new password, then they can sign in with the new password and the old one is refused.
+- REQ-003 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.2 Sessions are managed per device: automatic logout after inactivity (default 30 minutes, configurable), a list of active sessions with the device name, logout of one device and logout from all devices; a device can register a push token, which is removed when that device is logged out.
+  - priority: Must · ref: §2, §13, §14.4
+  - Acceptance criteria:
+    - Given two active sessions, when the user chooses 'log out from all devices', then both refresh tokens stop working.
+    - Given 30 minutes without activity, when the user clicks anything, then they are signed out.
+    - Given a mobile login that sends a device name and push token, when the user lists sessions, then the device appears by name, and after logging out that device its push token is removed.
+- REQ-004 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.3 @WB-1.2.4 An activity and audit log records who did what and when, with old and new values, for every create and edit; the Super Admin has an activity log view of Super Admin actions.
+  - priority: Must · ref: §2, §3.3, §7
+  - Acceptance criteria:
+    - Given any create or edit, when it is saved, then an audit entry shows who, when, and the old and new values.
+    - Given Super Admin actions in a company, when the Super Admin opens the activity log filtered by that company, then each action is listed with time and user.
+
+### 3.2 Super Admin: companies, subscriptions, platform (§3)
+- REQ-005 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 The Super Admin creates, edits, suspends, reactivates and deletes companies (profile: name, logo, GST/tax number, PAN, address, contact, currency, timezone, financial-year start; status Trial, Active, Expired, Suspended), creates the single Company Admin of each company and can reset that Admin's credentials; a company never has more than one Company Admin.
+  - priority: Must · ref: §3.1
+  - Acceptance criteria:
+    - Given a company that already has an Admin, when a second Admin is created, then it is refused.
+    - Given an active company, when the Super Admin suspends it, then its status is Suspended and the change is in the company's status history.
+    - Given the Super Admin resets the Company Admin's credentials, when the Admin tries the old password, then it is refused.
+- REQ-006 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 Each company has exactly one GSTIN and one PAN, each unique across the platform; a business with another GSTIN or PAN is set up as a new company; a wrong number can be corrected only by the Super Admin, with an audit trail.
+  - priority: Must · ref: §3.1, §9 #38
+  - Acceptance criteria:
+    - Given a company with GSTIN 24AAAAA0000A1Z5, when another company is created with the same GSTIN, then it is refused.
+    - Given a company with a PAN, when another company is created with the same PAN, then it is refused.
+    - Given a Company Admin, when they try to change the company GSTIN, then it is refused; when the Super Admin corrects it, then the audit entry shows the old and new value.
+- REQ-007 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 The Super Admin can view and manage any company's data and screens, including 'login as' a company, with every Super Admin action audited, and sees a company-wise usage overview (users, products, orders, storage).
+  - priority: Must · ref: §3.1, §9 #1
+  - Acceptance criteria:
+    - Given the Super Admin uses 'login as', when they change a record, then the audit entry names the Super Admin and the company.
+    - Given a company with 3 users and 12 products, when the Super Admin opens its usage overview, then it shows 3 users and 12 products.
+- REQ-008 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.1 The Super Admin defines plans of two plan types, Inventory Panel only and Inventory Panel + eCommerce Website, each with weekly, monthly and yearly cycles, a price, trial days and limits (staff, products, orders per month, eCommerce on/off, modules enabled); the website, its APIs, blogs, feedback and storefront settings exist only on the second type.
+  - priority: Must · ref: §3.2, §9 #24
+  - Acceptance criteria:
+    - Given a plan type, when the Super Admin creates a plan, then weekly, monthly and yearly cycles can be defined, each with price, trial days and limits.
+    - Given a company on an Inventory Panel only plan, when its Admin opens the eCommerce settings or its storefront API is called, then they are not available.
+- REQ-009 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.1 @WB-1.2.2 The Super Admin assigns, upgrades, downgrades, renews, pauses and cancels a company's plan, with start and end dates and a grace period; subscriptions expire and companies are suspended automatically after the grace period, and the Company Admin receives expiry reminders in-app and by email.
+  - priority: Must · ref: §3.2
+  - Acceptance criteria:
+    - Given a monthly plan ending today with 3 grace days, when the daily job runs on day 4 after the end, then the company becomes Suspended and its users cannot sign in.
+    - Given an upgrade mid-cycle, when it is saved, then the new limits apply at once and the change is in the history.
+    - Given a subscription expiring in 3 days, when the reminder job runs, then the Company Admin gets an in-app and an email reminder.
+- REQ-010 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.2 Plan limits (staff, products, orders per month, eCommerce on/off, enabled modules) are enforced in the menu and the API, and each company's API use is metered and limited by fair-use rules so one company cannot slow down the others.
+  - priority: Must · ref: §3.2, §3.3
+  - Acceptance criteria:
+    - Given a plan with 5 staff, when the Company Admin creates the 6th staff user, then it is refused with the limit and an upgrade hint.
+    - Given a company over its request rate, when it calls again, then it receives 429 while other companies are unaffected.
+- REQ-011 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin issues GST tax invoices for subscription fees to each company (with the company GSTIN), records manual payments and keeps a payment history; companies can also pay online through the Super Admin's own Razorpay account, and a successful payment renews the subscription.
+  - priority: Must · ref: §3.2, §9 #25
+  - Acceptance criteria:
+    - Given a renewal, when payment succeeds in Razorpay test mode, then the webhook (with a valid signature) marks the invoice paid and extends the subscription.
+    - Given a webhook with a wrong signature, when it arrives, then it is rejected and logged.
+    - Given an unpaid subscription invoice, when the Super Admin records a manual payment, then the invoice is paid and the payment appears in the company's payment history.
+- REQ-012 [NEW 2026-11-14 10:25] @backlog **Release 2.** Coupons on subscription plans: code, percentage or flat amount, validity, usage limit, applicable plans.
+  - priority: Won't now · ref: §3.2, §13
+  - Acceptance criteria:
+    - Given a valid coupon for a plan within its validity and usage limit, when it is applied, then the plan price is reduced by its percentage or flat amount.
+    - Given a coupon whose usage limit is reached, when it is applied, then it is refused.
+- REQ-013 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin has a platform dashboard (total companies, active vs expired, revenue by plan, new signups, expiring soon) and platform reports (revenue, churn, plan distribution).
+  - priority: Must · ref: §3.3
+  - Acceptance criteria:
+    - Given 10 companies of which 7 are active and 3 expired, when the Super Admin opens the dashboard, then it shows 10 total, 7 active and 3 expired.
+    - Given subscriptions ending within the 'expiring soon' window, when the dashboard loads, then those companies are listed as expiring soon.
+- REQ-014 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin publishes global announcements and maintenance notices to all companies.
+  - priority: Must · ref: §3.3
+  - Acceptance criteria:
+    - Given a maintenance notice, when any Company Admin signs in, then it is shown until dismissed.
+- REQ-015 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin maintains a global category master, each category with its compliance profile (Food: FSSAI fields; Packaged goods: Legal Metrology fields; Other: no extra fields), usable by every company.
+  - priority: Must · ref: §3.3, §4.2, §9 #19
+  - Acceptance criteria:
+    - Given the Super Admin creates a global category with the Food profile, when a Company Admin adds a product in it, then the FSSAI fields appear.
+- REQ-016 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin manages platform settings: email, SMS and WhatsApp providers, storage, default tax templates and the third-party bank verification API used for staff bank details; keys are stored encrypted and shown masked.
+  - priority: Must · ref: §3.3
+  - Acceptance criteria:
+    - Given a saved provider key, when the settings page is reloaded, then the key is shown masked.
+    - Given bank verification API settings are missing, when a staff member tries to save bank details, then saving is not possible and the reason is shown.
+- REQ-017 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin offboards a company: all company data is exported, then deleted after the agreed retention period.
+  - priority: Must · ref: §3.3
+  - Acceptance criteria:
+    - Given a company marked for offboarding, when the export finishes, then the Super Admin can download it, and deletion happens only after the retention date.
+- REQ-018 [NEW 2026-11-14 10:25] @backlog **Release 2.** Support tickets from Company Admins to the Super Admin: subject, category, priority, attachments, status, reply thread and notifications.
+  - priority: Won't now · ref: §3.3, §13
+  - Acceptance criteria:
+    - Given a Company Admin raises a ticket, when the Super Admin replies, then the reply appears in the thread and the Admin is notified.
+
+### 3.3 Company Admin Panel: core modules (§4)
+- REQ-019 [NEW 2026-11-14 10:25] @PH-3 @WB-3.4.4 The Company Admin dashboard shows today's sales, purchases, expenses and profit; low-stock and expiring-batch alerts; pending online orders, recent sales and top-selling products; a daily, weekly or monthly sales trend chart; upcoming exhibitions and pending receivable and payable amounts. (Its popups are REQ-063 and REQ-086.)
+  - priority: Must · ref: §4.1
+  - Acceptance criteria:
+    - Given sales bills totalling 1,000 today, when the Company Admin opens the dashboard, then today's sales show 1,000.
+    - Given an exhibition dated next week, when the dashboard loads, then it is listed under upcoming exhibitions.
+    - Given the trend chart, when the user switches between daily, weekly and monthly, then the chart regroups the same sales.
+- REQ-020 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.2 Each company maintains its catalogue masters: categories and sub-categories (its own plus the global ones, each with a compliance profile), brands, units of measure with conversions (kg/g, litre/ml, pcs/box), and suppliers with contact, payment terms and GSTIN.
+  - priority: Must · ref: §4.2, §9 #19
+  - Acceptance criteria:
+    - Given a global Food category, when a company lists categories, then it sees the global ones and its own, and cannot edit the global ones.
+    - Given 1 box = 12 pcs, when 2 boxes are converted, then the result is 24 pcs.
+- REQ-021 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.3 A country-aware tax master holds tax rates and HSN codes; India GST and INR are delivered now, and other countries' tax systems can be added later without redesign.
+  - priority: Must · ref: §4.2, §7, §11, §9 #5
+  - Acceptance criteria:
+    - Given a new company, when its tax settings open, then India GST rates, HSN codes and INR are available.
+    - Given the tax master, when reviewed, then each rate belongs to a named tax system so a second system can be added beside GST without changing existing GST data.
+- REQ-022 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.4 Masters are imported and exported through Excel/CSV with one reusable flow: download template, upload, preview with row-level validation, fix and re-validate, confirm; imports are idempotent and audited.
+  - priority: Must · ref: §4.2, §7
+  - Acceptance criteria:
+    - Given a file with one row naming an unknown unit, when it is previewed, then that row is marked with the error and the others are valid.
+    - Given a confirmed import, when it is confirmed again, then nothing is imported twice.
+    - Given a list of suppliers, when the user exports it, then an Excel or CSV file with every supplier is downloaded.
+- REQ-023 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 The finished product master holds name, SKU, barcode, category, unit, images, description, compliance fields, a visible/hidden flag for the website, and cost price, MRP, selling price and wholesale price; a selling price above MRP is blocked.
+  - priority: Must · ref: §4.3, §4.21, §13
+  - Acceptance criteria:
+    - Given MRP 100 and selling price 105, when saved, then it is refused.
+    - Given a product marked hidden, when the company's website lists products, then it is not shown.
+- REQ-024 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock is held per item (and per lot or batch) with opening stock entry and a stock movement ledger recording every in and out with its source (purchase, sale, production, return, adjustment, issue).
+  - priority: Must · ref: §4.3, §4.4, §4.5
+  - Acceptance criteria:
+    - Given an opening stock entry of 50 units, when the ledger is opened, then it shows an opening movement of 50 and stock on hand is 50.
+    - Given any sequence of movements, when the ledger is summed, then the total equals stock on hand.
+- REQ-025 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Negative stock is never allowed: any sale, production or issue that exceeds available stock is blocked with a clear message, also when requests arrive at the same time.
+  - priority: Must · ref: §4.3, §9 #8
+  - Acceptance criteria:
+    - Given 3 units on hand, when two requests for 2 units arrive at the same time, then exactly one succeeds.
+    - Given 3 units on hand, when an issue of 4 units is tried, then it is blocked with a message naming the item and the available quantity.
+- REQ-026 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock adjustments (add or reduce) need a reason; adjustments above a set value need Company Admin approval before stock changes.
+  - priority: Must · ref: §4.3, §4.20
+  - Acceptance criteria:
+    - Given an adjustment above the approval value, when it is saved, then stock changes only after the Admin approves it.
+    - Given an adjustment without a reason, when it is saved, then it is refused.
+- REQ-027 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.4 Every stock type (finished goods, raw material, packing, labels) has minimum stock and reorder alerts, and batches and lots raise expiry alerts at 30, 15 and 7 days (configurable), with a batch-wise stock and expiry view.
+  - priority: Must · ref: §4.3, §4.4, §4.5, §4.7, §4.8
+  - Acceptance criteria:
+    - Given a minimum of 10 and stock falling to 9, when the alert job runs, then a low-stock alert appears once.
+    - Given a batch expiring in 15 days and default thresholds, when the alert job runs, then a 15-day expiry alert appears for that batch.
+- REQ-028 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.4 Stock is valued at cost and at selling price for every stock type.
+  - priority: Must · ref: §4.3, §4.4, §4.7, §4.8
+  - Acceptance criteria:
+    - Given 10 units at cost 50 and selling price 80, when the valuation view opens, then it shows 500 at cost and 800 at selling price.
+- REQ-029 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.4 Barcodes and QR codes are generated and printed as labels for products.
+  - priority: Must · ref: §4.3, §7
+  - Acceptance criteria:
+    - Given a product with a barcode, when the user prints 10 labels, then a printable file with 10 barcode labels is produced.
+- REQ-030 [NEW 2026-11-14 10:25] @backlog **Release 2.** Product variants (size, flavour, pack), each with its own SKU, barcode, price, stock and batches, and a variant selector on the website.
+  - priority: Won't now · ref: §4.3, §5.3, §13
+  - Acceptance criteria:
+    - Given a product with two variants, when stock is received for one, then only that variant's stock changes.
+- REQ-031 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 The raw material master holds name, code, unit, category, supplier and price, with current stock, adjustments, a movement ledger, a price history (latest and average purchase price) and wastage/spoilage recording.
+  - priority: Must · ref: §4.4
+  - Acceptance criteria:
+    - Given purchases at 50 and 60, when the price history is shown, then latest is 60 and average follows the quantities.
+    - Given 5 kg recorded as spoilage, when saved, then stock falls by 5 kg and the ledger shows a wastage movement.
+- REQ-032 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock is tracked lot by lot and batch by batch: each raw material opening-stock or purchase entry is an inventory lot (lot number, quantity, price per unit, supplier, expiry date); each finished-goods batch has batch number, manufacturing date, expiry date, quantity, cost per unit and selling price, with batch-wise stock on hand and price.
+  - priority: Must · ref: §4.4, §4.5, §4.18
+  - Acceptance criteria:
+    - Given an opening stock entry for a raw material, when saved, then a lot with its own number, quantity, price, supplier and expiry date exists.
+    - Given two batches of one product, when stock on hand is viewed, then quantity and price are shown per batch.
+- REQ-033 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock is always consumed First Expired, First Out (FEFO): the batch or lot closest to expiry is used first for sales, exhibition issues and production.
+  - priority: Must · ref: §4.5, §9 #8
+  - Acceptance criteria:
+    - Given batches expiring 10 Jan and 20 Jan, when 5 units are allocated, then the 10 Jan batch is used first.
+- REQ-034 [NEW 2026-11-14 10:25] @PH-2 @WB-2.4.1 The Company Admin can switch the Production/RMC module on or off (when off, BOM, RMC, production entry and production reports are hidden); with it on, each product has a recipe / bill of materials listing raw materials, quantities, packing items and labels.
+  - priority: Must · ref: §4.6, §4.7, §4.8, §9 #11
+  - Acceptance criteria:
+    - Given the module switched off, when a user opens the menu, then BOM, RMC, production entry and production reports are not shown.
+    - Given a BOM with raw materials, a packing item and a label, when it is saved, then each line keeps its item and quantity per unit.
+- REQ-035 [NEW 2026-11-14 10:25] @PH-2 @WB-2.4.1 Each product's raw material cost (RMC) per unit is calculated from its BOM using the latest, average or batch-actual price (selectable); total cost per unit adds packing, label, labour, electricity and other overhead; margin % and markup % against the selling price are shown, and RMC changes are kept in a history when raw material prices change.
+  - priority: Must · ref: §4.6
+  - Acceptance criteria:
+    - Given a BOM of 2 kg at latest price 50 and average price 45, when the basis switches from latest to average, then RMC changes from 100 to 90.
+    - Given total cost 80 and selling price 100, when margin is shown, then margin is 20% and markup is 25%.
+    - Given a raw material price change, when the product's RMC is recalculated, then the old and new RMC appear in its history.
+- REQ-036 [NEW 2026-11-14 10:25] @backlog **Release 2.** Margin alert: a minimum margin % per product, with an alert when a raw material price change makes the margin fall below it.
+  - priority: Won't now · ref: §4.6, §13
+  - Acceptance criteria:
+    - Given a minimum margin of 20%, when a price change brings the margin to 18%, then the Admin is alerted.
+- REQ-037 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 @WB-1.4.4 Packing items (boxes, pouches, bottles, caps, cartons) and labels (per product, size and language, with design reference) have masters with price, stock in/out, adjustments, ledger, low-stock alerts and valuation; label-wise wastage and misprints are recorded.
+  - priority: Must · ref: §4.7, §4.8
+  - Acceptance criteria:
+    - Given 20 labels misprinted, when recorded, then label stock falls by 20 and the wastage report lists them.
+    - Given a packing item below its minimum, when the alert job runs, then a low-stock alert appears.
+- REQ-038 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.1 Purchase orders are created with supplier, items and expected date and move through draft, approved, partly received and closed; a PO above a set value needs Admin approval; a low-stock alert can be turned into a draft PO in one click.
+  - priority: Must · ref: §4.9, §4.20, §13
+  - Acceptance criteria:
+    - Given a PO above the approval value, when it is submitted, then it stays in draft until the Admin approves it.
+    - Given a low-stock alert, when the user clicks 'create PO', then a draft PO for that item and supplier is created.
+- REQ-039 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.3 Purchase bills are entered with supplier, date, items of any stock type (raw material, packing, label, finished goods), quantity, rate, tax, discount, freight and other charges, with an attached bill image or PDF; input GST (CGST/SGST/IGST) is captured per line with the supplier GSTIN, the tax rate is stored on the bill, and saving updates stock, lots and batches.
+  - priority: Must · ref: §4.9, §4.17
+  - Acceptance criteria:
+    - Given a purchase bill for 100 kg of raw material, when saved, then a new lot of 100 kg at the bill rate exists and the ledger shows a purchase movement.
+    - Given a supplier in another state, when the bill is entered, then IGST is captured per line as input tax.
+    - Given a saved bill, when the product's tax rate later changes, then the bill keeps the original rate.
+- REQ-040 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.4 Purchase returns are recorded as debit notes; supplier payments can be full, partial or advance with a payment mode and outstanding balance; a supplier ledger, payable ageing and bill print/PDF are available.
+  - priority: Must · ref: §4.9
+  - Acceptance criteria:
+    - Given a bill of 10,000 and a partial payment of 4,000, when the supplier ledger opens, then 6,000 is outstanding.
+    - Given a purchase return of 5 units, when the debit note is saved, then stock falls by 5 and the supplier balance is reduced.
+- REQ-041 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.1 Sales bills are created with customer, date, items with batch selection (FEFO by default), quantity, rate, discount, tax and other charges, and a bill type (cash, credit, wholesale, retail, exhibition sale, online order); saving deducts stock batch-wise and a bill that would make stock negative cannot be saved; tax is per product (CGST + SGST same state, IGST inter-state) and the rate used is stored on the bill.
+  - priority: Must · ref: §4.10, §4.17, §4.5
+  - Acceptance criteria:
+    - Given two batches of a product, when a bill line is added, then the batch closest to expiry is pre-selected.
+    - Given 2 units on hand, when a bill for 3 units is saved, then it is refused with a clear message.
+    - Given a seller and buyer in different states, when the bill is calculated, then IGST applies; in the same state, CGST and SGST apply.
+- REQ-042 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.1 @WB-2.2.2 Each sales invoice is a GST tax invoice (seller and buyer GSTIN, HSN code, place of supply, tax-wise totals, amount in words, batch-wise price) tagged B2B or B2C (suggested from the buyer's GSTIN, changeable before saving, kept on the invoice); it uses the company-branded template (logo, terms, bank details, QR), prints on A4 and thermal, downloads as PDF and is shared by WhatsApp, email or SMS; fields for e-invoice and e-way bill (IRN, acknowledgement number, QR, transporter and vehicle) are reserved.
+  - priority: Must · ref: §4.10, §4.17, §4.21, §4.5, §9 #37
+  - Acceptance criteria:
+    - Given a buyer with a GSTIN, when the invoice is created, then the type is suggested as B2B and can be changed before saving; after saving it stays on the invoice.
+    - Given a saved invoice, when it is printed on A4 or thermal or downloaded as PDF, then it shows both GSTINs, HSN per line, place of supply, tax-wise totals and the amount in words.
+    - Given a saved invoice, when the user shares it by WhatsApp, email or SMS, then the recipient gets the invoice document or its link.
+- REQ-043 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.1 Invoice numbers follow a configurable series (prefix, financial-year reset) and are consecutive, unique per financial year and no longer than 16 characters.
+  - priority: Must · ref: §4.10, §4.21
+  - Acceptance criteria:
+    - Given the last invoice of a financial year, when the first invoice of the next year is saved, then its number restarts the series.
+    - Given a prefix that would make the number longer than 16 characters, when it is saved, then it is refused.
+- REQ-044 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.3 Payments received are recorded as full, partial or advance with mode (cash, UPI, card, bank, cheque); a customer ledger and receivable ageing are available.
+  - priority: Must · ref: §4.10
+  - Acceptance criteria:
+    - Given an invoice of 5,000 and a UPI payment of 2,000, when the customer ledger opens, then 3,000 is outstanding with the payment shown by mode.
+    - Given invoices overdue by 10 and 45 days, when receivable ageing opens, then each falls in its age bucket.
+- REQ-045 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.4 Sales returns are recorded as credit notes that return stock to the original batch; credit and debit notes inherit the B2B or B2C type of the original invoice, and tax is totalled separately for B2B and B2C.
+  - priority: Must · ref: §4.10, §4.17
+  - Acceptance criteria:
+    - Given a B2B invoice, when a credit note is raised against it, then the credit note is B2B and stock returns to the same batch.
+    - Given B2B and B2C invoices in a month, when tax totals are shown, then B2B and B2C are totalled separately.
+- REQ-046 [NEW 2026-11-14 10:25] @PH-2 @WB-2.3.2 Orders and sales bills can be bulk-imported from Excel: download a template, upload, preview with row-level validation (unknown product, insufficient stock, invalid GST), fix errors, then confirm.
+  - priority: Must · ref: §4.10, §7
+  - Acceptance criteria:
+    - Given a file with one row for an unknown product and one row exceeding stock, when previewed, then both rows show their error and the valid rows can be confirmed.
+    - Given a confirmed import, when it is confirmed again, then no bill is created twice.
+- REQ-047 [NEW 2026-11-14 10:25] @backlog **Release 2.** Quotations and estimates: quote number, validity date, statuses (draft, sent, accepted, expired), PDF sharing, and conversion to an invoice.
+  - priority: Won't now · ref: §4.10, §13
+  - Acceptance criteria:
+    - Given an accepted quotation, when it is converted, then a sales invoice with the same lines is created.
+- REQ-048 [NEW 2026-11-14 10:25] @PH-2 @WB-2.3.1 The customer master holds name, mobile, email, alternate contact, billing and shipping addresses, GST number (format-checked), birthday/anniversary, notes, tags and groups, customer type (retail, wholesale, exhibition lead, online), source (walk-in, online, exhibition, referral) and a marketing opt-in/opt-out flag; it shows purchase history, lifetime value and outstanding balance, supports segments (for example top buyers, inactive 90 days, by city, by product bought), import/export and duplicate detection by mobile or email.
+  - priority: Must · ref: §4.11, §4.21
+  - Acceptance criteria:
+    - Given an existing customer with mobile 98xxxxxxx, when a new customer with the same mobile is saved or imported, then it is flagged as a duplicate.
+    - Given a customer with no purchase for 90 days, when the 'inactive 90 days' segment opens, then that customer is listed.
+    - Given an invalid GSTIN, when the customer is saved, then the field shows the error.
+- REQ-049 [NEW 2026-11-14 10:25] @PH-3 @WB-3.1.1 Expenses are recorded by kind (electricity with units, meter readings and dates; marketing per campaign; rent as recurring with due date and payment status; miscellaneous with a mandatory description; other and custom categories) with amount, date, payment mode and bill or receipt upload; each expense is marked production overhead or general overhead; recurring expenses (rent, electricity) raise reminders; an expense create retried with the same request key never creates a duplicate.
+  - priority: Must · ref: §4.12, §14.4
+  - Acceptance criteria:
+    - Given a miscellaneous expense without a description, when it is saved, then it is refused.
+    - Given a recurring rent with a due date, when the due date approaches, then the Admin gets a reminder.
+    - Given an expense create sent twice with the same request key, when both arrive, then exactly one expense exists.
+- REQ-050 [NEW 2026-11-14 10:25] @PH-2 @WB-2.3.4 WhatsApp, SMS and email channels work per company: each is switched on in Master Configuration and becomes active only with that provider's keys; messages use templates with placeholders (name, product, offer, validity), can be sent as a test, record delivery status, respect customer opt-out and daily send limits.
+  - priority: Must · ref: §4.13, §4.16, §9 #3
+  - Acceptance criteria:
+    - Given a customer who opted out, when a marketing message is sent to their group, then they are skipped.
+    - Given the daily send limit is reached, when more messages are queued, then they are not sent that day and the user is told.
+    - Given a template with {name}, when a test message is sent, then the placeholder is replaced.
+- REQ-051 [NEW 2026-11-14 10:25] @PH-3 @WB-3.3.4 The Company Admin composes new-product launch and occasional offer messages (with image or link), selects the audience (all, group, segment, tag, city, purchase history), schedules sending, and sees message history and delivery status.
+  - priority: Must · ref: §4.13
+  - Acceptance criteria:
+    - Given a scheduled launch message for the 'Ahmedabad' city audience, when the scheduled time comes, then it is sent only to opted-in customers in that city.
+    - Given a sent campaign, when its history opens, then sent, delivered and failed counts are shown.
+- REQ-052 [NEW 2026-11-14 10:25] @PH-2 @WB-2.3.3 Offers and coupons (discount % or flat amount, validity, minimum order, product or category specific) are usable in sales bills and on the eCommerce site; the wholesale price is applied for wholesale customers on billing.
+  - priority: Must · ref: §4.13, §4.3, §13
+  - Acceptance criteria:
+    - Given a 10% coupon with minimum order 500, when applied to a bill of 400, then it is refused; on a bill of 600, 60 is deducted.
+    - Given an expired coupon, when applied, then it is refused.
+    - Given a wholesale customer, when a product is added to the bill, then its wholesale price is used.
+- REQ-053 [NEW 2026-11-14 10:25] @backlog **Release 2.** Birthday and anniversary greetings: a template per occasion sent on the day to opted-in customers through the chosen channels.
+  - priority: Won't now · ref: §4.13, §13
+  - Acceptance criteria:
+    - Given an opted-in customer with a birthday today, when the daily run happens, then they receive the birthday template once.
+- REQ-054 [NEW 2026-11-14 10:25] @PH-3 @WB-3.3.1 Exhibitions are created (name, venue, city, dates, stall number, notes) with costs (stall fee, travel, stay, staff, decoration, transport, other, total) and assigned staff; stock is issued to an exhibition batch-wise on a delivery challan, units sold, returned and remaining are tracked, and stock is reconciled on close.
+  - priority: Must · ref: §4.14, §4.21
+  - Acceptance criteria:
+    - Given 50 units issued and 30 sold, when 15 are returned and the exhibition is closed, then 5 units show as a reconciliation difference to resolve.
+    - Given exhibition costs entered, when the exhibition opens, then the total exhibition expense is their sum.
+- REQ-055 [NEW 2026-11-14 10:25] @PH-3 @WB-3.3.2 A quick, touch-friendly stall billing screen works with barcode, takes payment modes and captures customer name and mobile as leads; day-wise exhibition sales and expenses are shown; stall sales can be bulk-imported from Excel after the event with the same preview and validation as sales import. Web billing needs no offline mode.
+  - priority: Must · ref: §4.14, §9 #9
+  - Acceptance criteria:
+    - Given a scanned barcode at the stall, when the bill is saved, then stock leaves the exhibition stock FEFO and the customer is saved as an exhibition lead.
+    - Given an Excel file of stall sales with one invalid row, when previewed, then that row is marked and the rest can be confirmed.
+- REQ-056 [NEW 2026-11-14 10:25] @PH-3 @WB-3.3.3 Each exhibition has a summary (total sales, cost, profit, ROI, best-selling products, new customers gained) and exhibitions can be compared with each other.
+  - priority: Must · ref: §4.14, §6.7
+  - Acceptance criteria:
+    - Given sales of 50,000 and costs of 20,000, when the summary opens, then profit is 30,000 and ROI is 150%.
+    - Given two exhibitions, when compared, then their sales, cost, profit and ROI are shown side by side.
+- REQ-057 [NEW 2026-11-14 10:25] @PH-3 @WB-3.1.4 A daily sales register shows bills, items, quantity, amount, tax, discount and payment-mode split, filters by date range, product, category, customer, staff and channel (counter, online, exhibition), compares day, week and month, and exports to Excel/PDF.
+  - priority: Must · ref: §4.15
+  - Acceptance criteria:
+    - Given cash and UPI bills today, when the register opens, then the payment-mode split shows both totals.
+    - Given a channel filter 'exhibition', when applied, then only exhibition bills are listed.
+- REQ-058 [NEW 2026-11-14 10:25] @backlog **Release 2.** Day closing: opening cash, sales by payment mode, expenses, expected vs counted cash and the difference; the day is locked after closing.
+  - priority: Won't now · ref: §4.15, §13
+  - Acceptance criteria:
+    - Given a closed day, when a bill for that day is edited, then it is refused.
+- REQ-059 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 The Company Admin maintains company settings: profile, logo, tax details, bank details, invoice template and numbering settings, alert thresholds and notification preferences, RMC price basis (latest, average, batch actual) and the fixed stock rules (FEFO, no negative stock) shown read-only; a subscription view shows current plan, usage vs limits, renewal date and invoices.
+  - priority: Must · ref: §4.16
+  - Acceptance criteria:
+    - Given the stock rules section, when the Admin opens it, then FEFO and 'no negative stock' are shown and cannot be changed.
+    - Given a plan with a 5-staff limit and 3 staff, when the subscription view opens, then it shows 3 of 5 used and the renewal date.
+- REQ-060 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 A Master Configuration table (Company Admin only) has an on/off toggle and key fields for: WhatsApp, SMS and email channels; store Razorpay keys and Cash on Delivery; custom domain; Production/RMC module; default company tax rates; CA contact details (name, firm, mobile, one or more emails with optional CC) with the monthly CA sending on/off; include staff salary in the CA pack; Payroll module; eCommerce website settings. Keys are stored encrypted, shown masked, their access is logged, and a feature stays inactive until valid keys are saved.
+  - priority: Must · ref: §4.16, §4.17, §7.1, §9 #3, #17
+  - Acceptance criteria:
+    - Given WhatsApp switched on without keys, when the Admin saves, then it stays inactive and says keys are needed.
+    - Given saved keys, when the settings page is reloaded, then only the last 4 characters are visible.
+    - Given a Company Staff user, when they open Master Configuration, then access is denied.
+- REQ-061 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.4 A company can export a backup of all its data on request and import data back.
+  - priority: Must · ref: §4.16, §7
+  - Acceptance criteria:
+    - Given a Company Admin requests a data export, when it finishes, then a download with all the company's data is available to that Admin only.
+- REQ-062 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.3 The Company Admin sets default CGST, SGST and IGST rates once; new products are pre-filled with the default and can be overridden per product; tax type per product is taxable, nil-rated, exempt or zero-rated; prices are entered tax-inclusive or tax-exclusive as set per company; changing the default updates only products still on the default (with an option to apply it to selected products); every tax rate change is audited (who, when, old and new value).
+  - priority: Must · ref: §4.17, §9 #12, §13
+  - Acceptance criteria:
+    - Given default 6% + 6% and a product overridden to 2.5% + 2.5%, when the default becomes 9% + 9%, then only products on the default change.
+    - Given a tax-inclusive company and a price of 112 at 12%, when tax is calculated, then the taxable value is 100 and tax is 12.
+    - Given a tax rate change, when the audit log opens, then it shows who changed it, when, and the old and new value.
+- REQ-063 [NEW 2026-11-14 10:25] @PH-3 @WB-3.4.2 On the 1st of each month the dashboard shows the Company Admin a popup "Send last month's GST and tax invoices to your CA" on every visit until the month is sent (with "Remind me later"), when monthly CA sending is on; Send to CA opens the previous month's records in tabs (sales B2B, B2C and credit notes; purchase bills with input GST; rent; electricity, marketing, exhibition, transport and misc expenses; staff salary only when included), each row with checkbox (all ticked by default, select all per tab and overall), date, number, party, type, taxable value, CGST, SGST, IGST, total, attachment and verification status, with filters, search and live totals of ticked rows; any row can be opened, fixed (edits logged) and marked verified, with warnings such as a B2B invoice without buyer GSTIN, a missing attachment or a tax mismatch.
+  - priority: Must · ref: §4.17, §4.1, §9 #13, #16, #17
+  - Acceptance criteria:
+    - Given it is the 1st and last month is not sent, when the Company Admin opens the dashboard, then the popup appears; after "Remind me later" it appears again on the next visit.
+    - Given "Include staff salary in the CA pack" is unticked, when the listing opens, then there is no salary tab.
+    - Given a B2B invoice without a buyer GSTIN, when the listing opens, then that row shows a warning.
+    - Given two rows unticked, when the totals are shown, then they exclude those rows.
+- REQ-064 [NEW 2026-11-14 10:25] @PH-3 @WB-3.4.3 Sending to the CA is always manual: the Admin previews the email and pack and sends it to the CA with a copy to the Admin; only ticked rows are shared and unticked rows need an "Are you sure?" confirmation listing them. The pack holds invoice and bill PDFs with attachments, an Excel register per group, the ledger-based GST calculation (output GST split B2B/B2C minus input tax credit and return adjustments, net payable or refundable split into CGST, SGST, IGST), rate-wise and HSN-wise summary, expense summary, salary summary (only when included; individual slips only if ticked, never bank details) and cancelled invoices, in tables that follow GSTR-1 sections. It goes through the company's email channel, failed delivery is retried and alerts the Admin, and large packs go as a secure download link that expires.
+  - priority: Must · ref: §4.17, §4.21, §9 #16
+  - Acceptance criteria:
+    - Given the month is ready, when no one clicks Send Email, then nothing is emailed.
+    - Given two unticked rows, when the Admin clicks Send Email, then a confirmation lists them and asks "Are you sure?"; the sent pack excludes them.
+    - Given a pack with salary slips ticked, when it is generated, then no bank details appear in it.
+    - Given an email delivery failure, when sending fails, then it is retried and the Admin is alerted.
+- REQ-065 [NEW 2026-11-14 10:25] @PH-3 @WB-3.4.4 After sending, sent rows are marked "Sent to CA" with date and pack number, unticked rows stay "Pending" for a later supplementary pack, a record edited after sending is flagged as changed, and the Admin can resend or download the pack for any past month.
+  - priority: Must · ref: §4.17
+  - Acceptance criteria:
+    - Given a sent invoice, when it is edited afterwards, then it is flagged as changed after sending.
+    - Given pending rows of a sent month, when the Admin sends a supplementary pack, then only those rows are included.
+- REQ-066 [NEW 2026-11-14 10:25] @PH-3 @WB-3.4.1 A monthly GST ledger shows output tax on sales (B2B and B2C separately), input tax credit on purchases, adjustments for returns and the net GST payable or refundable split into CGST, SGST and IGST.
+  - priority: Must · ref: §4.17, §6.2
+  - Acceptance criteria:
+    - Given output GST 18,000 and input tax credit 10,000 in a month, when the ledger opens, then net payable is 8,000 split by CGST, SGST and IGST.
+    - Given a credit note in the month, when the ledger opens, then output tax is reduced by its tax.
+- REQ-067 [NEW 2026-11-14 10:25] @backlog **Release 2.** CA read-only login linked to one company to view and download invoices, bills, expense and GST ledger reports, revocable by the Admin; and month lock after sending to the CA, so earlier bills change only through credit or debit notes.
+  - priority: Won't now · ref: §2, §4.17, §13
+  - Acceptance criteria:
+    - Given a CA login, when the CA tries to edit an invoice, then it is refused.
+    - Given a locked month, when a bill in it is edited, then it is refused and a credit or debit note is suggested.
+- REQ-068 [NEW 2026-11-14 10:25] @PH-2 @WB-2.4.2 A production batch is created by choosing product, one inventory lot and the raw material quantity used, which is deducted from the lot; a batch draws from one lot only, the next lot is used only after the earlier one (oldest expiry first) is fully used, and lots are never mixed. The actual output gives loss quantity and loss % with an alert above a per-product threshold; batch expiry is entered (default from product shelf life) with a warning if later than the lot's expiry. Batch status runs Created, QA In Progress, Rework, QA Passed, QA Failed (then Discarded), Packing, Ready for sale, Sold out.
+  - priority: Must · ref: §4.18, §4.6, §9 #14, #26
+  - Acceptance criteria:
+    - Given a lot with 30 kg left and a planned batch of 50 kg, when the batch is created, then it uses the 30 kg only and no second lot.
+    - Given 100 kg in and 95 kg out, when output is entered, then loss is 5 kg (5%), with an alert if the threshold is below 5%.
+    - Given a batch expiry later than the lot's expiry, when saved, then a warning is shown.
+- REQ-069 [NEW 2026-11-14 10:25] @PH-2 @WB-2.4.3 Every batch goes through quality assurance with four states (QA In Progress, QA Passed, QA Failed, Rework) and a QA report (date, checked by, custom parameters per product with result and remarks, overall pass/fail, attachments); a failed batch is discarded with a reason and its raw material cost booked as a loss; rework records reason, actions, extra material and labour cost (added to batch cost) and extra loss, counts reworks and returns the batch to QA In Progress; a batch cannot be packed or sold until QA passes.
+  - priority: Must · ref: §4.18, §9 #30
+  - Acceptance criteria:
+    - Given a batch in QA In Progress, when packing is attempted, then it is refused.
+    - Given a batch marked Rework with extra cost 500, when saved, then its cost rises by 500, the rework count is 1 and the state is QA In Progress.
+    - Given a failed batch, when it is discarded, then its raw material cost appears as a loss.
+- REQ-070 [NEW 2026-11-14 10:25] @PH-2 @WB-2.4.4 A passed batch is packed into sellable units (pack size and count); packing and label stock is deducted, packing loss is recorded, and packed units become sellable stock of that batch; each batch has its own selling price and MRP (defaulting from the product, editable at packing); pack labels print the batch number, manufacturing date, expiry date, MRP and the Legal Metrology and FSSAI fields from the system, and every pack is traceable to its batch.
+  - priority: Must · ref: §4.18, §4.7, §4.8, §4.21, §9 #27
+  - Acceptance criteria:
+    - Given 47 kg passed and a 500 g pack, when 90 packs are packed, then 90 units are sellable, packing items and labels fall by 90 and the remaining 2 kg is recorded as packing loss.
+    - Given a packed batch, when its label is printed, then it shows the batch number, manufacturing and expiry dates and the batch MRP.
+- REQ-071 [NEW 2026-11-14 10:25] @PH-3 @WB-3.1.2 Batch cost is raw material at lot price plus packing, labels, labour and a share of production overhead (electricity, rent, salaries, misc), with cost per unit and margin per batch; daily figures are approximate (overhead spread per day from the month's recurring amounts) and the Admin's "Finalise month costing" spreads the actual month's overhead across that month's batches, after which reports show Final instead of Approximate.
+  - priority: Must · ref: §4.18, §4.12, §9 #28
+  - Acceptance criteria:
+    - Given a month not finalised, when batch profit is shown, then it is marked Approximate.
+    - Given actual rent and electricity entered, when "Finalise month costing" runs, then those amounts are spread across the month's batches, batch costs update and reports show Final.
+- REQ-072 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.1 @WB-4.3.3 The website shows the price and expiry of the batch currently on sale; when it sells out the next batch goes live with its own price and expiry; an order takes only what remains of the current batch; the Admin can pause a batch from the website (it stays in stock but is not sold online, and the next batch goes live if there is one).
+  - priority: Must · ref: §4.18, §5.2, §9 #29, §13
+  - Acceptance criteria:
+    - Given batch 1 at 100 with 2 units and batch 2 at 110, when 2 units are sold online, then the website shows 110.
+    - Given batch 1 paused, when the website loads, then batch 2's price is shown and batch 1 stays in stock in the panel.
+- REQ-073 [NEW 2026-11-14 10:25] @PH-3 @WB-3.2.1 Staff are Permanent (monthly salary) or Temporary (per day or per hour) with a profile (name, designation, type, joining date, pay basis and rate, allowances, deductions, PAN, PF/UAN, ESI number, state for professional tax; login optional); daily attendance (present, half-day, absent, leave, overtime, hours in/out for hourly staff) has a monthly summary; temporary staff cost feeds production cost and expense reports. With Payroll switched off, the Admin enters the monthly salary total as an expense instead and salary still shows in profit reports.
+  - priority: Must · ref: §4.19, §4.12, §9 #21, #31
+  - Acceptance criteria:
+    - Given Payroll switched off, when the Admin opens salary, then only a monthly salary expense entry is offered and it appears in profit reports.
+    - Given an hourly staff member with in 09:00 and out 17:00, when attendance is saved, then 8 hours are recorded.
+- REQ-074 [NEW 2026-11-14 10:25] @PH-3 @WB-3.2.2 PF, ESI, Professional Tax (state-wise) and TDS on salary are calculated automatically from a configurable statutory master (rates, wage limits, slabs) with per-staff PF and ESI flags, employer contributions tracked separately and TDS based on the staff member's tax regime and declarations; monthly PF, ESI, PT and TDS statements are available for the CA (portal filing is Release 3).
+  - priority: Must · ref: §4.19, §9 #31, #39
+  - Acceptance criteria:
+    - Given a staff member with PF off, when payroll is calculated, then no PF is deducted.
+    - Given a changed Professional Tax slab in the statutory master, when the next payroll runs, then the new slab is used.
+- REQ-075 [NEW 2026-11-14 10:25] @PH-3 @WB-3.2.3 The Company Admin runs monthly payroll (salary from attendance plus allowances, bonus and overtime, minus advances and deductions), approves it and marks it paid with date and payment mode; a PDF salary slip per staff per month shows earnings, deductions, net pay and attendance, and staff see and download only their own slips; salaries post automatically as an expense feeding batch cost and profit; payroll reports give the salary register and month-wise payout.
+  - priority: Must · ref: §4.19, §4.12, §2, §9 #15
+  - Acceptance criteria:
+    - Given an approved payroll marked paid, when the expense report opens, then the salary total appears as an expense.
+    - Given a staff member signed in, when they request another staff member's slip, then it is refused.
+- REQ-076 [NEW 2026-11-14 10:25] @PH-3 @WB-3.2.4 Staff add and update their own bank details (account holder, account number, IFSC, bank, branch, UPI); details are verified through the third-party bank verification API and saved only after the check passes, without Admin approval; numbers are masked and every change is logged.
+  - priority: Must · ref: §4.19, §2, §7.1, §9 #32
+  - Acceptance criteria:
+    - Given details that fail verification, when the staff member saves, then they are not saved and the reason is shown.
+    - Given verified details, when viewed, then the account number is masked and the change appears in the log.
+- REQ-077 [NEW 2026-11-14 10:25] @backlog **Release 2.** Advance and loan tracking for staff: amount, instalments and balance, deducted automatically in payroll.
+  - priority: Won't now · ref: §4.19, §13
+  - Acceptance criteria:
+    - Given an advance of 6,000 in 3 instalments, when payroll runs, then 2,000 is deducted and the balance falls to 4,000.
+- REQ-078 [NEW 2026-11-14 10:25] @PH-3 @WB-3.1.3 Physical stock counts (full or cycle, by category, location or batch) take entered or scanned quantities and produce a variance report, and stock is adjusted only after Admin approval; write-offs are typed (expired, damaged, sample, gift, own use, QC-rejected) with a reason and booked to the right expense; write-offs above a set value need approval; bulk adjustments are made through Excel.
+  - priority: Must · ref: §4.20
+  - Acceptance criteria:
+    - Given a counted 48 against 50 in the system, when the count is submitted, then a variance of -2 is shown and stock changes only after approval.
+    - Given a 'damaged' write-off, when approved, then stock falls and the amount is booked to the matching expense.
+- REQ-079 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.2 Goods are received against a purchase order (GRN) with partial receipts, creating lots (raw material) and batches (finished goods bought from suppliers); ordered vs received vs billed quantities are compared and supplier returns recorded; a GRN create retried with the same request key never creates a duplicate and accepts delivery photos and scanned barcodes.
+  - priority: Must · ref: §4.20, §4.5, §14.4
+  - Acceptance criteria:
+    - Given a PO for 100 units and a receipt of 60, when the GRN is saved, then the PO is partly received with 40 open.
+    - Given finished goods received, when the GRN is saved, then a batch is created for them.
+    - Given a GRN create sent twice with the same request key, when both arrive, then one GRN exists.
+- REQ-080 [NEW 2026-11-14 10:25] @PH-2 @WB-2.4.4 Batches are traceable (raw material lot → finished batch → customers and bills) and can be recalled: a recalled batch is blocked from sale and from the website, the customers and bills that received it are listed, and they can be notified by message.
+  - priority: Must · ref: §4.20, §4.5
+  - Acceptance criteria:
+    - Given a recalled batch, when a sales bill tries to use it, then it is refused and it disappears from the website.
+    - Given a recalled batch sold to 3 customers, when the recall opens, then those customers and bills are listed with a notify option.
+- REQ-081 [NEW 2026-11-14 10:25] @PH-3 @WB-3.1.4 Barcodes are scanned with a phone camera or USB scanner in billing, exhibition billing, stock count and goods receipt; a barcode lookup returns the item with lot, batch, price, expiry and FEFO order.
+  - priority: Must · ref: §4.20, §14.4
+  - Acceptance criteria:
+    - Given a scanned barcode in billing, when it matches a product, then the line is added with the FEFO batch.
+    - Given an unknown barcode, when scanned, then the user is told no item matches.
+- REQ-082 [NEW 2026-11-14 10:25] @backlog **Release 2.** Inventory extensions: incoming raw material QC (accept or reject a lot on receipt), combo/bundle products (stock deducted from parts), customer-group price lists (retail, wholesale, distributor), multiple locations and warehouses (factory, shop, stall) with transfers, in-transit status and bin/rack labels, and cash book, bank book and day book with cheque tracking.
+  - priority: Won't now · ref: §4.20, §4.2, §13
+  - Acceptance criteria:
+    - Given a combo of two products, when one combo is sold, then each part's stock falls by one.
+    - Given a transfer from factory to shop, when dispatched, then the stock shows in transit until received.
+- REQ-083 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 Products carry the compliance fields their category's profile requires: Legal Metrology (manufacturer/packer/importer name and address, generic name, net quantity, MRP inclusive of all taxes, consumer care, country of origin for imports, dimensions where relevant; dates and best-before from the batch) and FSSAI for Food (company licence number, veg/non-veg, ingredients, nutrition per 100 g/ml, allergens, storage and usage instructions).
+  - priority: Must · ref: §4.21, §4.2
+  - Acceptance criteria:
+    - Given a Food category product, when the form opens, then the FSSAI fields appear and are required as specified.
+    - Given a product in an 'Other' category, when the form opens, then no compliance fields are required.
+- REQ-084 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 @WB-1.4.4 HSN is required on every product (minimum 4 digits) when it is added and in Excel imports, and is printed on all GST invoices; products and their tax rates can be bulk-imported and updated through Excel.
+  - priority: Must · ref: §4.21, §4.17, §9 #20
+  - Acceptance criteria:
+    - Given a 3-digit HSN, when saved, then it is refused.
+    - Given an import row without HSN, when previewed, then it is marked invalid.
+- REQ-085 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 @WB-1.3.2 @WB-1.3.3 GSTINs of the company, customers and suppliers are format-checked, and the state code and place of supply are derived automatically: same state gives CGST + SGST, another state gives IGST.
+  - priority: Must · ref: §4.21, §3.1
+  - Acceptance criteria:
+    - Given an invalid GSTIN format, when the form is saved, then the field shows the error and nothing is saved.
+    - Given seller in Gujarat (24) and buyer in Maharashtra (27), when tax is calculated, then IGST applies.
+- REQ-086 [NEW 2026-11-14 10:25] @PH-3 @WB-3.4.1 A turnover tracker follows the GST aggregate turnover definition (financial-year sales across all channels including taxable, exempt and export, without GST and cess, plus any turnover brought forward entered by the Admin); at ₹4.5 crore the Admin gets a popup to prepare 6-digit HSN codes, and on crossing ₹5 crore a second popup explains that B2B e-invoicing generally starts from the next financial year and stays applicable; an "e-Invoicing applicable" setting with an "applicable from" date makes B2B invoices use the reserved e-invoice fields.
+  - priority: Must · ref: §4.21, §4.1, §6.2, §9 #35
+  - Acceptance criteria:
+    - Given turnover crossing ₹4.5 crore, when the Admin opens the dashboard, then the 6-digit HSN popup appears.
+    - Given ₹10 lakh brought forward and ₹20 lakh sales excluding GST, when the tracker opens, then turnover is ₹30 lakh.
+    - Given turnover crossing ₹5 crore, when the Admin opens the dashboard, then the e-invoicing popup appears.
+- REQ-087 [NEW 2026-11-14 10:25] @PH-3 @WB-3.4.1 From ₹5 crore turnover, a product without a 6-digit HSN cannot be billed.
+  - priority: Must · ref: §4.21, §9 #20
+  - Acceptance criteria:
+    - Given turnover of ₹5 crore and a product with a 4-digit HSN, when it is added to a bill, then billing is blocked with a message to update the HSN.
+    - Given turnover below ₹5 crore, when the same product is billed, then it is allowed.
+- REQ-088 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.4 A delivery challan is issued for stock sent to exhibitions or on approval without a sale; the invoice follows when a sale happens.
+  - priority: Must · ref: §4.21, §4.14
+  - Acceptance criteria:
+    - Given stock sent on approval, when the challan is saved, then stock leaves available stock without an invoice.
+    - Given part of the challan stock is sold, when the invoice is created from the challan, then it covers only the sold units.
+- REQ-089 [NEW 2026-11-14 10:25] @backlog **Release 2.** Bill of Supply for composition-scheme or exempt sales, reverse-charge flag on purchase bills, and the optional e-Invoice module (IRN and QR code) and e-way bill using the reserved invoice fields.
+  - priority: Won't now · ref: §4.21, §13
+  - Acceptance criteria:
+    - Given e-invoicing applicable and the e-Invoice module on, when a B2B invoice is saved, then an IRN and QR are obtained and stored.
+
+### 3.4 eCommerce website per company (§5)
+- REQ-090 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.2 @WB-4.2.4 Customers register on a company's store with name, mobile, email and password, verify mobile/email by OTP, log in with email or mobile plus password or OTP, recover and change their password and manage their profile; the account is created in that company's customer master automatically.
+  - priority: Must · ref: §5.1, §4.11
+  - Acceptance criteria:
+    - Given a new registration, when OTP verification succeeds, then the customer appears in that company's customer master with source 'online'.
+    - Given a registered customer, when they log in with mobile and OTP, then they are signed in.
+    - Given a customer of company A, when they try to log in on company B's store, then it is refused.
+- REQ-091 [NEW 2026-11-14 10:25] @backlog **Release 2.** Social login (sign in with Google) on the storefront.
+  - priority: Won't now · ref: §5.1, §13
+  - Acceptance criteria:
+    - Given a Google account, when the customer signs in with Google, then a customer account is linked or created in that company.
+- REQ-092 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.1 @WB-4.2.2 The store lists only products marked visible, in grid or list view with images, price, MRP, discount badge and stock status, with category and sub-category navigation, search with suggestions, filters (category, price range, brand, availability), sorting (price, newest, popularity) and pagination or infinite scroll; zero-stock products stay listed as "Currently out of stock" and cannot be added to the cart.
+  - priority: Must · ref: §5.2, §4.3, §9 #8
+  - Acceptance criteria:
+    - Given a visible product with zero stock, when the listing loads, then it shows "Currently out of stock" and has no add-to-cart.
+    - Given a filter on a price range, when applied, then only products in that range are shown.
+- REQ-093 [NEW 2026-11-14 10:25] @PH-4 @WB-4.2.2 The product page shows an image gallery with zoom, description, price, MRP, tax info, unit/pack size, real-time stock with a quantity selector limited to available stock, variants, ingredients and specs, usage instructions and the mandatory declarations (net quantity, MRP, expiry or best-before, country of origin, manufacturer details, ingredients and nutrition for food), add to cart and buy now, related products and ratings, a share link and an SEO-friendly URL with meta tags.
+  - priority: Must · ref: §5.3, §5.10, §4.21
+  - Acceptance criteria:
+    - Given 3 units in stock, when the customer raises the quantity, then it stops at 3.
+    - Given a Food product, when its page opens, then net quantity, MRP, expiry date, origin, manufacturer, ingredients and nutrition are shown.
+- REQ-094 [NEW 2026-11-14 10:25] @backlog **Release 2.** Wishlist: save products and move them to the cart.
+  - priority: Won't now · ref: §5.3, §13
+  - Acceptance criteria:
+    - Given a wishlisted product, when the customer moves it to the cart, then it leaves the wishlist and appears in the cart.
+- REQ-095 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.3 @WB-4.2.3 The cart supports quantity update, removal, price summary with tax and shipping, and a coupon code; checkout covers address selection, delivery method (home delivery or pickup), optional GSTIN entry that makes the order a B2B invoice, a total price with break-up (product, tax, shipping, COD charge) without hidden charges, order review and a confirmation page with confirmation by email, SMS or WhatsApp; stock is re-checked when the order is placed; guest checkout takes name, mobile, email, address and mobile OTP and prompts to create an account afterwards.
+  - priority: Must · ref: §5.4, §5.1, §5.10, §4.17, §13
+  - Acceptance criteria:
+    - Given a cart item whose stock ran out meanwhile, when the order is placed, then it is refused naming that item.
+    - Given a GSTIN entered at checkout, when the order becomes an invoice, then it is B2B; without one it is B2C.
+    - Given a guest who verified the mobile OTP, when the order is placed, then it succeeds and an account prompt is shown.
+- REQ-096 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.4 @WB-4.2.3 Customers pay online through the company's own Razorpay (cards, UPI, netbanking, wallets) or by Cash on Delivery, each switched on or off by the Company Admin; COD has controls: COD charge, minimum and maximum order value, pincode-wise availability and OTP or WhatsApp confirmation before dispatch; no card data is stored by the platform.
+  - priority: Must · ref: §5.4, §5.11, §9 #4, #25, §13
+  - Acceptance criteria:
+    - Given COD switched off, when the customer reaches payment, then COD is not offered.
+    - Given an order above the COD maximum or a pincode without COD, when the customer chooses payment, then COD is not offered.
+- REQ-097 [NEW 2026-11-14 10:25] @PH-4 @WB-4.2.4 Customers see My Orders with status and filter, order detail (items, amounts, address, payment, status timeline), track an order, download the invoice, reorder a previous order, cancel before dispatch and request a return or refund with a reason and photos.
+  - priority: Must · ref: §5.5, §13
+  - Acceptance criteria:
+    - Given a dispatched order, when the customer tries to cancel, then cancel is not available.
+    - Given a delivered order, when the customer requests a return with reason and photos, then the request reaches the Admin for approval.
+- REQ-098 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.2 @WB-4.2.4 Customers add, edit and delete addresses, set a default, label them (home, office), keep separate billing and shipping addresses, and see whether a pincode is serviceable.
+  - priority: Must · ref: §5.6
+  - Acceptance criteria:
+    - Given a non-serviceable pincode, when the customer enters it, then they are told delivery is not available there.
+- REQ-099 [NEW 2026-11-14 10:25] @PH-4 @WB-4.2.1 @WB-4.3.3 All stores share one common design; the Company Admin manages branding within it (website name, logo, colours, banners, home sections featured, new arrivals and best sellers), About and Contact pages, shipping rules (flat rate, free above amount, by pincode/zone), payment settings, the custom domain, SEO settings, social links, contact form, WhatsApp chat button, Google Analytics and Meta Pixel IDs (loaded only when filled), and a website on/off switch with maintenance mode.
+  - priority: Must · ref: §5.7, §5.11, §9 #6, #7, §13
+  - Acceptance criteria:
+    - Given 'free shipping above 999', when a cart totals 1,000, then shipping is zero.
+    - Given maintenance mode on, when a customer opens the store, then a maintenance page is shown.
+    - Given no Analytics ID, when the store loads, then no analytics script is loaded.
+- REQ-100 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.1 @WB-4.1.2 Each storefront reaches the platform only through company-scoped APIs authenticated by a per-company API key (with its domain) plus a customer token, so a website can access only its own company's products, customers and orders; the APIs are versioned, rate-limited and logged, documented with a test key per company, and registration and login are protected by CAPTCHA.
+  - priority: Must · ref: §5.8, §5.11, §5
+  - Acceptance criteria:
+    - Given company A's API key, when it requests company B's product, then it is refused.
+    - Given repeated calls above the rate limit, when another call arrives, then it is refused with a rate-limit response.
+    - Given a registration without a solved CAPTCHA, when submitted, then it is refused.
+- REQ-101 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.3 The create order API validates that each product exists, is active and has enough stock, recalculates prices server-side (client prices are never trusted), reserves stock with a timeout (for example 15 minutes) so unpaid orders release it, and rejects with a clear error listing the failed items; a retried order with the same idempotency key never creates a duplicate; order list, detail, status and cancel APIs are available.
+  - priority: Must · ref: §5.8, §5.11
+  - Acceptance criteria:
+    - Given a client price lower than the current price, when the order is created, then the server price is used.
+    - Given one item out of stock, when the order is created, then it is rejected naming that item.
+    - Given an unpaid order after the reservation timeout, when the timeout passes, then the reserved stock is released.
+    - Given the same order sent twice with one idempotency key, when both arrive, then one order exists.
+- REQ-102 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.4 Payment callbacks and webhooks are accepted only with a valid signature and update payment status (with retry on failed payment); the platform sends webhooks for order and stock changes to the storefront; a new online order appears in the Admin Panel with status "New" and notifies the Admin and Staff.
+  - priority: Must · ref: §5.8, §5.11
+  - Acceptance criteria:
+    - Given a payment webhook with an invalid signature, when it arrives, then it is rejected and logged.
+    - Given an order placed on the store, when it is created, then it shows as "New" in the panel and the Admin gets a notification.
+- REQ-103 [NEW 2026-11-14 10:25] @PH-4 @WB-4.3.1 Admins and staff handle online orders in an inbox with statuses New, Confirmed, Packed, Shipped, Delivered, Cancelled, Returned: confirm or reject, edit before dispatch, assign to staff, convert to a sales bill with batch selection (stock deducted accordingly), update status with courier name and tracking number (entered manually), notify the customer on every change, and track payment status (Pending, Paid, Failed, Refunded) and COD collection.
+  - priority: Must · ref: §5.9, §4.10, §5.11
+  - Acceptance criteria:
+    - Given a confirmed order, when it is converted to a sales bill, then stock is deducted from the selected batches.
+    - Given an order marked Shipped with a courier and tracking number, when saved, then the customer is notified with both.
+- REQ-104 [NEW 2026-11-14 10:25] @PH-4 @WB-4.3.2 Returns follow a return window and reasons with Admin approval; refunds go to the original payment (full or partial Razorpay refund from the Admin Panel) or store credit; returned stock is re-entered or written off depending on condition; a daily Razorpay settlement reconciliation report is available.
+  - priority: Must · ref: §5.9, §5.11, §13
+  - Acceptance criteria:
+    - Given an approved return in good condition, when it is received, then stock is added back to the batch.
+    - Given an approved partial refund, when issued, then payment status shows Refunded for that amount.
+    - Given a return request after the return window, when submitted, then it is refused.
+- REQ-105 [NEW 2026-11-14 10:25] @PH-4 @WB-4.2.1 @WB-4.4.3 The store shows business details in the footer and policy page (legal name, address, GSTIN, FSSAI licence for food, customer care number and email, grievance officer name and contact) and makes return, refund, exchange, warranty, delivery and payment information visible; cancellation charges follow the rules and default to none.
+  - priority: Must · ref: §5.10
+  - Acceptance criteria:
+    - Given a company with an FSSAI licence, when any store page loads, then the footer shows the legal name, GSTIN, FSSAI number and grievance officer.
+    - Given default settings, when a customer cancels before dispatch, then no cancellation charge applies.
+- REQ-106 [NEW 2026-11-14 10:25] @PH-4 @WB-4.4.2 @WB-4.2.4 Customers raise complaints from the account or contact page and get a ticket number and status tracking; complaints are acknowledged within 48 hours and resolved within one month, with SLA timers and overdue alerts for the Company Admin.
+  - priority: Must · ref: §5.10
+  - Acceptance criteria:
+    - Given a new complaint, when it is submitted, then the customer gets a ticket number.
+    - Given a complaint not acknowledged within 48 hours, when the timer expires, then the Company Admin gets an overdue alert.
+- REQ-107 [NEW 2026-11-14 10:25] @PH-4 @WB-4.2.5 @WB-4.4.3 The store has SEO basics: sitemap, structured product data, meta tags, clean URLs and fast loading.
+  - priority: Must · ref: §5.11, §5.3
+  - Acceptance criteria:
+    - Given a published store, when the sitemap is requested, then it lists the visible product pages.
+    - Given a product page, when its markup is read, then it carries structured product data and meta tags.
+- REQ-108 [NEW 2026-11-14 10:25] @backlog **Release 2.** Abandoned carts (list, reminders by email or WhatsApp to opted-in customers with a reminder limit, recovered-order report), "notify me when back in stock", and automated courier integration (rates, pincode serviceability, labels, tracking updates).
+  - priority: Won't now · ref: §5.9, §5.11, §6.8, §13
+  - Acceptance criteria:
+    - Given a customer subscribed to an out-of-stock product, when stock returns, then they get one message.
+- REQ-109 [NEW 2026-11-14 10:25] @PH-4 @WB-4.3.4 The Company Admin creates, edits, schedules, publishes, unpublishes and deletes blog posts (title, slug, cover image, rich text with images, category and tags, author, publish date, SEO title and description, optional related products; status draft, scheduled, published, archived) shown only on that company's website with a blog list, detail page, share buttons and related posts; FAQ groups with ordered questions and answers, show/hide per item and website search, and downloadable documents on a Downloads page.
+  - priority: Must · ref: §5.12, §9 #22
+  - Acceptance criteria:
+    - Given a post scheduled for tomorrow, when tomorrow comes, then it appears on that company's blog only.
+    - Given a hidden FAQ item, when the FAQ page loads, then it is not shown.
+- REQ-110 [NEW 2026-11-14 10:25] @PH-4 @WB-4.3.4 @WB-4.1.2 The Company Admin maintains Terms and Conditions, Privacy Policy, Shipping and Return/Refund policies as rich text or PDF, each with versions and a published date, shown in the footer and linked at registration and checkout; the version a customer accepted is stored with their consent record, and a new Terms or Privacy version must be accepted at the next login or checkout.
+  - priority: Must · ref: §5.12, §7.1, §9 #36
+  - Acceptance criteria:
+    - Given a new Privacy version is published, when a customer logs in, then they must accept it before continuing.
+    - Given a customer accepted version 2, when their consent record is viewed, then it shows version 2 and the time.
+- REQ-111 [NEW 2026-11-14 10:25] @backlog **Release 2.** Moderated blog comments and default policy templates supplied by the Super Admin.
+  - priority: Won't now · ref: §5.12, §13
+  - Acceptance criteria:
+    - Given a new comment, when it is posted, then it appears only after moderation.
+- REQ-112 [NEW 2026-11-14 10:25] @PH-4 @WB-4.4.1 Verified buyers review products after delivery (stars, text, photos), linked to the order and batch; customers also give order and delivery feedback and general feedback from a Feedback page (complaints stay separate); Admin and Staff work a feedback inbox (filter by type, rating and product; reply; resolve; publish or hide reviews; assign to staff); low ratings (default 2 stars or below, configurable) alert the Admin; an optional feedback request after delivery by email or WhatsApp is off by default.
+  - priority: Must · ref: §5.13, §9 #22
+  - Acceptance criteria:
+    - Given a customer who did not buy a product, when they try to review it, then it is refused.
+    - Given a 2-star review, when submitted, then the Admin is alerted and the review stays hidden until published.
+- REQ-113 [NEW 2026-11-14 10:25] @backlog **Release 2.** Flutter customer mobile app (Android and iOS) for each company's store with the storefront features (catalogue, product page with declarations, cart and checkout with Razorpay and COD, account, orders, addresses, feedback, complaints), using the same company-scoped storefront APIs; a separate app from the ERP Mobile App.
+  - priority: Won't now · ref: §5.14, §9 #41
+  - Acceptance criteria:
+    - Given the customer app, when it places an order, then it uses the same storefront API and rules as the website.
+
+### 3.5 Reports (§6)
+- REQ-114 [NEW 2026-11-14 10:25] @PH-5 @WB-5.1.1 Every report supports date range, filters, on-screen view and export to Excel/PDF, and the Company Admin controls which staff see which reports; stock reports cover current stock (finished goods, raw material, packing, labels), valuation (cost and selling), batch-wise stock and expiry with near-expiry and expired stock, low-stock/reorder, movement ledger per item, dead, slow- and fast-moving stock and stock ageing.
+  - priority: Must · ref: §6, §6.1
+  - Acceptance criteria:
+    - Given a staff role without access to a report, when the staff member opens it, then access is denied.
+    - Given any report, when exported, then the Excel and PDF files match the on-screen rows for the same filters.
+- REQ-115 [NEW 2026-11-14 10:25] @PH-5 @WB-5.1.2 Sales reports cover day, week, month and year; product, category, customer and staff; channel (counter, online, exhibition); invoice type B2B and B2C with separate tax totals; financial-year turnover against ₹4.5 crore and ₹5 crore; payment mode, discounts, GST summary and the monthly GST ledger; sales returns; top and bottom products, top customers; receivables and customer outstanding ageing.
+  - priority: Must · ref: §6.2
+  - Acceptance criteria:
+    - Given B2B and B2C sales in a period, when the invoice-type report opens, then each type shows its own tax totals.
+    - Given turnover of ₹4 crore, when the turnover report opens, then it shows the gap to ₹4.5 crore and ₹5 crore.
+- REQ-116 [NEW 2026-11-14 10:25] @PH-5 @WB-5.1.3 Purchase reports (register; supplier-wise and item-wise; raw material price trend and comparison across suppliers; payables and supplier ageing; purchase returns) and production reports (production log, raw material consumption, yield vs wastage, packing and label consumption) are available.
+  - priority: Must · ref: §6.3, §6.5
+  - Acceptance criteria:
+    - Given purchases of one raw material from two suppliers, when the price comparison opens, then both suppliers' prices are shown.
+    - Given batches with input and output, when the yield report opens, then yield and wastage per batch are shown.
+- REQ-117 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.1 Cost and profit reports cover product RMC and total cost per unit, product-wise margin and profitability, batch-wise profit, period Profit and Loss (sales minus purchases/COGS minus expenses), expenses by category, period and product allocation (labour, electricity, marketing, others) and labour cost daily and monthly.
+  - priority: Must · ref: §6.4, §4.12
+  - Acceptance criteria:
+    - Given sales 100,000, COGS 60,000 and expenses 15,000 in a period, when P&L opens, then profit is 25,000.
+    - Given expenses in three categories, when the expense report opens, then each category total is shown.
+- REQ-118 [NEW 2026-11-14 10:25] @backlog **Release 2.** Cash flow summary (money in vs money out per period) and a break-even indicator per product.
+  - priority: Won't now · ref: §6.4, §13
+  - Acceptance criteria:
+    - Given a product's fixed and unit costs, when the break-even indicator opens, then it shows the units needed to cover cost.
+- REQ-119 [NEW 2026-11-14 10:25] @PH-5 @WB-5.1.4 Customer and marketing reports (new vs repeat customers, lifetime value, inactive customers win-back list, campaigns sent/delivered/failed with sales after the campaign, marketing spend vs sales, offer/coupon usage) and exhibition reports (sales, expenses, profit and ROI per exhibition, day-wise sales, product performance, stock issued vs sold vs returned, leads captured, comparison) are available.
+  - priority: Must · ref: §6.6, §6.7
+  - Acceptance criteria:
+    - Given a campaign, when its report opens, then sent, delivered and failed counts and sales after the campaign are shown.
+    - Given an exhibition, when its report opens, then stock issued, sold and returned and the leads captured are shown.
+- REQ-120 [NEW 2026-11-14 10:25] @PH-4 @WB-4.4.4 Online store reports cover orders by status, conversion and cancellation rates, best-selling online products, sales by city/pincode, and feedback and ratings (average rating by product and batch, feedback volume, low-rated items).
+  - priority: Must · ref: §6.8, §5.13
+  - Acceptance criteria:
+    - Given reviews on two batches of a product, when the ratings report opens, then the average rating is shown per batch.
+    - Given orders in several cities, when the city report opens, then sales are grouped by city.
+- REQ-121 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.3 Owner insights give a business health dashboard (revenue, cost, profit, cash position, stock value), reorder suggestions from sales speed, a profit leakage report (sold below cost, high wastage, expiring stock value), the best exhibition and channel by profit, month-over-month and year-over-year comparison, and reports scheduled by email to the Admin (daily, weekly or monthly).
+  - priority: Must · ref: §6.9
+  - Acceptance criteria:
+    - Given a product sold below its cost, when the profit leakage report opens, then it is listed.
+    - Given a weekly schedule, when the week ends, then the Admin receives the report by email.
+- REQ-122 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.2 Profit analytics with charts, tables and drill-down show profit and margin per batch (revenue minus full batch cost, units sold vs remaining, discarded batches as loss), per inventory lot (batches, raw material cost, output, loss %, QC pass rate, revenue, profit) and per day, week, month, quarter (from the financial-year start) and year (revenue excluding tax minus cost of units sold, period expenses not in batch cost and discarded batch losses); drill-down runs year → quarter → month → week → day → bills and batches, any two periods can be compared, filters apply by product, batch, lot and channel, unsold stock value is shown separately, and overall company profit (earnings minus total invested) is shown beside batch-based profit, all excluding GST.
+  - priority: Must · ref: §6.10, §9 #33
+  - Acceptance criteria:
+    - Given a discarded batch, when batch profit is shown, then it appears as a loss.
+    - Given a financial year starting in April, when quarters are shown, then Q1 is April to June.
+    - Given a year view, when the user drills down to a day, then the bills and batches of that day are listed.
+
+### 3.6 General platform features (§7, §7.1)
+- REQ-123 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.2 Users receive in-app (bell, list, read state) and email notifications, and optionally SMS or WhatsApp, for low stock, expiry, new orders, payment due and subscription expiry, according to notification preferences.
+  - priority: Must · ref: §7, §3.2
+  - Acceptance criteria:
+    - Given a new notification, when the user opens the bell, then it is listed unread and becomes read when opened.
+    - Given email switched off in a user's preferences, when an alert fires, then only the in-app notification is created.
+- REQ-124 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.4 The notification service delivers push notifications to registered devices for low stock, expiry, new orders and approvals, by company and role, with a delivery log.
+  - priority: Must · ref: §7, §14.4
+  - Acceptance criteria:
+    - Given a staff device registered with a push token, when a new order arrives for their company and role, then a push is sent and logged.
+    - Given a device of company A, when company B raises an alert, then that device gets nothing.
+- REQ-125 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.4 @WB-5.3.3 Global search finds products, customers and bills; new companies get a setup checklist and sample data for onboarding.
+  - priority: Must · ref: §7
+  - Acceptance criteria:
+    - Given a customer name typed in global search, when results show, then the customer and their bills are listed, only from the user's company.
+    - Given a new company, when the Admin first signs in, then the setup checklist shows which steps are done.
+- REQ-126 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 Users upload and view attachments (bills, images, documents) on the records that allow them, within size limits.
+  - priority: Must · ref: §7, §14.4
+  - Acceptance criteria:
+    - Given a file above the size limit, when uploaded, then it is refused with the limit shown.
+    - Given an uploaded product image, when the product opens, then the image is shown.
+- REQ-127 [NEW 2026-11-14 10:25] @backlog **Release 2.** Optional two-factor authentication (authenticator app or email OTP for admins; the Company Admin can require it for staff) and a multi-language UI (English first; Hindi and Gujarati proposed).
+  - priority: Won't now · ref: §7, §13
+  - Acceptance criteria:
+    - Given 2FA required for staff, when a staff member signs in with password only, then a second factor is requested.
+- REQ-128 [NEW 2026-11-14 10:25] @PH-4 @WB-4.1.2 @WB-4.2.3 A standalone privacy notice is shown at registration and checkout (what data is collected, why, and how to withdraw consent or complain), and consent for terms and marketing is explicit: no pre-ticked boxes; the consent given is recorded with the notice version.
+  - priority: Must · ref: §7.1, §5.10
+  - Acceptance criteria:
+    - Given the registration form, when it loads, then terms and marketing boxes are unticked.
+    - Given a customer registers, when consent is given, then a record with who, what, when and the notice version is stored.
+- REQ-129 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.4 Consent records (who, what, when, notice version) are kept and viewable, marketing opt-in is per channel, and withdrawing consent is as easy as giving it.
+  - priority: Must · ref: §7.1
+  - Acceptance criteria:
+    - Given a customer opted in to WhatsApp only, when an email campaign is sent, then they are skipped.
+    - Given a customer withdraws marketing consent from the account page in one step, when saved, then the record shows the withdrawal time.
+- REQ-130 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.4 Access to sensitive data (bank details, API keys, salary) is logged with who viewed it and when.
+  - priority: Must · ref: §7.1
+  - Acceptance criteria:
+    - Given an Admin views a staff member's unmasked bank details, when the access log opens, then that view is listed with user and time.
+- REQ-131 [NEW 2026-11-14 10:25] @backlog **Release 2 (before May 2027).** DPDP rights and duties: customers view, correct, download and request deletion of their data with Admin-handled erasure log; retention rules with notice before erasure; a personal data breach log and alert workflow ready for the 72-hour report; age declaration at registration with block or parental consent under 18.
+  - priority: Won't now · ref: §7.1, §13
+  - Acceptance criteria:
+    - Given a deletion request, when the Admin completes it, then the erasure is logged and tax records the law requires are kept.
+
+### 3.7 ERP Mobile App (§14) — Company Admin and Company Staff only
+- REQ-132 [NEW 2026-11-14 10:25] @PH-6 @WB-6.1.2 In the ERP Mobile App, Company Admins and Staff sign in with email or mobile and password, use forgot, reset and change password, see their sessions and log out; the app can be locked with biometrics or a PIN; the menu shows only the modules the user's role allows (view, create, edit, delete as on the web); web-only areas (company profile and Master Configuration, tax and GST set-up, CA pack, roles and permission design, staff creation, bulk import and export, subscription pages, Super Admin screens, store content, payroll runs, campaign set-up, full report library and profit analytics) are not in the app. The Super Admin cannot use the app.
+  - priority: Must · ref: §14.2, §14.1, §14.6, §2, §9 #42
+  - Acceptance criteria:
+    - Given a staff role with 'Products: view' only, when the user opens the app menu, then only permitted modules appear and create controls are hidden.
+    - Given app lock is on, when the app returns from background, then biometrics or the PIN is required.
+    - Given a Super Admin account, when it signs in on the app, then access is refused.
+- REQ-133 [NEW 2026-11-14 10:25] @PH-6 @WB-6.1.3 The app dashboard shows company KPIs: today's sales, stock alerts, pending orders and expiry alerts.
+  - priority: Must · ref: §14.2, §4.1
+  - Acceptance criteria:
+    - Given today's sales on the web, when the app dashboard opens, then it shows the same total.
+- REQ-134 [NEW 2026-11-14 10:25] @PH-6 @WB-6.1.4 Users search finished goods, raw material, packing and labels, see stock by lot and batch with price, expiry and FEFO order, see low-stock and expiry alerts, and scan a barcode with the camera to find an item; scans and cached stock work offline, showing when the stock was last updated.
+  - priority: Must · ref: §14.2, §14.5, §4.3 to §4.8, §9 #44
+  - Acceptance criteria:
+    - Given a product barcode, when scanned with the camera, then the item opens with batches in FEFO order.
+    - Given no connection, when an item is scanned, then cached stock is shown with its last-updated time.
+- REQ-135 [NEW 2026-11-14 10:25] @PH-6 @WB-6.2.1 @WB-6.2.3 Users create a GST tax invoice on the phone with customer, items by scan or search, batch-wise FEFO stock, payment mode and discount, and share or save the PDF (WhatsApp, email, print through the phone's print service); invoices can be created offline and sync later.
+  - priority: Must · ref: §14.2, §4.10, §4.21
+  - Acceptance criteria:
+    - Given a saved invoice, when the user shares it, then the PDF is offered to WhatsApp, email and print.
+    - Given no connection, when an invoice is saved, then it is queued and synced when the connection returns.
+- REQ-136 [NEW 2026-11-14 10:25] @PH-6 @WB-6.2.2 @WB-6.2.3 Users bill at an exhibition stall with fast touch billing, barcode scanning, payment modes and lead capture (name, mobile) for the selected exhibition; stall billing works offline and syncs later.
+  - priority: Must · ref: §14.2, §4.14, §9 #43
+  - Acceptance criteria:
+    - Given a selected exhibition, when a stall bill is saved, then stock is taken from that exhibition's stock and the lead is captured.
+    - Given no connection at the stall, when bills are saved, then they wait in the queue and sync later.
+- REQ-137 [NEW 2026-11-14 10:25] @PH-6 @WB-6.2.4 Users list and open online store orders, confirm, pack, ship (courier and tracking number) and cancel them, and see payment status.
+  - priority: Must · ref: §14.2, §5.9
+  - Acceptance criteria:
+    - Given a confirmed order, when the user marks it shipped with courier and tracking number, then the web panel shows the same status and the customer is notified.
+- REQ-138 [NEW 2026-11-14 10:25] @PH-6 @WB-6.1.3 The app receives push notifications for new orders, low stock, expiry and approvals and keeps an in-app notification list; opening a notification goes to the related screen.
+  - priority: Must · ref: §14.2, §7
+  - Acceptance criteria:
+    - Given a new online order, when the push arrives and is tapped, then the order opens.
+    - Given notifications received, when the list opens, then they are listed with read state.
+- REQ-139 [NEW 2026-11-14 10:25] @PH-6 @WB-6.3.1 Users receive goods against a purchase order on the phone, scan items, enter lot and expiry and attach photos of the delivery.
+  - priority: Should · ref: §14.3, §4.9, §4.20
+  - Acceptance criteria:
+    - Given an approved PO, when items are scanned and lot and expiry entered, then a GRN with those lots is created with the delivery photo attached.
+- REQ-140 [NEW 2026-11-14 10:25] @PH-6 @WB-6.3.2 Users enter a production batch from one lot, record the quality check as pass or fail with remarks, and record packing and labels.
+  - priority: Should · ref: §14.3, §4.6, §4.18
+  - Acceptance criteria:
+    - Given a batch entered on the phone, when QA fail is recorded with remarks, then the web shows the batch as QA Failed with the same remarks.
+- REQ-141 [NEW 2026-11-14 10:25] @PH-6 @WB-6.3.3 Users raise a stock adjustment or count with a reason, and approve or reject pending adjustments, purchase orders and similar approvals as their role allows.
+  - priority: Should · ref: §14.3, §4.20
+  - Acceptance criteria:
+    - Given a pending adjustment, when an Admin approves it in the app, then stock changes as on the web.
+    - Given a staff role without approval rights, when the approvals list opens, then no approve action is available.
+- REQ-142 [NEW 2026-11-14 10:25] @PH-6 @WB-6.3.3 Users add an expense with category, amount, payment mode and a photo of the receipt.
+  - priority: Should · ref: §14.3, §4.12
+  - Acceptance criteria:
+    - Given a receipt photo, when the expense is saved, then it appears on the web with the photo attached.
+- REQ-143 [NEW 2026-11-14 10:25] @PH-6 @WB-6.2.4 Users search a customer, view contact details and history, call or message them and add a new customer.
+  - priority: Should · ref: §14.3, §4.11
+  - Acceptance criteria:
+    - Given a customer found by mobile, when the user taps call, then the phone dialler opens with that number.
+- REQ-144 [NEW 2026-11-14 10:25] @PH-6 @WB-6.3.3 Every staff member views their own salary slips and updates their own bank details in the app, with the same verification as the web.
+  - priority: Should · ref: §14.3, §2, §4.19
+  - Acceptance criteria:
+    - Given bank details that fail verification, when saved in the app, then they are refused as on the web.
+- REQ-145 [NEW 2026-11-14 10:25] @PH-6 @WB-6.3.4 Users with access see day-wise sales and the owner insight cards, read-only.
+  - priority: Should · ref: §14.3, §4.15, §6.9
+  - Acceptance criteria:
+    - Given owner insight cards, when opened in the app, then their figures match the web and no edit is possible.
+- REQ-146 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.1 @WB-2.2.2 @WB-2.2.3 The platform accepts a queue of sales invoices and stock scans created offline on a device (with client ids and device times), re-checks stock and FEFO on the server, stamps the final server time (keeping the device time as "created on device"), and returns a result per item: accepted, rejected with reason, or conflict; the no-negative-stock rule and the GST numbering rules still hold. (Exhibition billing reuses it in REQ-055.)
+  - priority: Must · ref: §14.4, §14.5, §4.21, §9 #43
+  - Acceptance criteria:
+    - Given a queue of three invoices where one would make stock negative, when it syncs, then two are accepted and one is returned as a conflict.
+    - Given the same queued invoice uploaded twice, when both arrive, then one invoice exists.
+    - Given an accepted offline invoice, when viewed, then it shows both the server time and the device time.
+- REQ-147 [NEW 2026-11-14 10:25] @PH-6 @WB-6.2.3 Offline in the app is limited to scanning and viewing cached stock, sales invoices and stall billing; every other module says clearly that it needs a connection. The user sees how many items wait in the local queue and the sync result for each; offline invoice numbers never clash (per-device number range or temporary number made final on sync, as agreed with the CA); a synced item that would make stock negative comes back as a conflict to fix, never silently dropped; offline data is encrypted and removed on logout.
+  - priority: Must · ref: §14.5, §9 #43
+  - Acceptance criteria:
+    - Given no connection, when the user opens Expenses, then the app says a connection is needed.
+    - Given two devices billing offline, when both sync, then no invoice numbers clash.
+    - Given a conflict on sync, when the user opens the queue, then the item is shown to fix.
+    - Given queued data, when the user logs out, then local offline data is removed.
+
+- REQ-DOC-001 [NEW 2026-11-14 10:20] Client feature guide: the project keeps `docs/FEATURE.html`, a single self-contained page that explains every implemented and tested feature in plain language and how to use it (skill `feature-guide`, command `/feature-guide`).
+  - Acceptance criteria:
+    - Given features are IMPLEMENTED and tested, when a phase, feature, bug fix or visible change is closed out, then `docs/FEATURE.html` describes them and `make-feature-guide.ps1 -CheckOnly` reports no problem
+    - Given the guide has more than 8 features, when it is opened, then it is paginated by section with a menu, previous/next buttons and search
+    - Given the file is emailed on its own, when it is opened offline, then all text, styling and images display
+
+## 4. Non-functional requirements
+- REQ-NFR-001 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 @WB-1.1.5 Tenant isolation: every company-owned record belongs to exactly one company and no user, API key or device of one company can read or change another company's data (the Super Admin's audited access excepted).
+  - priority: Must · ref: §1, §7, §14.4
+  - Acceptance criteria:
+    - Given two companies' rows in a tenant table, when a query runs for company A, then no row of company B is returned (automated test).
+    - Given a token of company A, when any company-B id is requested on any endpoint, then the API returns 404 or 403.
+- REQ-NFR-002 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.2 Authentication security: passwords stored only as strong one-way hashes, all traffic over HTTPS, login throttling and lockout, and security events (login, failed login, lockout, logout) logged.
+  - priority: Must · ref: §7
+  - Acceptance criteria:
+    - Given 5 failed logins, when a 6th is tried within the lock window, then it is refused with a clear message.
+    - Given a stored user, when the user table is read, then no password is readable.
+- REQ-NFR-003 [NEW 2026-11-14 10:25] @PH-5 @WB-5.3.1 Before Release 1 goes live, a security review of the whole system, including the mobile API surface and the offline sync endpoint, has no confirmed finding left open and a cross-tenant audit passes.
+  - priority: Must · ref: §7, §14.4
+  - Acceptance criteria:
+    - Given the security audit report, when the release is prepared, then every confirmed finding is fixed or accepted by the developer.
+- REQ-NFR-004 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 Responsive UI: the Admin Panel and storefront work on desktop, tablet and mobile browsers, built on one design system with shared tokens (light theme first).
+  - priority: Must · ref: §7
+  - Acceptance criteria:
+    - Given the design tokens, when the shell is linted by Hallmark, then there is no Floor finding.
+    - Given a desktop, a tablet and a phone browser, when any panel or store screen opens, then all its content and actions are usable.
+- REQ-NFR-005 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.3 Audit trail: every change to stock, bills and prices (including tax rates) is recorded with who, when and the old and new values, and cannot be edited by users.
+  - priority: Must · ref: §7, §4.17
+  - Acceptance criteria:
+    - Given a price change, when the audit trail opens, then the old and new price, user and time are shown and no edit control exists.
+- REQ-NFR-006 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.4 @WB-5.3.4 Backups and restore: platform data is backed up regularly and can be restored.
+  - priority: Must · ref: §7
+  - Acceptance criteria:
+    - Given a backup, when a restore is run in a test environment, then the data matches the backup point.
+- REQ-NFR-007 [NEW 2026-11-14 10:25] @PH-2 @WB-2.2.2 GST compliance: invoice layout, invoice numbering (including the offline device numbering) and tax rules follow Indian GST rules and are confirmed with the company's CA before WB-2.2.2 closes; compliance items in the listing are confirmed with the CA or legal advisor.
+  - priority: Must · ref: §4.21, §4.10, §14.5, §12
+  - Acceptance criteria:
+    - Given the invoice layout and numbering approach, when WB-2.2.2 closes, then the CA's confirmation is recorded.
+- REQ-NFR-008 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 Sensitive data protection (DPDP, Release 1): API keys, bank details and salary data are encrypted at rest, shown masked, and accessible only to permitted roles; staff personal data is treated as personal data with restricted access.
+  - priority: Must · ref: §7.1, §4.16, §4.19
+  - Acceptance criteria:
+    - Given stored keys, when the database is read directly, then no key is in clear text.
+    - Given a staff member, when they open another staff member's salary or bank details, then access is denied.
+- REQ-NFR-009 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 @WB-1.1.5 Mobile-ready APIs from Phase 1: versioned routes with no breaking change without a new version and the published API description as the contract; every list paginated with bounded pages and field selection where useful; creates for invoices, goods receipts, expenses and adjustments idempotent with a client request key; server-stamped times; attachments with size limits; permissions enforced by the API exactly as for the web.
+  - priority: Must · ref: §14.4, §9 #45
+  - Acceptance criteria:
+    - Given any list endpoint, when it is called without paging parameters, then it returns a bounded first page with the paging fields (contract test).
+    - Given a create request sent twice with the same idempotency key, when both arrive, then exactly one record exists and the second call returns the first result.
+    - Given the API contract, when the mobile-readiness check runs (versioned routes, paginated lists, idempotent creates, device sessions), then it passes for every endpoint built so far.
+- REQ-NFR-010 [NEW 2026-11-14 10:25] @PH-5 @WB-5.3.2 Scale: the system serves about 10 companies with 50 to 60 products each and realistic order volumes, with fair-use limits keeping one company from slowing the others.
+  - priority: Must · ref: §1, §3.3
+  - Acceptance criteria:
+    - Given a load test of 10 companies × 60 products with realistic orders, mobile list calls and a burst of offline sync uploads, when it runs, then no request fails and one company's burst does not degrade the others beyond the agreed target (target: open question).
+- REQ-NFR-011 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 Local run kit: a fresh clone starts the whole system locally with one command.
+  - priority: Must · ref: §1
+  - Acceptance criteria:
+    - Given a fresh clone, when the developer double-clicks `start.cmd`, then the API health check and the admin shell answer within 2 minutes.
+- REQ-NFR-012 [NEW 2026-11-14 10:25] @PH-6 @WB-6.1.1 @WB-6.3.5 ERP Mobile App qualities: Android and iOS from one code base (Android built and tested first; phones first, tablets work); camera scanning only and printing/sharing through the phone's share and print features; tokens in secure storage, automatic logout on inactivity (same default as the web), app lock, screen protection for sensitive screens, rooted-device warning; same design language, module names and statuses as the web panel; English first and built for more languages; store publishing done by the developer, never by the toolkit.
+  - priority: Must · ref: §14.7, §14.1, §9 #44, #46
+  - Acceptance criteria:
+    - Given a rooted test device, when the app starts, then a warning is shown.
+    - Given 30 minutes without activity, when the user touches the app, then they are signed out.
+    - Given a salary slip screen, when a screenshot is attempted, then it is blocked.
+- REQ-NFR-013 [NEW 2026-11-14 10:25] @PH-6 @WB-6.3.4 Mobile performance: cold start in about 3 seconds on a mid-range phone; list screens show the first page in about 2 seconds on a normal mobile connection.
+  - priority: Must · ref: §14.7
+  - Acceptance criteria:
+    - Given a mid-range Android phone, when the app cold-starts, then the first screen is usable in about 3 seconds.
+    - Given a normal mobile connection, when a list screen opens, then the first page shows in about 2 seconds.
+- REQ-NFR-014 [NEW 2026-11-14 10:25] @PH-4 @WB-4.2.5 Accessibility: the storefront purchase journeys (and, in PH-6, the app screens in WB-6.3.4) pass an accessibility check; the conformance level is not stated in the listing (open question 13).
+  - priority: Should · ref: plan WB-4.2.5, WB-6.3.4
+  - Acceptance criteria:
+    - Given the purchase journey, when the accessibility check runs against the agreed level, then no blocking issue remains.
+
+## 5. Out of scope
+- Accounting / general ledger with full double-entry books (§8).
+- Filing and paying GST returns (GSTR-1, GSTR-3B), PF, ESI, Professional Tax and TDS on government portals: Release 3 (§8, §9 #39). Release 1 produces the data and statements for the CA.
+- Government e-invoice (IRN) and e-way bill integration in Release 1: fields reserved only; optional Release 2 module (REQ-089).
+- Export sales and export invoices (###), and other countries' tax systems (#): future expansion; the design only keeps them possible (§8, §11).
+- Automated courier integration and shipping labels: Release 2 (REQ-108); manual courier and tracking entry is in scope.
+- Multi-branch stock transfer between companies (§8).
+- Offline mode in the web panel, including exhibition billing (§9 #9); offline exists only in the ERP Mobile App (REQ-147).
+- ERP Mobile App later additions (§14.8): read-only report library with share, marketing campaign send, payroll view, purchase order creation, Bluetooth printers and scanners, tablet layouts, CA read-only login in the app.
+- ERP Mobile App for the Super Admin or CA (§14.1).
+- All items tagged Release 2 in the listing: recorded as `@backlog` REQs with priority `Won't now` (REQ-012, 018, 030, 036, 047, 053, 058, 067, 077, 082, 089, 091, 094, 108, 111, 113, 118, 127, 131), including the Flutter customer app (§5.14).
+
+## 6. Assumptions, constraints, open questions
+| # | Type | Item | Owner | Resolved? |
+|---|------|------|-------|-----------|
+| 1 | Constraint | Hosting and cloud provider are not decided; needed before MS-5.3 (PH-5 release readiness, gate G3). | Developer | No |
+| 2 | Open question | Offline invoice numbering for the mobile app (per-device number range or temporary number made final on sync) must satisfy GST numbering (§4.21); agree with the CA before WB-2.2.2 closes, re-confirm in WB-6.2.3. | Developer + CA | No |
+| 3 | Constraint | iOS build needs an Apple developer account and a Mac; confirm before MS-6.3, otherwise only the Android app is delivered. | Developer | No |
+| 4 | Constraint | Push notifications need a Firebase project (FCM and APNs) for each environment, before PH-6 (push delivery itself is built in WB-5.2.4). | Developer | No |
+| 5 | Open question | Invoice layout (WB-2.2.2), statutory rates PF/ESI/PT/TDS and the CA pack format (PH-3) to be confirmed with the CA; [Compliance] items are summaries of public sources to confirm with the CA or legal advisor. | Developer + CA | No |
+| 6 | Open question | Start date and holidays for the dated timeline (`delivery.json`); usage plan and the account's project share (`budget.project_share_pct`). | Developer | No |
+| 7 | Open question | Technical preferences still open in intake §5b (patterns, principles, migrations and indexing, UI kit, server state, forms, routing); decided in the system-design step. | Developer | No |
+| 8 | Constraint | Environment gaps on this computer: current .NET SDK (only 5.0 found), Docker or local PostgreSQL, Flutter upgrade to >= 3.44.9 / Dart >= 3.12 before PH-6, Android SDK platform-tools on PATH. | Developer | No |
+| 9 | Constraint | Plan root is `Initial-Requirement/` (not `docs/plan/`) with 6 phases (set `phases_max` accordingly); PH-1 points (111) are an estimate calibrated in WB-1.1.1 to WB-1.1.3. | Orchestrator | No |
+| 10 | Assumption | Scale at launch about 10 companies with 50 to 60 products each (§1, §9 #10). | Developer | Yes |
+| 11 | Open question | No numeric web performance targets are stated (storefront "fast loading" §5.11, API response times, load-test pass criteria for REQ-NFR-010); define before WB-5.3.2. | Developer | No |
+| 12 | Open question | Values left open in the listing: offboarding retention period (§3.3), expiry of the CA pack download link (§4.17), stock reservation timeout ("for example 15 minutes", §5.11), return window (§5.11), approval thresholds for adjustments, write-offs and POs. | Developer | No |
+| 13 | Open question | Accessibility conformance level is not stated (WCAG 2.2 AA is the toolkit default) for the storefront and the app (REQ-NFR-014). | Developer | No |
+| 14 | Open question | The company dashboard (REQ-019, PH-3) shows pending online orders, but online orders arrive only in PH-4; the widget stays empty until then. | Developer | No |
+| 15 | Constraint | DPDP core duties apply from about 13 May 2027; the Release 2 DPDP items (REQ-131) must be ready before then. Each company is the data owner; the platform processes data for it (agreement in the technical document). | Developer | No |
+| 16 | Open question | Custom domains need a TLS certificate per domain; approach decided in WB-4.3.3's tech spec. | Developer | No |

@@ -1,0 +1,53 @@
+{
+  "project": "ERPKalagee",
+  "phase": "PH-1",
+  "generated": "2026-11-15 11:00",
+  "browser_order": ["chrome", "edge", "firefox", "default"],
+  "services": [
+    {
+      "id": "db",
+      "name": "PostgreSQL 17 and Mailpit (Docker)",
+      "port": 5432,
+      "start": "docker compose -f docker-compose.dev.yml up -d --wait",
+      "stop": "docker compose -f docker-compose.dev.yml stop",
+      "hint": "Start Docker Desktop, wait until it says it is running, then run start.cmd again."
+    }
+  ],
+  "apps": [
+    {
+      "id": "api",
+      "name": "API",
+      "kind": "backend",
+      "dir": ".",
+      "port": 5000,
+      "health": "http://localhost:5000/health",
+      "health_timeout_sec": 120,
+      "install": ["dotnet tool restore", "dotnet restore Kalgee.sln"],
+      "prepare": ["set \"ConnectionStrings__Default=Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee\" && set \"PGPASSFILE=%CD%\\dev.pgpass\" && dotnet ef database update --project src/Kalgee.Migrations --startup-project src/Kalgee.Migrations"],
+      "start": "dotnet run --project src/Kalgee.Api --no-launch-profile --urls http://localhost:5000",
+      "depends_on": ["db"],
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__Default": "Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee",
+        "PGPASSWORD": "kalgee_dev_only"
+      },
+      "open_browser": false
+    },
+    {
+      "id": "admin",
+      "name": "Admin panel",
+      "kind": "web",
+      "dir": "apps/admin",
+      "port": 5173,
+      "health": "http://localhost:5173/",
+      "health_timeout_sec": 120,
+      "install": ["npm ci"],
+      "start": "npm run dev -- --port 5173 --strictPort",
+      "depends_on": ["api"],
+      "env": { "VITE_API_PROXY": "http://localhost:5000" },
+      "open_browser": true,
+      "open_url": "http://localhost:5173/"
+    }
+  ],
+  "mobile": null
+}

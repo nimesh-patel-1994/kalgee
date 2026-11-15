@@ -5,6 +5,7 @@
 > Scope: Release 1 of `FeatureListing.md` v1.5 (sections referenced as §n.n): the web system (PH-1 to PH-5) and the ERP Mobile App for staff and owners (PH-6, §14). Release 2 (including the Flutter customer app, §5.14, a separate app) is planned separately.
 > Stack: .NET (API), React (Admin Panel and storefront), PostgreSQL, Flutter (ERP Mobile App).
 > Written 2026-11-01, PH-6 (mobile) added 2026-11-11. Phase 1 is detailed; later phases are outlines, detailed when they start, after re-planning with the measured points per batch.
+> Dates: see [TIMELINE.md](TIMELINE.md) (start 2026-11-14, re-dated after every batch with `node .dev-pipeline/redate.mjs`; the pace can rise from one batch a day to several with `/batch mode until-limit`). Project share of the Claude account: 50% (`/batch share N`).
 
 ## How work batches were sized
 - Starting estimate: about **6 points per work batch** (S=1, M=2, L=4), roughly one module end to end: table and migration, API, list and form screens, validation, tests, review and the test loop.
@@ -28,6 +29,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 95 work batches (abou
 ## Calibration (filled at every batch close-out)
 | Work batch | Date | Points planned | Points done | Usage used (% of window) | Points per batch (rolling) | Notes |
 |------------|------|----------------|-------------|--------------------------|----------------------------|-------|
+| WB-1.1.1 | 2026-11-15 | 6 | 5 | 8 | 5.6 | UI-001 Hallmark floor fixed after close-out (0 FAIL, render tier not run). 5-hour window cost about 46 points. |
 
 ## Re-plans
 | Date | Why | What moved |

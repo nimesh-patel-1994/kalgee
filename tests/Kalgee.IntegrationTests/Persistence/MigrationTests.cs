@@ -1,0 +1,69 @@
+using Kalgee.Application.Common;
+using Kalgee.Infrastructure;
+using Kalgee.Infrastructure.Persistence;
+using Kalgee.IntegrationTests.TestSupport;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
+
+namespace Kalgee.IntegrationTests.Persistence;
+
+[Collection(PostgresCollection.Name)]
+public sealed class MigrationTests
+{
+    private readonly PostgresFixture _postgres;
+
+    public MigrationTests(PostgresFixture postgres)
+    {
+        _postgres = postgres;
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-002")]
+    public async Task Migrate_EmptyDatabase_CreatesSnakeCaseSchemaWithoutPendingModelChanges()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Default"] = connectionString })
+            .Build());
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddScoped<RequestContext>();
+        services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<RequestContext>());
+        services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<RequestContext>());
+        services.AddScoped<Kalgee.Infrastructure.Persistence.Interceptors.AuditColumnsInterceptor>();
+        services.AddScoped<Kalgee.Infrastructure.Persistence.Interceptors.TenantGuardInterceptor>();
+        services.AddDbContext<AppDbContext>(InfrastructureServiceCollectionExtensions.ConfigureDbContext);
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        Assert.False(db.Database.HasPendingModelChanges(), "The model has changes that no migration contains: add a migration.");
+        await db.Database.MigrateAsync();
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            select table_name, column_name from information_schema.columns
+            where table_schema = 'public' and table_name <> '__EFMigrationsHistory'
+            """;
+        var columns = new List<(string Table, string Column)>();
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                columns.Add((reader.GetString(0), reader.GetString(1)));
+            }
+        }
+
+        Assert.All(columns, c => Assert.Matches("^[a-z][a-z0-9_]*$", c.Column));
+        var companies = columns.Where(c => c.Table == "companies").Select(c => c.Column).Order().ToList();
+        Assert.Equal(["created_at", "created_by", "id", "name", "status", "updated_at", "updated_by"], companies);
+        // xmin is a PostgreSQL system column, so it is not listed here; the concurrency test proves it works.
+        Assert.Contains(columns, c => c.Table == "idempotency_keys" && c.Column == "request_hash");
+    }
+}

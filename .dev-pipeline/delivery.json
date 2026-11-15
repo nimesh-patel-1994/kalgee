@@ -1,0 +1,50 @@
+{
+    "_comment":  "Delivery structure of ERPKalagee (phasing skill, /batch). plan_root is Initial-Requirement (the approved plan lives there, not in docs/plan). PH-5 and PH-6 have 3 milestones each (milestones_per_phase_overrides). extra_working_days lists non-weekday dates that count as working days. The rough timeline is re-dated by .dev-pipeline/redate.mjs after every batch close-out.",
+    "structure":  "hierarchy",
+    "phases_min":  2,
+    "phases_max":  6,
+    "phase_working_days":  20,
+    "batches_per_milestone":  5,
+    "milestones_per_phase":  4,
+    "milestones_per_phase_overrides":  {
+                                           "5":  3,
+                                           "6":  3
+                                       },
+    "working_days_per_week":  5,
+    "start_date":  "2026-11-14",
+    "extra_working_days":  [
+                               "2026-11-14"
+                           ],
+    "holidays":  [
+
+                 ],
+    "automated_check_required":  true,
+    "last_batch_of_milestone":  "integration",
+    "plan_root":  "Initial-Requirement",
+    "budget":  {
+                   "basis":  "weekly-share",
+                   "batch_share_pct":  90,
+                   "project_share_pct":  50,
+                   "stop_line":  95,
+                   "custom_batch_pct":  null
+               },
+    "mode":  "one-per-day",
+    "calibration":  {
+                        "points_per_batch_estimate":  6,
+                        "points_per_batch":  null,
+                        "usage_per_point":  null,
+                        "recalibrate_after_batches":  3,
+                        "history":  [
+                                        {
+                                            "batch":  "WB-1.1.1",
+                                            "date":  "2026-11-15",
+                                            "window":  "seven_day",
+                                            "points_planned":  6,
+                                            "points_done":  5,
+                                            "used":  8,
+                                            "budget":  9,
+                                            "points_per_full_budget":  5.6
+                                        }
+                                    ]
+                    }
+}
