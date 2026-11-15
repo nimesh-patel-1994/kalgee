@@ -397,17 +397,17 @@ sequenceDiagram
 | # | Question / contradiction | Default used until answered | Owner |
 |---|--------------------------|-----------------------------|-------|
 | C-1 | REQ-001 AC 1 and the MS-1.1 milestone acceptance use "Products: view", but the Products module is built in WB-1.4.1 | MS-1.1 proves the rule on the `staff` module (API 403 + hidden controls); WB-1.4.5 re-runs it on Products | developer |
-| C-2 | Example GSTIN `24AAAAA0000A1Z5` (REQ-006, WB-1.1.4, MS-1.1 acceptance) fails the GSTIN checksum that WB-1.1.4's tests require; the valid check character is 8 | Tests use `24AAAAA0000A1Z8` | developer |
-| C-3 | Company logo (WB-1.1.4) and profile photo (WB-1.1.3) need file storage, which the plan places in WB-1.2.4 / WB-1.4.1 | Minimal `files` + local-disk `IFileStorage` in WB-1.1.3; WB-1.2.4 adds provider settings | developer |
-| C-4 | REQ-031 / WB-1.4.3 AC "purchases at 50 and 60": purchases are PH-2 | PH-1 price history is fed by opening-stock and manual stock-in lots; purchase bills feed it from WB-2.1.3 | developer |
-| OQ-T1 | Who configures the inactivity timeout (REQ-003 "configurable"): platform or each company? | 30 min platform default; company override in `company_settings` (WB-1.3.1) | developer |
-| OQ-T2 | Lock window after 5 failed logins (REQ-NFR-002) | 15 minutes | developer |
-| OQ-T3 | Password policy beyond length | 8–128 characters, no composition rules | developer |
-| OQ-T4 | May users change their own email/mobile (login identifiers)? | No; managed by the Company Admin (staff) or Super Admin (Company Admin) | developer |
+| C-2 | Example GSTIN `24AAAAA0000A1Z5` (REQ-006, WB-1.1.4, MS-1.1 acceptance) fails the GSTIN checksum that WB-1.1.4's tests require; the valid check character is 8 | Tests use `24AAAAA0000A1Z8` | developer: default accepted 2026-11-15 |
+| C-3 | Company logo (WB-1.1.4) and profile photo (WB-1.1.3) need file storage, which the plan places in WB-1.2.4 / WB-1.4.1 | Minimal `files` + local-disk `IFileStorage` in WB-1.1.3; WB-1.2.4 adds provider settings | developer: default accepted 2026-11-15 |
+| C-4 | REQ-031 / WB-1.4.3 AC "purchases at 50 and 60": purchases are PH-2 | PH-1 price history is fed by opening-stock and manual stock-in lots; purchase bills feed it from WB-2.1.3 | developer: default accepted 2026-11-15 |
+| OQ-T1 | Who configures the inactivity timeout (REQ-003 "configurable"): platform or each company? | 30 min platform default; company override in `company_settings` (WB-1.3.1) | developer: default accepted 2026-11-15 |
+| OQ-T2 | Lock window after 5 failed logins (REQ-NFR-002) | 15 minutes | developer: default accepted 2026-11-15 |
+| OQ-T3 | Password policy beyond length | 8–128 characters, no composition rules | developer: default accepted 2026-11-15 |
+| OQ-T4 | May users change their own email/mobile (login identifiers)? | No; managed by the Company Admin (staff) or Super Admin (Company Admin) | developer: default accepted 2026-11-15 |
 | OQ-T5 | PAN must equal GSTIN characters 3–12 (validation) | Enforced | CA |
-| OQ-T6 | Adjustment approval value (REQ-026 "a set value") default | Company setting, default 5,000 INR | developer |
-| OQ-T7 | Fair-use request limits per plan (REQ-010) | 600 requests/min per company, burst 100 | developer |
-| OQ-T8 | Are expired batches/lots allocatable by FEFO for sales and issues? | PH-1: yes (no rule given); decide before PH-2 sales | developer / CA |
-| OQ-T9 | REQ-028 values every stock type at selling price, but raw material, packing and labels have no selling price | Selling-price valuation shown for finished goods only; others show cost | developer |
-| OQ-T10 | PostgreSQL row-level security as a second tenant guard (stack-postgresql default) is not in SD-105 | Not built in PH-1; decide at G2 (SEC-004) | developer |
-| OQ-T11 | Email and mobile unique across the whole platform (one person cannot be staff in two companies with the same email) | Unique platform-wide | developer |
+| OQ-T6 | Adjustment approval value (REQ-026 "a set value") default | Company setting, default 5,000 INR | developer: default accepted 2026-11-15 |
+| OQ-T7 | Fair-use request limits per plan (REQ-010) | 600 requests/min per company, burst 100 | developer: default accepted 2026-11-15 |
+| OQ-T8 | Are expired batches/lots allocatable by FEFO for sales and issues? | PH-1: yes (no rule given); decide before PH-2 sales | developer / CA: PH-1 default accepted 2026-11-15; still to settle with the CA before PH-2 sales |
+| OQ-T9 | REQ-028 values every stock type at selling price, but raw material, packing and labels have no selling price | Selling-price valuation shown for finished goods only; others show cost | developer: default accepted 2026-11-15 |
+| OQ-T10 | PostgreSQL row-level security as a second tenant guard (stack-postgresql default) is not in SD-105 | Not built in PH-1; decide at G2 (SEC-004) | developer: not built in PH-1, accepted 2026-11-15 (R-1 stays open) |
+| OQ-T11 | Email and mobile unique across the whole platform (one person cannot be staff in two companies with the same email) | Unique platform-wide | developer: default accepted 2026-11-15 |

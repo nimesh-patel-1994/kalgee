@@ -55,3 +55,6 @@ CLAUDE.local.md
 # test run output
 TestResults/
 *.trx
+
+# IDE settings (personal, not shared)
+.idea/

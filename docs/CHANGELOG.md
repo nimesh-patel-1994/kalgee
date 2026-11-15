@@ -57,3 +57,7 @@
 - Test results: docs/test-results/WB-1.1.1.md (verdict PASS (MANUAL PENDING), 88 dotnet tests, 28 vitest tests, 9 Playwright tests incl. axe).
 - BE-006: IN-PROGRESS → IMPLEMENTED (2026-11-15 12:40): the developer ran start.cmd and confirmed in chat that the API health check and the admin shell both answered (BE-T-020 / acceptance criterion 1, USER-RUN).
 - UI-001: IN-PROGRESS → IMPLEMENTED (2026-11-15 14:05): Hallmark source-tier lint 0 FAIL (6 REFLEX 7b waived on the record: white label text on saturated fills; 3 optional WARN 29 glass overlays left), contrast 15 pairs AA, axe 0 violations, 28 vitest and 9 Playwright tests pass. Caveat: Hallmark's render tier did not run (it needs puppeteer-core, not installed), so render gates F17-F20, 23 and 44 are unverified.
+
+## CHG-005 2026-11-15 14:30: spec defaults accepted
+- Developer said "use your defaults" for the open spec questions: OQ-T1 (30 min inactivity, company override), OQ-T2 (15 min lock after 5 failures), OQ-T3 (8-128 chars, no composition rules), OQ-T4, OQ-T6 (5,000 INR approval value), OQ-T7 (600 requests/min), OQ-T9, OQ-T11, and contradictions C-2 (test GSTIN ends in 8), C-3, C-4. OQ-T5 (PAN rule) stays with the CA; OQ-T8 (expired batches in FEFO) is decided for PH-1 only and must be settled with the CA before PH-2 sales; OQ-T10 (row-level security) not built in PH-1, R-1 stays open.
+- .gitignore: .idea/ ignored (personal IDE settings).
