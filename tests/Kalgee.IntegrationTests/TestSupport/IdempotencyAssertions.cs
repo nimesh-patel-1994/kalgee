@@ -29,8 +29,8 @@ public static class IdempotencyAssertions
         Assert.Equal(first.StatusCode, second.StatusCode);
         Assert.True(
             JsonElement.DeepEquals(
-                JsonDocument.Parse(await first.Content.ReadAsStringAsync()).RootElement,
-                JsonDocument.Parse(await second.Content.ReadAsStringAsync()).RootElement),
+                JsonElement.Parse(await first.Content.ReadAsStringAsync()),
+                JsonElement.Parse(await second.Content.ReadAsStringAsync())),
             "The second response must carry the body of the first.");
         Assert.Equal(before + 1, await countRecords());
     }

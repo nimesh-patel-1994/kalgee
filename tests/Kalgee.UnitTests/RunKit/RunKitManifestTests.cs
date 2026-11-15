@@ -18,7 +18,7 @@ public sealed class RunKitManifestTests
         }
 
         var path = Path.Combine(dir?.FullName ?? throw new InvalidOperationException("Kalgee.sln not found."), "run", "run.json");
-        return JsonDocument.Parse(File.ReadAllText(path)).RootElement;
+        return JsonElement.Parse(File.ReadAllText(path));
     }
 
     [Fact]

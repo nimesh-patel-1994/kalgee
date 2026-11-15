@@ -53,7 +53,7 @@ public abstract class ApiTestBase : IAsyncLifetime
     private static async Task<JsonElement> ReadBufferedAsync(HttpResponseMessage response)
     {
         await response.Content.LoadIntoBufferAsync();
-        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+        return JsonElement.Parse(await response.Content.ReadAsStringAsync());
     }
 
     protected static async Task AssertProblemAsync(HttpResponseMessage response, int status, string code)
