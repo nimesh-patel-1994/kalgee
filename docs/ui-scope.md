@@ -26,41 +26,41 @@
   - Deliverables: one `QueryClient` (staleTime 30 s, retry only on network errors and 409 `stock-busy`/`refresh-race`), query-key factories per feature, `useXxxQuery`/`useXxxMutation` hooks per feature wrapping the client; `toProblem()` mapping problem+json to `{ code, title, detail, fieldErrors }`; `applyFieldErrors(form, problem)` for React Hook Form; `Idempotency-Key` generated once per form submission (kept across retries of the same submit); paging helpers binding TanStack Table to `page`/`pageSize` (max 100) and `sort`.
   - States to handle: n/a (infrastructure); errors surfaced as defined above.
   - Done when: UI-T-003 passes; `npm run lint` forbids `fetch` outside `src/api`.
-- UI-003 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Auth session layer and protected routes
+- UI-003 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Auth session layer and protected routes
   - App: admin
   - Implements: REQ-002, REQ-003, TS-002
   - Uses API: login, refreshToken, logout, getMe, getMyPermissions
   - Deliverables: `AuthProvider` holding the access token **in memory only**; middleware on the API client adds `Authorization`; on 401 `unauthenticated` it runs **one** shared (single-flight) `refreshToken` call with header `X-Requested-With: kalgee-admin` and retries the original request once; on refresh failure clears the query cache and goes to `/login?reason=expired`; on app start a silent refresh restores the session from the cookie; `ProtectedRoute` (signed in) and `SuperAdminRoute`/`CompanyRoute` (role kind) wrappers; logout clears cache and memory.
   - States to handle: loading (full-page spinner during the silent refresh), error (refresh failed → login with message), success.
   - Done when: UI-T-004 passes; no token in `localStorage`, `sessionStorage` or URLs (checked by test).
-- UI-004 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Login screen
+- UI-004 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Login screen
   - App: admin
   - Implements: REQ-002, REQ-NFR-002, TS-002, DES-001, DES-010, DES-020
   - Uses API: login
   - Fields: "Email or mobile number", "Password" (show/hide toggle); sends `clientType: web`, `device: { name: <browser on OS>, platform: web }`. Zod: identifier required (email or 10-digit mobile with optional +91), password required.
   - States to handle: loading (button busy, fields disabled), error (401 → "The email/mobile number or password is wrong." without saying which; 429 `login-locked` → "Too many attempts. Try again in N minutes." from `Retry-After`; 403 `account-inactive` → "Your account is not active. Contact your administrator."; 403 `company-suspended` → "Your company's access is suspended."), success (redirect to the requested page or dashboard), empty n/a, permission n/a; `?reason=expired` shows "You were signed out after inactivity."
   - Done when: AC WB-1.1.2 #1 (mobile sign-in reaches the dashboard) and #2 (lockout message) pass in UI-T-005 and journey J-2.
-- UI-005 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Forgot password, reset password and set-password (invite) screens
+- UI-005 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Forgot password, reset password and set-password (invite) screens
   - App: admin
   - Implements: REQ-002, REQ-001, REQ-005, TS-002
   - Uses API: forgotPassword, resetPassword
   - Behaviour: forgot always shows "If an account exists for this email or mobile, we sent a link." Reset/set-password reads `token` from the URL, then removes it from the address bar (`history.replaceState`); new password + confirm (Zod: 8–128, equal); success → login with "Password set. Please sign in."
   - States to handle: loading, error (400 `invalid-reset-token` → "This link is invalid or has expired." with a link to request a new one; 429), success.
   - Done when: AC REQ-002 #2 passes in journey J-2 (link from Mailpit, old password refused); UI-T-006 passes.
-- UI-006 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Change password
+- UI-006 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Change password
   - App: admin
   - Implements: REQ-002, TS-002
   - Uses API: changePassword
   - States to handle: loading, error (422 `invalid-current-password` → field error on "Current password"), success (toast "Password changed. Other devices were signed out.").
   - Done when: UI-T-007 passes.
-- UI-007 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Active sessions page
+- UI-007 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Active sessions page
   - App: admin
   - Implements: REQ-003, TS-002
   - Uses API: listSessions, revokeSession, logoutAll
   - Behaviour: table of device name, platform, signed in, last activity, "This device" badge; "Log out" per row (not on the current row), "Log out from all devices" with confirmation; after logout-all the user is on the login page.
   - States to handle: loading, empty (only the current session: "No other devices are signed in."), error, success, permission n/a.
   - Done when: AC WB-1.1.2 #3 (log out from all devices) passes in UI-T-008 and J-2.
-- UI-008 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Inactivity timer
+- UI-008 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Inactivity timer
   - App: admin
   - Implements: REQ-003, TS-002
   - Uses API: logout

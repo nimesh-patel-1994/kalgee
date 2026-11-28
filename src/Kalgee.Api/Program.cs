@@ -1,8 +1,14 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+using Kalgee.Api.Authentication;
 using Kalgee.Api.Endpoints;
 using Kalgee.Api.Errors;
 using Kalgee.Api.Health;
 using Kalgee.Api.Middleware;
+using Kalgee.Api.RateLimiting;
 using Kalgee.Application.Common;
+using Kalgee.Application.Common.Paging;
 using Kalgee.Infrastructure;
 using Kalgee.Infrastructure.Logging;
 
@@ -26,6 +32,15 @@ builder.Services.AddSerilog((services, logger) => logger
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddKalgeeAuthentication();
+builder.Services.AddAuthRateLimits();
+
+// Contract enums are snake_case text (role_kind "super_admin"); enum numbers and quoted numbers are refused.
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
+});
 
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDetailsExceptionHandler.Customize);
 builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
@@ -37,9 +52,24 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 builder.Services.AddOpenApi(options =>
 {
     options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_0;
+    options.AddSchemaTransformer((schema, context, _) =>
+    {
+        if ((Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type).IsEnum)
+        {
+            schema.Type = JsonSchemaType.String;
+        }
+
+        return Task.CompletedTask;
+    });
     options.CreateSchemaReferenceId = type =>
     {
         var name = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+        // A page of rows is "Page<Row>" in the contract (PageResult<SessionDto> is PageSession).
+        if (name is not null && type.Type.IsGenericType && type.Type.GetGenericTypeDefinition() == typeof(PageResult<>))
+        {
+            name = "Page" + type.Type.GetGenericArguments()[0].Name;
+        }
+
         return name is not null && name.EndsWith("Dto", StringComparison.Ordinal) ? name[..^3] : name;
     };
 });
@@ -47,12 +77,15 @@ builder.Services.AddOpenApi(options =>
 var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(corsOrigins)
+    .AllowCredentials()
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
     .WithHeaders("Authorization", "Content-Type", "Idempotency-Key", "X-Requested-With")));
 
 var app = builder.Build();
 
-// Pipeline order (TS-001 step 2). Rate limiter, authentication, session check and authorization join in WB-1.1.2/1.1.3.
+// Pipeline order (TS-001 step 2).
+// shortcut(BE-005): only loopback proxies are trusted for X-Forwarded-*, so behind another proxy the per-IP limits see the
+// proxy's address; upgrade by configuring the known proxies when hosting is decided (SD-010).
 app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto });
 app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = (diagnostics, http) =>
 {
@@ -72,15 +105,22 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseRateLimiter();
 app.UseMiddleware<RequestBufferingMiddleware>();
+app.UseAuthentication();
+app.UseMiddleware<SessionValidationMiddleware>();
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.MapHealth();
+app.MapAuth();
+app.MapSessions();
+app.MapDevices();
 foreach (var mapper in app.Services.GetServices<IEndpointMapper>())
 {
     mapper.Map(app);

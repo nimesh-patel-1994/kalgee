@@ -4,6 +4,8 @@ using Kalgee.Infrastructure.Persistence;
 using Kalgee.IntegrationTests.TestSupport;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -65,5 +67,36 @@ public sealed class MigrationTests
         Assert.Equal(["created_at", "created_by", "id", "name", "status", "updated_at", "updated_by"], companies);
         // xmin is a PostgreSQL system column, so it is not listed here; the concurrency test proves it works.
         Assert.Contains(columns, c => c.Table == "idempotency_keys" && c.Column == "request_hash");
+        Assert.Contains(columns, c => c.Table == "users" && c.Column == "password_hash");
+        Assert.Contains(columns, c => c.Table == "users" && c.Column == "last_failed_login_at");
+        Assert.DoesNotContain(columns, c => c.Table == "users" && c.Column == "password");
+        Assert.Contains(columns, c => c.Table == "user_sessions" && c.Column == "previous_refresh_token_hash");
+        Assert.Contains(columns, c => c.Table == "password_reset_tokens" && c.Column == "token_hash");
+
+        await AssertIndexesAsync(connection);
+
+        // The new migration can be taken back (BE-REV-004).
+        await db.GetService<IMigrator>().MigrateAsync("InitialCreate");
+        await db.Database.MigrateAsync();
+    }
+
+    private static async Task AssertIndexesAsync(NpgsqlConnection connection)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "select indexname from pg_indexes where schemaname = 'public'";
+        var indexes = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            indexes.Add(reader.GetString(0));
+        }
+
+        string[] expected =
+        [
+            "ux_users_email", "ux_users_mobile", "ux_users_company_admin", "ix_users_company_kind_status_name",
+            "ix_user_sessions_user_active", "ux_user_sessions_refresh_hash", "ix_user_sessions_previous_hash", "ux_user_sessions_push_token",
+            "ux_password_reset_tokens_hash", "ix_password_reset_tokens_user_open",
+        ];
+        Assert.Subset(indexes.ToHashSet(), expected.ToHashSet());
     }
 }

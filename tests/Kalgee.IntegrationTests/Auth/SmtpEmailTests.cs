@@ -1,0 +1,60 @@
+using System.Text.Json;
+
+using DotNet.Testcontainers.Builders;
+
+using Kalgee.Application.Common;
+using Kalgee.Infrastructure.Email;
+
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace Kalgee.IntegrationTests.Auth;
+
+/// <summary>The SMTP sender against the Mailpit image the development setup uses.</summary>
+public sealed class SmtpEmailTests
+{
+    [Fact]
+    [Trait("Scenario", "BE-010")]
+    public async Task Send_ResetEmail_ArrivesInMailpitWithTheLink()
+    {
+        await using var mailpit = new ContainerBuilder("axllent/mailpit:v1.33.1")
+            .WithPortBinding(1025, true)
+            .WithPortBinding(8025, true)
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8025).ForPath("/api/v1/messages")))
+            .Build();
+        await mailpit.StartAsync();
+        using var sender = new SmtpEmailSender(
+            Options.Create(new EmailOptions { Host = mailpit.Hostname, Port = mailpit.GetMappedPublicPort(1025) }),
+            NullLogger<SmtpEmailSender>.Instance);
+        await sender.StartAsync(CancellationToken.None);
+        var link = new Uri("http://admin.test/reset-password?token=dummy-link-value-123456");
+
+        await sender.SendAsync(new EmailMessage("asha.admin@example.test", "Asha <b>Admin</b>", EmailTemplate.PasswordReset, link), CancellationToken.None);
+
+        using var http = new HttpClient { BaseAddress = new Uri($"http://{mailpit.Hostname}:{mailpit.GetMappedPublicPort(8025)}") };
+        var message = await FirstMessageAsync(http);
+        await sender.StopAsync(CancellationToken.None);
+        Assert.Equal("Reset your Kalgee password", message.GetProperty("Subject").GetString());
+        Assert.Equal("asha.admin@example.test", message.GetProperty("To")[0].GetProperty("Address").GetString());
+        Assert.Contains(link.AbsoluteUri, message.GetProperty("Text").GetString(), StringComparison.Ordinal);
+        var html = message.GetProperty("HTML").GetString()!;
+        Assert.Contains(link.AbsoluteUri, html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<b>Admin</b>", html, StringComparison.Ordinal);
+    }
+
+    private static async Task<JsonElement> FirstMessageAsync(HttpClient http)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while (true)
+        {
+            var list = JsonElement.Parse(await http.GetStringAsync("/api/v1/messages", timeout.Token));
+            if (list.GetProperty("messages").GetArrayLength() > 0)
+            {
+                var id = list.GetProperty("messages")[0].GetProperty("ID").GetString();
+                return JsonElement.Parse(await http.GetStringAsync($"/api/v1/message/{id}", timeout.Token));
+            }
+
+            await Task.Delay(200, timeout.Token);
+        }
+    }
+}

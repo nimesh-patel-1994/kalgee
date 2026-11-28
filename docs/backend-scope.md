@@ -34,19 +34,19 @@
   - Implements: REQ-NFR-011, TS-001, SD-007
   - Files/modules expected: `docker-compose.dev.yml` (PostgreSQL 17 with a named volume, Mailpit SMTP 1025 / UI 8025), `.env.example` (dev-only values, no real secrets), `.gitignore` entries for `.env`, run-kit entries in `run/run.json` for `start.cmd` (db → migrations → API on 5000 → admin on 5173), `.github/workflows/ci.yml` (restore, build `-warnaserror`, format, test with Docker, `dotnet list package --vulnerable --include-transitive`, admin `npm ci`/lint/tsc/test/build/Playwright smoke, `npm audit --audit-level=high`, gitleaks), `run/secret-scan.ps1`.
   - Done when: AC WB-1.1.1 "fresh clone, `start.cmd`, health and admin shell answer within 2 minutes" (smoke, BE-T-020); CI green on a pull request.
-- BE-007 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Users, identifier normalisation, Argon2id hashing, Super Admin seeder
+- BE-007 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Users, identifier normalisation, Argon2id hashing, Super Admin seeder
   - Implements: REQ-002, REQ-NFR-002, TS-002
   - Files/modules expected: `Domain/Users/User.cs` (status, role kind, lockout behaviour), `Domain/Users/EmailAddress.cs`, `MobileNumber.cs` (E.164 +91), `Application/Auth/IPasswordHasher.cs`, `Infrastructure/Security/Argon2idPasswordHasher.cs` (library choice reported by the builder, e.g. Konscious.Security.Cryptography), `Infrastructure/Seed/SuperAdminSeeder.cs` (config + user-secrets), migration for `users`.
   - Done when: no readable password in the table (AC REQ-NFR-002 #2); identifiers normalise; duplicates refused (BE-T-021 to BE-T-023).
-- BE-008 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Login, JWT issuance, refresh rotation with reuse detection, web cookie vs mobile body, lockout, security events
+- BE-008 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Login, JWT issuance, refresh rotation with reuse detection, web cookie vs mobile body, lockout, security events
   - Implements: REQ-002, REQ-003, REQ-NFR-002, REQ-NFR-009, TS-002
   - Files/modules expected: `Application/Auth/AuthService.cs` (`LoginAsync`, `RefreshAsync`), `Application/Auth/Dtos/*`, validators, `Infrastructure/Security/JwtTokenService.cs`, `RefreshTokenService.cs`, `Api/Endpoints/AuthEndpoints.cs` (cookie handling, `X-Requested-With` check), migration for `user_sessions`; rate-limit policy `login` (10/min/IP).
   - Done when: AC WB-1.1.2 #1 (sign in with mobile reaches dashboard: 200 with tokens) and #2 (6th attempt after 5 failures refused with a clear message) pass; rotation and reuse detection proven (BE-T-024 to BE-T-030).
-- BE-009 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Session management: per-request session check with idle timeout, list/revoke/logout/logout-all, push token per device
+- BE-009 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Session management: per-request session check with idle timeout, list/revoke/logout/logout-all, push token per device
   - Implements: REQ-003, REQ-NFR-009, TS-002
   - Files/modules expected: `Api/Middleware/SessionValidationMiddleware.cs` (15 s cache, eviction on revoke), `Application/Auth/SessionService.cs`, `Application/Devices/DeviceService.cs`, `Api/Endpoints/SessionEndpoints.cs`, `DeviceEndpoints.cs`.
   - Done when: AC WB-1.1.2 #3 (logout-all stops both refresh tokens), #4 (30 min idle → signed out, server side), #5 (device name listed, push token removed on logout) pass (BE-T-031 to BE-T-036).
-- BE-010 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.2 Password recovery, invite links and change password; email sender
+- BE-010 [IMPLEMENTED 2026-11-28 19:49] @PH-1 @WB-1.1.2 Password recovery, invite links and change password; email sender
   - Implements: REQ-002, TS-002
   - Files/modules expected: `Application/Auth/PasswordService.cs`, `Application/Common/IEmailSender.cs`, `Infrastructure/Email/SmtpEmailSender.cs` (Mailpit in dev), `Infrastructure/Email/Templates/*` (reset, invite), migration for `password_reset_tokens`; rate-limit policies `forgot`, `reset`.
   - Done when: AC REQ-002 #2 (reset link → new password works, old refused) passes; no enumeration (BE-T-037 to BE-T-040).
@@ -213,7 +213,7 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-024 | AuthService (int.) | login with mobile + password | 200, access token with `sid`/`cid`/`rk`, session row (AC WB-1.1.2 #1) | BE-008 |
 | BE-T-025 | AuthService (int.) | wrong password; unknown identifier | identical 401 `invalid-credentials` bodies | BE-008 |
 | BE-T-026 | Lockout (int.) | 5 failures, then 6th with correct password; after 15 min (fake clock) | 429 `login-locked` with `Retry-After` (AC WB-1.1.2 #2); later 200 | BE-008 |
-| BE-T-027 | AuthService (int.) | login of an inactive (deactivated) or invited user | 403 `account-inactive` (AC REQ-001 #3) | BE-008 |
+| BE-T-027 | AuthService (int.) | login of a deactivated user, or of an invited user | deactivated: 403 `account-inactive` (AC REQ-001 #3); invited with no password yet: 401 `invalid-credentials` (no enumeration, SEC-BE-002), 403 only once a password is proven | BE-008 |
 | BE-T-028 | Refresh (int.) | refresh rotates; reuse old token after 10 s | new pair; reuse → 401 and session revoked; reuse within 10 s → 409 `refresh-race` | BE-008 |
 | BE-T-029 | Web cookie (int.) | web login; refresh with cookie with/without `X-Requested-With` | cookie HttpOnly, Secure, SameSite=Strict, Path=/v1/auth, no body token; without header 403 | BE-008 |
 | BE-T-030 | Security events (int.) | login, failed login, lockout, logout | audit/security entries without password or token; log sink has masked identifier | BE-008 |

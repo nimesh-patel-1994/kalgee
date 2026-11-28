@@ -19,6 +19,11 @@ interface Result<T> {
 /** Returns `data` or throws a `ProblemError` built from the problem+json body. */
 export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
   const { data, error, response } = await request
-  if (!response.ok) throw new ProblemError(toProblem(error, response.status))
+  if (!response.ok) {
+    const problem = toProblem(error, response.status)
+    const retryAfter = Number(response.headers.get('Retry-After'))
+    if (retryAfter > 0) problem.retryAfterSeconds = retryAfter
+    throw new ProblemError(problem)
+  }
   return data as T
 }

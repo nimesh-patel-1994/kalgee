@@ -42,7 +42,8 @@ public sealed class TestEndpoints : IEndpointMapper
     public void Map(IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        var widgets = app.MapV1().MapGroup("/test-widgets");
+        // Anonymous, so the tests can also reach them without a user (fail-closed tenant checks).
+        var widgets = app.MapV1().MapGroup("/test-widgets").AllowAnonymous();
 
         widgets.MapGet(string.Empty, async (TestDbContext db, int? page, int? pageSize, string? sort, CancellationToken ct) =>
         {
@@ -92,7 +93,7 @@ public sealed class TestEndpoints : IEndpointMapper
         app.MapGet("/v1/test-errors/boom", () =>
         {
             throw new InvalidOperationException("secret-internal-detail postgres password=hunter2"); // secret-scan:ignore (fake value: the test proves it never reaches the response)
-        });
+        }).AllowAnonymous();
     }
 }
 
@@ -101,7 +102,7 @@ internal sealed class NoStatusResult : IResult
     public Task ExecuteAsync(HttpContext httpContext) => Task.CompletedTask;
 }
 
-/// <summary>Stand-in for JWT authentication (WB-1.1.2): reads the signed-in user and company from test headers.</summary>
+/// <summary>Stand-in for signing in, for the convention tests: reads the user and company from test headers. The authentication tests use real tokens.</summary>
 public sealed class TestAuthStartupFilter : IStartupFilter
 {
     public const string UserHeader = "X-Test-User";
@@ -118,6 +119,7 @@ public sealed class TestAuthStartupFilter : IStartupFilter
                 if (context.Request.Headers.TryGetValue(UserHeader, out var user))
                 {
                     claims.Add(new Claim("sub", user.ToString()));
+                    claims.Add(new Claim("sid", user.ToString()));
                 }
 
                 if (context.Request.Headers.TryGetValue(CompanyHeader, out var company))
@@ -125,7 +127,11 @@ public sealed class TestAuthStartupFilter : IStartupFilter
                     claims.Add(new Claim("cid", company.ToString()));
                 }
 
-                context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+                if (claims.Count > 0)
+                {
+                    context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+                }
+
                 await nextMiddleware(context);
             });
             next(app);

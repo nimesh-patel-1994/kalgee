@@ -79,3 +79,42 @@ public sealed class CrossTenantWriteException : InvalidOperationException
     {
     }
 }
+
+/// <summary>Not signed in, wrong credentials or an ended session: 401 with its own code.</summary>
+public sealed class UnauthenticatedException : AppException
+{
+    public UnauthenticatedException(string code, string message)
+        : base(code, message)
+    {
+    }
+}
+
+/// <summary>Refused although signed in or correctly identified: 403 with its own code (for example <c>account-inactive</c>).</summary>
+public sealed class AccessRefusedException : AppException
+{
+    public AccessRefusedException(string code, string message)
+        : base(code, message)
+    {
+    }
+}
+
+/// <summary>A request that is well-formed but cannot be used: 400 with its own code (for example <c>invalid-reset-token</c>).</summary>
+public sealed class InvalidRequestException : AppException
+{
+    public InvalidRequestException(string code, string message)
+        : base(code, message)
+    {
+    }
+}
+
+/// <summary>Throttled or locked: 429 with a <c>Retry-After</c> header.</summary>
+public sealed class TooManyRequestsException : AppException
+{
+    public TooManyRequestsException(string code, string message, int retryAfterSeconds)
+        : base(code, message)
+    {
+        RetryAfterSeconds = retryAfterSeconds;
+    }
+
+    public int RetryAfterSeconds { get; }
+}

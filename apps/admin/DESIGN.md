@@ -18,7 +18,7 @@ Locked design contract for `apps/admin`. Source of truth for values: `src/index.
 1. No hex colours and no `[..px]` literals in class names outside `src/shared/ui` (lint rule, UI-T-002). Use tokens.
 2. Components live in `src/shared/ui` (shadcn copies, edited deliberately: `sonner.tsx` no longer uses `next-themes`); features in `src/features`; the shell in `src/app`.
 3. Interactive controls need an accessible name; icons are `aria-hidden`; focus ring is `ring-ring/50` (primary-500). Target: WCAG 2.2 AA (`eslint-plugin-jsx-a11y`, `npm run lint:tokens`).
-4. Dialogs, sheets and menus use the Radix-based components (Esc closes, focus trapped and returned, scroll lock).
+4. Dialogs, sheets and menus use the Radix-based components (Esc closes, focus returned). Dialogs and sheets trap focus and lock page scroll; the user menu is non-modal (a modal menu fails the axe aria-hidden-focus rule).
 5. `dark:` classes in the copies are inert until dark mode is agreed.
 
 ## Shell (responsive)

@@ -1,6 +1,6 @@
 # WB-1.1.2: Authentication and sessions
 
-**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 2 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 2 | **Status:** DONE 2026-11-28 19:49 | **Points planned:** 6 | **Budget:** 90% of the day
 
 ## Goal
 Users sign in with email or mobile and password, recover and change their password, and sessions behave as specified.

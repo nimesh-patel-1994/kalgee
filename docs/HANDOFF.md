@@ -4,6 +4,22 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-28 19:49: WB-1.1.2 DONE
+**Completed**
+- WB-1.1.2 authentication and sessions: BE-007..010, UI-003..008, TS-002 IMPLEMENTED. Security review approved (3 rounds); independent test PASS (docs/test-results/WB-1.1.2.md). WB-1.1.1 earlier.
+
+**Phase**
+- PH-1 ACTIVE. Next work batch: WB-1.1.3 (roles, permissions, staff users, audit trail); read its "Carried over from WB-1.1.2" section first.
+
+**Next (ordered)**
+1. Developer: commit and push. Super Admin secrets are set on this computer; database migrations now run on every start.
+2. /budget, then /batch next for WB-1.1.3. Give real usage numbers so calibration can be recorded (WB-1.1.2 was not measured).
+
+**Open**
+- Traceability: REQ-002, REQ-003, REQ-NFR-002 and the SEC items of this batch are not yet flipped; copy the test mapping from section 4 of the test report. CLAUDE.md type-check command corrected; F-1 fixed (CHG-008).
+- User menu no longer locks page scroll (accessibility fix); DESIGN.md rule 4 still lists it for menus.
+- Not tested: Firefox cookie behaviour, gitleaks and Semgrep scans, Hallmark render tier, CI for this batch.
+
 ## 2026-11-15 13:00: WB-1.1.1 DONE, paused for usage
 Reason: batch closed out; weekly usage is 88% (stop line 95%) and the 5-hour window is 76%, so the next batch (about 8 weekly points, about 46 five-hour points) must wait for the 5-hour reset.
 
@@ -29,8 +45,11 @@ Reason: batch closed out; weekly usage is 88% (stop line 95%) and the 5-hour win
 **Environment notes**
 - Docker Desktop at D:devDocker (start it before tests); .NET 10.0.404; Node 24; Hallmark not installed; Python missing.
 
+**CI**
+- GitHub Actions CI is green on main after the CA2026 fix (backend, admin, secret-scan), confirmed by the developer 2026-11-15; everything is pushed.
+
 **Uncommitted files**
-- 31 (everything since 2cfc173). Run /push-plan.
+- None of substance (the HANDOFF edit above only).
 
 **Resume**
 - Open the project with its launcher and run /resume.

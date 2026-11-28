@@ -5,7 +5,14 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace Kalgee.Api.Health;
 
 /// <summary>Contract schema <c>Health</c> (DTO suffix is trimmed in the OpenAPI schema id).</summary>
-public sealed record HealthDto(string Status, IReadOnlyDictionary<string, string> Checks, DateTimeOffset ServerTime);
+public sealed record HealthDto(ServiceState Status, IReadOnlyDictionary<string, string> Checks, DateTimeOffset ServerTime);
+
+/// <summary>Written as <c>healthy</c> or <c>unhealthy</c>.</summary>
+public enum ServiceState
+{
+    Healthy,
+    Unhealthy,
+}
 
 public static class HealthEndpoints
 {
@@ -18,7 +25,7 @@ public static class HealthEndpoints
                 var report = await health.CheckHealthAsync(cancellationToken);
                 var healthy = report.Status == HealthStatus.Healthy;
                 var dto = new HealthDto(
-                    healthy ? "healthy" : "unhealthy",
+                    healthy ? ServiceState.Healthy : ServiceState.Unhealthy,
                     report.Entries.ToDictionary(e => e.Key, e => e.Value.Status == HealthStatus.Healthy ? "healthy" : "unhealthy"),
                     clock.UtcNow);
                 return Results.Json(dto, statusCode: healthy ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);

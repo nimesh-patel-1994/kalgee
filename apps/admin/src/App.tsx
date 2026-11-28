@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router'
 import { Toaster } from '@/shared/ui/sonner'
 import { TooltipProvider } from '@/shared/ui/tooltip'
+import { AuthProvider } from '@/app/AuthProvider'
 import { createQueryClient } from '@/app/query-client'
 import { createAppRouter } from '@/app/router'
 
@@ -12,7 +13,9 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <RouterProvider router={router} />
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

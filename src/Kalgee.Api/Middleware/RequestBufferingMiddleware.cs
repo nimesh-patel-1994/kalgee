@@ -16,19 +16,43 @@ public sealed class RequestBufferingMiddleware
         _next = next;
     }
 
-    public Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Request.Headers.ContainsKey(Filters.IdempotencyFilter.HeaderName))
+        var request = context.Request;
+        if (request.Headers.ContainsKey(Filters.IdempotencyFilter.HeaderName))
         {
-            if (context.Request.ContentLength > MaxBodyBytes)
+            if (request.ContentLength > MaxBodyBytes)
             {
-                throw new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge);
+                throw TooLarge();
             }
 
-            context.Request.EnableBuffering(bufferThreshold: 30 * 1024, bufferLimit: MaxBodyBytes);
+            request.EnableBuffering(bufferThreshold: 30 * 1024);
+            if (request.ContentLength is null)
+            {
+                // A chunked body has no declared length: read it up to the limit before the model binder does.
+                await ReadWithinLimitAsync(request.Body, context.RequestAborted);
+                request.Body.Position = 0;
+            }
         }
 
-        return _next(context);
+        await _next(context);
     }
+
+    private static async Task ReadWithinLimitAsync(Stream body, CancellationToken cancellationToken)
+    {
+        var chunk = new byte[16 * 1024];
+        long total = 0;
+        int read;
+        while ((read = await body.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            total += read;
+            if (total > MaxBodyBytes)
+            {
+                throw TooLarge();
+            }
+        }
+    }
+
+    private static BadHttpRequestException TooLarge() => new("Request body too large.", StatusCodes.Status413PayloadTooLarge);
 }

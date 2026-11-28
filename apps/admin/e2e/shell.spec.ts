@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { mockApi } from './mock-api.ts'
+
+// The shell is behind the sign-in since UI-003: every test starts with a session.
+test.beforeEach(async ({ page }) => {
+  await mockApi(page, { signedIn: true })
+})
 
 // UI-001 smoke: "shell loads" (WB-1.1.1), at the three widths the shell must support.
 test('shell loads on desktop @smoke',async ({ page }) => {

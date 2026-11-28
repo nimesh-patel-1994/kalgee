@@ -34,21 +34,16 @@ public sealed class RunKitManifestTests
 
     [Fact]
     [Trait("Scenario", "BE-T-020")]
-    public void Prepare_DatabaseMigration_CarriesItsOwnConnectionString()
+    public void Api_EveryStart_AppliesMigrationsWithItsConnectionString()
     {
-        foreach (var app in Manifest().GetProperty("apps").EnumerateArray())
-        {
-            if (!app.TryGetProperty("prepare", out var prepare))
-            {
-                continue;
-            }
+        var api = Manifest().GetProperty("apps").EnumerateArray().Single(a => a.GetProperty("id").GetString() == "api");
+        var start = api.GetProperty("start").GetString()!;
 
-            foreach (var command in prepare.EnumerateArray().Select(c => c.GetString()!).Where(c => c.Contains("dotnet ef", StringComparison.Ordinal)))
-            {
-                Assert.True(
-                    command.Contains("ConnectionStrings__Default=", StringComparison.Ordinal),
-                    $"'{command}' runs without ConnectionStrings__Default: start.ps1 does not pass the app env to prepare steps, so it falls back to the design-time default and fails to log in.");
-            }
-        }
+        // start.ps1 runs prepare only on the first run, so the migration belongs to the start command (WB-1.1.2 finding F-1).
+        Assert.StartsWith("dotnet ef database update ", start, StringComparison.Ordinal);
+        Assert.Contains("&& dotnet run ", start, StringComparison.Ordinal);
+
+        // start.ps1 passes the app env to the start command.
+        Assert.False(string.IsNullOrWhiteSpace(api.GetProperty("env").GetProperty("ConnectionStrings__Default").GetString()));
     }
 }

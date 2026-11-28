@@ -30,6 +30,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 95 work batches (abou
 | Work batch | Date | Points planned | Points done | Usage used (% of window) | Points per batch (rolling) | Notes |
 |------------|------|----------------|-------------|--------------------------|----------------------------|-------|
 | WB-1.1.1 | 2026-11-15 | 6 | 5 | 8 | 5.6 | UI-001 Hallmark floor fixed after close-out (0 FAIL, render tier not run). 5-hour window cost about 46 points. |
+| WB-1.1.2 | 2026-11-28 | 6 | 6 | not measured |  | Spread over several sessions and usage resets (2026-11-15 to 2026-11-28), so usage could not be measured. Review 3 rounds, test 1 round. |
 
 ## Re-plans
 | Date | Why | What moved |

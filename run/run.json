@@ -23,8 +23,7 @@
       "health": "http://localhost:5000/health",
       "health_timeout_sec": 120,
       "install": ["dotnet tool restore", "dotnet restore Kalgee.sln"],
-      "prepare": ["set \"ConnectionStrings__Default=Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee\" && set \"PGPASSFILE=%CD%\\dev.pgpass\" && dotnet ef database update --project src/Kalgee.Migrations --startup-project src/Kalgee.Migrations"],
-      "start": "dotnet run --project src/Kalgee.Api --no-launch-profile --urls http://localhost:5000",
+      "start": "dotnet ef database update --project src/Kalgee.Migrations --startup-project src/Kalgee.Migrations && dotnet run --project src/Kalgee.Api --no-launch-profile --urls http://localhost:5000",
       "depends_on": ["db"],
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",

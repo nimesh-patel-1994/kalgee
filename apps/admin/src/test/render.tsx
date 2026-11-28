@@ -1,0 +1,37 @@
+// Renders the real route tree with the app's providers on a memory router (UI-003..UI-008 tests).
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render } from '@testing-library/react'
+import { RouterProvider, createMemoryRouter } from 'react-router'
+import { startSession } from '@/api/session'
+import { AuthProvider } from '@/app/AuthProvider'
+import { createQueryClient } from '@/app/query-client'
+import { routes } from '@/app/router'
+import { Toaster } from '@/shared/ui/sonner'
+import { TooltipProvider } from '@/shared/ui/tooltip'
+import { tokenResponse } from './handlers'
+// The routes load these pages lazily. Import them with the test file, so a cold on-demand transform under load
+// does not run inside a test's waiting time (it exceeded the 1 s default of `findBy*`).
+import '@/features/auth/ChangePasswordPage'
+import '@/features/auth/ForgotPasswordPage'
+import '@/features/auth/LoginPage'
+import '@/features/auth/ResetPasswordPage'
+import '@/features/auth/SessionsPage'
+import '@/features/dashboard/DashboardPage'
+
+/** `signedIn: true` starts with a session in memory; `false` lets the silent refresh decide (MSW default: no cookie). */
+export function renderApp(path = '/', { signedIn = true }: { signedIn?: boolean } = {}) {
+  if (signedIn) startSession(tokenResponse())
+  const queryClient = createQueryClient()
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  )
+  return { router, queryClient }
+}

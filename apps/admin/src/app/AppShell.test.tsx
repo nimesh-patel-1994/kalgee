@@ -3,14 +3,17 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { RouterProvider, createMemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetSession, startSession } from '@/api/session'
 import { createQueryClient } from '@/app/query-client'
 import { routes } from '@/app/router'
+import { tokenResponse } from '@/test/handlers'
 import { server } from '@/test/server'
 import { setViewport } from '@/test/matchMedia'
 import { TooltipProvider } from '@/shared/ui/tooltip'
 
 function renderApp(path = '/') {
+  startSession(tokenResponse()) // the shell is behind ProtectedRoute since UI-003
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(
     <QueryClientProvider client={createQueryClient()}>
@@ -22,6 +25,8 @@ function renderApp(path = '/') {
 }
 
 describe('AppShell (UI-T-001)', () => {
+  beforeEach(() => resetSession())
+
   it.each([768, 1280])('shows the side menu at %i px', async (width) => {
     setViewport(width)
     renderApp()

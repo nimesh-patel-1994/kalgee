@@ -2847,6 +2847,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            409: components["responses"]["Problem409"];
             429: components["responses"]["Problem429"];
         };
     };
@@ -2903,6 +2904,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            429: components["responses"]["Problem429"];
         };
     };
     logout: {
@@ -3069,6 +3071,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationProblem"];
             401: components["responses"]["Problem401"];
+            409: components["responses"]["Problem409"];
             /** @description `invalid-current-password` */
             422: {
                 headers: {

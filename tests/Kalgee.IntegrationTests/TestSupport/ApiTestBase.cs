@@ -36,6 +36,7 @@ public abstract class ApiTestBase : IAsyncLifetime
         var client = Factory.CreateClient();
         if (userId is { } user)
         {
+            Factory.StandInSessions[user] = true;
             client.DefaultRequestHeaders.Add(TestAuthStartupFilter.UserHeader, user.ToString());
         }
 

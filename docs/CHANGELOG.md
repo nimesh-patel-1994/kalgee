@@ -61,3 +61,40 @@
 ## CHG-005 2026-11-15 14:30: spec defaults accepted
 - Developer said "use your defaults" for the open spec questions: OQ-T1 (30 min inactivity, company override), OQ-T2 (15 min lock after 5 failures), OQ-T3 (8-128 chars, no composition rules), OQ-T4, OQ-T6 (5,000 INR approval value), OQ-T7 (600 requests/min), OQ-T9, OQ-T11, and contradictions C-2 (test GSTIN ends in 8), C-3, C-4. OQ-T5 (PAN rule) stays with the CA; OQ-T8 (expired batches in FEFO) is decided for PH-1 only and must be settled with the CA before PH-2 sales; OQ-T10 (row-level security) not built in PH-1, R-1 stays open.
 - .gitignore: .idea/ ignored (personal IDE settings).
+
+## WB-1.1.2 frontend: 2026-11-28 18:10: Authentication and sessions in the admin app (fe-builder)
+- UI-003, UI-004, UI-005, UI-006, UI-007, UI-008: NEW → IN-PROGRESS (tagged 2026-11-15 13:55 by the first builder run, finished 2026-11-28: session layer, protected routes, login, forgot / reset / set password, change password, active sessions, inactivity timer, signed-in user and sign-out in the shell).
+- Fixed while finishing: unit tests timed out on cold lazy imports and the first ESLint load; e2e files failed the node type check (build broken); Zod probed eval under the CSP of SEC-UI-004 (jitless); primary and destructive button hover colours were below 4.5:1; the open user menu failed axe aria-hidden-focus (now non-modal).
+- Tests: 107 vitest tests (lines 96.7%), 28 Playwright tests incl. axe and a CSP run on the production build (API mocked), sloplint 0 FAIL (4 WARN). Journey J-2 against the real API and Mailpit is not yet run.
+- Follow-up (rate limit on `POST /v1/auth/refresh`): a 429 no longer signs the user out; one retry after `Retry-After` (capped at 5 s), then the request fails and the session stays; API types regenerated; 4 tests added.
+- Known shortcuts: shortcut(UI-003) the role-kind route wrappers show an inline denied message until UI-009 adds the 403 page; shortcut(UI-007) one page of 100 sessions, no pager.
+
+## WB-1.1.2 backend: 2026-11-28 18:30: Authentication and sessions API (be-builder)
+- BE-007, BE-008, BE-009, BE-010: NEW → IN-PROGRESS (tagged 2026-11-15 13:59 by the first builder run, finished 2026-11-28: users and Argon2id hashing, Super Admin seeder, login, JWT, refresh rotation with reuse detection, web cookie / mobile body, lockout and rate limits, session check with idle timeout, session list and logout, push tokens, forgot / reset / invite / change password, email sender, migration `Authentication`).
+- Carried over from WB-1.1.1: a chunked body over 1 MB with an Idempotency-Key returns 413; a failure inside the exception handler is logged.
+- New packages: Konscious.Security.Cryptography.Argon2 1.3.1 (MIT), Microsoft.AspNetCore.Authentication.JwtBearer 10.0.15 (MIT), Microsoft.IdentityModel.JsonWebTokens 8.19.2 (MIT).
+- Also changed: `GET /health` status is an enum (same JSON, matches the contract); JSON numbers sent as strings are refused; CORS allows credentials for the configured origins; contract test compares request and response properties, types, enums and required.
+- Tests: 223 pass (8 architecture, 81 unit, 134 integration).
+- Existing development database: apply the new migration with `start.cmd -Reinstall` (the run kit runs the prepare step only once). Super Admin: set `Seed:SuperAdmin:Email` and `Seed:SuperAdmin:Password` with `dotnet user-secrets --project src/Kalgee.Api`.
+- Security fix round 1 (2026-11-28 18:57): login and change-password count the attempt before the password check and never clear a lock set by another request; known and unknown identifiers share one failure-decay rule (column `users.last_failed_login_at`, migration `LastFailedLogin`); password reset is one transaction; `POST /v1/auth/refresh` limited to 30 per minute per IP (429 added to the contract); refresh refuses a user who is not active; push-token unique races are retried. Tests: 242 pass (8 architecture, 85 unit, 149 integration).
+- Known shortcuts: shortcut(BE-008) security events are in the structured log only until `audit_log` exists (WB-1.1.3); shortcut(BE-008) lockout counters for unknown identifiers and rate limits are in memory of one instance (the 15 s session cache is also per instance); shortcut(BE-010) the email queue is in memory, no retry, plain SMTP without sign-in until WB-1.2.4; shortcut(BE-005) idempotency key optional (unchanged); shortcut(BE-008) refresh reuse detection covers only the immediately previous token; shortcut(BE-010) forgot-password answers a few ms later for known active accounts; shortcut(BE-005) forwarded headers are trusted from loopback proxies only, configure when hosting is decided (SD-010); shortcut(BE-008) more than 5 simultaneous correct logins of one account can get 429.
+- Security fix round 2 (2026-11-28): sign-in is refused when the password or status changed between the check and the save (BE-008); change-password is one transaction (BE-010); 409 `conflict-version` declared on login and change-password in the contract.
+
+## CHG-006 2026-11-28 19:00: spec wording after the WB-1.1.2 security review
+- SEC-012: NEW → CHANGED: only `refreshToken` is cookie-authenticated; `logout` uses the bearer header (review finding 10).
+- BE-T-027 and TS-002 login step: an invited user without a password answers 401 `invalid-credentials`, not 403 (review finding 11, SEC-BE-002).
+- WB-1.1.3 note: BE-T-048 ("login before set-password") must follow the same rule.
+
+## CHG-007 2026-11-28 19:49: WB-1.1.2 close-out
+- BE-007, BE-008, BE-009, BE-010, UI-003, UI-004, UI-005, UI-006, UI-007, UI-008: IN-PROGRESS → IMPLEMENTED; TS-002: NEW → IMPLEMENTED.
+- Security review: 3 rounds, approved. The two last minor findings were fixed (change-password during a rehash; a refresh 5xx keeps the session).
+- Independent test: PASS (docs/test-results/WB-1.1.2.md): 250 dotnet, 116 vitest, 28 mocked Playwright tests, live journeys against the real API and Mailpit.
+- One cross-tab timer unit test was flaky (delivery order between channels); made deterministic enough with a short real wait, 5 clean runs.
+- F-1 (new migrations skipped on an existing dev database) was first carried over; fixed the same day, see CHG-008.
+
+## CHG-008 2026-11-28 20:24: fixes found while checking the running app
+- BE-006: database migrations now run on every API start (run/run.json); the unused dev.pgpass file is removed. Verified against a throwaway PostgreSQL: all migrations apply, a second run is a no-op.
+- UI-003: the user menu is wider, so "Change password" no longer wraps.
+- Test: the forgot-password browser test raced the lazy page load (3 of 25 runs failed); it now waits for the page. 140 of 140 over 5 repeats.
+- Docs: CLAUDE.md type-check command for the web apps; apps/admin/DESIGN.md menu rule.
+- Checked by hand in the running app: sign in, stay signed in after reload, sessions list and log out one session, change-password screen, sign out. Known: GET /v1/me answers 404 until WB-1.1.3.

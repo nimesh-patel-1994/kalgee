@@ -1,0 +1,319 @@
+using Kalgee.Application.Auth.Dtos;
+using Kalgee.Application.Common;
+using Kalgee.Application.Common.Errors;
+using Kalgee.Domain.Companies;
+using Kalgee.Domain.Users;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Kalgee.Application.Auth;
+
+/// <summary>Sign-in and refresh-token rotation (TS-002 steps 3 to 5).</summary>
+[AllowCrossTenantQuery("Sign-in and refresh look a user up by identifier or session before any tenant is known (TS-002 step 3).")]
+public sealed class AuthService
+{
+    private readonly IAppDbContext _db;
+    private readonly IClock _clock;
+    private readonly IPasswordHasher _hasher;
+    private readonly ITokenService _tokens;
+    private readonly IRefreshTokenService _refreshTokens;
+    private readonly ILoginAttemptTracker _unknownIdentifiers;
+    private readonly ISecurityEventWriter _events;
+    private readonly SessionRevoker _revoker;
+    private readonly AuthOptions _options;
+
+    public AuthService(
+        IAppDbContext db,
+        IClock clock,
+        IPasswordHasher hasher,
+        ITokenService tokens,
+        IRefreshTokenService refreshTokens,
+        ILoginAttemptTracker unknownIdentifiers,
+        ISecurityEventWriter events,
+        SessionRevoker revoker,
+        IOptions<AuthOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _db = db;
+        _clock = clock;
+        _hasher = hasher;
+        _tokens = tokens;
+        _refreshTokens = refreshTokens;
+        _unknownIdentifiers = unknownIdentifiers;
+        _events = events;
+        _revoker = revoker;
+        _options = options.Value;
+    }
+
+    public async Task<AuthResult> LoginAsync(LoginRequest request, ClientInfo client, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(client);
+
+        var now = _clock.UtcNow;
+        var identifier = LoginIdentifier.Parse(request.Identifier);
+        var user = await FindUserAsync(identifier, cancellationToken);
+        if (user is null)
+        {
+            // Same answers and the same hashing cost as for a real account, so nothing reveals whether it exists.
+            AccountLockout.ThrowIfLocked(_unknownIdentifiers.TryRegisterAttempt(identifier.Key, now, out var lockedNow));
+            _hasher.VerifyDummy(request.Password);
+            WriteFailure(null, null, identifier.Masked, lockedNow);
+            throw InvalidCredentials();
+        }
+
+        // Counted before the password is checked; 429 when the account is locked.
+        // shortcut(BE-008): more than 5 simultaneous correct logins of one account can get 429, as each counts as a failure
+        // until proven; upgrade if real clients sign in to one account in bursts.
+        var ownLock = await _db.RecordAttemptAsync(user, now, cancellationToken);
+
+        var needsRehash = false;
+        var verified = false;
+        if (user.PasswordHash is null)
+        {
+            _hasher.VerifyDummy(request.Password);
+        }
+        else
+        {
+            verified = _hasher.Verify(request.Password, user.PasswordHash, out needsRehash);
+        }
+
+        if (!verified)
+        {
+            WriteFailure(user.Id, user.CompanyId, identifier.Masked, ownLock is not null);
+            throw InvalidCredentials();
+        }
+
+        // Only after the password was proven, so this answer cannot be used to find accounts.
+        if (user.Status != UserStatus.Active)
+        {
+            await _db.SaveUserAsync(
+                user,
+                u =>
+                {
+                    AccountLockout.ThrowIfLockedByOthers(u, ownLock, now);
+                    u.ClearFailedLogins();
+                },
+                cancellationToken);
+            throw AccountInactive();
+        }
+
+        var refresh = _refreshTokens.Create();
+        var device = request.Device;
+        var session = new UserSession(user.Id, user.CompanyId, device.Name.Trim(), device.Platform, now)
+        {
+            AppVersion = device.AppVersion,
+            UserAgent = client.UserAgent is { Length: > 512 } agent ? agent[..512] : client.UserAgent,
+            IpAddress = client.IpAddress,
+        };
+        session.SetRefreshToken(refresh.Hash, now + AuthOptions.RefreshTokenLifetime);
+        var pushToken = !string.IsNullOrEmpty(device.PushToken) && device.PushProvider is not null ? device.PushToken : null;
+        if (pushToken is not null)
+        {
+            session.SetPushToken(pushToken, device.PushProvider!.Value, now);
+        }
+
+        _db.UserSessions.Add(session);
+        var verifiedHash = user.PasswordHash;
+        var verifiedChangedAt = user.PasswordChangedAt;
+        var newHash = needsRehash ? _hasher.Hash(request.Password) : null;
+        await UniqueViolationRetry.RunAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+            if (pushToken is not null)
+            {
+                // One device holds a push token once: take it from any other active session first.
+                await _db.UserSessions.Where(s => s.PushToken == pushToken && s.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.PushToken, (string?)null).SetProperty(x => x.PushProvider, (PushProvider?)null), cancellationToken);
+            }
+
+            await _db.SaveUserAsync(
+                user,
+                u =>
+                {
+                    AccountLockout.ThrowIfLockedByOthers(u, ownLock, now);
+                    // A reset or change that committed since the check: the proven password is the old one. Not compared by
+                    // hash, which a rehash has already replaced in memory when a unique violation repeats this write.
+                    if (u.PasswordChangedAt != verifiedChangedAt)
+                    {
+                        throw InvalidCredentials();
+                    }
+
+                    if (u.Status != UserStatus.Active)
+                    {
+                        throw AccountInactive();
+                    }
+
+                    u.RegisterSuccessfulLogin(now);
+                    // Never over a password that was replaced meanwhile.
+                    if (newHash is not null && u.PasswordHash == verifiedHash)
+                    {
+                        u.UpgradePasswordHash(newHash);
+                    }
+                },
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        });
+
+        _events.Write(SecurityEvents.Login, user.Id, user.CompanyId, session.Id, identifier.Masked);
+        return await BuildResultAsync(user, session.Id, device.Platform, refresh.Value, session.RefreshExpiresAt!.Value, now, cancellationToken);
+    }
+
+    /// <param name="refreshToken">The token from the cookie (web) or the body (mobile).</param>
+    /// <param name="fromCookie">True when it arrived in the web cookie.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public async Task<AuthResult> RefreshAsync(string refreshToken, bool fromCookie, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(refreshToken);
+
+        var now = _clock.UtcNow;
+        var hash = _refreshTokens.Hash(refreshToken);
+        var session = await _db.UserSessions.AsNoTracking().FirstOrDefaultAsync(s => s.RefreshTokenHash == hash, cancellationToken);
+        if (session is null)
+        {
+            await HandleRotatedTokenAsync(hash, now, cancellationToken);
+            throw RefreshTokenInvalid();
+        }
+
+        if (session.RevokedAt is not null)
+        {
+            throw SessionExpired();
+        }
+
+        // A web session's token is only accepted from the cookie, a mobile session's only from the body.
+        if (fromCookie != (session.Platform == DevicePlatform.Web))
+        {
+            throw RefreshTokenInvalid();
+        }
+
+        if (session.RefreshExpiresAt is not { } expiresAt || expiresAt <= now)
+        {
+            await _revoker.RevokeAsync(s => s.Id == session.Id, UserSession.ReasonExpired, cancellationToken);
+            throw RefreshTokenInvalid();
+        }
+
+        if (session.LastActivityAt + TimeSpan.FromMinutes(_options.IdleTimeoutMinutes) < now)
+        {
+            await _revoker.RevokeAsync(s => s.Id == session.Id, UserSession.ReasonIdleTimeout, cancellationToken);
+            throw SessionExpired();
+        }
+
+        var user = await _db.Users.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(u => u.Id == session.UserId, cancellationToken)
+            ?? throw RefreshTokenInvalid();
+        if (user.Status != UserStatus.Active)
+        {
+            await _revoker.RevokeAsync(s => s.Id == session.Id, UserSession.ReasonUserInactive, cancellationToken);
+            throw SessionExpired();
+        }
+
+        // Rotation is one conditional update: of two requests with the same token only one can win.
+        var next = _refreshTokens.Create();
+        var rotated = await _db.UserSessions
+            .Where(s => s.Id == session.Id && s.RefreshTokenHash == hash && s.RevokedAt == null)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(x => x.RefreshTokenHash, next.Hash)
+                    .SetProperty(x => x.PreviousRefreshTokenHash, hash)
+                    .SetProperty(x => x.RotatedAt, now)
+                    .SetProperty(x => x.LastActivityAt, now),
+                cancellationToken);
+        if (rotated == 0)
+        {
+            throw RefreshRace();
+        }
+
+        return await BuildResultAsync(user, session.Id, session.Platform, next.Value, expiresAt, now, cancellationToken);
+    }
+
+    /// <summary>The token is not current: a token that was rotated away is a race (within 10 s) or a reuse that ends the session.</summary>
+    private async Task HandleRotatedTokenAsync(byte[] hash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // shortcut(BE-008): only the immediately previous token is recognised as reuse, older ones just get 401; upgrade to a
+        // history of used hashes if any token of the rotation chain must revoke the session.
+        var previous = await _db.UserSessions.AsNoTracking()
+            .Where(s => s.PreviousRefreshTokenHash == hash)
+            .Select(s => new { s.Id, s.UserId, s.CompanyId, s.RotatedAt, s.RevokedAt })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (previous is null || previous.RevokedAt is not null)
+        {
+            return;
+        }
+
+        if (previous.RotatedAt is { } rotatedAt && now - rotatedAt <= AuthOptions.RefreshRaceWindow)
+        {
+            throw RefreshRace();
+        }
+
+        await _revoker.RevokeAsync(s => s.Id == previous.Id, UserSession.ReasonRefreshReuse, cancellationToken);
+        _events.Write(SecurityEvents.RefreshReuse, previous.UserId, previous.CompanyId, previous.Id);
+    }
+
+    private async Task<User?> FindUserAsync(LoginIdentifier identifier, CancellationToken cancellationToken)
+    {
+        if (identifier.Email is { } email)
+        {
+            return await _db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+        }
+
+        return identifier.Mobile is { } mobile
+            ? await _db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Mobile == mobile, cancellationToken)
+            : null;
+    }
+
+    private async Task<AuthResult> BuildResultAsync(User user, Guid sessionId, DevicePlatform platform, string refreshToken, DateTimeOffset refreshExpiresAt, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var isWeb = platform == DevicePlatform.Web;
+        var access = _tokens.Create(user, sessionId, now);
+        var me = await BuildMeAsync(user, cancellationToken);
+        var response = new TokenResponseDto(access.Value, access.ExpiresAt, sessionId, _options.IdleTimeoutMinutes, me)
+        {
+            RefreshToken = isWeb ? null : refreshToken,
+            RefreshTokenExpiresAt = refreshExpiresAt,
+        };
+        return new AuthResult(response, refreshToken, refreshExpiresAt, isWeb);
+    }
+
+    private async Task<MeDto> BuildMeAsync(User user, CancellationToken cancellationToken)
+    {
+        MeCompanyDto? company = null;
+        if (user.CompanyId is { } companyId)
+        {
+            var row = await _db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => new { c.Id, c.Name, c.Status }).FirstOrDefaultAsync(cancellationToken);
+            company = row is null ? null : new MeCompanyDto { Id = row.Id, Name = row.Name, Status = ToDto(row.Status) };
+        }
+
+        return new MeDto(user.Id, user.FullName, user.Email, user.RoleKind) { Mobile = user.Mobile, Company = company, Version = user.Version };
+    }
+
+    private static CompanyStatusDto ToDto(CompanyStatus status) => status switch
+    {
+        CompanyStatus.Trial => CompanyStatusDto.Trial,
+        CompanyStatus.Active => CompanyStatusDto.Active,
+        CompanyStatus.Suspended => CompanyStatusDto.Suspended,
+        _ => throw new ArgumentOutOfRangeException(nameof(status)),
+    };
+
+    private void WriteFailure(Guid? userId, Guid? companyId, string maskedIdentifier, bool lockedNow)
+    {
+        _events.Write(SecurityEvents.LoginFailed, userId, companyId, maskedIdentifier: maskedIdentifier);
+        if (lockedNow)
+        {
+            _events.Write(SecurityEvents.Lockout, userId, companyId, maskedIdentifier: maskedIdentifier);
+        }
+    }
+
+    private static UnauthenticatedException InvalidCredentials() =>
+        new(AuthProblemCodes.InvalidCredentials, "The email or mobile number, or the password, is not correct.");
+
+    private static AccessRefusedException AccountInactive() =>
+        new(AuthProblemCodes.AccountInactive, "This account is not active. Ask your administrator.");
+
+    private static UnauthenticatedException RefreshTokenInvalid() =>
+        new(AuthProblemCodes.RefreshTokenInvalid, "The refresh token is not valid. Sign in again.");
+
+    private static UnauthenticatedException SessionExpired() =>
+        new(AuthProblemCodes.SessionExpired, "The session has ended. Sign in again.");
+
+    private static ConflictException RefreshRace() =>
+        new(AuthProblemCodes.RefreshRace, "The refresh token was just rotated by another request. Retry once with the new token.");
+}

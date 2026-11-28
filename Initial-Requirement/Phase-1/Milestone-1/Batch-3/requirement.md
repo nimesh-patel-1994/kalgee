@@ -36,3 +36,10 @@ WB-1.1.2 (users, sign-in).
 
 ## Definition of done
 Built, reviewed and tested within the batch budget; closed out (statuses, changelog, calibration row with `make-plan.ps1 -Action close`). Anything unfinished is CARRIED-OVER to the next batch with the developer's OK.
+
+## Carried over from WB-1.1.2
+- F-1: fixed after the WB-1.1.2 close-out (migrations now run on every start, in the API `start` line of `run/run.json`).
+- `GET /v1/me` is called by the admin app and arrives with BE-015 in this batch.
+- BE-T-048 ("login before set-password") follows SEC-BE-002: 401 `invalid-credentials` for an invited user without a password.
+- Security events are log only (shortcut BE-008): move them to `audit_log` in this batch.
+- F-3 (low): the development-only health poll sends the bearer token and keeps a visible tab's server session alive.

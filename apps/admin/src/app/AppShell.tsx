@@ -1,17 +1,15 @@
 // UI-001: top bar, side menu (collapsible; a sheet below 768 px) and content area.
 import { Suspense, useState } from 'react'
-import { Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 import { Bell, CircleUser, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useMediaQuery } from '@/shared/use-media-query'
+import { signOut, useMeQuery } from '@/features/auth/api'
 import { DevHealthBanner } from '@/features/shell/DevHealthBanner'
 import { SideMenu } from './SideMenu'
-
-// shortcut(UI-001): company name and user are placeholders; they come from /v1/me with the auth session (UI-003).
-const COMPANY_NAME = 'Your company'
 
 export function PageSkeleton() {
   return (
@@ -26,6 +24,8 @@ export function AppShell() {
   const isDesktop = useMediaQuery('(min-width: 768px)')
   const [collapsed, setCollapsed] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
+  // UI-003: the signed-in user and company come from /v1/me (the Super Admin has no company).
+  const me = useMeQuery().data
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -47,23 +47,34 @@ export function AppShell() {
         )}
         <span className="text-xl font-semibold text-primary">Kalgee</span>
         <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:inline" data-testid="company-name">
-          {COMPANY_NAME}
+          {me && (me.company?.name ?? 'Platform administration')}
         </span>
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" aria-label="Notifications (coming soon)" disabled>
             <Bell aria-hidden="true" />
           </Button>
-          <DropdownMenu>
+          {/* Non-modal: a modal menu puts aria-hidden on a page that still holds focusable elements (axe aria-hidden-focus). */}
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="User menu">
                 <CircleUser aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Not signed in</DropdownMenuLabel>
+            <DropdownMenuContent align="end" className="min-w-56">
+              <DropdownMenuLabel>
+                <span className="block truncate text-foreground">{me?.fullName ?? 'Account'}</span>
+                {me && <span className="block truncate font-normal">{me.email}</span>}
+              </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled>Profile</DropdownMenuItem>
-              <DropdownMenuItem disabled>Sign out</DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/profile/password">Change password</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/profile/sessions">Active sessions</Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

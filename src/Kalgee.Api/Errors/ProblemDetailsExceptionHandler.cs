@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 using Kalgee.Api.Middleware;
 using Kalgee.Application.Common.Errors;
@@ -52,6 +53,26 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
         ArgumentNullException.ThrowIfNull(httpContext);
         ArgumentNullException.ThrowIfNull(exception);
 
+        try
+        {
+            return await WriteAsync(httpContext, exception);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            // Without this, a failure while writing the problem would leave the original error unlogged.
+            var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+            LogHandlerFailed(failure.GetType().FullName ?? "Exception", exception.GetType().FullName ?? "Exception", traceId);
+            if (!httpContext.Response.HasStarted)
+            {
+                httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            }
+
+            return true;
+        }
+    }
+
+    private async ValueTask<bool> WriteAsync(HttpContext httpContext, Exception exception)
+    {
         var problem = Map(exception);
         if (problem.Status >= 500)
         {
@@ -75,6 +96,11 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
             _cors.ApplyResult(_cors.EvaluatePolicy(httpContext, corsPolicy), httpContext.Response);
         }
 
+        if (exception is TooManyRequestsException throttled)
+        {
+            httpContext.Response.Headers.RetryAfter = throttled.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+        }
+
         httpContext.Response.StatusCode = problem.Status ?? 500;
         return await _problems.TryWriteAsync(new ProblemDetailsContext
         {
@@ -89,6 +115,10 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
         ValidationFailedException v => Build(400, v.Code, "Validation failed", v.Message, v.Errors),
         NotFoundException e => Build(404, e.Code, "Not found", e.Message),
         ForbiddenException e => Build(403, e.Code, "Forbidden", e.Message),
+        AccessRefusedException e => Build(403, e.Code, "Forbidden", e.Message),
+        UnauthenticatedException e => Build(401, e.Code, "Not signed in", e.Message),
+        InvalidRequestException e => Build(400, e.Code, "Bad request", e.Message),
+        TooManyRequestsException e => Build(429, e.Code, "Too many requests", e.Message),
         ConflictException e => Build(409, e.Code, "Conflict", e.Message),
         BusinessRuleException e => Build(422, e.Code, "Business rule refused", e.Message),
         DbUpdateConcurrencyException => Build(409, ProblemCodes.ConflictVersion, "Conflict", "The record was changed by someone else. Reload and try again."),
@@ -113,4 +143,7 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception (traceId {TraceId})")]
     private partial void LogUnhandledDetailed(Exception exception, string traceId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The exception handler failed with {HandlerExceptionType} while handling {ExceptionType} (traceId {TraceId})")]
+    private partial void LogHandlerFailed(string handlerExceptionType, string exceptionType, string traceId);
 }

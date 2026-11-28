@@ -1,15 +1,18 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process'
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
+const eslint = new ESLint({ cwd: process.cwd() })
 const lint = async (code: string, filePath: string) => {
-  const eslint = new ESLint({ cwd: process.cwd() })
   const [result] = await eslint.lintText(code, { filePath })
   return result.messages.filter((m) => m.ruleId === 'no-restricted-syntax')
 }
 
 describe('lint rules (UI-T-002, UI-002)', () => {
+  // The first lint loads the config and every plugin (several seconds under load): that is setup, not the test.
+  beforeAll(() => lint('export const W = () => <div />\n', 'src/features/x/W.tsx'), 60_000)
+
   it('rejects hex colour and px literals in a component className', async () => {
     const hex = await lint('export const A = () => <div className="bg-[#ff0000] p-2" />\n', 'src/features/x/A.tsx')
     const px = await lint('export const B = () => <div className="w-[13px]" />\n', 'src/features/x/B.tsx')

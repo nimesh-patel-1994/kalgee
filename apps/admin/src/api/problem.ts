@@ -11,6 +11,8 @@ export interface AppProblem {
   title: string
   detail?: string
   traceId?: string
+  /** Seconds from the `Retry-After` header of a 429 (set by `unwrap`). */
+  retryAfterSeconds?: number
   /** Field path -> messages (validation only). */
   fieldErrors: Record<string, string[]>
 }

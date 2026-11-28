@@ -96,6 +96,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        "409": { $ref: '#/components/responses/Problem409' }
         "429": { $ref: '#/components/responses/Problem429' }
 
   /v1/auth/refresh:
@@ -110,6 +111,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-003, REQ-NFR-002, REQ-NFR-009]
       x-auth: anonymous
+      x-rate-limit: 30 per minute per IP
       security:
         - refreshCookie: []
         - {}
@@ -146,6 +148,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        "429": { $ref: '#/components/responses/Problem429' }
 
   /v1/auth/logout:
     post:
@@ -267,6 +270,7 @@ paths:
         "204": { description: Password changed }
         "400": { $ref: '#/components/responses/ValidationProblem' }
         "401": { $ref: '#/components/responses/Problem401' }
+        "409": { $ref: '#/components/responses/Problem409' }
         "422":
           description: '`invalid-current-password`'
           content:

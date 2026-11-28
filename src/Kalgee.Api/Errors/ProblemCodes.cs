@@ -1,3 +1,5 @@
+using Kalgee.Application.Auth;
+
 namespace Kalgee.Api.Errors;
 
 /// <summary>
@@ -21,6 +23,20 @@ public static class ProblemCodes
     public const string IdempotencyKeyReused = "idempotency-key-reused";
     public const string InternalError = "internal-error";
 
+    // Authentication and sessions (TS-002). The services throw these codes; the API assigns the last three itself.
+    public const string InvalidCredentials = AuthProblemCodes.InvalidCredentials;
+    public const string LoginLocked = AuthProblemCodes.LoginLocked;
+    public const string AccountInactive = AuthProblemCodes.AccountInactive;
+    public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
+    public const string RefreshRace = AuthProblemCodes.RefreshRace;
+    public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;
+    public const string InvalidCurrentPassword = AuthProblemCodes.InvalidCurrentPassword; // secret-scan:ignore (a problem code name)
+    public const string EmailTaken = AuthProblemCodes.EmailTaken;
+    public const string MobileTaken = AuthProblemCodes.MobileTaken;
+    public const string SessionExpired = AuthProblemCodes.SessionExpired;
+    public const string CsrfHeaderMissing = "csrf-header-missing";
+    public const string RateLimited = "rate-limited";
+
     /// <summary>Code for a response that left the pipeline without a body (unmatched route, 401, 415 ...).</summary>
     public static string FromStatus(int status) => status switch
     {
@@ -30,6 +46,7 @@ public static class ProblemCodes
         404 => NotFound,
         405 => MethodNotAllowed,
         413 => PayloadTooLarge,
+        429 => RateLimited,
         415 => UnsupportedMediaType,
         >= 500 => InternalError,
         _ => "error",

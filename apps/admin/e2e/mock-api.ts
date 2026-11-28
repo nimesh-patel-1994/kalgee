@@ -1,0 +1,113 @@
+// A small in-memory stand-in for the /v1 API, served through Playwright request interception, so the journeys run
+// against the production build without the backend. Shapes follow docs/api-contract.yaml; the data is dummy.
+import type { Page, Route } from '@playwright/test'
+import type { components } from '../src/api/schema.ts'
+
+// Contract guard for the mock: these bodies are typed by the types generated from docs/api-contract.yaml (the API is
+// compared with the same file by BE-T-012), so `npm run typecheck` fails when the mock drifts from the contract.
+type Schemas = components['schemas']
+
+export const USER = { email: 'asha@example.test', mobile: '9800000000', password: 'correct-horse-battery' } // secret-scan:ignore (dummy test value or field name, not a secret)
+export const RESET_TOKEN = 'reset-token-0123456789abcdef'
+
+const me: Schemas['Me'] = {
+  id: '0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f0001',
+  fullName: 'Asha Verma',
+  email: USER.email,
+  mobile: `+91${USER.mobile}`,
+  photoFileId: null,
+  roleKind: 'company_admin',
+  company: { id: '0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f0101', name: 'Sunrise Foods', status: 'active', logoFileId: null },
+  impersonation: null,
+  version: 1,
+}
+
+const initialSessions = (): Schemas['Session'][] => [
+  { id: '0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f0201', deviceName: 'Chrome on Windows', platform: 'web', appVersion: null, createdAt: '2026-11-16T08:00:00Z', lastActivityAt: '2026-11-16T09:00:00Z', hasPushToken: false, current: true },
+  { id: '0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f0202', deviceName: 'Pixel 8', platform: 'android', appVersion: '1.0.0', createdAt: '2026-11-14T06:30:00Z', lastActivityAt: '2026-11-15T18:45:00Z', hasPushToken: true, current: false },
+]
+
+export interface MockApi {
+  /** True while the browser "holds the refresh cookie". */
+  signedIn: boolean
+  password: string
+  failedLogins: number
+  /** `METHOD path` of every API call, in order. */
+  calls: string[]
+}
+
+export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boolean } = {}): Promise<MockApi> {
+  const state: MockApi = { signedIn, password: USER.password, failedLogins: 0, calls: [] }
+  let sessions = initialSessions()
+  let tokenCount = 0
+
+  const json = (route: Route, status: number, body: unknown, headers: Record<string, string> = {}) =>
+    route.fulfill({ status, contentType: status >= 400 ? 'application/problem+json' : 'application/json', body: JSON.stringify(body), headers })
+  const problem = (route: Route, status: number, code: string, title: string, headers: Record<string, string> = {}) =>
+    json(route, status, { type: `urn:kalgee:problem:${code}`, title, status, code, traceId: 'trace-e2e-1' } satisfies Schemas['Problem'], headers)
+  const empty = (route: Route, status: number) => route.fulfill({ status })
+  const token = (): Schemas['TokenResponse'] => ({
+    accessToken: `access-token-${++tokenCount}`,
+    accessTokenExpiresAt: '2026-11-16T09:10:00Z',
+    sessionId: '0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f0201',
+    idleTimeoutMinutes: 30,
+    user: me,
+  })
+
+  await page.route('**/v1/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const key = `${request.method()} ${path}`
+    state.calls.push(key)
+    const body = (request.postDataJSON() ?? {}) as Record<string, string>
+    const authorised = state.signedIn && (request.headers()['authorization'] ?? '').startsWith('Bearer access-token-')
+
+    switch (key) {
+      case 'POST /v1/auth/refresh':
+        if (request.headers()['x-requested-with'] !== 'kalgee-admin') return problem(route, 403, 'csrf-header-missing', 'Missing header')
+        return state.signedIn ? json(route, 200, token()) : problem(route, 401, 'refresh-token-invalid', 'Sign in again')
+      case 'POST /v1/auth/login': {
+        if (state.failedLogins >= 5) return problem(route, 429, 'login-locked', 'Too many attempts', { 'Retry-After': '900' })
+        const known = [USER.email, USER.mobile, `+91${USER.mobile}`].includes(body.identifier)
+        if (!known || body.password !== state.password) {
+          state.failedLogins++
+          return problem(route, 401, 'invalid-credentials', 'Invalid credentials')
+        }
+        state.signedIn = true
+        sessions = initialSessions()
+        return json(route, 200, token())
+      }
+      case 'POST /v1/auth/forgot':
+        return empty(route, 202)
+      case 'POST /v1/auth/reset':
+        if (body.token !== RESET_TOKEN) return problem(route, 400, 'invalid-reset-token', 'Invalid token')
+        state.password = body.newPassword // secret-scan:ignore (dummy test value or field name, not a secret)
+        state.signedIn = false
+        state.failedLogins = 0
+        return empty(route, 204)
+    }
+
+    if (!authorised) return problem(route, 401, 'unauthenticated', 'Sign in')
+    switch (key) {
+      case 'GET /v1/me':
+        return json(route, 200, me)
+      case 'POST /v1/auth/logout':
+      case 'POST /v1/auth/logout-all':
+        state.signedIn = false
+        return empty(route, 204)
+      case 'GET /v1/auth/sessions':
+        return json(route, 200, { page: 1, pageSize: 100, totalCount: sessions.length, hasNextPage: false, items: sessions } satisfies Schemas['PageSession'])
+      case 'POST /v1/auth/change-password':
+        if (body.currentPassword !== state.password) return problem(route, 422, 'invalid-current-password', 'Wrong password')
+        state.password = body.newPassword // secret-scan:ignore (dummy test value or field name, not a secret)
+        sessions = sessions.filter((s) => s.current)
+        return empty(route, 204)
+    }
+    if (request.method() === 'DELETE' && path.startsWith('/v1/auth/sessions/')) {
+      sessions = sessions.filter((s) => s.id !== path.split('/').pop())
+      return empty(route, 204)
+    }
+    return problem(route, 404, 'not-found', 'Not found')
+  })
+  return state
+}
