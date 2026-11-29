@@ -1,6 +1,6 @@
 # MS-1.1: Foundation and access
 
-**Phase:** PH-1 | **Status:** PLANNED | **Week:** 1 | **Points planned:** 29
+**Phase:** PH-1 | **Status:** DONE 2026-11-29 11:50 | **Week:** 1 | **Points planned:** 29
 
 ## Goal and end-of-week demo
 A running solution with the design system; Super Admin creates a company and its Company Admin; the Company Admin logs in, creates a staff role and a staff user, and the staff member sees only the permitted menu. Tenants cannot see each other's data.

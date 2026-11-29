@@ -225,3 +225,11 @@
 
 ## CHG-024 2026-11-29 10:48: security scanners and Firefox run
 - Results in docs/test-results/WB-1.1.5.md. No product code changed. Open: GHSA-g3hv-75wg-m249 in development tooling (accepted for now); the Firefox page crash during the accessibility scan.
+
+## CHG-025 2026-11-29 11:50: milestone MS-1.1 accepted by the developer
+- The developer walked the demo script and replied "accept". MS-1.1: PLANNED → DONE.
+- Accepted with it: PATCH /v1/me with another company's photo id answers 400; list filters with another company's id answer 200 with no rows; startImpersonation takes no Idempotency-Key.
+- Not yet testable: the milestone criterion about a "Products: view" role waits for the Products module.
+
+## CHG-026 2026-11-29 12:35: GitHub browser-test step
+- BUG-005: NEW → IN-PROGRESS (timeout and CI reporter in apps/admin/playwright.config.ts; no assertion changed; waits for a passing GitHub run).

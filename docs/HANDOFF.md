@@ -4,6 +4,13 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-29 12:35: BUG-005 waits for the GitHub run
+- Fix in apps/admin/playwright.config.ts; the developer commits and pushes. Close BUG-005 when the `admin` job passes; if it fails, its annotations now name the test.
+
+## 2026-11-29 11:50: MS-1.1 accepted, ready to commit
+- Developer accepted the milestone demo and the three CHG-022 behaviours (CHG-025). The developer commits and pushes.
+- Open: SEC-BE-009 (due before the PH-1 gate); unnamed ids in History; GitHub CI result after the push; Products criterion of MS-1.1; re-size proposal; G2 for the MS-1.2 specs, then /batch next in a fresh session.
+
 ## 2026-11-29 10:48: scanners and Firefox run
 - gitleaks clean, Semgrep no product finding, osv-scanner 1 medium in dev tooling, Firefox journeys pass with the axe scan off (axe crashes the page on some screens). Details: docs/test-results/WB-1.1.5.md.
 - Open: SEC-BE-009; unnamed ids in History; GitHub CI (needs push); developer: restart, demo acceptance, CHG-022 deviations; re-size proposal; MS-1.2 specs (G2). Nothing committed; base 36ee34b.

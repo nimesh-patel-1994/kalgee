@@ -6,7 +6,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list']],
+  // BUG-005: the accessibility journeys scan many screens and ran past 30 s on a CI runner. `github` names a failed test in
+  // the run's annotations, which can be read without opening the log.
+  timeout: process.env.CI ? 90_000 : 30_000,
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
