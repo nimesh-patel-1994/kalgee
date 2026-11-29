@@ -42,7 +42,9 @@ public sealed class CompanyStatusService
 
         var from = company.Status;
         var suspend = request.Action == CompanyStatusAction.Suspend;
-        var changed = suspend ? company.TrySuspend() : company.TryReactivate(await StatusAfterSuspensionAsync(company, cancellationToken));
+        var changed = suspend
+            ? company.TrySuspend(from == CompanyStatus.Suspended ? await _subscriptions.SuspensionSourceAsync(companyId, cancellationToken) : null)
+            : company.TryReactivate(await StatusAfterSuspensionAsync(company, cancellationToken));
         if (!changed)
         {
             throw new BusinessRuleException(
@@ -61,6 +63,8 @@ public sealed class CompanyStatusService
         });
         if (suspend)
         {
+            // Written even when the status stays, so a renewal racing past this suspension fails on the row version.
+            _db.Entry(company).Property(c => c.Status).IsModified = true;
             await _companies.SaveAndEndSessionsAsync(companyId, UserSession.ReasonCompanySuspended, cancellationToken);
         }
         else
@@ -100,7 +104,7 @@ public sealed class CompanyStatusService
         return PageResult<CompanyStatusHistoryEntryDto>.From(items, request, total);
     }
 
-    /// <summary>What the subscription says; without one, or when it is paused, the status held before the suspension.</summary>
+    /// <summary>What the subscription says; without one, the status held before the suspension.</summary>
     private async Task<CompanyStatus> StatusAfterSuspensionAsync(Company company, CancellationToken cancellationToken) =>
         // A company that is not suspended is refused for that, whatever its subscription says.
         (company.Status == CompanyStatus.Suspended ? await _subscriptions.StatusOnReactivationAsync(company, cancellationToken) : null)

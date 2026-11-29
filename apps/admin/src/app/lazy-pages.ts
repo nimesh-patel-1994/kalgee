@@ -19,3 +19,4 @@ export const CompanyFormPage = lazy(() => import('@/features/platform-companies/
 export const CompanyDetailPage = lazy(() => import('@/features/platform-companies/CompanyDetailPage'))
 export const PlansPage = lazy(() => import('@/features/subscriptions/PlansPage'))
 export const PlanFormPage = lazy(() => import('@/features/subscriptions/PlanFormPage'))
+export const BillingPage = lazy(() => import('@/features/billing/BillingPage'))

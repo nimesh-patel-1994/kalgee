@@ -2678,6 +2678,12 @@ export interface components {
             ordersThisMonth: number;
             /** Format: int64 */
             storageBytes: number;
+            /** @description Plan maximum of invited and active staff; empty means unlimited */
+            maxStaff?: number | null;
+            /** @description Plan maximum; empty means unlimited */
+            maxProducts?: number | null;
+            /** @description Plan maximum; empty means unlimited */
+            maxOrdersPerMonth?: number | null;
         };
         GstState: {
             /** @example 24 */
@@ -2881,7 +2887,10 @@ export interface components {
             /** Format: double */
             amount: number;
             reference?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description For a manual payment, the entered paidOn date at 00:00 UTC.
+             */
             paidAt?: string | null;
         };
         PageSubscriptionPayment: components["schemas"]["PageMeta"] & {

@@ -66,18 +66,18 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a plan type, when the Super Admin creates a plan, then weekly, monthly and yearly cycles can be defined, each with price, trial days and limits.
     - Given a company on an Inventory Panel only plan, when its Admin opens the eCommerce settings or its storefront API is called, then they are not available.
-- REQ-009 [IN-PROGRESS 2026-11-29 17:52] @PH-1 @WB-1.2.1 @WB-1.2.2 The Super Admin assigns, upgrades, downgrades, renews, pauses and cancels a company's plan, with start and end dates and a grace period; subscriptions expire and companies are suspended automatically after the grace period, and the Company Admin receives expiry reminders in-app and by email.
+- REQ-009 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.1 @WB-1.2.2 The Super Admin assigns, upgrades, downgrades, renews, pauses and cancels a company's plan, with start and end dates and a grace period; subscriptions expire and companies are suspended automatically after the grace period, and the Company Admin receives expiry reminders in-app and by email.
   - priority: Must · ref: §3.2
   - Acceptance criteria:
     - Given a monthly plan ending today with 3 grace days, when the daily job runs on day 4 after the end, then the company becomes Suspended and its users cannot sign in.
     - Given an upgrade mid-cycle, when it is saved, then the new limits apply at once and the change is in the history.
     - Given a subscription expiring in 3 days, when the reminder job runs, then the Company Admin gets an in-app and an email reminder.
-- REQ-010 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.2 Plan limits (staff, products, orders per month, eCommerce on/off, enabled modules) are enforced in the menu and the API, and each company's API use is metered and limited by fair-use rules so one company cannot slow down the others.
+- REQ-010 [IN-PROGRESS 2026-11-29 21:43] @PH-1 @WB-1.2.2 Plan limits (staff, products, orders per month, eCommerce on/off, enabled modules) are enforced in the menu and the API, and each company's API use is metered and limited by fair-use rules so one company cannot slow down the others.
   - priority: Must · ref: §3.2, §3.3
   - Acceptance criteria:
     - Given a plan with 5 staff, when the Company Admin creates the 6th staff user, then it is refused with the limit and an upgrade hint.
     - Given a company over its request rate, when it calls again, then it receives 429 while other companies are unaffected.
-- REQ-011 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.2 @WB-1.2.3 The Super Admin issues GST tax invoices for subscription fees to each company (with the company GSTIN), records manual payments and keeps a payment history; companies can also pay online through the Super Admin's own Razorpay account, and a successful payment renews the subscription.
+- REQ-011 [IN-PROGRESS 2026-11-29 21:43] @PH-1 @WB-1.2.2 @WB-1.2.3 The Super Admin issues GST tax invoices for subscription fees to each company (with the company GSTIN), records manual payments and keeps a payment history; companies can also pay online through the Super Admin's own Razorpay account, and a successful payment renews the subscription.
   - priority: Must · ref: §3.2, §9 #25
   - Acceptance criteria:
     - Given a renewal, when payment succeeds in Razorpay test mode, then the webhook (with a valid signature) marks the invoice paid and extends the subscription.
@@ -652,7 +652,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given a year view, when the user drills down to a day, then the bills and batches of that day are listed.
 
 ### 3.6 General platform features (§7, §7.1)
-- REQ-123 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.2 Users receive in-app (bell, list, read state) and email notifications, and optionally SMS or WhatsApp, for low stock, expiry, new orders, payment due and subscription expiry, according to notification preferences.
+- REQ-123 [IN-PROGRESS 2026-11-29 21:43] @PH-1 @WB-1.2.2 Users receive in-app (bell, list, read state) and email notifications, and optionally SMS or WhatsApp, for low stock, expiry, new orders, payment due and subscription expiry, according to notification preferences.
   - priority: Must · ref: §7, §3.2
   - Acceptance criteria:
     - Given a new notification, when the user opens the bell, then it is listed unread and becomes read when opened.

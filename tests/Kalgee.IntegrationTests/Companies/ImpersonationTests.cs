@@ -276,6 +276,8 @@ public sealed class ImpersonationTests : CompanyTestBase
         Assert.Equal(3500, usage.GetProperty("storageBytes").GetInt64());
         Assert.Equal(0, usage.GetProperty("products").GetInt32());
         Assert.Equal(0, usage.GetProperty("ordersThisMonth").GetInt32());
+        // No subscription, so no plan maximums.
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, usage.GetProperty("maxStaff").ValueKind);
         var empty = (await CreateCompanyAsync(platform, "Empty Foods", "EMPTY1234E")).GetProperty("id").GetGuid();
         var none = await ExpectAsync(platform.GetAsync($"{Platform}/{empty}/usage"), HttpStatusCode.OK);
         Assert.Equal(0, none.GetProperty("storageBytes").GetInt64());

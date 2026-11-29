@@ -1,5 +1,5 @@
 // UI-011: query keys and hooks for the staff operations.
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, unwrap } from '@/api/client'
 import { ProblemError } from '@/api/problem'
 import type { components, operations } from '@/api/schema'
@@ -55,9 +55,16 @@ export function useUpdateStaffMutation(userId: string) {
 
 export type StatusChange = 'activate' | 'deactivate'
 
+const statusKey = ['staff', 'status'] as const
+
+/** True while a status change of this person is on its way, also in a row that was re-created meanwhile. */
+export const useIsChangingStatus = (userId: string) =>
+  useIsMutating({ mutationKey: statusKey, predicate: (mutation) => (mutation.state.variables as { userId: string }).userId === userId }) > 0
+
 export function useStaffStatusMutation() {
   const invalidate = useInvalidateStaff()
   return useMutation({
+    mutationKey: statusKey,
     mutationFn: async ({ userId, change }: { userId: string; change: StatusChange }) => {
       // The list has no version, and sign-in attempts move it: read it now, and once more after a version conflict.
       const attempt = async () => {

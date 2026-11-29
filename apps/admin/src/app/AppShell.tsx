@@ -1,15 +1,17 @@
 // UI-001: top bar, side menu (collapsible; a sheet below 768 px) and content area.
 import { Suspense, useState } from 'react'
 import { Link, Outlet } from 'react-router'
-import { Bell, CircleUser, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { CircleUser, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useMediaQuery } from '@/shared/use-media-query'
 import { signOut, useMeQuery, useSession } from '@/features/auth/api'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ImpersonationBanner } from '@/features/platform-companies/ImpersonationBanner'
 import { DevHealthBanner } from '@/features/shell/DevHealthBanner'
+import { ExpiryBanner } from '@/features/shell/ExpiryBanner'
 import { SideMenu } from './SideMenu'
 
 export function PageSkeleton() {
@@ -54,9 +56,8 @@ export function AppShell() {
             {me && (me.company?.name ?? 'Platform administration')}
           </span>
           <div className="ml-auto flex items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label="Notifications (coming soon)" disabled>
-              <Bell aria-hidden="true" />
-            </Button>
+            {/* UI-022: only for a company user who is signed in as themselves. */}
+            {me && me.roleKind !== 'super_admin' && !impersonating && <NotificationBell />}
             {/* Non-modal: a modal menu puts aria-hidden on a page that still holds focusable elements (axe aria-hidden-focus). */}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
@@ -109,6 +110,7 @@ export function AppShell() {
         )}
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-6">
           <DevHealthBanner />
+          {me?.company?.status === 'expired' && <ExpiryBanner />}
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>

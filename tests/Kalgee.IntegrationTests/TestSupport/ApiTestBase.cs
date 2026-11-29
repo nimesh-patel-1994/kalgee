@@ -26,7 +26,13 @@ public abstract class ApiTestBase : IAsyncLifetime
     public virtual async Task InitializeAsync()
     {
         Factory = new ApiFactory(await _postgres.CreateDatabaseAsync(), Environment);
+        Configure(Factory);
         await Factory.CreateSchemaAsync();
+    }
+
+    /// <summary>For settings that must be in place before the host starts.</summary>
+    protected virtual void Configure(ApiFactory factory)
+    {
     }
 
     public async Task DisposeAsync() => await Factory.DisposeAsync();

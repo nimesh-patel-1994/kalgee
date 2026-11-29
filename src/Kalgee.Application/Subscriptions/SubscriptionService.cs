@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Kalgee.Application.Access;
+using Kalgee.Application.Billing;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
@@ -20,9 +22,16 @@ public sealed class SubscriptionService
     private readonly IClock _clock;
     private readonly ICurrentUser _currentUser;
     private readonly CompanyService _companies;
+    private readonly PermissionService _permissions;
 
-    public SubscriptionService(IAppDbContext db, IClock clock, ICurrentUser currentUser, CompanyService companies)
+    private readonly InvoiceService _invoices;
+
+    public SubscriptionService(
+        IAppDbContext db, IClock clock, ICurrentUser currentUser, CompanyService companies, PermissionService permissions,
+        InvoiceService invoices)
     {
+        _invoices = invoices;
+        _permissions = permissions;
         _db = db;
         _clock = clock;
         _currentUser = currentUser;
@@ -51,6 +60,7 @@ public sealed class SubscriptionService
 
         Subscription subscription;
         SubscriptionStatus? from = null;
+        Func<CancellationToken, Task>? renewalInvoice = null;
         if (action == SubscriptionAction.Assign)
         {
             if (latest is not null && !latest.Allows(action))
@@ -75,12 +85,18 @@ public sealed class SubscriptionService
 
             subscription = latest;
             from = subscription.Status;
+            var nextStart = subscription.EndDate.AddDays(1);
             await ApplyToCurrentAsync(subscription, company, request, cancellationToken);
+            if (action == SubscriptionAction.Renew)
+            {
+                // The invoice of the renewed period, saved with the renewal (TS-010 step 4).
+                renewalInvoice = token => _invoices.IssueRenewalAsync(subscription, company, nextStart, token);
+            }
         }
 
         try
         {
-            await RecordAsync(subscription, company, EnumName(action), from, request.Reason.Trim(), actor, cancellationToken);
+            await RecordAsync(subscription, company, EnumName(action), from, request.Reason.Trim(), actor, cancellationToken, renewalInvoice);
         }
         catch (DbUpdateException ex) when (UniqueViolationRetry.IsUniqueViolation(ex))
         {
@@ -133,7 +149,7 @@ public sealed class SubscriptionService
 
     /// <summary>
     /// The company status that follows from the latest subscription as of today (the daily job may not have run yet), or null
-    /// when there is none or it is paused. Refuses when it has ended. Nothing is saved.
+    /// when there is none; a paused one means active. Refuses when it has ended. Nothing is saved.
     /// </summary>
     internal async Task<CompanyStatus?> StatusOnReactivationAsync(Company company, CancellationToken cancellationToken)
     {
@@ -146,15 +162,17 @@ public sealed class SubscriptionService
         latest.Advance(TodayFor(company));
         return latest.Status is SubscriptionStatus.Expired or SubscriptionStatus.Cancelled
             ? throw new BusinessRuleException(CompanyProblemCodes.InvalidStatusTransition, "The subscription has ended; renew or assign first.")
-            : CompanyStatusFor(latest.Status);
+            : CompanyStatusFor(latest.Status) ?? CompanyStatus.Active;
     }
 
     /// <summary>
     /// Saves a changed subscription with its history row, the company status that follows from it and the audit trail, all
-    /// together; a suspension also ends every session of the company's users.
+    /// together; a suspension also ends every session of the company's users. <paramref name="alsoInTransaction"/> runs after the
+    /// save and commits or fails with it.
     /// </summary>
     internal async Task RecordAsync(
-        Subscription subscription, Company company, string action, SubscriptionStatus? from, string reason, Guid? actor, CancellationToken cancellationToken)
+        Subscription subscription, Company company, string action, SubscriptionStatus? from, string reason, Guid? actor,
+        CancellationToken cancellationToken, Func<CancellationToken, Task>? alsoInTransaction = null)
     {
         var now = _clock.UtcNow;
         var planName = await _db.Plans.Where(p => p.Id == subscription.PlanId).Select(p => p.Name).FirstAsync(cancellationToken);
@@ -198,11 +216,20 @@ public sealed class SubscriptionService
 
         if (suspended)
         {
-            await _companies.SaveAndEndSessionsAsync(company.Id, UserSession.ReasonCompanySuspended, cancellationToken);
+            await _companies.SaveAndEndSessionsAsync(company.Id, UserSession.ReasonCompanySuspended, cancellationToken, alsoInTransaction);
         }
         else
         {
+            // The plan decides which modules are enabled, so cached permissions of the company are out of date.
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
+            if (alsoInTransaction is not null)
+            {
+                await alsoInTransaction(cancellationToken);
+            }
+
+            await _permissions.BumpVersionAsync([company.Id], cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
     }
 
@@ -228,6 +255,11 @@ public sealed class SubscriptionService
         var plan = await AssignablePlanAsync(request.PlanId!.Value, cancellationToken);
         var cycle = OfferedCycle(plan, request.Cycle!.Value);
         var today = TodayFor(company);
+        if (request.StartDate > today)
+        {
+            throw new ValidationFailedException("startDate", "The start date cannot be after today.");
+        }
+
         var subscription = Subscription.Assign(company.Id, plan.Id, cycle.Cycle, cycle.TrialDays, cycle.Terms, request.StartDate ?? today);
         return subscription.EndDate < today
             ? throw new ValidationFailedException("startDate", "A subscription starting then would already be over.")
@@ -292,7 +324,7 @@ public sealed class SubscriptionService
         .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id);
 
     /// <summary>Who suspended the company; a suspension without a history row counts as manual.</summary>
-    private async Task<StatusChangeSource> SuspensionSourceAsync(Guid companyId, CancellationToken cancellationToken) =>
+    internal async Task<StatusChangeSource> SuspensionSourceAsync(Guid companyId, CancellationToken cancellationToken) =>
         await _db.CompanyStatusHistory.IgnoreQueryFilters()
             .Where(h => h.CompanyId == companyId && h.ToStatus == CompanyStatus.Suspended)
             .OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id)

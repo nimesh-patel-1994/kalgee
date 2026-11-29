@@ -7,8 +7,8 @@ namespace Kalgee.Infrastructure.Email.Templates;
 public sealed record EmailContent(string Subject, string Text, string Html);
 
 /// <summary>
-/// The reset and invite emails: plain text plus simple HTML. The only variable parts are the recipient name and the link,
-/// both HTML-encoded; there is no user-controlled HTML (TS-002 step 11).
+/// The reset, invite and notification emails: plain text plus simple HTML. Every variable part is HTML-encoded; there is no
+/// user-controlled HTML (TS-002 step 11).
 /// </summary>
 public static class EmailTemplates
 {
@@ -27,6 +27,11 @@ public static class EmailTemplates
                 "Set your Kalgee password",
                 "An account was created for you on Kalgee. Open this link within 72 hours to set your password:",
                 "If you did not expect this, you can ignore this email."),
+            EmailTemplate.Notification => Build(
+                message,
+                message.Subject ?? throw new ArgumentException("A notification email needs a subject.", nameof(message)),
+                message.Text ?? throw new ArgumentException("A notification email needs a text.", nameof(message)),
+                "You can switch these emails off in your notification preferences."),
             _ => throw new ArgumentOutOfRangeException(nameof(message)),
         };
     }
@@ -35,7 +40,7 @@ public static class EmailTemplates
     {
         var link = message.Link.AbsoluteUri;
         var text = $"Hello {message.RecipientName},\n\n{lead}\n{link}\n\n{closing}\n";
-        var html = $"<p>Hello {WebUtility.HtmlEncode(message.RecipientName)},</p><p>{lead}</p>"
+        var html = $"<p>Hello {WebUtility.HtmlEncode(message.RecipientName)},</p><p>{WebUtility.HtmlEncode(lead)}</p>"
             + $"<p><a href=\"{WebUtility.HtmlEncode(link)}\">{WebUtility.HtmlEncode(link)}</a></p><p>{closing}</p>";
         return new EmailContent(subject, text, html);
     }

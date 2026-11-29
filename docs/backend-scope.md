@@ -102,7 +102,7 @@ Test classes carry the trait `Batch=WB-1.2.x` next to `Scenario=BE-T-...`; each 
   - Implements: REQ-008, TS-008
   - Files/modules expected: `Domain/Subscriptions/Plan.cs`, `Application/Subscriptions/PlanService.cs`, validators, `Api/Endpoints/Platform/PlanEndpoints.cs`, migration (`plans`, `plan_cycles`).
   - Done when: BE-T-076 passes; the five plan operations match the contract.
-- BE-022 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Subscription state machine, actions, snapshot and history
+- BE-022 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.1 Subscription state machine, actions, snapshot and history
   - Implements: REQ-009, TS-008
   - Files/modules expected: `Domain/Subscriptions/Subscription.cs`, `BillingPeriod.cs`, `Application/Subscriptions/SubscriptionService.cs`, `Api/Endpoints/Platform/SubscriptionEndpoints.cs`, migration (`subscriptions`, `subscription_events`, `company_status_history.source`).
   - Done when: AC WB-1.2.1 #2 (BE-T-077) and BE-T-125 pass.
@@ -110,25 +110,27 @@ Test classes carry the trait `Batch=WB-1.2.x` next to `Scenario=BE-T-...`; each 
   - Implements: REQ-009, TS-008
   - Files/modules expected: `Infrastructure/Jobs/JobRunner.cs`, `Application/Subscriptions/SubscriptionExpiryJob.cs`, migration (`job_runs`).
   - Done when: AC WB-1.2.1 #1 (BE-T-078, fake clock) and BE-T-126 pass.
-- BE-024 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Plan limit service and module gating
+- BE-024 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Plan limit service and module gating
   - Implements: REQ-010, REQ-008, TS-009
   - Files/modules expected: `Application/Limits/PlanLimitService.cs` (replaces `NoPlanLimits`, removes shortcut(BE-013)), `StaffService` create and activate, `PermissionService` module intersection, contract additions (activate 422, usage maximums).
   - Done when: AC WB-1.2.2 #1 (BE-T-079) and BE-T-127 pass.
-- BE-025 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Fair-use rate limit per company and request metering
+- BE-025 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Fair-use rate limit per company and request metering
   - Implements: REQ-010, TS-009
   - Files/modules expected: `Api/RateLimiting/CompanyRateLimit.cs`, usage meter and flush service, migration (`usage_counters`).
   - Done when: AC WB-1.2.2 #2 (BE-T-080) and BE-T-128 pass.
-- BE-026 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Notification service, preferences and reminder job
+- BE-026 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Notification service, preferences and reminder job
   - Implements: REQ-123, REQ-009, TS-009
   - Files/modules expected: `Application/Notifications/*`, new email templates, `Api/Endpoints/NotificationEndpoints.cs`, `SubscriptionReminderJob`, migration (`notifications`, `notification_preferences`).
   - Done when: AC WB-1.2.2 #3 (BE-T-081, BE-T-128) passes.
-- BE-027 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Billing settings, subscription GST invoices, numbering, PDF and renewal invoice job
+- BE-027 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Billing settings, subscription GST invoices, numbering, PDF and renewal invoice job
   - Implements: REQ-011, TS-010
+  - Includes: `listMySubscriptionInvoices` and `downloadMySubscriptionInvoicePdf` (the company's own invoices, REQ-011).
   - Files/modules expected: `Domain/Billing/*`, `Application/Billing/InvoiceService.cs`, `RenewalInvoiceJob`, `Infrastructure/Pdf/*`, platform settings (billing section), migration (`platform_settings`, `document_sequences`, `subscription_invoices`).
   - Note: builds `getPlatformSettings` and `updatePlatformSettings` with the full contract shapes; only `billing` is stored until BE-032, and secrets answer 422 `secret-store-not-configured`.
   - Done when: BE-T-082 and BE-T-129 pass.
-- BE-028 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Manual payments, payment history and renewal on payment
+- BE-028 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Manual payments, payment history and renewal on payment
   - Implements: REQ-011, TS-010
+  - Includes: `listMySubscriptionInvoices` and `downloadMySubscriptionInvoicePdf`, where the company sees the paid state of its invoices (REQ-011; built under BE-027).
   - Files/modules expected: `Application/Billing/PaymentService.cs` (one "invoice paid" transaction, reused by BE-065), endpoints, migration (`subscription_payments`).
   - Done when: AC WB-1.2.2 #4 (BE-T-130) passes.
 - BE-065 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Razorpay order and signed webhook

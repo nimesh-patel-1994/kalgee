@@ -76,6 +76,22 @@ public sealed class OpenApiContractTests
         ("post", "/v1/platform/companies/{companyId}/subscription/actions"),
         ("get", "/v1/platform/companies/{companyId}/subscription/events"),
         ("get", "/v1/reference/gst-states"),
+        ("get", "/v1/platform/settings"),
+        ("put", "/v1/platform/settings"),
+        ("get", "/v1/platform/subscription-invoices"),
+        ("post", "/v1/platform/subscription-invoices"),
+        ("get", "/v1/platform/subscription-invoices/{invoiceId}"),
+        ("get", "/v1/platform/subscription-invoices/{invoiceId}/pdf"),
+        ("post", "/v1/platform/subscription-invoices/{invoiceId}/payments"),
+        ("get", "/v1/platform/companies/{companyId}/payments"),
+        ("get", "/v1/company/subscription/invoices"),
+        ("get", "/v1/company/subscription/invoices/{invoiceId}/pdf"),
+        ("get", "/v1/notifications"),
+        ("get", "/v1/notifications/unread-count"),
+        ("post", "/v1/notifications/{notificationId}/read"),
+        ("post", "/v1/notifications/read-all"),
+        ("get", "/v1/me/notification-preferences"),
+        ("put", "/v1/me/notification-preferences"),
     ];
 
     [Fact]

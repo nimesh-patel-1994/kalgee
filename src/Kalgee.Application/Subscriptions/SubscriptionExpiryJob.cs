@@ -1,4 +1,5 @@
 using Kalgee.Application.Common;
+using Kalgee.Application.Notifications;
 using Kalgee.Domain.Subscriptions;
 
 using Microsoft.EntityFrameworkCore;
@@ -18,11 +19,14 @@ public sealed class SubscriptionExpiryJob : IScheduledJob
     private readonly IClock _clock;
     private readonly SubscriptionService _subscriptions;
 
-    public SubscriptionExpiryJob(IAppDbContext db, IClock clock, SubscriptionService subscriptions)
+    private readonly INotificationService _notifications;
+
+    public SubscriptionExpiryJob(IAppDbContext db, IClock clock, SubscriptionService subscriptions, INotificationService notifications)
     {
         _db = db;
         _clock = clock;
         _subscriptions = subscriptions;
+        _notifications = notifications;
     }
 
     public string Name => JobName;
@@ -64,7 +68,19 @@ public sealed class SubscriptionExpiryJob : IScheduledJob
             SubscriptionStatus.Cancelled => ("end", "The cancelled subscription reached its end date."),
             _ => ("expire", "The subscription and its grace period ended."),
         };
+        IReadOnlyList<EmailMessage> emails = [];
+        if (subscription.Status == SubscriptionStatus.Expired)
+        {
+            // Saved together with the new status.
+            var planName = await _db.Plans.Where(p => p.Id == subscription.PlanId).Select(p => p.Name).FirstAsync(cancellationToken);
+            emails = await _notifications.NotifyAsync(
+                await _notifications.CompanyAdminsAsync(company.Id, cancellationToken),
+                NotificationTemplates.SubscriptionExpired(subscription.Id, planName, subscription.EndDate),
+                cancellationToken);
+        }
+
         await _subscriptions.RecordAsync(subscription, company, action, from, reason, actor: null, cancellationToken);
+        await _notifications.SendEmailsAsync(emails, cancellationToken);
         return true;
     }
 }

@@ -13,7 +13,8 @@ public sealed record EffectivePermissions(RoleKind RoleKind, PermissionSet Permi
 /// <summary>
 /// The effective permissions of a user (TS-003 steps 4 and 5): the Company Admin has the permissions of the assigned admin role,
 /// staff have the union of their roles limited to what the Company Admin has now. Cached for 60 seconds under a key that holds the
-/// company's <c>permissions_version</c>, so a change applies on the next request.
+/// company's <c>permissions_version</c>, so a change applies on the next request. Modules the company's subscription does not
+/// enable grant nothing to anyone working in that company (TS-009 step 2).
 /// </summary>
 [AllowCrossTenantQuery("Resolves the grants of one user, also of the Super Admin who has no company; every tenant read names the company.")]
 public sealed class PermissionService
@@ -52,20 +53,22 @@ public sealed class PermissionService
         if (user.CompanyId is not { } companyId)
         {
             // The Super Admin has the actions of a company only while working inside one (impersonation).
-            return _tenant.CompanyId is null
-                ? new(user.RoleKind, PermissionSet.Empty, [])
-                : new(user.RoleKind, ModuleCatalogue.Everything, AllModules());
+            return _tenant.CompanyId is { } inside
+                ? Gate(user.RoleKind, ModuleCatalogue.Everything, await EnabledModulesAsync(inside, cancellationToken))
+                : new(user.RoleKind, PermissionSet.Empty, []);
         }
 
-        var permissions = await _cache.GetOrCreateAsync(
+        var effective = await _cache.GetOrCreateAsync(
             ("permissions", userId, user.Version),
-            entry =>
+            async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = CacheLifetime;
-                return LoadAsync(userId, companyId, user.RoleKind, cancellationToken);
+                return Gate(
+                    user.RoleKind,
+                    await LoadAsync(userId, companyId, user.RoleKind, cancellationToken),
+                    await EnabledModulesAsync(companyId, cancellationToken));
             });
-        // All modules are enabled in MS-1.1; plans narrow this from WB-1.2.2.
-        return new(user.RoleKind, permissions!, AllModules());
+        return effective!;
     }
 
     /// <summary>What the caller may give to others: their own permissions; a Super Admin inside a company is limited by its Admin.</summary>
@@ -114,5 +117,18 @@ public sealed class PermissionService
         return new PermissionSet(granted.Select(p => new Grant(p.ModuleCode, p.Action)));
     }
 
-    private static IReadOnlyList<string> AllModules() => [.. ModuleCatalogue.All.OrderBy(m => m.SortOrder).Select(m => m.Code)];
+    /// <summary>The modules of the latest subscription plus the ones always on; every module for a company that never had one.</summary>
+    private async Task<IReadOnlyList<string>> EnabledModulesAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var plan = await _db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.CompanyId == companyId)
+            .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
+            .Select(s => s.Modules)
+            .FirstOrDefaultAsync(cancellationToken);
+        return [.. ModuleCatalogue.All.OrderBy(m => m.SortOrder).Select(m => m.Code)
+            .Where(code => plan is null || plan.Contains(code) || ModuleCatalogue.AlwaysOn.Contains(code))];
+    }
+
+    private static EffectivePermissions Gate(RoleKind roleKind, PermissionSet permissions, IReadOnlyList<string> modules) =>
+        new(roleKind, new PermissionSet(permissions.Grants.Where(g => modules.Contains(g.Module))), modules);
 }

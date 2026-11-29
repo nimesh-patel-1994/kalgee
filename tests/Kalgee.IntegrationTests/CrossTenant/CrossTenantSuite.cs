@@ -4,6 +4,9 @@ using System.Text.Json;
 
 using Kalgee.Api.Authorization;
 using Kalgee.Domain.Access;
+using Kalgee.Domain.Billing;
+using Kalgee.Domain.Notifications;
+using Kalgee.Domain.Usage;
 using Kalgee.IntegrationTests.Companies;
 using Kalgee.IntegrationTests.TestSupport;
 
@@ -31,10 +34,13 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static readonly Dictionary<string, Func<Records, Guid>> RouteIds = new()
     {
         ["/v1/auth/sessions/{sessionId}"] = r => r.SessionId,
+        ["/v1/company/subscription/invoices/{invoiceId}"] = r => r.InvoiceId,
         ["/v1/files/{fileId}"] = r => r.FileId,
+        ["/v1/notifications/{notificationId}"] = r => r.NotificationId,
         ["/v1/platform/admin-roles/{roleId}"] = r => r.AdminRoleId,
         ["/v1/platform/companies/{companyId}"] = r => r.CompanyId,
         ["/v1/platform/plans/{planId}"] = r => r.PlanId,
+        ["/v1/platform/subscription-invoices/{invoiceId}"] = r => r.InvoiceId,
         ["/v1/roles/{roleId}"] = r => r.RoleId,
         ["/v1/staff/{userId}"] = r => r.StaffId,
     };
@@ -51,6 +57,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["POST /v1/platform/companies/{companyId}/subscription/actions"] = _ => new { action = "renew", reason = "Paid for the next period" },
         ["POST /v1/platform/plans/{planId}/archive"] = _ => new { version = 0 },
         ["PUT /v1/platform/plans/{planId}"] = r => PlanBody($"Renamed {r.PlanId:N}", version: 0),
+        ["POST /v1/platform/subscription-invoices/{invoiceId}/payments"] = _ => new { method = "cash", reference = "R-1", paidOn = "2026-01-05", amount = 1 },
         ["POST /v1/staff/{userId}/activate"] = _ => new { version = 0 },
         ["POST /v1/staff/{userId}/deactivate"] = _ => new { version = 0 },
         ["PUT /v1/platform/admin-roles/{roleId}"] = _ => new { name = "Renamed admin role", permissions = EveryPermission(), version = 0 },
@@ -67,6 +74,12 @@ public sealed class CrossTenantSuite : CompanyTestBase
             Task.FromResult(Get($"/v1/audit-log?entityId={other.RoleId}"))),
         ["GET /v1/audit-log query:actorUserId"] = new(HttpStatusCode.OK, (_, _, other) =>
             Task.FromResult(Get($"/v1/audit-log?actorUserId={other.AdminId}"))),
+
+        ["GET /v1/platform/subscription-invoices query:companyId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
+            Task.FromResult(Get($"/v1/platform/subscription-invoices?companyId={other.CompanyId}"))),
+        // A period that has no invoice yet: the control reaches the company.
+        ["POST /v1/platform/subscription-invoices body:companyId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/platform/subscription-invoices", new { companyId = other.CompanyId, periodStart = "2026-11-20" }))),
 
         // References: another company's record is "not found".
         ["POST /v1/staff body:roleIds"] = new(HttpStatusCode.NotFound, (_, _, other) =>
@@ -102,10 +115,12 @@ public sealed class CrossTenantSuite : CompanyTestBase
     };
 
     /// <summary>Company lists and records without an id parameter: company B must see itself there, company A must not see B.</summary>
-    private static readonly HashSet<string> CompanyReads = ["/v1/audit-log", "/v1/auth/sessions", "/v1/me", "/v1/roles", "/v1/staff"];
+    private static readonly HashSet<string> CompanyReads =
+        ["/v1/audit-log", "/v1/auth/sessions", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications", "/v1/roles", "/v1/staff"];
 
     /// <summary>Reads that hold no record of any company.</summary>
-    private static readonly HashSet<string> ReferenceReads = ["/health", "/v1/me/permissions", "/v1/modules", "/v1/reference/gst-states"];
+    private static readonly HashSet<string> ReferenceReads =
+        ["/health", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states"];
 
     public CrossTenantSuite(PostgresFixture postgres)
         : base(postgres)
@@ -330,7 +345,9 @@ public sealed class CrossTenantSuite : CompanyTestBase
 
     private static bool IsPlatform(Endpoint endpoint) => HasPolicy(endpoint, AuthorizationExtensions.SuperAdminPolicy);
 
-    private static bool RefusesImpersonation(Endpoint endpoint) => HasPolicy(endpoint, AuthorizationExtensions.NotImpersonatingPolicy);
+    /// <summary>The Company Admin policy asks for the role itself, which a 'login as' token does not carry.</summary>
+    private static bool RefusesImpersonation(Endpoint endpoint) =>
+        HasPolicy(endpoint, AuthorizationExtensions.NotImpersonatingPolicy) || HasPolicy(endpoint, AuthorizationExtensions.CompanyAdminPolicy);
 
     /// <summary>Neither refused nor rejected: success, or a business answer such as a version conflict.</summary>
     private static bool IsReached(HttpStatusCode status) =>
@@ -417,7 +434,68 @@ public sealed class CrossTenantSuite : CompanyTestBase
         var sessions = await ExpectAsync(other.GetAsync("/v1/auth/sessions"), HttpStatusCode.OK);
         var sessionId = sessions.GetProperty("items").EnumerateArray().Single(s => s.GetProperty("current").GetBoolean()).GetProperty("id").GetGuid();
 
-        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId), admin);
+        var notification = new Notification
+        {
+            CompanyId = companyId,
+            UserId = adminId,
+            Type = NotificationType.PaymentReceived,
+            Title = $"{name} payment",
+            Body = $"{name} payment received.",
+        };
+        await using (var db = Factory.CreateDbContext(companyId))
+        {
+            db.Notifications.Add(notification);
+            db.NotificationPreferences.Add(new NotificationPreference
+            {
+                CompanyId = companyId,
+                UserId = adminId,
+                Type = NotificationType.PaymentReceived,
+                EmailEnabled = true,
+            });
+            // Written by the usage flush in the API; a row here, so the test does not wait for it.
+            db.UsageCounters.Add(new UsageCounter { CompanyId = companyId, Metric = "seed", Period = "2026-10", Value = 1 });
+            await db.SaveChangesAsync();
+        }
+
+        // Made through the API; the series row it counts in is the platform's and holds no company.
+        var settings = await ExpectAsync(platform.GetAsync("/v1/platform/settings"), HttpStatusCode.OK);
+        await ExpectAsync(
+            platform.PutAsJsonAsync("/v1/platform/settings", new
+            {
+                version = settings.GetProperty("version").GetInt64(),
+                billing = new
+                {
+                    legalName = "Test Platform",
+                    gstin = TestCompanies.Gstin("24", "TESTP0000T"),
+                    address = "1 Dummy Street",
+                    sac = "999999",
+                    taxRate = 18,
+                    invoicePrefix = "KLG",
+                },
+            }),
+            HttpStatusCode.OK);
+        var invoiceId = (await ExpectAsync(
+                platform.PostAsJsonAsync(
+                    "/v1/platform/subscription-invoices",
+                    new { companyId, periodStart = DateOnly.FromDateTime(Factory.Clock.UtcNow.UtcDateTime).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }),
+                HttpStatusCode.Created))
+            .GetProperty("id").GetGuid();
+
+        // Written by the payment of an invoice; a row here, so the invoice stays unpaid for the control request.
+        await using (var db = Factory.CreateDbContext(companyId))
+        {
+            db.SubscriptionPayments.Add(new SubscriptionPayment
+            {
+                CompanyId = companyId,
+                InvoiceId = invoiceId,
+                Channel = PaymentChannel.Razorpay,
+                Status = PaymentStatus.Failed,
+                Amount = 1,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId), admin);
     }
 
     private static async Task<List<string>> TenantTablesAsync(NpgsqlConnection connection)
@@ -590,7 +668,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
         new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
 
-    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId);
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId);
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
     {
@@ -607,6 +685,12 @@ public sealed class CrossTenantSuite : CompanyTestBase
         {
             var url = System.Text.RegularExpressions.Regex.Replace(Path, @"\{\w+\}", match => RouteIds[UpTo(Path, match.Value[1..^1])](company).ToString());
             var request = new HttpRequestMessage(new HttpMethod(Method), url);
+            // Required on payments, accepted on other creates.
+            if (Method == "POST")
+            {
+                request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            }
+
             if (RouteBodies.TryGetValue(Key, out var body))
             {
                 request.Content = JsonContent.Create(body(company));

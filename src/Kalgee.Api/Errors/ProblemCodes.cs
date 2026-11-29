@@ -1,4 +1,5 @@
 using Kalgee.Application.Auth;
+using Kalgee.Application.Billing;
 using Kalgee.Application.Companies;
 using Kalgee.Application.Subscriptions;
 
@@ -39,6 +40,12 @@ public static class ProblemCodes
     public const string PlanArchived = SubscriptionProblemCodes.PlanArchived;
     public const string SubscriptionExists = SubscriptionProblemCodes.SubscriptionExists;
     public const string InvalidSubscriptionAction = SubscriptionProblemCodes.InvalidSubscriptionAction;
+    public const string BillingSettingsMissing = BillingProblemCodes.BillingSettingsMissing;
+    public const string SecretStoreNotConfigured = BillingProblemCodes.SecretStoreNotConfigured; // secret-scan:ignore (a problem code name)
+    public const string NoSubscription = BillingProblemCodes.NoSubscription;
+    public const string InvoiceExists = BillingProblemCodes.InvoiceExists;
+    public const string InvoiceNotPayable = BillingProblemCodes.InvoiceNotPayable;
+    public const string AmountMismatch = BillingProblemCodes.AmountMismatch;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

@@ -4,10 +4,17 @@ public enum EmailTemplate
 {
     PasswordReset,
     Invite,
+    Notification,
 }
 
 /// <summary>An email built from a fixed template; no caller-supplied HTML (TS-002 step 11).</summary>
-public sealed record EmailMessage(string To, string RecipientName, EmailTemplate Template, Uri Link);
+public sealed record EmailMessage(string To, string RecipientName, EmailTemplate Template, Uri Link)
+{
+    /// <summary>Subject and plain text of a <see cref="EmailTemplate.Notification"/>, themselves built from templates.</summary>
+    public string? Subject { get; init; }
+
+    public string? Text { get; init; }
+}
 
 /// <summary>Sends transactional email. Development uses the Mailpit catcher; real provider settings arrive in WB-1.2.4.</summary>
 public interface IEmailSender

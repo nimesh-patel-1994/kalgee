@@ -4,11 +4,14 @@ using Kalgee.Application.Access;
 using Kalgee.Application.Audit;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Auth.Dtos;
+using Kalgee.Application.Billing;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Idempotency;
 using Kalgee.Application.Companies;
 using Kalgee.Application.Devices;
 using Kalgee.Application.Files;
+using Kalgee.Application.Limits;
+using Kalgee.Application.Notifications;
 using Kalgee.Application.Profile;
 using Kalgee.Application.Reference;
 using Kalgee.Application.Staff;
@@ -18,10 +21,12 @@ using Kalgee.Infrastructure.Email;
 using Kalgee.Infrastructure.Files;
 using Kalgee.Infrastructure.Idempotency;
 using Kalgee.Infrastructure.Jobs;
+using Kalgee.Infrastructure.Pdf;
 using Kalgee.Infrastructure.Persistence;
 using Kalgee.Infrastructure.Persistence.Interceptors;
 using Kalgee.Infrastructure.Security;
 using Kalgee.Infrastructure.Seed;
+using Kalgee.Infrastructure.Usage;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -58,6 +63,11 @@ public static class InfrastructureServiceCollectionExtensions
         AddAccess(services, configuration);
         AddCompanies(services);
         AddSubscriptions(services);
+        AddNotifications(services);
+        AddBilling(services);
+        services.AddSingleton<UsageMeter>();
+        services.AddSingleton<UsageFlushService>();
+        services.AddHostedService(sp => sp.GetRequiredService<UsageFlushService>());
         return services;
     }
 
@@ -79,6 +89,15 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<ImpersonationStartRequest>, ImpersonationStartRequestValidator>();
     }
 
+    /// <summary>Notifications, email preferences and the reminder job (TS-009).</summary>
+    private static void AddNotifications(IServiceCollection services)
+    {
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<NotificationInboxService>();
+        services.AddScoped<IScheduledJob, SubscriptionReminderJob>();
+        services.AddScoped<IValidator<NotificationPreferencesDto>, NotificationPreferencesValidator>();
+    }
+
     /// <summary>Plans, subscriptions and the job runner (TS-008).</summary>
     private static void AddSubscriptions(IServiceCollection services)
     {
@@ -91,6 +110,20 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<PlanWriteRequest>, PlanWriteRequestValidator>();
         services.AddScoped<IValidator<PlanUpdateRequest>, PlanUpdateRequestValidator>();
         services.AddScoped<IValidator<SubscriptionActionRequest>, SubscriptionActionRequestValidator>();
+    }
+
+    /// <summary>Platform billing settings, subscription invoices, their PDF and the renewal invoice job (TS-010).</summary>
+    private static void AddBilling(IServiceCollection services)
+    {
+        services.AddSingleton<IInvoicePdfRenderer, InvoicePdfRenderer>();
+        services.AddScoped<PlatformSettingsService>();
+        services.AddScoped<InvoiceService>();
+        services.AddScoped<PaymentService>();
+        services.AddScoped<IScheduledJob, RenewalInvoiceJob>();
+
+        services.AddScoped<IValidator<PlatformSettingsUpdateRequest>, PlatformSettingsUpdateRequestValidator>();
+        services.AddScoped<IValidator<IssueInvoiceRequest>, IssueInvoiceRequestValidator>();
+        services.AddScoped<IValidator<ManualPaymentRequest>, ManualPaymentRequestValidator>();
     }
 
     /// <summary>Authentication, sessions, password recovery and email (TS-002).</summary>
@@ -138,7 +171,7 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalDiskFileStorage>();
-        services.AddSingleton<ILimitService, NoPlanLimits>();
+        services.AddScoped<ILimitService, PlanLimitService>();
 
         services.AddScoped<PermissionService>();
         services.AddScoped<RoleService>();

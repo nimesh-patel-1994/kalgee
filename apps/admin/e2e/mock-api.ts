@@ -3,6 +3,7 @@
 import type { Page, Route } from '@playwright/test'
 import type { components } from '../src/api/schema.ts'
 import { accessMock, INVITE_TOKEN, type StaffAccount } from './mock-access.ts'
+import { billingMock } from './mock-billing.ts'
 import { COMPANY_TOKEN, companyMock, OWNER } from './mock-companies.ts'
 
 // Contract guard for the mock: these bodies are typed by the types generated from docs/api-contract.yaml (the API is
@@ -40,10 +41,20 @@ export interface MockApi {
 
 export async function mockApi(
   page: Page,
-  { signedIn = false, role = 'company_admin' }: { signedIn?: boolean; role?: 'company_admin' | 'super_admin' } = {},
+  {
+    signedIn = false,
+    role = 'company_admin',
+    planExpiredAtStaffLimit = false,
+  }: {
+    signedIn?: boolean
+    role?: 'company_admin' | 'super_admin'
+    /** The Company Admin's company is `expired` (grace period) and its plan allows no further staff member. */
+    planExpiredAtStaffLimit?: boolean
+  } = {},
 ): Promise<MockApi> {
   const access = accessMock()
   const companies = companyMock()
+  const billing = billingMock({ companyFacts: companies.billingFacts })
   /** The signed-in staff member; undefined while it is the account chosen with `role`. */
   let staffUser: StaffAccount | undefined
   /** The signed-in Company Admin that the Super Admin created. */
@@ -58,7 +69,8 @@ export async function mockApi(
       const { id, fullName, email, mobile, photoFileId, version } = staffUser.record
       return { ...me, id, fullName, email, mobile, photoFileId, version, roleKind: 'staff' }
     }
-    return role === 'super_admin' ? superAdmin : me
+    if (role === 'super_admin') return superAdmin
+    return planExpiredAtStaffLimit && me.company ? { ...me, company: { ...me.company, status: 'expired' } } : me
   }
   const state: MockApi = { signedIn, password: USER.password, failedLogins: 0, calls: [] }
   let sessions = initialSessions()
@@ -151,6 +163,11 @@ export async function mockApi(
       return empty(route, 204)
     }
     const isSuperAdmin = !staffUser && !companyAdmin && role === 'super_admin'
+    if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null })) return
+    if (planExpiredAtStaffLimit && key === 'POST /v1/staff') {
+      const upgradeHint = 'Upgrade the plan to add more staff, or deactivate a staff member.'
+      return json(route, 422, { type: 'urn:kalgee:problem:plan-limit-reached', title: 'Plan limit reached', status: 422, code: 'plan-limit-reached', traceId: 'trace-e2e-1', limit: 'staff', used: 1, max: 1, upgradeHint } satisfies Schemas['Problem'])
+    }
     if (await companies.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null })) return
     const handled = impersonation
       ? await access.handle(route, access.everything, { actorName: OWNER.fullName, actorRoleKind: 'super_admin', viaImpersonation: true })

@@ -14,7 +14,7 @@ const uuid = (kind: number, n: number) => `0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f${Str
 
 const MODULE_CODES = ['staff', 'roles', 'audit', 'products', 'dashboard', 'settings']
 const CURRENT: Status[] = ['trial', 'active', 'grace', 'paused']
-/** TS-008 step 5; a paused subscription leaves the company as it is. */
+/** TS-008 step 5; pausing leaves the company as it is. */
 const COMPANY_STATUS: Record<Status, Company['status'] | undefined> = {
   trial: 'trial',
   active: 'active',
@@ -103,14 +103,21 @@ export function subscriptionMock({ ownerName }: { ownerName: string }) {
     row('expire', 'grace', 'expired', `${addDays(endDate, 3)}T19:00:00Z`, null, 'The grace period ended.')
   }
 
+  /** A company whose running subscription is paused. */
+  function seedPaused(companyId: string) {
+    const plan = plans[0]
+    const startDate = addDays(today(), -10)
+    subscriptions.push({ id: uuid(12, ++sequence), companyId, planId: plan.id, planName: plan.name, planType: plan.planType, cycle: 'monthly', status: 'paused', startDate, endDate: periodEnd(startDate, 'monthly'), ...termsOf(plan.cycles[0]), cancelAtEnd: false, pausedOn: today(), version: 2 })
+  }
+
   /**
-   * A manual reactivation follows the latest subscription: refused when it has ended; no status of its own when there is
-   * none or it is paused.
+   * A manual reactivation follows the latest subscription: refused when it has ended; `active` when it is paused
+   * (CHG-035); no status of its own when there is none.
    */
   function reactivation(companyId: string): { refusal?: string; status?: Company['status'] } {
     const status = latest(companyId)?.status
     if (status === 'expired' || status === 'cancelled') return { refusal: 'The subscription has ended; renew or assign first.' }
-    return { status: status && COMPANY_STATUS[status] }
+    return { status: status === 'paused' ? 'active' : status && COMPANY_STATUS[status] }
   }
 
   async function handle(route: Route, parts: string[], company: Company | undefined, follow: (status: Company['status'], reason: string) => void): Promise<boolean> {
@@ -216,6 +223,7 @@ export function subscriptionMock({ ownerName }: { ownerName: string }) {
     let subscription = current
     if (action === 'assign' && offered) {
       const start = body.startDate ?? now
+      if (start > now) return invalid('startDate', 'The start date cannot be in the future.')
       const status: Status = offered.trialDays > 0 ? 'trial' : 'active'
       const endDate = offered.trialDays > 0 ? addDays(start, offered.trialDays - 1) : periodEnd(start, offered.cycle)
       if (endDate < now) return invalid('startDate', 'A subscription starting then would already be over.')
@@ -249,5 +257,5 @@ export function subscriptionMock({ ownerName }: { ownerName: string }) {
     return answer()
   }
 
-  return { handle, seedEnded, reactivation }
+  return { handle, latest, seedEnded, seedPaused, reactivation }
 }

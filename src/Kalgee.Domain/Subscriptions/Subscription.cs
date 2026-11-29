@@ -143,6 +143,30 @@ public sealed class Subscription : AuditedEntity
         Advance(today);
     }
 
+    /// <summary>
+    /// A paid invoice (TS-010 step 6): the subscription runs to the end of the invoiced period when that is later, so an earlier
+    /// renewal is not counted twice. It renews an ended or cancelled one; a paused one stays paused.
+    /// </summary>
+    /// <returns>True when the end date moved.</returns>
+    public bool PaidThrough(DateOnly periodEnd, DateOnly today)
+    {
+        if (periodEnd <= EndDate)
+        {
+            return false;
+        }
+
+        EndDate = periodEnd;
+        CancelAtEnd = false;
+        if (Status != SubscriptionStatus.Paused)
+        {
+            // A period that is already over leaves it in grace or expired.
+            Status = SubscriptionStatus.Active;
+            Advance(today);
+        }
+
+        return true;
+    }
+
     public void Pause(DateOnly today)
     {
         if (!Allows(SubscriptionAction.Pause, today))

@@ -3853,6 +3853,9 @@ components:
         products: { type: integer, description: 0 until WB-1.4.1 }
         ordersThisMonth: { type: integer, description: 0 until orders exist (PH-2/PH-4) }
         storageBytes: { type: integer, format: int64 }
+        maxStaff: { type: integer, nullable: true, description: 'Plan maximum of invited and active staff; empty means unlimited' }
+        maxProducts: { type: integer, nullable: true, description: 'Plan maximum; empty means unlimited' }
+        maxOrdersPerMonth: { type: integer, nullable: true, description: 'Plan maximum; empty means unlimited' }
 
     GstState:
       type: object
@@ -4096,7 +4099,7 @@ components:
         status: { type: string, enum: [created, paid, failed, excess] }
         amount: { type: number, format: double, minimum: 0 }
         reference: { type: string, nullable: true }
-        paidAt: { type: string, format: date-time, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'For a manual payment, the entered paidOn date at 00:00 UTC.' }
 
     PageSubscriptionPayment:
       allOf:

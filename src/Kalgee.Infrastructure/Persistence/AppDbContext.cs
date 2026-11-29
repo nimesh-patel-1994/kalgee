@@ -2,10 +2,13 @@ using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Domain.Access;
 using Kalgee.Domain.Audit;
+using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
+using Kalgee.Domain.Usage;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +31,42 @@ public class AppDbContext : DbContext, IAppDbContext
         : base(options)
     {
         _tenant = tenant;
+    }
+
+    public Task LockCompanyLimitsAsync(Guid companyId, CancellationToken cancellationToken) =>
+        LockAsync($"company-limits:{companyId}", cancellationToken);
+
+    public Task LockCompanyBillingAsync(Guid companyId, CancellationToken cancellationToken) =>
+        LockAsync($"company-billing:{companyId}", cancellationToken);
+
+    public async Task<int> NextDocumentNumberAsync(string scope, string financialYear, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        // An upsert, so the first number of a year needs no separate step; it locks the row either way.
+        var numbers = await Database
+            .SqlQuery<int>($"""
+                insert into document_sequences (id, scope, financial_year, last_number, created_at, updated_at)
+                values ({Guid.CreateVersion7()}, {scope}, {financialYear}, 1, {now}, {now})
+                on conflict (scope, financial_year) do update
+                set last_number = document_sequences.last_number + 1, updated_at = excluded.updated_at
+                returning last_number as "Value"
+                """)
+            .ToListAsync(cancellationToken);
+        return numbers[0];
+    }
+
+    private Task<int> LockAsync(string key, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        return Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+    }
+
+    private void RequireTransaction()
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("This lock needs a transaction.");
+        }
     }
 
     public DbSet<Company> Companies => Set<Company>();
@@ -68,6 +107,18 @@ public class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<Jobs.JobRun> JobRuns => Set<Jobs.JobRun>();
 
+    public DbSet<UsageCounter> UsageCounters => Set<UsageCounter>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+
+    public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
+
+    public DbSet<SubscriptionInvoice> SubscriptionInvoices => Set<SubscriptionInvoice>();
+
+    public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
+
     /// <summary>Used by the tenant query filter. Throws when there is no tenant, so a tenant query never returns every company's rows.</summary>
     internal Guid CurrentCompanyId => _tenant.CompanyId ?? throw new TenantContextMissingException();
 
@@ -88,5 +139,13 @@ public class AppDbContext : DbContext, IAppDbContext
         // The same for subscriptions and their history, which the Super Admin and the jobs write.
         modelBuilder.Entity<Subscription>().HasQueryFilter(s => s.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<SubscriptionEvent>().HasQueryFilter(e => e.CompanyId == CurrentCompanyId);
+        // The usage counters are written by the flush, which has no tenant.
+        modelBuilder.Entity<UsageCounter>().HasQueryFilter(c => c.CompanyId == CurrentCompanyId);
+        // Notifications are written by jobs and platform actions.
+        modelBuilder.Entity<Notification>().HasQueryFilter(n => n.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<NotificationPreference>().HasQueryFilter(p => p.CompanyId == CurrentCompanyId);
+        // Invoices and payments are written by the Super Admin and the jobs; the company reads its own through this filter.
+        modelBuilder.Entity<SubscriptionInvoice>().HasQueryFilter(i => i.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SubscriptionPayment>().HasQueryFilter(p => p.CompanyId == CurrentCompanyId);
     }
 }

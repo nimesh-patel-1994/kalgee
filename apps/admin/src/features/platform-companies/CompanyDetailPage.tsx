@@ -1,9 +1,10 @@
-// UI-017, UI-018, UI-021: one company: status actions, 'login as', profile, Company Admin, subscription, history and usage.
+// UI-017, UI-018, UI-021: one company: status actions, 'login as', profile, Company Admin, subscription, payments, history and usage.
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { writeMessage } from '@/features/access/messages'
 import { problemOf } from '@/features/auth/messages'
 import { useFileQuery } from '@/features/files/api'
+import { PaymentsTab } from '@/features/billing/PaymentsTab'
 import { SubscriptionTab } from '@/features/subscriptions/SubscriptionTab'
 import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
@@ -111,6 +112,7 @@ export default function CompanyDetailPage() {
               <TabsTrigger value="profile">Profile</TabsTrigger>
               <TabsTrigger value="admin">Company Admin</TabsTrigger>
               <TabsTrigger value="subscription">Subscription</TabsTrigger>
+              <TabsTrigger value="payments">Payments</TabsTrigger>
               <TabsTrigger value="history">Status history</TabsTrigger>
               <TabsTrigger value="usage">Usage</TabsTrigger>
             </TabsList>
@@ -123,6 +125,9 @@ export default function CompanyDetailPage() {
           </TabsContent>
           <TabsContent value="subscription">
             <SubscriptionTab companyId={data.id} timeZone={data.timezone} readOnly={Boolean(data.deleted)} />
+          </TabsContent>
+          <TabsContent value="payments">
+            <PaymentsTab companyId={data.id} />
           </TabsContent>
           <TabsContent value="history">
             <StatusHistoryTab companyId={data.id} />

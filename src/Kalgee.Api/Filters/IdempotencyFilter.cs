@@ -11,12 +11,12 @@ using Microsoft.Extensions.Options;
 namespace Kalgee.Api.Filters;
 
 /// <summary>
-/// Create endpoints accept an <c>Idempotency-Key</c> header (UUID, per user). Same key and request: the first result is
+/// Create endpoints accept an <c>Idempotency-Key</c> header (UUID, per user); payments require it. Same key and request: the first result is
 /// replayed; different request: 422 <c>idempotency-key-reused</c>; first still running: 409 <c>idempotency-in-progress</c>.
 /// Only 2xx results are kept; a failed request releases its key so the client can retry (SD-107, TS-001). A handler that
 /// returns a plain object (not an <c>IResult</c>) counts as 200; an <c>IResult</c> without a status code fails loudly.
-/// shortcut(BE-005): the key is optional (required on stock, approvals and payments from MS-1.2) and anonymous requests
-/// (no user) skip idempotency; the replay does not repeat the Location header; upgrade when WB-1.2.x adds required keys.
+/// shortcut(BE-005): anonymous requests (no user) skip idempotency and the replay does not repeat the Location header; upgrade
+/// when a client needs either.
 /// </summary>
 public sealed class IdempotencyFilter : IEndpointFilter
 {
@@ -32,7 +32,9 @@ public sealed class IdempotencyFilter : IEndpointFilter
         var user = services.GetRequiredService<ICurrentUser>();
         if (!http.Request.Headers.TryGetValue(HeaderName, out var header) || user.UserId is not { } userId)
         {
-            return await next(context);
+            return user.UserId is not null && http.GetEndpoint()?.Metadata.GetMetadata<IdempotencyKeyAccepted>() is { Required: true }
+                ? throw new ValidationFailedException(HeaderName, "Idempotency-Key is required.")
+                : await next(context);
         }
 
         if (!Guid.TryParse(header.ToString(), out var key))
@@ -113,12 +115,14 @@ public sealed class IdempotencyFilter : IEndpointFilter
 public static class IdempotencyFilterExtensions
 {
     /// <summary>Adds <c>Idempotency-Key</c> support to a create endpoint (add it after <c>WithValidation</c>).</summary>
-    public static RouteHandlerBuilder WithIdempotency(this RouteHandlerBuilder builder)
+    /// <param name="builder">The endpoint.</param>
+    /// <param name="required">A request without the header is a 400.</param>
+    public static RouteHandlerBuilder WithIdempotency(this RouteHandlerBuilder builder, bool required = false)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        return builder.WithMetadata(new IdempotencyKeyAccepted()).AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
+        return builder.WithMetadata(new IdempotencyKeyAccepted(required)).AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
     }
 }
 
 /// <summary>Endpoint metadata of a create that accepts <c>Idempotency-Key</c>; the mobile-readiness check reads it (TS-007).</summary>
-public sealed record IdempotencyKeyAccepted;
+public sealed record IdempotencyKeyAccepted(bool Required = false);

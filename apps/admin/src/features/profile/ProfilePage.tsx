@@ -11,6 +11,7 @@ import { useMeQuery } from '@/features/auth/api'
 import { problemOf } from '@/features/auth/messages'
 import { fileKeys } from '@/features/files/api'
 import { PhotoField } from '@/features/files/PhotoField'
+import { NotificationPreferences } from '@/features/notifications/NotificationPreferences'
 import { fullNameSchema } from '@/features/staff/schemas'
 import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
@@ -84,6 +85,8 @@ export default function ProfilePage() {
       {me.isPending && <LoadingRows label="Loading profile" />}
       {me.isError && !me.data && <ErrorWithRetry message={`Your profile could not be loaded. ${writeMessage(problemOf(me.error))}`} onRetry={() => void me.refetch()} />}
       {me.data && <ProfileForm me={me.data} />}
+      {/* The Super Admin gets no notifications; during login-as this page is closed. */}
+      {me.data && me.data.roleKind !== 'super_admin' && <NotificationPreferences />}
       <nav aria-label="Account security" className="mt-6 flex flex-wrap gap-4">
         <TextLink to="/profile/password">Change password</TextLink>
         <TextLink to="/profile/sessions">Active sessions</TextLink>

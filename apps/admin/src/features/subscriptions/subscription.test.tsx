@@ -10,7 +10,7 @@ import { problem } from '@/test/handlers'
 import { setViewport } from '@/test/matchMedia'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
-import { assignedEvent, growthPlan, starterPlan, subscription } from '@/test/subscription-fixtures'
+import { assignedEvent, futureStartErrors, growthPlan, reactivatedStatus, starterPlan, subscription } from '@/test/subscription-fixtures'
 import type { Subscription, SubscriptionEvent } from './api'
 
 type Schemas = components['schemas']
@@ -45,6 +45,8 @@ function serve(current: Subscription | null, apply?: (body: Schemas['Subscriptio
     http.post(`${base}/subscription/actions`, async ({ request }) => {
       const body = (await request.json()) as Schemas['SubscriptionActionRequest']
       requests.push({ body, key: request.headers.get('Idempotency-Key') })
+      const errors = futureStartErrors(body.startDate, '2026-11-15')
+      if (errors) return problem(400, 'validation', 'The request is not valid.', { errors })
       const answer = apply?.(body) ?? subscription
       if (answer instanceof Response) return answer
       state.current = answer
@@ -317,5 +319,50 @@ describe('UI-T-022: subscription panel', () => {
     await userEvent.type(within(dialog).getByLabelText('Reason'), 'Paid by phone')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reactivate company' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The subscription has ended; renew or assign first.')
+  })
+})
+
+describe('UI-T-022: CHG-035 rules', () => {
+  it('UI-T-022: a start date after today is refused on the start date field', async () => {
+    const { requests } = serve(null)
+    await openPanel()
+    await userEvent.click(screen.getByRole('button', { name: 'Assign plan' }))
+    const dialog = screen.getByRole('dialog', { name: 'Assign a plan' })
+    await choose('Plan', 'Starter')
+    await userEvent.type(within(dialog).getByLabelText('Start date'), '2026-11-16')
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Next week')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Assign plan' }))
+    expect(await within(dialog).findByText('The start date cannot be in the future.')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Start date')).toHaveAttribute('aria-invalid', 'true')
+    expect(requests).toHaveLength(1)
+  })
+
+  it('UI-T-022: reactivating a company with a paused subscription makes it active', async () => {
+    let current: Schemas['Company'] = { ...company, status: 'suspended' }
+    serve({ ...subscription, status: 'paused', pausedOn: '2026-11-10' })
+    server.use(
+      http.get(base, () => HttpResponse.json(current)),
+      http.post(`${base}/status`, () => {
+        current = { ...current, status: reactivatedStatus('paused', 'trial'), version: current.version + 1 }
+        return HttpResponse.json(current)
+      }),
+    )
+    renderApp(`/platform/companies/${company.id}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Reactivate' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Cleared')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reactivate company' }))
+    expect(await screen.findByText('Active')).toBeInTheDocument()
+    expect(screen.queryByText('Suspended')).not.toBeInTheDocument()
+  })
+})
+
+describe('UI-T-022: payment history row', () => {
+  it('UI-T-022: a payment is named in the history', async () => {
+    serve(subscription)
+    server.use(http.get(`${base}/subscription/events`, () => HttpResponse.json(page([{ ...assignedEvent, action: 'payment' }]))))
+    await openPanel()
+    const history = await screen.findByRole('table', { name: 'Subscription history' })
+    expect(within(history).getByText('Payment received')).toBeInTheDocument()
   })
 })

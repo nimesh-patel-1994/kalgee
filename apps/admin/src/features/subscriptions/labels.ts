@@ -27,7 +27,7 @@ export const EXTRA_MODULES = [
 
 export const limitText = (value: number | null | undefined) => (value === null || value === undefined ? 'Unlimited' : formatNumber(value))
 
-/** The words of a history row: the seven actions and the three the daily job writes. */
+/** The words of a history row: the seven actions, the three the daily job writes and a recorded payment. */
 const EVENT_ACTIONS: Record<string, string> = {
   assign: 'Assigned',
   upgrade: 'Upgraded',
@@ -39,6 +39,7 @@ const EVENT_ACTIONS: Record<string, string> = {
   grace: 'Grace period started',
   expire: 'Expired',
   end: 'Ended',
+  payment: 'Payment received',
 }
 
 export const eventActionText = (action: string) => EVENT_ACTIONS[action] ?? action

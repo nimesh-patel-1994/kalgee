@@ -50,6 +50,8 @@ export const handlers = [
   http.get('*/health', () => HttpResponse.json({ status: 'healthy', checks: { database: 'healthy' }, serverTime: '2026-11-15T09:00:00Z' })),
   http.get('*/v1/me', () => HttpResponse.json(me)),
   http.get('*/v1/me/permissions', () => HttpResponse.json(adminPermissions)),
+  http.get('*/v1/notifications/unread-count', () => HttpResponse.json({ unread: 0 })),
+  http.get('*/v1/me/notification-preferences', () => HttpResponse.json({ preferences: [] })),
   // No refresh cookie unless a test says otherwise.
   http.post('*/v1/auth/refresh', () => problem(401, 'refresh-token-invalid', 'Sign in again')),
   http.post('*/v1/auth/logout', () => new HttpResponse(null, { status: 204 })),

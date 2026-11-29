@@ -4,6 +4,41 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-29 21:43: WB-1.2.2 DONE
+- Completed: CHG-035, BE-022, BE-024..028, UI-022..024. One review fix round each; tester PASS WITH OPEN ITEMS (docs/test-results/WB-1.2.2.md): dotnet 554/554, admin 291 unit, 53 mock e2e. Nothing committed; base 065cd3f.
+- Developer: stop.cmd then start.cmd (new migrations), smoke.cmd; try plan limit, notifications, billing settings, invoice, manual payment; get the CA to check the invoice PDF; commit and push, then check the GitHub run.
+- If the new migrations were already applied to the dev database before the review fix, kalgee_purge keeps delete on invoices and payments until the database is recreated.
+- Open decisions: role save after a downgrade; Suspend button for a subscription-suspended company; Reactivate dialog wording; two migrations per unit.
+- Needed for WB-1.2.3: Razorpay test keys, a public tunnel, Secrets:MasterKey. Later: BE-067.
+- Next: /batch next for WB-1.2.3 in a fresh session.
+
+## 2026-11-29 21:04: WB-1.2.2 all items built, in review
+- BE-027, BE-028 built (CHG-039; builder: 553/553). UI-022..024 built, review round 1 fixes done (CHG-038; 289 unit, 53 mock e2e).
+- In progress: backend and security review round 1; small admin alignment with the billing backend. Then fixes, tester, close-out.
+- Developer decisions open: downgrade role save; Suspend button; two migrations per unit; Reactivate dialog wording (wrong after CHG-035). Usage 5-hour 29%, 7-day 63% (stop 66%).
+
+## 2026-11-29 19:16: WB-1.2.2 paused for the 5-hour window (85%, resets 20:10)
+- Completed (built, builder-tested, NOT reviewed): CHG-035 on BE-022, BE-024, BE-025, BE-026 (CHG-036, CHG-037). Builder: dotnet test -c Release 526/526, build and format clean. Tags stay IN-PROGRESS.
+- Not started: unit 3 (BE-027 billing and invoices, BE-028 payments); UI-022..024 and UI-021 check; review (include BE security, SEC-BE-016); tester; close-out. Batch stays ACTIVE.
+- BE-028 calls CompanyAdminsAsync, NotifyAsync(users, NotificationTemplates.PaymentReceived(...)), commits, then SendEmailsAsync.
+- For the UI builder: npm run gen:api (CompanyUsage maxStaff/maxProducts/maxOrdersPerMonth; users counts all users, maxStaff only invited and active); hide read/preferences actions for Super Admin and login-as; bell in AppShell still disabled; 429 rate-limited with Retry-After; mock-subscriptions.ts must refuse a future start date; check mock reactivation of a paused subscription.
+- Developer decisions open: role save after a downgrade (permission-not-grantable); admin Suspend button for a subscription-suspended company (visible change); two migrations in unit 2 versus one per batch (TS 3.5).
+- Running Kalgee.Api locks Debug binaries (use -c Release); it needs a restart for the new migrations.
+- Usage: 5-hour 85%, 7-day 59% (batch used 2 of 9). Resume: after 20:10 send /resume (or continue here). Nothing committed; base 065cd3f.
+
+## 2026-11-29: WB-1.2.2 unit 1 done
+- CHG-035 and BE-024 steps 1-2 built; builder reports dotnet test 518/518 (Release), build and format clean (CHG-036). Not yet reviewed. Open: usage maximums (unit 2); role save after downgrade; admin Suspend button and mock for CHG-035.
+- Usage: 5-hour 76%, 7-day 58% (budget to 66%). Next: unit 2 (BE-025, BE-026).
+
+## 2026-11-29 18:22: WB-1.2.2 ACTIVE
+- Started with /batch next. Budget: 7-day window 57% to 66% (5-hour 70% at start, resets 20:10). Base commit 065cd3f; the CHG-035 document edits are still uncommitted.
+- Order, in small units with a usage check before each: (1) CHG-035 on BE-022 + BE-024; (2) BE-025, BE-026; (3) BE-027, BE-028; (4) UI-022..024 and UI-021 check; review; test; close-out.
+- In progress: unit 1 (be-builder).
+
+## 2026-11-29 18:19: subscription decisions recorded (CHG-035)
+- TS-008 and BE-022 are CHANGED: three behaviours accepted, not built. Check the admin start date field and mock (UI-021) when building.
+- Developer reported the smoke test and remaining checks done; WB-1.2.1 is on main (065cd3f). Developer: build them with WB-1.2.2 (added to its requirement.md). These document edits are not committed.
+
 ## 2026-11-29 17:52: WB-1.2.1 DONE
 - Completed: BE-064, BE-021..023, UI-020, UI-021. Reviews approved, tester PASS (docs/test-results/WB-1.2.1.md). Nothing committed; base 073641b.
 - Developer: stop.cmd then start.cmd (upgrades the dev database with the new roles); check any user secret or .env connection string names kalgee_app; smoke.cmd; try plan, assign, upgrade, renew; commit and push, then check the GitHub run (new roles step not run there yet).

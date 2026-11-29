@@ -37,6 +37,9 @@ public sealed class DatabaseRoleTests
     [InlineData("update audit_log set action = 'changed'")]
     [InlineData("delete from audit_log")]
     [InlineData("truncate audit_log")]
+    [InlineData("delete from subscription_invoices")]
+    [InlineData("delete from subscription_payments")]
+    [InlineData("delete from document_sequences")]
     [InlineData("truncate users cascade")]
     [InlineData("alter table audit_log disable trigger all")]
     [InlineData("set session_replication_role = replica")]
@@ -104,11 +107,13 @@ public sealed class DatabaseRoleTests
         var connectionString = await MigratedAsync();
         await using var owner = await OpenAsync(PostgresFixture.AsOwner(connectionString));
 
-        // Every table with a company_id, and no other: a migration that adds a tenant table has to grant it.
+        // Every table with a company_id, and no other: a migration that adds a tenant table has to grant it. Invoices and payments
+        // are kept (TS-011 step 8), so they are read only.
         var expected = await ScalarAsync(owner, """
             select string_agg(table_name || ':' || right_name, ',' order by table_name, right_name)
             from information_schema.columns, unnest(array['DELETE', 'SELECT']) as right_name
             where table_schema = 'public' and column_name = 'company_id'
+              and not (right_name = 'DELETE' and table_name in ('subscription_invoices', 'subscription_payments'))
             """);
         var granted = await ScalarAsync(owner, """
             select string_agg(c.relname || ':' || a.privilege_type, ',' order by c.relname, a.privilege_type)
@@ -119,7 +124,7 @@ public sealed class DatabaseRoleTests
 
         await using var purge = await OpenAsync(PostgresFixture.AsPurge(connectionString));
         await ExecuteAsync(purge, "delete from user_sessions");
-        foreach (var sql in new[] { "select * from gst_states", "update users set full_name = 'x'", InsertAuditRow, "create table intruder (id int)" })
+        foreach (var sql in new[] { "select * from gst_states", "delete from subscription_invoices", "delete from subscription_payments", "update users set full_name = 'x'", InsertAuditRow, "create table intruder (id int)" })
         {
             var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(purge, sql));
             Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);

@@ -12,6 +12,7 @@ import { tokenResponse } from './handlers'
 // The routes load these pages lazily. Import them with the test file, so a cold on-demand transform under load
 // does not run inside a test's waiting time (it exceeded the 1 s default of `findBy*`).
 import '@/features/auth/ChangePasswordPage'
+import '@/features/billing/BillingPage'
 import '@/features/auth/ForgotPasswordPage'
 import '@/features/auth/LoginPage'
 import '@/features/auth/ResetPasswordPage'

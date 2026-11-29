@@ -4,7 +4,7 @@ import { writeMessage } from '@/features/access/messages'
 import { problemOf } from '@/features/auth/messages'
 import { ConfirmButton } from '@/shared/confirm-button'
 import { Badge } from '@/shared/ui/badge'
-import { useStaffStatusMutation, type StaffSummary } from './api'
+import { useIsChangingStatus, useStaffStatusMutation, type StaffSummary } from './api'
 
 // One mapping of status words and colours (DES-041); the text carries the meaning, not the colour.
 const BADGES = {
@@ -24,6 +24,7 @@ export function StatusBadge({ status }: { status: StaffSummary['status'] }) {
 
 export function StatusAction({ staff }: { staff: Pick<StaffSummary, 'id' | 'fullName' | 'status'> }) {
   const mutation = useStaffStatusMutation()
+  const changing = useIsChangingStatus(staff.id)
   const activate = staff.status === 'inactive'
   const verb = activate ? 'Activate' : 'Deactivate'
   return (
@@ -34,14 +35,13 @@ export function StatusAction({ staff }: { staff: Pick<StaffSummary, 'id' | 'full
       description={activate ? 'They can sign in again.' : 'They are signed out everywhere and cannot sign in until you activate them.'}
       confirmLabel={`${verb} staff member`}
       destructive={!activate}
-      disabled={mutation.isPending}
+      disabled={changing}
+      // A promise, not the callbacks of `mutate`: the list refetch re-creates this row before the answer is handled,
+      // and the callbacks of an unmounted component never run.
       onConfirm={() =>
-        mutation.mutate(
-          { userId: staff.id, change: activate ? 'activate' : 'deactivate' },
-          {
-            onSuccess: () => toast.success(`${staff.fullName} was ${activate ? 'activated' : 'deactivated'}.`),
-            onError: (error) => toast.error(writeMessage(problemOf(error))),
-          },
+        void mutation.mutateAsync({ userId: staff.id, change: activate ? 'activate' : 'deactivate' }).then(
+          () => toast.success(`${staff.fullName} was ${activate ? 'activated' : 'deactivated'}.`),
+          (error: unknown) => toast.error(writeMessage(problemOf(error))),
         )
       }
     />

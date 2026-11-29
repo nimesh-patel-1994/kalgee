@@ -112,7 +112,7 @@ public sealed class PermissionTests : AccessTestBase
             Assert.True(anonymous == (declared.Auth == "anonymous"), $"{name}: anonymous access differs from the contract.");
             if (declared.Permission is null)
             {
-                string[] expected = declared.Auth switch { "super-admin" => ["SuperAdmin"], "impersonation" => ["Impersonation"], _ => [] };
+                string[] expected = declared.Auth switch { "super-admin" => ["SuperAdmin"], "impersonation" => ["Impersonation"], "company-admin" => ["CompanyAdmin"], _ => [] };
                 Assert.True(expected.SequenceEqual(policies), $"{name}: policies [{string.Join(", ", policies)}] do not match x-auth {declared.Auth}.");
                 continue;
             }

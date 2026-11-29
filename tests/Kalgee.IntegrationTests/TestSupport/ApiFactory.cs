@@ -81,7 +81,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .Options;
         await using var owner = new TestDbContext(options, new RequestContext());
         await owner.Database.EnsureCreatedAsync();
-        foreach (var sql in SchemaSql.Create.Append(SchemaSql.PlanNameIndex).Append(SchemaSql.LeastPrivilege).Append(SchemaSql.SubscriptionGrants))
+        foreach (var sql in SchemaSql.Create.Append(SchemaSql.PlanNameIndex).Append(SchemaSql.LeastPrivilege).Append(SchemaSql.SubscriptionGrants).Append(SchemaSql.UsageCounterGrants)
+            .Append(SchemaSql.NotificationGrants).Append(SchemaSql.BillingGrants).Append(SchemaSql.PaymentGrants))
         {
             await owner.Database.ExecuteSqlRawAsync(sql);
         }

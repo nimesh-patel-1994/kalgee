@@ -5,6 +5,7 @@ import type { components } from '@/api/schema'
 import { useMyPermissionsQuery } from '@/features/access/api'
 import { isAllowed, type Access } from '@/features/access/permissions'
 import { signOut, useMeQuery, useSession } from '@/features/auth/api'
+import { rateLimitNote } from '@/features/auth/messages'
 import { useInactivityTimer } from '@/features/auth/use-inactivity-timer'
 import ForbiddenPage from '@/features/shell/ForbiddenPage'
 import { Button } from '@/shared/ui/button'
@@ -48,7 +49,7 @@ function RoleRoute({ allowed, children }: { allowed: (me: Me) => boolean; childr
   if (me.isError) {
     return (
       <section role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-        <p className="text-muted-foreground">Your account could not be loaded. Please try again.</p>
+        <p className="text-muted-foreground">Your account could not be loaded. Please try again.{rateLimitNote(me.error)}</p>
         <Button onClick={() => void me.refetch()}>Retry</Button>
       </section>
     )
@@ -68,7 +69,7 @@ export function PermissionRoute({ access, children }: { access: Access; children
   if (!mine.data) {
     return (
       <section role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-        <p className="text-muted-foreground">Your permissions could not be loaded. Please try again.</p>
+        <p className="text-muted-foreground">Your permissions could not be loaded. Please try again.{rateLimitNote(mine.error)}</p>
         <Button onClick={() => void mine.refetch()}>Retry</Button>
       </section>
     )

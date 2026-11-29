@@ -24,6 +24,12 @@ public static class ModuleCatalogue
     public const string Roles = "roles";
     public const string Audit = "audit";
 
+    /// <summary>
+    /// Enabled whatever the plan says (TS-009 step 2); <c>dashboard</c> and <c>settings</c> are too, but have no permissions.
+    /// </summary>
+    // shortcut(BE-024): no eCommerce module exists yet; when the first is added (PH-4), enable it only for a subscription with eCommerce on.
+    public static IReadOnlyList<string> AlwaysOn { get; } = [Staff, Roles, Audit];
+
     public static IReadOnlyList<AppModule> All { get; } =
     [
         Module(1, Staff, "Staff", View, Create, Edit),

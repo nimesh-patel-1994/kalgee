@@ -40,6 +40,7 @@ builder.Services.AddDatabaseRoleGuard();
 builder.Services.AddKalgeeAuthentication();
 builder.Services.AddKalgeeAuthorization();
 builder.Services.AddAuthRateLimits();
+builder.Services.AddCompanyRateLimit();
 
 // Contract enums are snake_case text (role_kind "super_admin"); enum numbers and quoted numbers are refused.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -85,7 +86,8 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(corsOrigins)
     .AllowCredentials()
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-    .WithHeaders("Authorization", "Content-Type", "Idempotency-Key", "X-Requested-With")));
+    .WithHeaders("Authorization", "Content-Type", "Idempotency-Key", "X-Requested-With")
+    .WithExposedHeaders("Retry-After")));
 
 var app = builder.Build();
 
@@ -117,6 +119,7 @@ app.UseMiddleware<EndedSessionCookieMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<SessionValidationMiddleware>();
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseMiddleware<CompanyRateLimitMiddleware>();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
@@ -138,7 +141,10 @@ app.MapAdminRoles();
 app.MapCompanies();
 app.MapPlans();
 app.MapSubscriptions();
+app.MapPlatformBilling();
+app.MapCompanyBilling();
 app.MapReference();
+app.MapNotifications();
 foreach (var mapper in app.Services.GetServices<IEndpointMapper>())
 {
     mapper.Map(app);

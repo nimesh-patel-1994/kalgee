@@ -119,10 +119,11 @@ public sealed class Company : AuditedEntity
         StateCode = gstin.StateCode;
     }
 
-    /// <returns>False when the company is already suspended.</returns>
-    public bool TrySuspend()
+    /// <param name="suspendedBy">Who suspended the company, when it is suspended; a manual suspension may follow the subscription's.</param>
+    /// <returns>False when the company is already suspended by someone else.</returns>
+    public bool TrySuspend(StatusChangeSource? suspendedBy = null)
     {
-        if (Status == CompanyStatus.Suspended)
+        if (Status == CompanyStatus.Suspended && suspendedBy != StatusChangeSource.Subscription)
         {
             return false;
         }

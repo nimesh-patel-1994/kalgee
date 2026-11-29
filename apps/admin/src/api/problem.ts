@@ -17,6 +17,8 @@ export interface AppProblem {
   fieldErrors: Record<string, string[]>
   /** The pairs of a 422 `permission-not-grantable` (contract extension `refused`). */
   refused?: { module: string; action: string }[]
+  /** The numbers of a 422 `plan-limit-reached` (TS-009). */
+  planLimit?: { limit: string; used: number; max: number; upgradeHint: string }
 }
 
 const GENERIC_TITLE = 'Something went wrong. Please try again.'
@@ -33,6 +35,11 @@ function isRefused(value: unknown): value is { module: string; action: string } 
   return isRecord(value) && typeof value.module === 'string' && typeof value.action === 'string'
 }
 
+function toPlanLimit({ limit, used, max, upgradeHint }: Record<string, unknown>): AppProblem['planLimit'] {
+  if (typeof limit !== 'string' || typeof used !== 'number' || typeof max !== 'number') return undefined
+  return { limit, used, max, upgradeHint: str(upgradeHint) ?? '' }
+}
+
 /** Maps a problem+json body (or anything else, or nothing) and the HTTP status to an `AppProblem`. Never throws. */
 export function toProblem(body: unknown, status: number): AppProblem {
   if (!isRecord(body)) {
@@ -47,6 +54,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
       if (Array.isArray(messages)) fieldErrors[path] = messages.filter((m): m is string => typeof m === 'string')
     }
   }
+  const planLimit = code === 'plan-limit-reached' ? toPlanLimit(b) : undefined
   return {
     status: typeof b.status === 'number' ? b.status : status,
     code,
@@ -55,6 +63,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
     detail: status >= 500 ? undefined : str(b.detail),
     traceId: str(b.traceId),
     fieldErrors,
+    ...(planLimit && { planLimit }),
     ...(Array.isArray(b.refused) && { refused: b.refused.filter(isRefused) }),
   }
 }

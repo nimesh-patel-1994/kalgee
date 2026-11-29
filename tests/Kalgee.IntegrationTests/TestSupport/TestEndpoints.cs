@@ -3,9 +3,11 @@ using System.Security.Claims;
 
 using FluentValidation;
 
+using Kalgee.Api.Authorization;
 using Kalgee.Api.Endpoints;
 using Kalgee.Api.Filters;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Domain.Access;
 using Kalgee.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +91,9 @@ public sealed class TestEndpoints : IEndpointMapper
             await db.SaveChangesAsync(ct);
             return Results.Ok(new WidgetDto(widget.Id, widget.Name, widget.Version));
         });
+
+        // A module only some plans enable; no real endpoint of such a module exists yet.
+        app.MapGet("/v1/test-modules/products", () => Results.NoContent()).RequirePermission("products", PermissionAction.View);
 
         app.MapGet("/v1/test-errors/boom", () =>
         {

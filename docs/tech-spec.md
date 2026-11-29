@@ -150,7 +150,7 @@ Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults a
 - Error handling and edge cases: a missing role or password fails the start with the role name; the smoke script and `testdata.ps1` keep working (checked in the batch).
 - Open risks: R-1 (row-level security) stays open; this change makes it possible later. The API process also holds the purge credential, used by one job; a separate worker process is decided with hosting.
 
-### TS-008 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Plans and subscription lifecycle with the job runner
+### TS-008 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.1 Plans and subscription lifecycle with the job runner
 - Implements: REQ-008, REQ-009
 - Components touched: `Domain/Subscriptions` (`Plan`, `Subscription` state machine, `BillingPeriod`), `Application/Subscriptions` (`PlanService`, `SubscriptionService`, `SubscriptionExpiryJob`), `Infrastructure/Jobs`, admin screens
 - Technical flow:
@@ -158,7 +158,7 @@ Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults a
   2. **Snapshot:** a subscription copies price, grace days and limits from the plan cycle when it is assigned, renewed, upgraded or downgraded. Editing a plan changes no running subscription.
   3. **Dates:** `date` values in the company timezone; `endDate` is inclusive. End = start + 7 days, 1 month or 1 year, minus one day (a month-end start stays at month end).
   4. **Statuses:** `trial`, `active`, `grace`, `expired`, `paused`, `cancelled`. **Actions** (`applySubscriptionAction`, with reason): `assign` (no current subscription; trial when trial days > 0), `upgrade`, `downgrade` (both apply the new limits at once; dates unchanged; no proration, **OQ-12**), `renew` (extends by one cycle from the current end), `pause`, `resume` (end date moves by the paused days), `cancel` (ends at the end date, no grace; undone by `renew`). Anything else → 422 `invalid-subscription-action`. One current subscription per company (partial unique index; a lost race → 409).
-  5. **Company status follows:** trial → `trial`; active → `active`; grace → `expired` (users still sign in and see a banner); expired → `suspended` with all sessions revoked. `company_status_history` gets a `source` (`manual` | `subscription`). A renewal or payment reactivates only a suspension whose source is `subscription`; a manual suspension is lifted only by the Super Admin. A manual reactivation follows the latest subscription as of today (a paused one keeps the earlier status) and is refused with 422 `invalid-status-transition` when it has ended. A cancelled subscription that reaches its end suspends the company. `assign` after expiry lifts a subscription suspension. `pause` is allowed only while `active` and not past the end date. Once a subscription has run out (past grace, or past the end when cancelled), upgrade, downgrade and cancel are refused even before the job records it; assign may answer 409 until the next job run, while renew stays available.
+  5. **Company status follows:** trial → `trial`; active → `active`; grace → `expired` (users still sign in and see a banner); expired → `suspended` with all sessions revoked. `company_status_history` gets a `source` (`manual` | `subscription`). A renewal or payment reactivates only a suspension whose source is `subscription`; a manual suspension is lifted only by the Super Admin. A manual reactivation follows the latest subscription as of today (a paused one becomes `active`, decision c below) and is refused with 422 `invalid-status-transition` when it has ended. A cancelled subscription that reaches its end suspends the company. `assign` after expiry lifts a subscription suspension. `pause` is allowed only while `active` and not past the end date. Once a subscription has run out (past grace, or past the end when cancelled), upgrade, downgrade and cancel are refused even before the job records it; assign may answer 409 until the next job run, while renew stays available. Decided 2026-11-29 (CHG-035, built in WB-1.2.2): (a) a start date after the company's today is refused (400 on `startDate`); (b) the Super Admin may manually suspend a company already suspended by its subscription, and a renewal or payment then does not lift it; (c) a manual reactivation of a company with a paused subscription sets it to `active`. These replace any conflicting sentence above.
   6. **Job runner:** in-process `BackgroundService` ticking every 15 minutes; each job takes a PostgreSQL advisory lock, is idempotent for the company's local date, and writes `job_runs` (job, started, finished, counts, error). No new library (Hangfire only if a dashboard or retries are needed later).
   7. **Expiry job:** for each current subscription not paused: today > end → grace (event, company `expired`); today > end + grace days → expired and company suspended (REQ-009 AC 1: with 3 grace days this happens on day 4). A trial that ends follows the same path. One failing company is logged and does not stop the others.
   8. Companies without a subscription (those created in MS-1.1) are left alone and have no limits (**OQ-13**).
@@ -167,7 +167,7 @@ Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults a
 - Error handling and edge cases: actions on a deleted company → 404; stale `version` → 409; the same `Idempotency-Key` replays the first result.
 - Open risks: one API instance runs the jobs; the advisory lock keeps two instances safe.
 
-### TS-009 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Plan limits, fair-use metering and notifications foundation
+### TS-009 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Plan limits, fair-use metering and notifications foundation
 - Implements: REQ-009 (reminders), REQ-010, REQ-123
 - Components touched: `Application/Limits`, `Application/Notifications`, rate limiter, `PermissionService`, email templates, admin screens
 - Technical flow:
@@ -181,7 +181,7 @@ Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults a
 - Error handling and edge cases: email failure is logged and never undoes the in-app row; another user's notification id → 404.
 - Open risks: the email queue is in memory (existing sender); an email queued during a restart is lost.
 
-### TS-010 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Subscription invoices and manual payments
+### TS-010 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Subscription invoices and manual payments
 - Implements: REQ-011 (invoices, manual payments, history)
 - Components touched: `Domain/Billing` (`SubscriptionInvoice`, `TaxSplit`, `InvoiceNumber`), `Application/Billing`, `Infrastructure/Pdf`, admin screens
 - Technical flow:

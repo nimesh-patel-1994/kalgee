@@ -1,6 +1,6 @@
 # WB-1.2.2: Plan limits, notifications and subscription invoices
 
-**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 2 | **Status:** PLANNED | **Points planned:** 8 | **Budget:** 90% of the day
+**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 2 | **Status:** DONE 2026-11-29 21:43 | **Points planned:** 8 | **Budget:** 90% of the day
 
 ## Goal
 Plan limits are enforced and each company's API use is metered and fairly limited; the platform notifies users in-app and by email; the Super Admin issues GST invoices for subscriptions and records manual payments.
@@ -13,6 +13,12 @@ Plan limits are enforced and each company's API use is metered and fairly limite
 | §7, §3.2 | Notification service: in-app notifications (bell, list, read state) and email; subscription expiry reminders to the Company Admin (in-app and email) | M |
 | §3.2 | GST tax invoice for subscription fees issued by the Super Admin to each company (with company GSTIN), PDF, numbering | M |
 | §3.2 | Record manual payments; payment history per company | S |
+
+## Added after approval (developer, 2026-11-29, CHG-035)
+Build with this batch (TS-008 step 5, BE-022; check UI-021 and its mock), each with an automated test:
+- A start date after the company's today is refused (400 on startDate).
+- The Super Admin may manually suspend a company already suspended by its subscription; renewal or payment then does not lift it.
+- Manual reactivation of a company with a paused subscription sets it to active.
 
 ## Depends on
 WB-1.2.1 (plans, subscriptions, job runner). The invoice uses the platform's own GST settings, created here; company tax setup comes in WB-1.3.2.

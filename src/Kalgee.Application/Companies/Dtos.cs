@@ -173,7 +173,15 @@ public sealed record ImpersonationStartRequest(string Reason);
 
 public sealed record ImpersonationTokenDto(string AccessToken, DateTimeOffset ExpiresAt, Guid CompanyId, string CompanyName);
 
-public sealed record CompanyUsageDto(int Users, int Products, int OrdersThisMonth, long StorageBytes);
+public sealed record CompanyUsageDto(int Users, int Products, int OrdersThisMonth, long StorageBytes)
+{
+    /// <summary>Plan maximums; null when there is no subscription or the plan sets no limit.</summary>
+    public int? MaxStaff { get; init; }
+
+    public int? MaxProducts { get; init; }
+
+    public int? MaxOrdersPerMonth { get; init; }
+}
 
 /// <summary>The contract names of the company statuses.</summary>
 public static class CompanyStatusMapping

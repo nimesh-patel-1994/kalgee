@@ -217,5 +217,11 @@ export function companyMock() {
     return true
   }
 
-  return { admins, handle, summaryOf, acceptInvite, impersonation: () => impersonation }
+  /** What an invoice needs to know about a company. */
+  const billingFacts = (companyId: string) => {
+    const company = companies.find((c) => c.id === companyId)
+    return company && { name: company.name, stateCode: company.stateCode, subscription: subscriptions.latest(companyId) }
+  }
+
+  return { admins, handle, summaryOf, billingFacts, acceptInvite, impersonation: () => impersonation }
 }

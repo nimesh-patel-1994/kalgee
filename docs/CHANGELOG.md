@@ -296,3 +296,63 @@
 - Open decisions: future start dates (m3); manual suspension over a subscription suspension (m4); a paused subscription keeps the earlier company status on reactivate (review note).
 - Client guide unchanged: no requirement became IMPLEMENTED.
 
+## CHG-035 2026-11-29 18:19: subscription behaviour decisions (not built)
+- Developer accepted all three: refuse future start dates; allow a manual suspension over a subscription suspension; a paused subscription reactivates to active.
+- TS-008: IMPLEMENTED → CHANGED
+- BE-022: IMPLEMENTED → CHANGED
+
+
+## CHG-036 2026-11-29 18:23: build of WB-1.2.2 unit 1 (backend)
+- BE-022: CHANGED → IN-PROGRESS (building the CHG-035 decisions)
+- BE-024: NEW → IN-PROGRESS (started)
+
+## CHG-037 2026-11-29 19:04: build of WB-1.2.2 unit 2 (backend)
+- BE-025: NEW → IN-PROGRESS (built; waiting for review and test)
+- BE-026: NEW → IN-PROGRESS (built; waiting for review and test)
+- docs/api-contract.yaml: CompanyUsage gains optional maxStaff, maxProducts, maxOrdersPerMonth (additive).
+- Migrations: UsageCounters, Notifications.
+- Known shortcuts: shortcut(BE-025) rate buckets and request counts are in one instance's memory; counts since the last flush are lost if the process is killed.
+
+## CHG-038 2026-11-29 20:27: build of WB-1.2.2 admin web (UI-022 to UI-024)
+- UI-022: NEW → IN-PROGRESS (built; waiting for review and test)
+- UI-023: NEW → IN-PROGRESS (built; waiting for review and test)
+- UI-024: NEW → IN-PROGRESS (built; waiting for review and test)
+- CHG-035 check (UI-021): the browser and test mocks refuse a start date after today and reactivate a company with a paused subscription as active; tests added. No new Suspend button.
+- Fix found while testing UI-023: the message of a staff activation or deactivation on the list was lost when the row re-rendered (StaffStatus.tsx).
+- Review round 1 fixes: focus moves to the Billing settings tab; the Idempotency-Key is kept on 409 `idempotency-in-progress` and 429; invoice paid date in local time; notification links checked by URL parsing; one staff status change at a time; tests added.
+- Backend alignment: history action `payment` labelled; mocks follow the built billing rules (settings start at version 0, state-code place of supply, `periodStart` and `paidOn` field errors); tests added.
+- Known shortcuts: shortcut(UI-024) company pickers offer the first 100 companies; the payment date defaults to the Indian date; the browser mock charges a fixed amount.
+
+## CHG-039 2026-11-29 20:52: build of WB-1.2.2 unit 3 (backend)
+- BE-027: NEW → IN-PROGRESS (built; waiting for review and test)
+- BE-028: NEW → IN-PROGRESS (built; waiting for review and test)
+- Migrations: SubscriptionInvoices, SubscriptionPayments.
+- New packages: PDFsharp-MigraDoc 6.2.4 (MIT); System.Security.Cryptography.Pkcs 10.0.15 pinned over its vulnerable 8.0.1; PdfPig 0.1.14 (Apache 2.0, tests only). Embedded font: Roboto Regular and Bold, Apache 2.0 (src/Kalgee.Infrastructure/Pdf/Fonts).
+- Not in the contract text, for review: issueSubscriptionInvoice answers 400 on periodStart outside the subscription; recordManualPayment answers 400 on a paidOn after today; updatePlatformSettings answers 400 for sections other than billing until BE-032; the company invoice routes refuse login-as tokens (403); subscription history gains the action `payment`.
+- Known shortcuts: none new; shortcut(BE-005) narrowed (payments now require Idempotency-Key).
+- Review round 1 fixes (2026-11-29): overlapping invoice periods answer 409 `invoice-exists`; purge role reads only invoices and payments; CORS exposes `Retry-After`; `paidAt` description in the contract; BE-027/BE-028 name the company invoice operations.
+
+## CHG-040 2026-11-29 21:43: WB-1.2.2 closed out
+- REQ-009: IN-PROGRESS → IMPLEMENTED
+- REQ-010: NEW → IN-PROGRESS
+- REQ-011: NEW → IN-PROGRESS
+- REQ-123: NEW → IN-PROGRESS
+- TS-008: CHANGED → IMPLEMENTED
+- TS-009: NEW → IMPLEMENTED
+- TS-010: NEW → IMPLEMENTED
+- BE-022: IN-PROGRESS → IMPLEMENTED
+- BE-024: IN-PROGRESS → IMPLEMENTED
+- BE-025: IN-PROGRESS → IMPLEMENTED
+- BE-026: IN-PROGRESS → IMPLEMENTED
+- BE-027: IN-PROGRESS → IMPLEMENTED
+- BE-028: IN-PROGRESS → IMPLEMENTED
+- UI-022: IN-PROGRESS → IMPLEMENTED
+- UI-023: IN-PROGRESS → IMPLEMENTED
+- UI-024: IN-PROGRESS → IMPLEMENTED
+- SEC-BE-016: NEW → IMPLEMENTED
+- Reviews: admin and backend, one fix round each (the fixes were not re-reviewed; checked by the tester's runs). Tester: PASS WITH OPEN ITEMS (docs/test-results/WB-1.2.2.md).
+- REQ-010 stays IN-PROGRESS: product and monthly order limits come with those modules (WB-1.4.1, PH-2). REQ-011: Razorpay in WB-1.2.3. REQ-123: low stock, order and payment-due notices come with their modules.
+- Not run: live billing journey on the real API, smoke test (developer), Semgrep.
+- Open decisions: role save after a downgrade; Suspend button for a subscription-suspended company; Reactivate dialog wording (wrong for a paused subscription); two migrations per build unit against TS 3.5.
+- Carried minor findings: shared "latest subscription" query (six copies); BE-065 must handle the nested transaction in SubscriptionService; a manual invoice for part of a period stops the automatic renewal invoice for it; "Place of supply" shows the state code.
+- Client guide: REQ-009 added to docs/FEATURE.html.

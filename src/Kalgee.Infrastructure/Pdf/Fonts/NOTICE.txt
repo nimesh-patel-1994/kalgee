@@ -1,0 +1,3 @@
+Roboto Regular and Roboto Bold, copyright Google, licensed under the Apache License 2.0 (LICENSE.txt).
+Unmodified copies of the files shipped with the Flutter SDK (bin/cache/artifacts/material_fonts).
+Embedded in this assembly for the subscription invoice PDF (TS-010, OQ-16).

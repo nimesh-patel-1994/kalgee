@@ -234,12 +234,18 @@ public sealed class CompanyService
             ?? throw new NotFoundException();
 
     /// <summary>Saves the pending company change and ends every session of its users, together or not at all.</summary>
-    internal async Task SaveAndEndSessionsAsync(Guid companyId, string reason, CancellationToken cancellationToken)
+    internal async Task SaveAndEndSessionsAsync(
+        Guid companyId, string reason, CancellationToken cancellationToken, Func<CancellationToken, Task>? alsoInTransaction = null)
     {
         List<Guid> userIds;
         await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
         {
             await _db.SaveChangesAsync(cancellationToken);
+            if (alsoInTransaction is not null)
+            {
+                await alsoInTransaction(cancellationToken);
+            }
+
             userIds = await _db.Users.IgnoreQueryFilters().Where(u => u.CompanyId == companyId).Select(u => u.Id).ToListAsync(cancellationToken);
             await _revoker.RevokeAsync(s => userIds.Contains(s.UserId), reason, cancellationToken);
             await transaction.CommitAsync(cancellationToken);

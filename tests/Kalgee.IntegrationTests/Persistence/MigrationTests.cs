@@ -110,6 +110,9 @@ public sealed class MigrationTests
             "ux_companies_gstin", "ux_companies_pan", "ix_companies_status_name", "ix_company_status_history_company_changed",
             "ux_plans_name", "ux_plan_cycles_plan_cycle", "ux_subscriptions_company_current", "ix_subscriptions_status_end",
             "ix_subscriptions_company_created", "ix_subscription_events_company_occurred", "ix_job_runs_job_started",
+            "ux_document_sequences", "ux_subscription_invoices_fy_number", "ux_subscription_invoices_period",
+            "ix_subscription_invoices_company_issued", "ix_subscription_invoices_status_issued",
+            "ix_subscription_payments_company_paid", "ix_subscription_payments_invoice",
         ];
         Assert.Subset(indexes.ToHashSet(), expected.ToHashSet());
     }

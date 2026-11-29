@@ -13,6 +13,10 @@
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
+    <!-- Subscription invoice PDF (TS-010, OQ-16): MIT licence -->
+    <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <!-- Pinned above the vulnerable 8.0.1 that PDFsharp asks for (NU1903) -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
     <!-- Data access (SD-103, TS-001) -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
@@ -28,5 +32,7 @@
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
     <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
     <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+    <!-- Reads the text of the invoice PDF in tests (BE-T-129): Apache 2.0 -->
+    <PackageVersion Include="PdfPig" Version="0.1.14" />
   </ItemGroup>
 </Project>

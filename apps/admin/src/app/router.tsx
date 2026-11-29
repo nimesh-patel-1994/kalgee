@@ -10,6 +10,7 @@ import { OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } fro
 import {
   AdminRoleFormPage,
   AdminRolesPage,
+  BillingPage,
   ChangePasswordPage,
   CompaniesPage,
   CompanyDetailPage,
@@ -67,6 +68,7 @@ export const routes: RouteObject[] = [
           platform('platform/plans', <PlansPage />),
           platform('platform/plans/new', <PlanFormPage />),
           platform('platform/plans/:planId', <PlanFormPage />),
+          platform('platform/billing', <BillingPage />),
           platform('platform/admin-roles', <AdminRolesPage />),
           platform('platform/admin-roles/new', <AdminRoleFormPage />),
           platform('platform/admin-roles/:roleId', <AdminRoleFormPage />),

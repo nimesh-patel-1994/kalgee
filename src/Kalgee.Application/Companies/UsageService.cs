@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kalgee.Application.Companies;
 
-/// <summary>The usage overview of a company (TS-006 step 4), counted live.</summary>
+/// <summary>The usage overview of a company (TS-006 step 4), counted live, with the maximums of its latest subscription (TS-009 step 4).</summary>
 [AllowCrossTenantQuery("Platform service for the Super Admin: counts the users and file sizes of one named company.")]
 public sealed class UsageService
 {
@@ -25,7 +25,16 @@ public sealed class UsageService
 
         var users = await _db.Users.IgnoreQueryFilters().CountAsync(u => u.CompanyId == companyId, cancellationToken);
         var storage = await _db.Files.IgnoreQueryFilters().Where(f => f.CompanyId == companyId).SumAsync(f => f.SizeBytes, cancellationToken);
-        // Products arrive with WB-1.4.1 and orders with PH-2; counters replace these queries in WB-1.2.2.
-        return new CompanyUsageDto(users, Products: 0, OrdersThisMonth: 0, storage);
+        var plan = await _db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.CompanyId == companyId)
+            .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        // Products arrive with WB-1.4.1 and orders with PH-2.
+        return new CompanyUsageDto(users, Products: 0, OrdersThisMonth: 0, storage)
+        {
+            MaxStaff = plan?.MaxStaff,
+            MaxProducts = plan?.MaxProducts,
+            MaxOrdersPerMonth = plan?.MaxOrdersPerMonth,
+        };
     }
 }

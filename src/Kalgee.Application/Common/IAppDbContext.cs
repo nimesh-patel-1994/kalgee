@@ -1,9 +1,12 @@
 using Kalgee.Domain.Access;
 using Kalgee.Domain.Audit;
+using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
+using Kalgee.Domain.Usage;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -51,8 +54,32 @@ public interface IAppDbContext
     /// <summary>Only ever added to.</summary>
     DbSet<SubscriptionEvent> SubscriptionEvents { get; }
 
+    DbSet<UsageCounter> UsageCounters { get; }
+
+    DbSet<Notification> Notifications { get; }
+
+    DbSet<NotificationPreference> NotificationPreferences { get; }
+
+    DbSet<PlatformSetting> PlatformSettings { get; }
+
+    DbSet<SubscriptionInvoice> SubscriptionInvoices { get; }
+
+    DbSet<SubscriptionPayment> SubscriptionPayments { get; }
+
     /// <summary>For the few writes that need an explicit transaction.</summary>
     DatabaseFacade Database { get; }
+
+    /// <summary>Waits for the company's plan-limit lock and holds it until the current transaction ends.</summary>
+    Task LockCompanyLimitsAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>Waits for the company's billing lock and holds it until the current transaction ends.</summary>
+    Task LockCompanyBillingAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The next number of a series in a financial year. The series row stays locked until the current transaction ends, and a
+    /// rollback gives the number back, so there are no gaps or repeats.
+    /// </summary>
+    Task<int> NextDocumentNumberAsync(string scope, string financialYear, DateTimeOffset now, CancellationToken cancellationToken);
 
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity)
         where TEntity : class;

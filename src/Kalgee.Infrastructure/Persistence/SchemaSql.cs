@@ -67,6 +67,27 @@ public static class SchemaSql
             user_sessions, users to kalgee_purge;
         """;
 
+    /// <summary>The purge role may read and delete the usage counters, a tenant table.</summary>
+    public const string UsageCounterGrants = "grant select, delete on usage_counters to kalgee_purge;";
+
+    /// <summary>The same for the two notification tables.</summary>
+    public const string NotificationGrants = "grant select, delete on notifications, notification_preferences to kalgee_purge;";
+
+    /// <summary>
+    /// Invoices and their number series are never deleted by the application role. The purge role may only read the invoices, which
+    /// are kept when a company is deleted (TS-011 step 8).
+    /// </summary>
+    public const string BillingGrants = """
+        revoke delete, truncate on subscription_invoices, document_sequences from kalgee_app;
+        grant select on subscription_invoices to kalgee_purge;
+        """;
+
+    /// <summary>The same for the payments.</summary>
+    public const string PaymentGrants = """
+        revoke delete, truncate on subscription_payments from kalgee_app;
+        grant select on subscription_payments to kalgee_purge;
+        """;
+
     public const string RevokeLeastPrivilege = """
         alter default privileges in schema public revoke select, insert, update, delete on tables from kalgee_app;
         alter default privileges in schema public revoke usage, select on sequences from kalgee_app;

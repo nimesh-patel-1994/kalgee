@@ -9,6 +9,9 @@ export function problemOf(error: unknown): AppProblem {
 
 function waitText(problem: AppProblem) {
   if (!problem.retryAfterSeconds) return 'Try again later.'
+  const seconds = problem.retryAfterSeconds
+  // A fair-use limit lasts seconds: do not round that up to a minute.
+  if (seconds < 60) return `Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
   const minutes = Math.ceil(problem.retryAfterSeconds / 60)
   return `Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
 }
@@ -16,6 +19,12 @@ function waitText(problem: AppProblem) {
 /** 429: `login-locked` (5 failures, TS-002) or `rate-limited`, with the wait from `Retry-After`. */
 export const tooManyMessage = (problem: AppProblem) =>
   `${problem.code === 'login-locked' ? 'Too many attempts.' : 'Too many requests.'} ${waitText(problem)}`
+
+/** Added to a load failure that has its own text: the wait of a 429, otherwise nothing. */
+export function rateLimitNote(error: unknown) {
+  const problem = error ? problemOf(error) : undefined
+  return problem?.status === 429 ? ` ${tooManyMessage(problem)}` : ''
+}
 
 /** Text for a problem no screen has a specific message for; a 5xx keeps the trace id for support. */
 export function fallbackMessage(problem: AppProblem) {

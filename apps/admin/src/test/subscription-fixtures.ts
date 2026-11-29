@@ -70,3 +70,12 @@ export const assignedEvent: Schemas['SubscriptionEvent'] = {
 }
 
 export const subscriptionCompanyId = company.id
+
+// CHG-035: the two server rules the MSW handlers mirror (docs/tech-spec.md TS-008).
+/** The field errors of a start date after `today`; undefined when it is allowed. */
+export const futureStartErrors = (startDate: string | null | undefined, today: string) =>
+  startDate && startDate > today ? { startDate: ['The start date cannot be in the future.'] } : undefined
+
+/** The company status after a manual reactivation: a paused subscription makes it active. */
+export const reactivatedStatus = (status: Schemas['SubscriptionStatus'], before: Schemas['CompanyStatus']): Schemas['CompanyStatus'] =>
+  status === 'paused' ? 'active' : before

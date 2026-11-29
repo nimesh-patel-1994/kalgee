@@ -13,7 +13,14 @@
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="PDFsharp-MigraDoc" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="Serilog" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The invoice PDF font; licence and source in Pdf/Fonts/NOTICE.txt (OQ-16). -->
+    <EmbeddedResource Include="Pdf\Fonts\*.ttf" />
   </ItemGroup>
 
   <ItemGroup>

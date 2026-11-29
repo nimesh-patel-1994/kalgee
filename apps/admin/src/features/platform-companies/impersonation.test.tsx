@@ -80,6 +80,17 @@ describe('UI-T-019: login as a company', () => {
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
   })
 
+  it('UI-T-023: there is no bell and no unread-count call while acting as a company', async () => {
+    server.use(http.get('*/v1/notifications/unread-count', ({ request }) => (log(request), HttpResponse.json({ unread: 3 }))))
+    renderApp(detail)
+    await startLoginAs()
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 })
+    await userEvent.click(await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: 'Staff' }))
+    await screen.findByRole('link', { name: staffMember.fullName })
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument()
+    expect(calls.filter((call) => call.includes('/v1/notifications'))).toEqual([])
+  })
+
   it('UI-T-019: the profile pages are closed while acting as a company', async () => {
     const { router } = renderApp(detail)
     await startLoginAs()

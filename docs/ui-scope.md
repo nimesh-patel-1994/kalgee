@@ -156,17 +156,17 @@ Every item: App admin; states loading, empty, error, success and permission deni
   - Uses API: getCompanySubscription, applySubscriptionAction, listSubscriptionEvents, listPlans
   - Behaviour: current plan, status badge, dates, grace and limits; only the actions valid for the status, each with a dialog and required reason; history list; "No plan" state with Assign.
   - Done when: UI-T-022 passes.
-- UI-022 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Notification bell, list and preferences
+- UI-022 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Notification bell, list and preferences
   - Implements: REQ-123, TS-009
   - Uses API: listNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, getNotificationPreferences, updateNotificationPreferences
   - Behaviour: bell with unread count (refreshed every 60 s and on focus); panel with newest first, mark one or all read, link to the target; email switches on the profile; hidden during login-as and for the Super Admin.
   - Done when: UI-T-023 passes.
-- UI-023 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Plan-limit messages, module gating of the menu and expiry banner
+- UI-023 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Plan-limit messages, module gating of the menu and expiry banner
   - Implements: REQ-010, REQ-009, TS-009
   - Uses API: getMyPermissions, createStaff, activateStaff, getCompanyUsage
   - Behaviour: 422 `plan-limit-reached` shows used, maximum and the upgrade hint; menu follows permissions (already intersected with modules); company in `expired` shows a renewal banner; 429 shows "Too many requests" with the wait time; Super Admin usage card shows maximums.
   - Done when: UI-T-024 passes.
-- UI-024 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Super Admin billing: billing settings, invoices, manual payment, history, PDF
+- UI-024 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Super Admin billing: billing settings, invoices, manual payment, history, PDF
   - Implements: REQ-011, TS-010
   - Uses API: getPlatformSettings, updatePlatformSettings, listSubscriptionInvoices, issueSubscriptionInvoice, getSubscriptionInvoice, downloadSubscriptionInvoicePdf, recordManualPayment, listCompanyPayments
   - Behaviour: billing settings form (billing section only in this batch) with "complete these first" when missing; invoice list with company and status filters; issue dialog; payment dialog pre-filled with the amount due; paid badge; payment history on company detail.

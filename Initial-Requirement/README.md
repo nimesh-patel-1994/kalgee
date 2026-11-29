@@ -35,6 +35,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 92 work batches (abou
 | WB-1.1.4 | 2026-11-29 | 6 | 6 | 5 | 8 | |
 | WB-1.1.5 | 2026-11-29 | 5 | 5 | 5 | 8.3 | Integration batch, no new features. Review 1 round, test 1 round. The 5 used by WB-1.1.4 was about 4 by the app reading. |
 | WB-1.2.1 | 2026-11-29 | 8 | 8 | 10 | 8.1 | |
+| WB-1.2.2 | 2026-11-29 | 8 | 8 | 7 | 9 | |
 
 ## Re-plans
 | Date | Why | What moved |

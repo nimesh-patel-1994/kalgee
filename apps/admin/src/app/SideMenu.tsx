@@ -2,6 +2,7 @@ import { NavLink } from 'react-router'
 import { useMyPermissionsQuery } from '@/features/access/api'
 import { isAllowed } from '@/features/access/permissions'
 import { useSession } from '@/features/auth/api'
+import { rateLimitNote } from '@/features/auth/messages'
 import { cn } from '@/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
@@ -44,7 +45,7 @@ export function SideMenu({ collapsed = false, onNavigate }: { collapsed?: boolea
       )}
       {permissions.isError && !permissions.data && (
         <div role="alert" className={cn('space-y-2 text-sm text-destructive', collapsed && 'sr-only')}>
-          <p>The menu could not be loaded.</p>
+          <p>The menu could not be loaded.{rateLimitNote(permissions.error)}</p>
           <Button variant="outline" onClick={() => void permissions.refetch()}>
             Retry
           </Button>

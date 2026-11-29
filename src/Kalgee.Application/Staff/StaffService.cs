@@ -6,6 +6,7 @@ using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Application.Files;
+using Kalgee.Application.Limits;
 using Kalgee.Application.Users;
 using Kalgee.Domain.Access;
 using Kalgee.Domain.Users;
@@ -124,23 +125,29 @@ public sealed class StaffService
     {
         ArgumentNullException.ThrowIfNull(request);
         var companyId = _tenant.CompanyId ?? throw new ForbiddenException();
-        await _limits.EnsureCanCreateStaffAsync(cancellationToken);
         var roleIds = await ResolveRolesAsync(request.RoleIds, cancellationToken);
         await EnsureGrantableAsync(roleIds, cancellationToken);
         await EnsurePhotoAsync(request.PhotoFileId, companyId, cancellationToken);
 
-        var user = await _accounts.CreateCompanyUserAsync(
-            companyId,
-            RoleKind.Staff,
-            request.FullName,
-            request.Email,
-            request.Mobile,
-            created =>
-            {
-                created.SetPhoto(request.PhotoFileId);
-                _db.UserRoles.AddRange(roleIds.Select(roleId => new UserRole(companyId, created.Id, roleId)));
-            },
-            cancellationToken);
+        User user;
+        await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await _limits.EnsureCanCreateStaffAsync(cancellationToken);
+            user = await _accounts.CreateCompanyUserAsync(
+                companyId,
+                RoleKind.Staff,
+                request.FullName,
+                request.Email,
+                request.Mobile,
+                created =>
+                {
+                    created.SetPhoto(request.PhotoFileId);
+                    _db.UserRoles.AddRange(roleIds.Select(roleId => new UserRole(companyId, created.Id, roleId)));
+                },
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         await _passwords.SendInviteAsync(user.Id, cancellationToken);
         return await GetAsync(user.Id, cancellationToken);
     }
@@ -233,9 +240,14 @@ public sealed class StaffService
         var user = await FindManageableAsync(userId, version, cancellationToken);
         if (user.Status == UserStatus.Inactive)
         {
-            await _limits.EnsureCanCreateStaffAsync(cancellationToken);
-            user.Reactivate();
-            await _db.SaveChangesAsync(cancellationToken);
+            await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
+            {
+                await _limits.EnsureCanCreateStaffAsync(cancellationToken);
+                user.Reactivate();
+                await _db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+
             if (user.Status == UserStatus.Invited)
             {
                 await _passwords.SendInviteAsync(userId, cancellationToken);

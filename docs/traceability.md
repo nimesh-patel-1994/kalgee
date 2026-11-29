@@ -16,9 +16,9 @@
 | REQ-006 | PH-1 | WB-1.1.4 | TS-005 | BE-016, BE-036; UI-016 | SEC-BE-006, SEC-005 | src/, apps/admin | WB-1.1.4 part: docs/test-results/WB-1.1.4.md §4 | IN-PROGRESS 2026-11-29 03:12 |
 | REQ-007 | PH-1 | WB-1.1.4 | TS-006 | BE-018, BE-033; UI-017, UI-018 | SEC-008, SEC-UI-006 | src/, apps/admin | WB-1.1.4 part: docs/test-results/WB-1.1.4.md §4 | IN-PROGRESS 2026-11-29 03:12 |
 | REQ-008 | PH-1 | WB-1.2.1 | TS-008 | BE-021, BE-024; UI-020 | - | src/, apps/admin | WB-1.2.1 part: docs/test-results/WB-1.2.1.md §3 (AC-1: BE-T-076, UI-T-021, `@WB-1.2.1` journey; AC-2: WB-1.2.2 and later) | IN-PROGRESS 2026-11-29 17:52 |
-| REQ-009 | PH-1 | WB-1.2.1, WB-1.2.2 | TS-005, TS-008, TS-009, TS-010 | BE-016, BE-022, BE-023, BE-026; UI-021 | SEC-BE-004, SEC-BE-016 | src/, apps/admin | WB-1.2.1 part: docs/test-results/WB-1.2.1.md §3 (AC-1: BE-T-078, BE-T-125, BE-T-126; AC-2: BE-T-077, UI-T-022, `@WB-1.2.1` journey; AC-3: WB-1.2.2) | IN-PROGRESS 2026-11-29 17:52 |
-| REQ-010 | PH-1 | WB-1.2.2 | TS-009 | BE-024, BE-025; UI-023 | SEC-013, SEC-BE-016 | - | - | NEW 2026-11-14 10:25 |
-| REQ-011 | PH-1 | WB-1.2.2, WB-1.2.3 | TS-010, TS-022 | BE-027, BE-028, BE-065; UI-024, UI-025 | SEC-BE-011, SEC-UI-004, SEC-BE-016 | - | - | NEW 2026-11-14 10:25 |
+| REQ-009 | PH-1 | WB-1.2.1, WB-1.2.2 | TS-005, TS-008, TS-009, TS-010 | BE-016, BE-022, BE-023, BE-026; UI-021 | SEC-BE-004, SEC-BE-016 | src/, apps/admin | WB-1.2.1 part: docs/test-results/WB-1.2.1.md §3 (AC-1: BE-T-078, BE-T-125, BE-T-126; AC-2: BE-T-077, UI-T-022, `@WB-1.2.1` journey; AC-3: BE-T-081, docs/test-results/WB-1.2.2.md §3) | IMPLEMENTED 2026-11-29 21:43 |
+| REQ-010 | PH-1 | WB-1.2.2 | TS-009 | BE-024, BE-025; UI-023 | SEC-013, SEC-BE-016 | - | WB-1.2.2 part: docs/test-results/WB-1.2.2.md §3 (AC-1: BE-T-079, UI-T-024; AC-2: BE-T-080) | IN-PROGRESS 2026-11-29 21:43 |
+| REQ-011 | PH-1 | WB-1.2.2, WB-1.2.3 | TS-010, TS-022 | BE-027, BE-028, BE-065; UI-024, UI-025 | SEC-BE-011, SEC-UI-004, SEC-BE-016 | - | WB-1.2.2 part: docs/test-results/WB-1.2.2.md §3 (AC-3: BE-T-130, UI-T-025; AC-1, AC-2: WB-1.2.3) | IN-PROGRESS 2026-11-29 21:43 |
 | REQ-012 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-013 | PH-1 | WB-1.2.3 | TS-011 | BE-029; UI-026 | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-014 | PH-1 | WB-1.2.3 | TS-011 | BE-030; UI-027 | SEC-UI-002 | - | - | NEW 2026-11-14 10:25 |
@@ -130,7 +130,7 @@
 | REQ-120 | PH-4 | WB-4.4.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-121 | PH-5 | WB-5.2.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-122 | PH-5 | WB-5.2.2 | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-123 | PH-1 | WB-1.2.2 | TS-009 | BE-026; UI-022 | SEC-BE-016 | - | - | NEW 2026-11-14 10:25 |
+| REQ-123 | PH-1 | WB-1.2.2 | TS-009 | BE-026; UI-022 | SEC-BE-016 | - | WB-1.2.2 part: docs/test-results/WB-1.2.2.md §3 (AC-1: UI-T-023, BE-T-128; AC-2: BE-T-081) | IN-PROGRESS 2026-11-29 21:43 |
 | REQ-124 | PH-5 | WB-5.2.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-125 | PH-5 | WB-5.2.4, WB-5.3.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-126 | PH-1 | WB-1.4.1 | TS-003, TS-016 | BE-015, BE-050; UI-012, UI-045 | SEC-BE-013 | - | - | NEW 2026-11-14 10:25 |
