@@ -110,6 +110,11 @@ for (const width of [375, 1280]) {
       await page.goto('/staff')
       await expect(page.getByRole('table', { name: 'Staff' })).toBeVisible()
       expect(await noPageOverflow(page)).toBe(true)
+      // BUG-005: on a phone the pinned name column leaves room for the actions, however long the name is.
+      if (width < 768) {
+        const share = await page.getByRole('row', { name: /Ravi/ }).evaluate((row: HTMLTableRowElement) => row.cells[0].offsetWidth / row.closest('[data-slot=table-container]')!.clientWidth)
+        expect(share).toBeLessThanOrEqual(0.55)
+      }
       await expectNoViolations(page)
       await page.getByRole('button', { name: /^Deactivate Ravi/ }).click()
       await expect(page.getByRole('alertdialog')).toBeVisible()

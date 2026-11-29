@@ -1,5 +1,6 @@
 // UI-007: the user's active sessions (devices); log out one device or all of them.
 import { toast } from 'sonner'
+import { PINNED_CELL } from '@/shared/pinned-cell'
 import { formatDateTime } from '@/shared/lib/format'
 import { PageHeader } from '@/shared/page-header'
 import {
@@ -56,7 +57,7 @@ function SessionRow({ session }: { session: Session }) {
   return (
     <TableRow>
       <TableCell className="sticky left-0 bg-background font-medium">
-        <span className="flex items-center gap-2">
+        <span className={`flex flex-wrap items-center gap-2 ${PINNED_CELL}`}>
           {session.deviceName}
           {session.current && <Badge variant="secondary">This device</Badge>}
         </span>

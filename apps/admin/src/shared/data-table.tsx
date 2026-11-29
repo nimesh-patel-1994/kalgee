@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { PAGE_SIZES } from './paging'
+import { PINNED_CELL } from './pinned-cell'
 
 const features = tableFeatures({})
 export type Columns<T extends object> = ColumnDef<typeof features, T>[]
@@ -69,7 +70,13 @@ export function DataTable<T extends object>({ label, columns, rows, totalCount, 
               <TableRow key={row.id}>
                 {row.getAllCells().map((cell, index) => (
                   <TableCell key={cell.id} className={index === 0 ? 'sticky left-0 bg-background font-medium' : undefined}>
-                    <table.FlexRender cell={cell} />
+                    {index === 0 ? (
+                      <div className={PINNED_CELL}>
+                        <table.FlexRender cell={cell} />
+                      </div>
+                    ) : (
+                      <table.FlexRender cell={cell} />
+                    )}
                   </TableCell>
                 ))}
               </TableRow>

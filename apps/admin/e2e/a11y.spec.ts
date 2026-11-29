@@ -12,6 +12,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function expectNoViolations(page: Page) {
+  // Dialogs and toasts fade in: a scan during the fade measures washed-out colours. Scan the settled page.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
   const results = await new AxeBuilder({ page }).withTags(tags).analyze()
   expect(results.violations, JSON.stringify(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.length })))).toEqual([])
 }

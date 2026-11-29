@@ -4,6 +4,9 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-29 13:12: BUG-005 and BUG-006 wait for the GitHub run
+- The developer commits and pushes. Close both when the `admin` job passes; its annotations name any failing test.
+
 ## 2026-11-29 12:35: BUG-005 waits for the GitHub run
 - Fix in apps/admin/playwright.config.ts; the developer commits and pushes. Close BUG-005 when the `admin` job passes; if it fails, its annotations now name the test.
 

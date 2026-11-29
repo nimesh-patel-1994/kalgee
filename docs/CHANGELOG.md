@@ -233,3 +233,7 @@
 
 ## CHG-026 2026-11-29 12:35: GitHub browser-test step
 - BUG-005: NEW → IN-PROGRESS (timeout and CI reporter in apps/admin/playwright.config.ts; no assertion changed; waits for a passing GitHub run).
+
+## CHG-027 2026-11-29 13:12: second GitHub run failed; two causes fixed
+- BUG-006: NEW → IN-PROGRESS (visible change on phones: long names wrap in the pinned column). Test timing fix in a11y.spec.ts; no assertion weakened.
+- Checked by the orchestrator only: lint, typecheck, vitest 219, Playwright 42 on Windows and on Linux (also one slow processor and widened text). No separate review.
