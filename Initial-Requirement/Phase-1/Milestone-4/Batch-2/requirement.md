@@ -32,6 +32,9 @@ WB-1.4.1.
 - Concurrency integration test
 - Ledger balance property test
 
+## Done when (automated check)
+Defined with this batch's specs at the milestone's G2.
+
 ## Out of scope (moves to a later batch)
 - Purchases, sales and production postings (Phase 2)
 

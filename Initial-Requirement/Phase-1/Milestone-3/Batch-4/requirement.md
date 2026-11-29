@@ -1,37 +1,39 @@
-# WB-1.3.4: Excel/CSV import and export framework
+# WB-1.3.4: Integration: company setup and masters (milestone demo)
 
 **Milestone:** MS-1.3 (Company setup and master data) | **Phase:** PH-1 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 5 | **Budget:** 90% of the day
 
 ## Goal
-One reusable import flow (template, upload, preview with row-level validation, fix, confirm) and export, applied to the masters so far.
+A new company is fully set up from zero (settings, Master Configuration, tax, masters by import); regression and demo.
 
 ## Requirements in this batch
 | Ref | Requirement (short) | Size (S=1, M=2, L=4) |
 |-----|---------------------|----------------------|
-| §4.2, §7 | Import framework: template download, upload, preview with row-level errors, fix and re-validate, confirm; idempotent and audited | M |
-| §4.2, §7 | Export of masters to Excel and CSV | S |
-| §4.2 | Applied to categories, brands, units and suppliers | M |
+| MS-1.3 | End-to-end company setup journey including imports | M |
+| regression | Regression of MS-1.1 and MS-1.2; fixes | M |
+| calibration | Milestone-end recalibration | S |
 
 ## Depends on
-WB-1.3.2, WB-1.3.3.
+WB-1.3.1 to WB-1.3.3.
 
 ## Deliverables
-- Database: `import_jobs`, `import_rows`.
-- API: Template, upload, preview, confirm, export endpoints (generic per entity).
-- Screens: Import wizard (upload, preview grid with errors, confirm); export buttons.
-- Jobs, integrations: Import processing in the background for large files.
+- Database: —
+- API: —
+- Screens: Demo script `docs/demo/MS-1.3.md`.
+- Jobs, integrations: —
 
 ## Acceptance criteria
-- Given a file with one row naming an unknown unit, when it is previewed, then that row is marked with the error and the others are valid.
-- Given a confirmed import, when it is confirmed again, then nothing is imported twice.
+- Given the demo script, when followed, then every step works without manual fixes.
 
 ## Tests
-- Parser and validation unit tests
-- Import integration tests
-- E2E: import suppliers
+- End-to-end milestone journey
+- Regression suite
+- Smoke
+
+## Done when (automated check)
+Defined with this batch's specs at the milestone's G2.
 
 ## Out of scope (moves to a later batch)
-- Product, stock, customer and sales imports (later batches reuse this)
+- New features
 
 ## Definition of done
-Built, reviewed and tested within the batch budget; closed out (statuses, changelog, calibration row with `make-plan.ps1 -Action close`). Anything unfinished is CARRIED-OVER to the next batch with the developer's OK.
+Built, reviewed and tested within the batch budget; the "Done when" check passes; closed out (statuses, changelog, calibration row with `make-plan.ps1 -Action close`). Anything unfinished is CARRIED-OVER to the next batch with the developer's OK.

@@ -1,6 +1,6 @@
 // Re-dates the rough delivery timeline of the plan and writes <plan_root>/TIMELINE.md.
 // Run after every work batch close-out (or any time): node .dev-pipeline/redate.mjs [--per-day N] [--today YYYY-MM-DD]
-// Reads .dev-pipeline/delivery.json (start_date, holidays, extra_working_days, mode, milestones_per_phase_overrides) and the
+// Reads .dev-pipeline/delivery.json (start_date, holidays, extra_working_days, mode, milestones_per_phase_overrides, batches_per_milestone_overrides) and the
 // "**Status:**" line of every Batch-b/requirement.md. DONE batches keep the date written in their status line
 // ("**Status:** DONE 2026-11-15 18:30"); the remaining batches are scheduled from today at the current pace:
 //   --per-day N  forces N work batches a day; otherwise one a day in mode one-per-day, and in mode until-limit the pace of the last
@@ -31,7 +31,8 @@ for (const ph of phases) {
   const p = +ph.split('-')[1];
   const msCount = (cfg.milestones_per_phase_overrides || {})[p] || cfg.milestones_per_phase;
   for (let m = 1; m <= msCount; m++) {
-    for (let b = 1; b <= cfg.batches_per_milestone; b++) {
+    const wbCount = (cfg.batches_per_milestone_overrides || {})[`${p}.${m}`] || cfg.batches_per_milestone;
+    for (let b = 1; b <= wbCount; b++) {
       const f = path.join(planRoot, ph, `Milestone-${m}`, `Batch-${b}`, 'requirement.md');
       let status = 'MISSING', done = null, title = '';
       if (fs.existsSync(f)) {

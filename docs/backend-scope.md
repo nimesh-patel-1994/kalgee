@@ -3,7 +3,7 @@
 > What the backend builder must deliver. Stack comes from `SystemDesign.md` header; coding
 > standards come from the stack profile skill it names. Owned by the `backend-scope` skill.
 > Header: `backend: dotnet`, `database: postgresql`, profiles `stack-dotnet`, `stack-postgresql`. Scope: PH-1 only.
-> MS-1.1 items are complete; MS-1.2 to MS-1.4 items are one line each (`@WB-` tag) and are detailed at that milestone's G2.
+> MS-1.1 items are complete; MS-1.2 items are complete (G2 approved 2026-11-29); MS-1.3 and MS-1.4 items are one line each (`@WB-` tag) and are detailed at that milestone's G2.
 > Cloud is not decided (SD-010), so local-development infrastructure (docker-compose dev database, mail catcher, CI) is part of this scope (BE-006).
 
 ## 1. Scope items
@@ -53,7 +53,7 @@
 - BE-011 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Module catalogue, staff roles, effective permissions with grant ceiling, authorisation policies, `/me/permissions`
   - Implements: REQ-001, TS-003
   - Files/modules expected: migrations for `modules` (seed), `roles`, `role_permissions`, `user_roles`; `Domain/Access/PermissionSet.cs` (union, intersection, `IsSubsetOf`), `Application/Access/PermissionService.cs` (cache keyed by `permissions_version`), `Application/Access/RoleService.cs`, `Api/Authorization/PermissionPolicyProvider.cs`, `PermissionRequirementHandler.cs`, endpoint extensions `RequirePermission`, `RequireCompanyAdmin`, `RequireSuperAdmin`; fallback policy = authenticated; `Api/Endpoints/RoleEndpoints.cs`, `MeEndpoints.cs` (permissions).
-  - Done when: AC WB-1.1.3 #1 (view-only role: API 403 on create/edit/delete, proven on the `staff` module in MS-1.1 and on Products in WB-1.4.5) and #2 (admin without export cannot grant export) pass; one generated 403 test per endpoint × missing action (BE-T-041 to BE-T-046).
+  - Done when: AC WB-1.1.3 #1 (view-only role: API 403 on create/edit/delete, proven on the `staff` module in MS-1.1 and on Products in WB-1.4.4) and #2 (admin without export cannot grant export) pass; one generated 403 test per endpoint × missing action (BE-T-041 to BE-T-046).
 - BE-012 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Platform-level Company Admin roles (Super Admin defines module access for Company Admins)
   - Implements: REQ-001, TS-003
   - Files/modules expected: migrations for `admin_roles`, `admin_role_permissions` (seed "Company Admin – full"), `Application/Access/AdminRoleService.cs`, `Api/Endpoints/Platform/AdminRoleEndpoints.cs`; bump `companies.permissions_version` of affected companies on change.
@@ -91,22 +91,82 @@
   - Files/modules expected: `tests/Kalgee.IntegrationTests/CrossTenant/CrossTenantSuite.cs` (endpoint enumeration via `EndpointDataSource`; exclusions only with `[CrossTenantExempt("reason")]`), `tests/Kalgee.IntegrationTests/Contract/MobileReadinessTests.cs`, oasdiff step in CI against the contract approved at the last gate (`docs/api-contract.approved.yaml` is produced by the orchestrator at G2, not by the builder), `tools/DevSeed` (dev-only demo data, refuses to run outside Development).
   - Done when: AC WB-1.1.5 #2 (company-A token, company-B id → 404/403 on every endpoint) and #3 (mobile-readiness check passes for every endpoint built so far) pass (BE-T-073 to BE-T-075).
 
-### MS-1.2 Subscriptions and platform administration (item level)
-- BE-021 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Plans and plan limits CRUD (`plans`, `plan_limits`; two plan types × weekly/monthly/yearly) — REQ-008, TS-008
-- BE-022 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Subscription lifecycle state machine and actions with history (`subscriptions`, `subscription_events`; assign, upgrade, downgrade, renew, pause, cancel) — REQ-009, TS-008
-- BE-023 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Job runner (`BackgroundService` + `job_runs` + advisory lock) and the daily expiry/grace/suspension job — REQ-009, TS-008
-- BE-024 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Plan limit service (staff, products, orders/month, eCommerce, modules) wired into creates and `/me/permissions` — REQ-010, REQ-008, TS-009
-- BE-025 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Fair-use rate limiting per company and usage metering (`usage_counters`) — REQ-010, TS-009
-- BE-026 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Notification service (in-app + email, `notifications`, `notification_preferences`) and the 7/3/1-day reminder job — REQ-123, REQ-009, TS-009
-- BE-027 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.3 Subscription GST invoices: numbering per financial year, tax from platform settings, PDF, invoice on renewal (`subscription_invoices`, `document_sequences`) — REQ-011, TS-010
-- BE-028 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.3 Manual payments, payment history, Razorpay order and signed webhook with renewal (`subscription_payments`, `webhook_events`) — REQ-011, TS-010
-- BE-029 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Platform dashboard and reports (revenue, churn, plan distribution) — REQ-013, TS-011
-- BE-030 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Announcements and maintenance notices with per-user dismissal — REQ-014, TS-011
-- BE-031 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Compliance profiles and global category master — REQ-015, REQ-083, TS-011
-- BE-032 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Platform settings and the shared encrypted secret store (`platform_settings`, `secret_values`, AES-256-GCM, masked last 4, access logged); storage provider setting for `IFileStorage` — REQ-016, REQ-NFR-008, TS-011
-- BE-033 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Super Admin activity log query — REQ-004, REQ-007, TS-011
-- BE-034 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Company offboarding: export job (zip of CSV + files) and retention deletion job (`offboarding_requests`) — REQ-017, TS-011
-- BE-035 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.5 Milestone integration: subscription journey with a fake clock, limits across modules, payment renewal, MS-1.1 regression, cross-tenant and mobile-readiness re-run — REQ-008 to REQ-011, REQ-NFR-001, TS-020
+### MS-1.2 Subscriptions and platform administration (full detail, G2 approved 2026-11-29)
+Test classes carry the trait `Batch=WB-1.2.x` next to `Scenario=BE-T-...`; each batch's "Done when" runs that filter.
+
+- BE-064 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Database least privilege: owner, application and purge roles, grants, startup guard (built first; own change set and security review)
+  - Implements: SEC-BE-009, REQ-NFR-005, TS-021
+  - Files/modules expected: `ops/db/roles.sql`, `docker-compose.dev.yml` (one-shot role service), `run/run.json`, `.env.example`, CI workflow, migration for grants, `DesignTimeDbContextFactory`, `Api/Startup/DatabaseRoleGuard.cs`, test fixtures running the API as the application role.
+  - Done when: BE-T-123 and BE-T-124 pass; the whole existing suite passes as the application role; `start.cmd` dry check and `run/smoke.ps1` pass on an existing volume.
+- BE-021 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Plans and plan cycles
+  - Implements: REQ-008, TS-008
+  - Files/modules expected: `Domain/Subscriptions/Plan.cs`, `Application/Subscriptions/PlanService.cs`, validators, `Api/Endpoints/Platform/PlanEndpoints.cs`, migration (`plans`, `plan_cycles`).
+  - Done when: BE-T-076 passes; the five plan operations match the contract.
+- BE-022 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Subscription state machine, actions, snapshot and history
+  - Implements: REQ-009, TS-008
+  - Files/modules expected: `Domain/Subscriptions/Subscription.cs`, `BillingPeriod.cs`, `Application/Subscriptions/SubscriptionService.cs`, `Api/Endpoints/Platform/SubscriptionEndpoints.cs`, migration (`subscriptions`, `subscription_events`, `company_status_history.source`).
+  - Done when: AC WB-1.2.1 #2 (BE-T-077) and BE-T-125 pass.
+- BE-023 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Job runner and daily expiry, grace and suspension job
+  - Implements: REQ-009, TS-008
+  - Files/modules expected: `Infrastructure/Jobs/JobRunner.cs`, `Application/Subscriptions/SubscriptionExpiryJob.cs`, migration (`job_runs`).
+  - Done when: AC WB-1.2.1 #1 (BE-T-078, fake clock) and BE-T-126 pass.
+- BE-024 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Plan limit service and module gating
+  - Implements: REQ-010, REQ-008, TS-009
+  - Files/modules expected: `Application/Limits/PlanLimitService.cs` (replaces `NoPlanLimits`, removes shortcut(BE-013)), `StaffService` create and activate, `PermissionService` module intersection, contract additions (activate 422, usage maximums).
+  - Done when: AC WB-1.2.2 #1 (BE-T-079) and BE-T-127 pass.
+- BE-025 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Fair-use rate limit per company and request metering
+  - Implements: REQ-010, TS-009
+  - Files/modules expected: `Api/RateLimiting/CompanyRateLimit.cs`, usage meter and flush service, migration (`usage_counters`).
+  - Done when: AC WB-1.2.2 #2 (BE-T-080) and BE-T-128 pass.
+- BE-026 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Notification service, preferences and reminder job
+  - Implements: REQ-123, REQ-009, TS-009
+  - Files/modules expected: `Application/Notifications/*`, new email templates, `Api/Endpoints/NotificationEndpoints.cs`, `SubscriptionReminderJob`, migration (`notifications`, `notification_preferences`).
+  - Done when: AC WB-1.2.2 #3 (BE-T-081, BE-T-128) passes.
+- BE-027 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Billing settings, subscription GST invoices, numbering, PDF and renewal invoice job
+  - Implements: REQ-011, TS-010
+  - Files/modules expected: `Domain/Billing/*`, `Application/Billing/InvoiceService.cs`, `RenewalInvoiceJob`, `Infrastructure/Pdf/*`, platform settings (billing section), migration (`platform_settings`, `document_sequences`, `subscription_invoices`).
+  - Note: builds `getPlatformSettings` and `updatePlatformSettings` with the full contract shapes; only `billing` is stored until BE-032, and secrets answer 422 `secret-store-not-configured`.
+  - Done when: BE-T-082 and BE-T-129 pass.
+- BE-028 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Manual payments, payment history and renewal on payment
+  - Implements: REQ-011, TS-010
+  - Files/modules expected: `Application/Billing/PaymentService.cs` (one "invoice paid" transaction, reused by BE-065), endpoints, migration (`subscription_payments`).
+  - Done when: AC WB-1.2.2 #4 (BE-T-130) passes.
+- BE-065 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Razorpay order and signed webhook
+  - Implements: REQ-011, TS-022
+  - Files/modules expected: `Application/Billing/RazorpayWebhookService.cs`, `IPaymentGateway`, `Infrastructure/Razorpay/*` (named `HttpClient`), endpoints, migration (`webhook_events`, Razorpay columns).
+  - Done when: AC WB-1.2.3 #1 and #2 (BE-T-083), BE-T-131 and BE-T-132 pass. BE-M-001 stays a manual check.
+- BE-032 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Secret store and platform settings (built before BE-065)
+  - Implements: REQ-016, REQ-NFR-008, TS-011
+  - Files/modules expected: `Application/Secrets/SecretStore.cs`, `PlatformSettingsService.cs`, email and storage settings wiring, endpoints, migration (`secret_values`).
+  - Done when: BE-T-087 passes.
+- BE-029 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform dashboard and reports
+  - Implements: REQ-013, TS-011
+  - Files/modules expected: `Application/Platform/DashboardService.cs`, `ReportService.cs`, endpoints.
+  - Done when: BE-T-084 passes.
+- BE-030 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Announcements and maintenance notices with per-user dismissal
+  - Implements: REQ-014, TS-011
+  - Files/modules expected: `Application/Platform/AnnouncementService.cs`, endpoints, migration.
+  - Done when: AC WB-1.2.3 #3 (BE-T-085) passes.
+- BE-031 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Compliance profiles and global category master
+  - Implements: REQ-015, REQ-083, TS-011
+  - Files/modules expected: seed of `compliance_profiles`, `GlobalCategoryService.cs`, endpoints, migration.
+  - Done when: BE-T-086 passes.
+- BE-033 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Super Admin activity log query
+  - Implements: REQ-004, REQ-007, TS-011
+  - Files/modules expected: `AuditQueryService` platform query, endpoint, index migration.
+  - Done when: BE-T-088 passes.
+- BE-034 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Company offboarding: export job, cancel and retention deletion job
+  - Implements: REQ-017, SEC-BE-015, TS-011
+  - Files/modules expected: `Application/Platform/Offboarding/*` (export, purge through `ConnectionStrings:Purge`), migration (`offboarding_requests`, `companies.purged_at`, partial unique indexes, audit trigger allowing the purge role).
+  - Done when: AC WB-1.2.3 #4 (BE-T-089) and BE-T-133 pass.
+- BE-035 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 Milestone integration: subscription journey with a fake clock, limits, payment renewal, MS-1.1 regression, cross-tenant and mobile-readiness re-run
+  - Implements: REQ-008 to REQ-011, REQ-NFR-001, TS-020
+  - Files/modules expected: integration journey, `docs/demo/MS-1.2.md`.
+  - Done when: BE-T-090 and the full suite pass.
+- BE-067 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 Names for referenced ids in audit entries (rest of BUG-004)
+  - Implements: REQ-004, REQ-NFR-005, TS-023
+  - Files/modules expected: `AuditQueryService` label resolution, contract addition `AuditEntry.labels`.
+  - Done when: BE-T-134 passes.
 
 ### MS-1.3 Company setup and master data (item level)
 - BE-036 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company profile and settings for the Company Admin (`company_settings`; GSTIN/PAN read-only; stock rules read-only; idle-timeout override) — REQ-059, REQ-006, TS-012
@@ -114,15 +174,16 @@
 - BE-038 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company subscription view (plan, usage vs limits, renewal date, invoices) — REQ-059, TS-012
 - BE-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories and sub-categories (own + global read-only, compliance profile) (`categories`) — REQ-020, TS-013
 - BE-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands (`brands`) — REQ-020, TS-013
-- BE-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Units and conversions with the conversion service (`units`, `unit_conversions`) — REQ-020, TS-013
+- BE-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Units and conversions with the conversion service (`units`, `unit_conversions`) — REQ-020, TS-013
 - BE-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers with GSTIN validation and state code (`suppliers`) — REQ-020, REQ-085, TS-013
-- BE-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Country-aware tax master with India GST seed (`tax_systems`, `tax_rates`, `hsn_codes`) — REQ-021, TS-014
-- BE-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Company tax defaults, default-change propagation, apply-to-selected, `TaxCalculator` (inclusive/exclusive), `tax_rate_changes` audit — REQ-062, TS-014
+- BE-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Country-aware tax master with India GST seed (`tax_systems`, `tax_rates`, `hsn_codes`) — REQ-021, TS-014
+- BE-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Company tax defaults, tax types and `TaxCalculator` (inclusive/exclusive) — REQ-062, TS-014
+- BE-066 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Tax default change: propagation to products on the default, apply-to-selected, `tax_rate_changes` audit — REQ-062, TS-014
 - BE-045 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Place-of-supply service (CGST+SGST vs IGST from state codes) — REQ-085, TS-014
-- BE-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Import framework: template, upload, background validation, preview, row fix, re-validate, idempotent confirm, audit (`import_jobs`, `import_rows`) — REQ-022, TS-015
-- BE-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Export framework (xlsx/csv, formula-safe) — REQ-022, TS-015
-- BE-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Import/export definitions for categories, brands, units and suppliers — REQ-022, TS-015
-- BE-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.5 Milestone integration: company setup from zero incl. imports, MS-1.1/1.2 regression, cross-tenant re-run — REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, TS-020
+- BE-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import framework: template, upload, background validation, preview, row fix, re-validate, idempotent confirm, audit (`import_jobs`, `import_rows`) — REQ-022, TS-015
+- BE-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export framework (xlsx/csv, formula-safe) — REQ-022, TS-015
+- BE-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import/export definitions for categories, brands, units and suppliers — REQ-022, TS-015
+- BE-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Milestone integration: company setup from zero incl. imports, MS-1.1/1.2 regression, cross-tenant re-run — REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, TS-020
 
 ### MS-1.4 Products and the stock engine (item level; the engine design is fixed in TS-017)
 - BE-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product master with prices, tax pre-fill, HSN, compliance by profile, images (resize), attachments limits (`products`, `product_images`, `product_compliance`); creates the `stock_items` row — REQ-023, REQ-083, REQ-084, REQ-126, TS-016
@@ -134,11 +195,11 @@
 - BE-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw material master, manual stock-in lots, price history (latest, weighted average) (`raw_materials`, `price_history`) — REQ-031, TS-018
 - BE-057 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock through the engine (`packing_items`) — REQ-037, TS-018
 - BE-058 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Label master with stock; wastage/spoilage/misprint postings and wastage list (`labels`) — REQ-037, REQ-031, TS-018
-- BE-059 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Alert rules and the daily alert job (low stock once per breach, expiry 30/15/7 configurable), notifications (`alert_rules`, `alerts`) — REQ-027, REQ-037, TS-019
-- BE-060 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Stock valuation at cost and at selling price; batch-wise expiry view — REQ-028, REQ-027, TS-019
-- BE-061 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Barcode/QR images and label-sheet PDF — REQ-029, TS-019
-- BE-062 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Product import/export definition with HSN and tax rates (reuses BE-046/BE-047) — REQ-084, REQ-062, TS-019
-- BE-063 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.5 Phase integration: product → opening stock → adjustment with approval → valuation → alerts journey, full PH-1 regression, cross-tenant suite, REQ-001 AC 1 on Products, `/security-audit` scanners — REQ-023 to REQ-033, REQ-NFR-001, TS-020
+- BE-059 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Alert rules and the daily alert job (low stock once per breach, expiry 30/15/7 configurable), notifications (`alert_rules`, `alerts`) — REQ-027, REQ-037, TS-019
+- BE-060 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Stock valuation at cost and at selling price; batch-wise expiry view — REQ-028, REQ-027, TS-019
+- BE-061 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Barcode/QR images and label-sheet PDF — REQ-029, TS-019
+- BE-062 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product import/export definition with HSN and tax rates (reuses BE-046/BE-047) — REQ-084, REQ-062, TS-019
+- BE-063 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Phase integration: product → opening stock → adjustment with approval → valuation → alerts journey, full PH-1 regression, cross-tenant suite, REQ-001 AC 1 on Products, `/security-audit` scanners — REQ-023 to REQ-033, REQ-NFR-001, TS-020
 
 ## 2. Coding standards
 Base: `stack-dotnet` and `stack-postgresql` profiles. Project-specific rules (each traces to an `SD` decision):
@@ -180,6 +241,7 @@ Request lifecycle (TS-001 step 2): forwarded headers → Serilog request log →
 - BE-REV-021 Database access uses the least-privileged application role; append-only triggers on `audit_log` and `stock_movements` are not bypassed (SEC-BE-009).
 - BE-REV-022 Platform endpoints refuse impersonation tokens; impersonated changes are attributed to the Super Admin (SEC-008).
 - BE-REV-023 From MS-1.2: webhooks verify signatures on the raw body and deduplicate events; secrets go only through the secret store (AES-256-GCM, masked, access logged); imports enforce size/row/zip limits and exports neutralise formulas; outbound calls only through named `HttpClient`s with fixed provider hosts (SEC-BE-011, SEC-BE-012, SEC-BE-014, SEC-015).
+- BE-REV-024 Jobs, webhook and export code that crosses tenants is on the reasoned `AllowCrossTenantQuery` list; limit checks run inside the creating transaction under the company lock; only the retention job reads the purge connection (SEC-BE-015, SEC-BE-016).
 - Security items: see `security.md` sections "Cross-cutting", "Backend" and "Platform and abuse controls".
 
 ## 5. Unit test scenarios
@@ -269,28 +331,28 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-080 | Rate limiting (int.) | company A over its rate, company B calls | A 429, B 200 (AC WB-1.2.2 #2) | BE-025 |
 | BE-T-081 | Reminder job (int.) | subscription expiring in 3 days; email preference off | in-app + email (AC WB-1.2.2 #3); in-app only (AC REQ-123 #2) | BE-026 |
 | BE-T-082 | Invoice numbering (unit) | consecutive numbers, FY reset, > 16 chars | consecutive, reset, refused | BE-027 |
-| BE-T-083 | Webhook (int.) | valid signature; wrong signature; duplicate event | paid + renewed (AC WB-1.2.3 #1); 400 + logged (#2); processed once | BE-028 |
+| BE-T-083 | Webhook (int.) | valid signature; wrong signature; duplicate event | paid + renewed (AC WB-1.2.3 #1); 400 + logged (#2); processed once | BE-065 |
 | BE-T-084 | Dashboard (int.) | 10 companies, 7 active, 3 expired | 10 / 7 / 3; expiring-soon list (AC REQ-013) | BE-029 |
-| BE-T-085 | Announcements (int.) | maintenance notice, Company Admin signs in, dismisses | shown until dismissed (AC WB-1.2.4 #1) | BE-030 |
+| BE-T-085 | Announcements (int.) | maintenance notice, Company Admin signs in, dismisses | shown until dismissed (AC WB-1.2.3 #3) | BE-030 |
 | BE-T-086 | Global categories (int.) | Food profile category used by a company | fields of the FSSAI profile returned (AC REQ-015) | BE-031 |
 | BE-T-087 | Secret store (int.) | save key, read settings, read DB directly | masked last 4; no clear text in DB (AC REQ-016 #1, REQ-NFR-008 #1) | BE-032 |
 | BE-T-088 | Platform audit (int.) | Super Admin actions in a company, filter by company | each listed with time and user (AC REQ-004 #2) | BE-033 |
-| BE-T-089 | Offboarding (int., fake clock) | export finishes; retention date not reached / reached | download available; no deletion / deletion (AC WB-1.2.4 #2) | BE-034 |
-| BE-T-090 | Journey (int.) | trial → active → expiring → expired → suspended; payment renews | as described in WB-1.2.5 | BE-035 |
+| BE-T-089 | Offboarding (int., fake clock) | export finishes; retention date not reached / reached | download available; no deletion / deletion (AC WB-1.2.3 #4) | BE-034 |
+| BE-T-090 | Journey (int.) | trial → active → expiring → expired → suspended; payment renews | as described in WB-1.2.4 | BE-035 |
 | BE-T-091 | CompanyProfile (int.) | Company Admin PATCH with gstin field; stock rules update | GSTIN ignored/refused; FEFO and no-negative unchanged (AC REQ-059 #1) | BE-036 |
 | BE-T-092 | MasterConfiguration (int.) | WhatsApp on without keys; reload after keys; staff opens it | inactive with message (AC WB-1.3.1 #1); last 4 only (#2); 403 (AC REQ-060 #3) | BE-037 |
 | BE-T-093 | Subscription view (int.) | 5-staff plan with 3 staff | 3 of 5 and renewal date (AC REQ-059 #2) | BE-038 |
 | BE-T-094 | Categories (int.) | list with global Food + own; edit global | both listed; 403/422 (AC WB-1.3.2 #1) | BE-039 |
 | BE-T-095 | Brands (int.) | duplicate brand name in one company / in two companies | 409 / allowed | BE-040 |
-| BE-T-096 | UnitConversion (unit) | 1 box = 12 pcs, convert 2 boxes | 24 pcs (AC WB-1.3.2 #2) | BE-041 |
+| BE-T-096 | UnitConversion (unit) | 1 box = 12 pcs, convert 2 boxes | 24 pcs (AC WB-1.3.1 #3) | BE-041 |
 | BE-T-097 | Suppliers (int.) | supplier with valid / invalid GSTIN | state code derived / 400 | BE-042 |
 | BE-T-098 | Tax master (int.) | new company opens tax settings; add a second system | GST rates, HSN, INR (AC REQ-021 #1); GST rows unchanged (#2) | BE-043 |
-| BE-T-099 | TaxDefaults (int.) | default 6+6, one product 2.5+2.5, default → 9+9; tax-inclusive 112 at 12% | only default products change (AC WB-1.3.3 #1); taxable 100 + tax 12; change audited | BE-044 |
+| BE-T-099 | TaxDefaults (int.) | default 6+6, one product 2.5+2.5, default → 9+9; tax-inclusive 112 at 12% | only default products change (AC WB-1.3.3 #1); taxable 100 + tax 12; change audited | BE-044, BE-066 |
 | BE-T-100 | PlaceOfSupply (unit) | seller 24, buyer 27; both 24 | IGST (AC WB-1.3.3 #2); CGST+SGST | BE-045 |
-| BE-T-101 | Import (int.) | file with one unknown-unit row; confirm twice | that row invalid, others valid (AC WB-1.3.4 #1); nothing imported twice (#2) | BE-046 |
+| BE-T-101 | Import (int.) | file with one unknown-unit row; confirm twice | that row invalid, others valid (AC WB-1.3.3 #3); nothing imported twice (#2) | BE-046 |
 | BE-T-102 | Export (int.) | export suppliers; cell "=1+1" | all suppliers in xlsx/csv (AC REQ-022 #3); cell prefixed | BE-047 |
 | BE-T-103 | Import definitions (int.) | import each of categories, brands, units, suppliers | rows upserted by natural key, audited | BE-048 |
-| BE-T-104 | Journey (int.) | company set up from zero incl. imports | WB-1.3.5 demo steps pass | BE-049 |
+| BE-T-104 | Journey (int.) | company set up from zero incl. imports | WB-1.3.4 demo steps pass | BE-049 |
 | BE-T-105 | Product validation (unit + int.) | MRP 100 selling 105; HSN 3 digits; Food product without FSSAI fields; Other category | refused; refused; refused; no compliance required (AC WB-1.4.1, REQ-083) | BE-050 |
 | BE-T-106 | Stock schema (int.) | direct SQL sets `qty_on_hand = -1`; UPDATE on `stock_movements` | CHECK violation; trigger exception | BE-051 |
 | BE-T-107 | FefoAllocator (unit) | batches 10 Jan and 20 Jan, allocate 5; null expiry; ties; pinned batch; shortfall | 10 Jan first (AC WB-1.4.2 #1); nulls last; by received_at; pinned only; `Shortfall(available)` | BE-052 |
@@ -304,10 +366,25 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-115 | Price history (int.) | stock-in lots at 50 (10 kg) and 60 (30 kg) | latest 60, average 57.50 (AC WB-1.4.3 #1, see C-4) | BE-056 |
 | BE-T-116 | Packing (int.) | stock-in, adjust, ledger of a packing item | movements and on hand consistent | BE-057 |
 | BE-T-117 | Labels wastage (int.) | 20 labels misprinted; 5 kg spoilage of raw material | label stock −20, listed in wastage (AC WB-1.4.3 #2); RM −5 kg, wastage movement (AC REQ-031 #2) | BE-058 |
-| BE-T-118 | Alert job (int., fake clock) | min 10, stock 9, job runs twice; batch expiring in 15 days; packing item below min | one low-stock alert (AC WB-1.4.4 #1); one 15-day alert (AC REQ-027 #2); alert (AC REQ-037 #2) | BE-059 |
+| BE-T-118 | Alert job (int., fake clock) | min 10, stock 9, job runs twice; batch expiring in 15 days; packing item below min | one low-stock alert (AC WB-1.4.3 #3); one 15-day alert (AC REQ-027 #2); alert (AC REQ-037 #2) | BE-059 |
 | BE-T-119 | Valuation (int.) | 10 units cost 50, selling 80 | 500 at cost, 800 at selling (AC REQ-028) | BE-060 |
 | BE-T-120 | Barcode labels (int.) | print 10 labels for a product | PDF with 10 labels (AC REQ-029) | BE-061 |
-| BE-T-121 | Product import (int.) | row without HSN | marked invalid (AC WB-1.4.4 #2) | BE-062 |
+| BE-T-121 | Product import (int.) | row without HSN | marked invalid (AC WB-1.4.1 #4) | BE-062 |
 | BE-T-122 | Journey (int.) | product → opening stock → adjustment with approval → valuation → alerts; Products view-only role | all steps pass; REQ-001 AC 1 on Products (C-1) | BE-063 |
+| BE-T-123 | Database roles (int., as the application user) | create table; update and delete an audit row; normal reads and writes | refused by the database; refused; work (AC WB-1.2.1 #3) | BE-064 |
+| BE-T-124 | Startup guard (int.) | start with the owner connection; with the application connection | refuses to start with a clear message; starts | BE-064 |
+| BE-T-125 | Subscription (unit) | every action from every status; month-end and leap-year periods; pause and resume | allowed transitions only; end dates as TS-008 | BE-022 |
+| BE-T-126 | Expiry job (int., fake clock) | run twice on one day; one company fails; renew after a manual and after a subscription suspension | no second event; others processed; only the subscription suspension lifted | BE-023 |
+| BE-T-127 | Limits and modules (int.) | two parallel creates at 4 of 5; reactivate at 5 of 5; module not in plan; eCommerce off | exactly one succeeds; 422; 403; eCommerce modules absent (AC REQ-008 #2) | BE-024 |
+| BE-T-128 | Notifications and metering (int.) | read own; read another user’s id; email off; meter flush | read; 404; no email (AC REQ-123 #2); counter equals requests | BE-025, BE-026 |
+| BE-T-129 | Invoices (int.) | same state; other state; settings missing; same period twice; PDF | CGST+SGST; IGST; 422; 409; text holds number, GSTINs and amounts | BE-027 |
+| BE-T-130 | Manual payment (int.) | pay; wrong amount; same key twice; after `renew`; suspended company | paid, extended, in history (AC WB-1.2.2 #4); 422; one payment; not extended twice; reactivated | BE-028 |
+| BE-T-131 | Razorpay order (int., fake gateway) | own invoice; another company’s; paid; repeat; gateway timeout | server amount; 404; 422; order reused; 502 and nothing paid | BE-065 |
+| BE-T-132 | Webhook hardening (int.) | amount mismatch; unknown order; second capture; failed event; log output | ignored and logged; ignored; `excess`; `failed`; no body or secret logged | BE-065 |
+| BE-T-133 | Offboarding data (int.) | export content; formula cell; purge; other company | no hashes or secrets; neutralised; tenant rows and files gone, invoices kept; untouched | BE-034 |
+| BE-T-134 | Audit labels (int.) | entry with company, admin role and photo ids; foreign id | names returned; no label | BE-067 |
 
 Coverage target: 80% lines on `Kalgee.Domain` and `Kalgee.Application`; 100% branch coverage on `Gstin`, `FefoAllocator`, `PermissionSet` and `TaxCalculator`.
+
+Manual check (developer, never reported as passed by automation):
+- BE-M-001 (WB-1.2.3) With Razorpay test keys saved in platform settings and the API reachable through a public tunnel: pay an invoice in Checkout, confirm the webhook arrives, the invoice shows Paid and the subscription end date moves.

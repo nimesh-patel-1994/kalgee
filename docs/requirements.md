@@ -37,7 +37,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given two active sessions, when the user chooses 'log out from all devices', then both refresh tokens stop working.
     - Given 30 minutes without activity, when the user clicks anything, then they are signed out.
     - Given a mobile login that sends a device name and push token, when the user lists sessions, then the device appears by name, and after logging out that device its push token is removed.
-- REQ-004 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 @WB-1.2.4 An activity and audit log records who did what and when, with old and new values, for every create and edit; the Super Admin has an activity log view of Super Admin actions.
+- REQ-004 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 @WB-1.2.3 An activity and audit log records who did what and when, with old and new values, for every create and edit; the Super Admin has an activity log view of Super Admin actions.
   - priority: Must · ref: §2, §3.3, §7
   - Acceptance criteria:
     - Given any create or edit, when it is saved, then an audit entry shows who, when, and the old and new values.
@@ -77,7 +77,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a plan with 5 staff, when the Company Admin creates the 6th staff user, then it is refused with the limit and an upgrade hint.
     - Given a company over its request rate, when it calls again, then it receives 429 while other companies are unaffected.
-- REQ-011 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin issues GST tax invoices for subscription fees to each company (with the company GSTIN), records manual payments and keeps a payment history; companies can also pay online through the Super Admin's own Razorpay account, and a successful payment renews the subscription.
+- REQ-011 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.2 @WB-1.2.3 The Super Admin issues GST tax invoices for subscription fees to each company (with the company GSTIN), records manual payments and keeps a payment history; companies can also pay online through the Super Admin's own Razorpay account, and a successful payment renews the subscription.
   - priority: Must · ref: §3.2, §9 #25
   - Acceptance criteria:
     - Given a renewal, when payment succeeds in Razorpay test mode, then the webhook (with a valid signature) marks the invoice paid and extends the subscription.
@@ -88,25 +88,25 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a valid coupon for a plan within its validity and usage limit, when it is applied, then the plan price is reduced by its percentage or flat amount.
     - Given a coupon whose usage limit is reached, when it is applied, then it is refused.
-- REQ-013 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin has a platform dashboard (total companies, active vs expired, revenue by plan, new signups, expiring soon) and platform reports (revenue, churn, plan distribution).
+- REQ-013 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin has a platform dashboard (total companies, active vs expired, revenue by plan, new signups, expiring soon) and platform reports (revenue, churn, plan distribution).
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given 10 companies of which 7 are active and 3 expired, when the Super Admin opens the dashboard, then it shows 10 total, 7 active and 3 expired.
     - Given subscriptions ending within the 'expiring soon' window, when the dashboard loads, then those companies are listed as expiring soon.
-- REQ-014 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin publishes global announcements and maintenance notices to all companies.
+- REQ-014 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin publishes global announcements and maintenance notices to all companies.
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given a maintenance notice, when any Company Admin signs in, then it is shown until dismissed.
-- REQ-015 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin maintains a global category master, each category with its compliance profile (Food: FSSAI fields; Packaged goods: Legal Metrology fields; Other: no extra fields), usable by every company.
+- REQ-015 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin maintains a global category master, each category with its compliance profile (Food: FSSAI fields; Packaged goods: Legal Metrology fields; Other: no extra fields), usable by every company.
   - priority: Must · ref: §3.3, §4.2, §9 #19
   - Acceptance criteria:
     - Given the Super Admin creates a global category with the Food profile, when a Company Admin adds a product in it, then the FSSAI fields appear.
-- REQ-016 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin manages platform settings: email, SMS and WhatsApp providers, storage, default tax templates and the third-party bank verification API used for staff bank details; keys are stored encrypted and shown masked.
+- REQ-016 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin manages platform settings: email, SMS and WhatsApp providers, storage, default tax templates and the third-party bank verification API used for staff bank details; keys are stored encrypted and shown masked.
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given a saved provider key, when the settings page is reloaded, then the key is shown masked.
     - Given bank verification API settings are missing, when a staff member tries to save bank details, then saving is not possible and the reason is shown.
-- REQ-017 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.4 The Super Admin offboards a company: all company data is exported, then deleted after the agreed retention period.
+- REQ-017 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin offboards a company: all company data is exported, then deleted after the agreed retention period.
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given a company marked for offboarding, when the export finishes, then the Super Admin can download it, and deletion happens only after the retention date.
@@ -122,17 +122,17 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given sales bills totalling 1,000 today, when the Company Admin opens the dashboard, then today's sales show 1,000.
     - Given an exhibition dated next week, when the dashboard loads, then it is listed under upcoming exhibitions.
     - Given the trend chart, when the user switches between daily, weekly and monthly, then the chart regroups the same sales.
-- REQ-020 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.2 Each company maintains its catalogue masters: categories and sub-categories (its own plus the global ones, each with a compliance profile), brands, units of measure with conversions (kg/g, litre/ml, pcs/box), and suppliers with contact, payment terms and GSTIN.
+- REQ-020 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 @WB-1.3.2 Each company maintains its catalogue masters: categories and sub-categories (its own plus the global ones, each with a compliance profile), brands, units of measure with conversions (kg/g, litre/ml, pcs/box), and suppliers with contact, payment terms and GSTIN.
   - priority: Must · ref: §4.2, §9 #19
   - Acceptance criteria:
     - Given a global Food category, when a company lists categories, then it sees the global ones and its own, and cannot edit the global ones.
     - Given 1 box = 12 pcs, when 2 boxes are converted, then the result is 24 pcs.
-- REQ-021 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.3 A country-aware tax master holds tax rates and HSN codes; India GST and INR are delivered now, and other countries' tax systems can be added later without redesign.
+- REQ-021 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.2 A country-aware tax master holds tax rates and HSN codes; India GST and INR are delivered now, and other countries' tax systems can be added later without redesign.
   - priority: Must · ref: §4.2, §7, §11, §9 #5
   - Acceptance criteria:
     - Given a new company, when its tax settings open, then India GST rates, HSN codes and INR are available.
     - Given the tax master, when reviewed, then each rate belongs to a named tax system so a second system can be added beside GST without changing existing GST data.
-- REQ-022 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.4 Masters are imported and exported through Excel/CSV with one reusable flow: download template, upload, preview with row-level validation, fix and re-validate, confirm; imports are idempotent and audited.
+- REQ-022 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.3 Masters are imported and exported through Excel/CSV with one reusable flow: download template, upload, preview with row-level validation, fix and re-validate, confirm; imports are idempotent and audited.
   - priority: Must · ref: §4.2, §7
   - Acceptance criteria:
     - Given a file with one row naming an unknown unit, when it is previewed, then that row is marked with the error and the others are valid.
@@ -158,16 +158,16 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given an adjustment above the approval value, when it is saved, then stock changes only after the Admin approves it.
     - Given an adjustment without a reason, when it is saved, then it is refused.
-- REQ-027 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.4 Every stock type (finished goods, raw material, packing, labels) has minimum stock and reorder alerts, and batches and lots raise expiry alerts at 30, 15 and 7 days (configurable), with a batch-wise stock and expiry view.
+- REQ-027 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Every stock type (finished goods, raw material, packing, labels) has minimum stock and reorder alerts, and batches and lots raise expiry alerts at 30, 15 and 7 days (configurable), with a batch-wise stock and expiry view.
   - priority: Must · ref: §4.3, §4.4, §4.5, §4.7, §4.8
   - Acceptance criteria:
     - Given a minimum of 10 and stock falling to 9, when the alert job runs, then a low-stock alert appears once.
     - Given a batch expiring in 15 days and default thresholds, when the alert job runs, then a 15-day expiry alert appears for that batch.
-- REQ-028 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.4 Stock is valued at cost and at selling price for every stock type.
+- REQ-028 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Stock is valued at cost and at selling price for every stock type.
   - priority: Must · ref: §4.3, §4.4, §4.7, §4.8
   - Acceptance criteria:
     - Given 10 units at cost 50 and selling price 80, when the valuation view opens, then it shows 500 at cost and 800 at selling price.
-- REQ-029 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.4 Barcodes and QR codes are generated and printed as labels for products.
+- REQ-029 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Barcodes and QR codes are generated and printed as labels for products.
   - priority: Must · ref: §4.3, §7
   - Acceptance criteria:
     - Given a product with a barcode, when the user prints 10 labels, then a printable file with 10 barcode labels is produced.
@@ -204,7 +204,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Won't now · ref: §4.6, §13
   - Acceptance criteria:
     - Given a minimum margin of 20%, when a price change brings the margin to 18%, then the Admin is alerted.
-- REQ-037 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 @WB-1.4.4 Packing items (boxes, pouches, bottles, caps, cartons) and labels (per product, size and language, with design reference) have masters with price, stock in/out, adjustments, ledger, low-stock alerts and valuation; label-wise wastage and misprints are recorded.
+- REQ-037 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Packing items (boxes, pouches, bottles, caps, cartons) and labels (per product, size and language, with design reference) have masters with price, stock in/out, adjustments, ledger, low-stock alerts and valuation; label-wise wastage and misprints are recorded.
   - priority: Must · ref: §4.7, §4.8
   - Acceptance criteria:
     - Given 20 labels misprinted, when recorded, then label stock falls by 20 and the wastage report lists them.
@@ -333,7 +333,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §4.16, §7
   - Acceptance criteria:
     - Given a Company Admin requests a data export, when it finishes, then a download with all the company's data is available to that Admin only.
-- REQ-062 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.3 The Company Admin sets default CGST, SGST and IGST rates once; new products are pre-filled with the default and can be overridden per product; tax type per product is taxable, nil-rated, exempt or zero-rated; prices are entered tax-inclusive or tax-exclusive as set per company; changing the default updates only products still on the default (with an option to apply it to selected products); every tax rate change is audited (who, when, old and new value).
+- REQ-062 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.2 @WB-1.3.3 The Company Admin sets default CGST, SGST and IGST rates once; new products are pre-filled with the default and can be overridden per product; tax type per product is taxable, nil-rated, exempt or zero-rated; prices are entered tax-inclusive or tax-exclusive as set per company; changing the default updates only products still on the default (with an option to apply it to selected products); every tax rate change is audited (who, when, old and new value).
   - priority: Must · ref: §4.17, §9 #12, §13
   - Acceptance criteria:
     - Given default 6% + 6% and a product overridden to 2.5% + 2.5%, when the default becomes 9% + 9%, then only products on the default change.
@@ -450,7 +450,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a Food category product, when the form opens, then the FSSAI fields appear and are required as specified.
     - Given a product in an 'Other' category, when the form opens, then no compliance fields are required.
-- REQ-084 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 @WB-1.4.4 HSN is required on every product (minimum 4 digits) when it is added and in Excel imports, and is printed on all GST invoices; products and their tax rates can be bulk-imported and updated through Excel.
+- REQ-084 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 HSN is required on every product (minimum 4 digits) when it is added and in Excel imports, and is printed on all GST invoices; products and their tax rates can be bulk-imported and updated through Excel.
   - priority: Must · ref: §4.21, §4.17, §9 #20
   - Acceptance criteria:
     - Given a 3-digit HSN, when saved, then it is refused.

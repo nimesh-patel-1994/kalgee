@@ -2,7 +2,7 @@
 
 > Per-feature technical design. Stack rationale lives in `SystemDesign.md`; link to it, do not repeat it.
 > Owned by the `tech-spec` skill. Every item traces to one or more `REQ-*` IDs.
-> Scope: **PH-1 only**. MS-1.1 (WB-1.1.1 to WB-1.1.5) in full detail; MS-1.2 to MS-1.4 at item level (full detail is written at each milestone's G2 after reading the real code). The stock engine (TS-017) has its full design now because it is the riskiest part.
+> Scope: **PH-1 only**. MS-1.1 (WB-1.1.1 to WB-1.1.5) in full detail; MS-1.2 in full detail (G2 approved 2026-11-29); MS-1.3 and MS-1.4 at item level (full detail is written at each milestone's G2 after reading the real code). The stock engine (TS-017) has its full design now because it is the riskiest part.
 > Binding decisions: SD-100 (clean layers), SD-101 (application services, FluentValidation, no CQRS, no mediator), SD-103 (EF Core + Npgsql, `AsNoTracking` reads), SD-104 (every query names its index), SD-105 (tenancy), SD-106 (stock engine), SD-107 (REST `/v1`, RFC 7807, bounded paging, idempotency keys), SD-110 (Serilog, global handler, health, rate limiting, audit).
 
 ## 1. Feature design
@@ -56,7 +56,7 @@
   8. **Push token per device:** `PUT /v1/devices/current/push-token` (`token`, `provider` fcm|apns) stores it on the current session and clears the same token from any other active session (one device holds a token once); `DELETE /v1/devices/current/push-token` removes it. Delivery itself is PH-5 (REQ-124).
   9. **Forgot / reset:** `POST /v1/auth/forgot` always returns 202 (no enumeration); for a known active user it invalidates earlier unused tokens and emails a link `<adminUrl>/reset-password?token=…` (32 random bytes, stored hashed, 30 minutes, single use). `POST /v1/auth/reset` sets the new password, marks the token used, revokes **all** sessions, resets lockout. The same token table with purpose `invite` (72 hours) sets the first password of invited users (TS-003, TS-005).
   10. **Change password** `POST /v1/auth/change-password`: verify current (wrong → 422 `invalid-current-password`, counts towards lockout), set new, revoke all other sessions.
-  11. **Email:** `IEmailSender` with an SMTP implementation pointed at Mailpit in development (real provider settings come in WB-1.2.4); templates are plain text + simple HTML with no user-controlled HTML.
+  11. **Email:** `IEmailSender` with an SMTP implementation pointed at Mailpit in development (real provider settings come in WB-1.2.3); templates are plain text + simple HTML with no user-controlled HTML.
   12. **Security events** (`login`, `login-failed`, `lockout`, `logout`, `logout-all`, `refresh-reuse`, `password-reset`, `password-changed`) go to `audit_log` and Serilog without passwords, tokens or full identifiers (masked email/mobile in logs).
 - Data model changes: `users`, `user_sessions`, `password_reset_tokens` (section 3). Super Admin seeded once from configuration (`Seed:SuperAdmin:Email`, password from user-secrets) by an idempotent startup seeder.
 - Error handling and edge cases: two refreshes racing with the same token (browser tabs) → the second sees a rotated token; to avoid false reuse alarms, a refresh within 10 s of the rotation with the previous token returns 409 `refresh-race` instead of revoking (client retries once with the new cookie). Clock skew handled server-side only. Deactivated or suspended during a session → next request 401 (session revoked by the action).
@@ -75,10 +75,10 @@
   7. `GET /v1/me/permissions` returns role kind, effective module × actions and enabled modules (all in MS-1.1); the UI builds the menu and hides controls from it (UX only).
   8. **Staff users:** create (`fullName`, `email`, `mobile?`, `roleIds`, `photoFileId?`) → user `status = invited`, invite email with set-password link (purpose `invite`); edit; deactivate (`status = inactive`, all sessions revoked; sign-in refused, REQ-001 AC 3); activate. No delete (REQ-001 lists create, edit, deactivate). A Company Admin cannot deactivate or re-role themselves through staff endpoints; the Company Admin record is managed by the Super Admin (TS-005). Plan staff limit check hooks in at WB-1.2.2.
   9. **Profile:** `GET /v1/me`, `PATCH /v1/me` (full name, photo). Changing email or mobile is done by whoever manages the user record (Company Admin for staff, Super Admin for Company Admins) (OQ-T4).
-  10. **Files (foundation for REQ-126):** `POST /v1/files` multipart (`file`, `purpose` avatar|company-logo in PH-1; more purposes from WB-1.4.1). Limits: images ≤ 2 MB, type checked by magic bytes (PNG, JPEG, WebP), stored outside the web root under a random key (`files/<companyId|platform>/<uuid>`), via `IFileStorage` with a local-disk implementation (provider settings arrive in WB-1.2.4). `GET /v1/files/{fileId}` streams with `Content-Disposition`, `X-Content-Type-Options: nosniff`, tenant-checked (company files filtered; platform files readable by any signed-in user only for purpose company-logo of their own company or by the Super Admin).
+  10. **Files (foundation for REQ-126):** `POST /v1/files` multipart (`file`, `purpose` avatar|company-logo in PH-1; more purposes from WB-1.4.1). Limits: images ≤ 2 MB, type checked by magic bytes (PNG, JPEG, WebP), stored outside the web root under a random key (`files/<companyId|platform>/<uuid>`), via `IFileStorage` with a local-disk implementation (provider settings arrive in WB-1.2.3). `GET /v1/files/{fileId}` streams with `Content-Disposition`, `X-Content-Type-Options: nosniff`, tenant-checked (company files filtered; platform files readable by any signed-in user only for purpose company-logo of their own company or by the Super Admin).
 - Data model changes: `modules`, `admin_roles`, `admin_role_permissions`, `roles`, `role_permissions`, `user_roles`, `files`; `users.admin_role_id`, `users.photo_file_id`; `companies.permissions_version`.
 - Error handling and edge cases: deleting a role still assigned → 409 `role-in-use`; role names unique per company (case-insensitive) → 409 `role-name-taken`; an action not allowed by a module (e.g. `export` on `roles`) → 400; uploading over the limit → 413 with the limit in the problem body; wrong type → 415.
-- Open risks: REQ-001 AC 1 names "Products", which exists only from WB-1.4.1; MS-1.1 proves the rule on the `staff` module and WB-1.4.5 re-runs it on Products (see section 5.1, C-1).
+- Open risks: REQ-001 AC 1 names "Products", which exists only from WB-1.4.1; MS-1.1 proves the rule on the `staff` module and WB-1.4.4 re-runs it on Products (see section 5.1, C-1).
 
 ### TS-004 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Activity and audit trail
 - Implements: REQ-004, REQ-NFR-005
@@ -87,8 +87,8 @@
   1. Entities marked `IAudited` are captured by a `SaveChangesInterceptor` in the **same transaction** as the change: action `create` / `update` / `delete` / domain actions (`status-change`, `deactivate`, `impersonation-start`, …), `changes` jsonb `{ field: { old, new } }` for changed properties only.
   2. Properties marked `[AuditMasked]` (password hash, token hashes, secret values, later bank account numbers) are written as `"***"`; `[NotAudited]` properties (row version, `last_activity_at`) are skipped.
   3. Actor from the request: `actor_user_id`, `actor_role_kind`, `via_impersonation`; `company_id` = tenant of the changed row (or the impersonated company), null for platform rows; `ip`, `trace_id`. Jobs write `actor_user_id = null`, `actor_role_kind = system`.
-  4. Immutability: no update/delete API; a trigger `trg_audit_log_append_only` always raises on `UPDATE`/`DELETE` (no session bypass); the offboarding retention purge in WB-1.2.4 must use a separate database role.
-  5. Query `GET /v1/audit-log` (permission `audit:view`; filters `entityType`, `entityId`, `actorUserId`, `from`, `to`; paged, newest first). The Super Admin's platform activity log (filter by company and actor) is WB-1.2.4 (TS-011).
+  4. Immutability: no update/delete API; a trigger `trg_audit_log_append_only` always raises on `UPDATE`/`DELETE` (no session bypass); the offboarding retention purge in WB-1.2.3 must use a separate database role.
+  5. Query `GET /v1/audit-log` (permission `audit:view`; filters `entityType`, `entityId`, `actorUserId`, `from`, `to`; paged, newest first). The Super Admin's platform activity log (filter by company and actor) is WB-1.2.3 (TS-011).
 - Data model changes: `audit_log` (section 3).
 - Error handling and edge cases: audit write failure rolls back the business change (never a change without its audit row); large `changes` payloads (> 32 KB) are truncated per field with a marker.
 - Open risks: audit volume grows with stock postings in PH-2; monthly partitioning is deferred until measured (indexes below serve PH-1 volumes).
@@ -102,7 +102,7 @@
   3. **Uniqueness:** unique indexes on `gstin` and `pan` over **all** rows including soft-deleted ones (a GSTIN belongs to one company until offboarding deletes it). Violations → 409 `gstin-taken` / `pan-taken` (pre-check for a friendly message; the unique index is the real guard).
   4. **Edit** `PATCH /v1/platform/companies/{id}` (Super Admin only): profile fields and the **GSTIN/PAN correction** (re-validated, audited with old and new values, REQ-006 AC 3). The company-side profile endpoint (WB-1.3.1) has no GSTIN/PAN fields, so a Company Admin can never change them.
   5. **Status** `POST /v1/platform/companies/{id}/status` with `action` suspend | reactivate and a required `reason`: suspend allowed from trial/active/expired; reactivate returns to the status held before the suspension (read from history). Each change writes `company_status_history` and the audit log. Suspend revokes every session of the company's users. From WB-1.2.1 the subscription jobs drive trial → active → expired → suspended through the same `CompanyStatusService`.
-  6. **Delete** `DELETE /v1/platform/companies/{id}`: soft delete (`deleted_at`), sessions revoked, company hidden from lists by default (`includeDeleted=true` shows it); data removal is the offboarding flow (WB-1.2.4).
+  6. **Delete** `DELETE /v1/platform/companies/{id}`: soft delete (`deleted_at`), sessions revoked, company hidden from lists by default (`includeDeleted=true` shows it); data removal is the offboarding flow (WB-1.2.3).
   7. **Company Admin** `POST /v1/platform/companies/{id}/admin` (`fullName`, `email`, `mobile?`, `adminRoleId`): exactly one per company, enforced by the partial unique index `ux_users_company_admin` (concurrent creates: one wins, the other → 409 `company-admin-exists`). The Admin receives an invite link (purpose `invite`). `PATCH …/admin` edits contact data and admin role. `POST …/admin/reset-credentials` clears the password hash (old password refused at once, REQ-005 AC 3), revokes all sessions, resets lockout and emails a new set-password link (purpose `reset`). Changing the Admin's email with `PATCH …/admin` deliberately keeps the sessions (reset credentials revokes them).
   8. Reference data `GET /v1/reference/gst-states` (code, name) for forms and the place-of-supply service.
 - Data model changes: `companies` completed, `company_status_history`, `gst_states` (section 3).
@@ -132,37 +132,118 @@
 - Error handling and edge cases: none new.
 - Open risks: endpoint metadata enumeration needs a convention for id parameters (`{…Id}` route values); documented in the backend scope.
 
-### MS-1.2 to MS-1.4: item-level designs (full detail at each milestone's G2)
+### MS-1.2: detailed design (G2 approved 2026-11-29)
+Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults accepted at G2 on 2026-11-29.
 
-### TS-008 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Plans and subscription lifecycle with the job runner
+### TS-021 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Database least privilege: owner, application and purge roles
+- Implements: REQ-NFR-005, REQ-024 and REQ-025 (database guard), SEC-BE-009
+- Built first in WB-1.2.1, as its own change set with its own security review, before any new table.
+- Components touched: `docker-compose.dev.yml`, `ops/db/roles.sql`, `run/run.json`, `.env.example`, CI workflow, `DesignTimeDbContextFactory`, API startup, integration test fixtures
+- Technical flow:
+  1. Three login roles: **owner** (`kalgee`, owns the schema, runs migrations), **application** (`kalgee_app`, the only role of the running API), **purge** (`kalgee_purge`, used only by the retention job of TS-011). None of the last two is superuser, `CREATEDB`, `CREATEROLE`, `BYPASSRLS` or a member of the owner.
+  2. `ops/db/roles.sql` is idempotent: creates the two roles if missing and sets their passwords from `psql` variables. It runs as a one-shot Docker Compose service (the PostgreSQL image has `psql`) on **every** start, so an existing development volume is upgraded without being recreated. No password is written in a migration. Dev-only defaults sit in compose and `.env.example`, like the owner's today; deployed environments take them from the secret store.
+  3. Grants are a migration: `REVOKE CREATE ON SCHEMA public FROM PUBLIC`; application role gets `USAGE` on the schema, `SELECT, INSERT, UPDATE, DELETE` on all tables and `USAGE, SELECT` on sequences, plus `ALTER DEFAULT PRIVILEGES` for later tables; then `REVOKE UPDATE, DELETE, TRUNCATE ON audit_log` and all rights on `__EFMigrationsHistory`. Purge role gets `SELECT, DELETE` on tenant tables only. Every later append-only table (`stock_movements`, WB-1.4.2) adds the same revoke in its own migration.
+  4. Connection strings: `ConnectionStrings__Default` = application role; `ConnectionStrings__Migrations` = owner (read only by `dotnet ef` and CI; `DesignTimeDbContextFactory` requires it); `ConnectionStrings__Purge` = purge role. `start.cmd` applies roles, then migrations as owner, then starts the API.
+  5. **Startup guard:** the API checks `current_user` and refuses to start (clear log message, no secrets) if it is a superuser, owns any application table, or may create objects in the schema. No setting turns the guard off.
+  6. Tests run the API as the application role against the Testcontainer; a separate owner connection exists only for set-up DDL used by tests (for example the failing-audit test).
+- Data model changes: roles and grants only.
+- Error handling and edge cases: a missing role or password fails the start with the role name; the smoke script and `testdata.ps1` keep working (checked in the batch).
+- Open risks: R-1 (row-level security) stays open; this change makes it possible later. The API process also holds the purge credential, used by one job; a separate worker process is decided with hosting.
+
+### TS-008 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Plans and subscription lifecycle with the job runner
 - Implements: REQ-008, REQ-009
-- Outline: tables `plans` (plan type inventory|inventory_ecommerce, name, active), `plan_limits` (per plan × cycle weekly|monthly|yearly: price `numeric(18,2)`, trial days, max staff, max products, max orders per month, ecommerce flag, enabled module codes), `subscriptions` (company, plan, cycle, status trial|active|grace|expired|paused|cancelled, start, end, grace days), `subscription_events` (history). Lifecycle as a domain state machine in `Subscription` (assign, upgrade, downgrade, renew, pause, cancel); upgrades apply limits at once. **Job runner** (decided now, confirmed at MS-1.2 G2): in-process `BackgroundService` scheduler with a `job_runs` table and a PostgreSQL advisory lock per job (no new dependency, enough for daily jobs; Hangfire only if retries/dashboard are needed later). Daily expiry job: end date passed → grace; grace passed → expired and company suspended via `CompanyStatusService` (REQ-009 AC 1). Fake `IClock` in tests. Indexes: `ux_plan_limits_plan_cycle`, `ix_subscriptions_status_end_date (status, end_date)` for the job, `ux_subscriptions_company_current (company_id) WHERE status IN (trial, active, grace, paused)`.
+- Components touched: `Domain/Subscriptions` (`Plan`, `Subscription` state machine, `BillingPeriod`), `Application/Subscriptions` (`PlanService`, `SubscriptionService`, `SubscriptionExpiryJob`), `Infrastructure/Jobs`, admin screens
+- Technical flow:
+  1. **Plans:** name, `planType` `inventory` | `inventory_ecommerce`, up to one row per cycle `weekly` | `monthly` | `yearly` with price, trial days, grace days, max staff, max products, max orders per month, API requests per minute (optional), eCommerce flag and enabled module codes. A limit left empty means unlimited. `ecommerce = true` is refused on type `inventory` (422 `ecommerce-not-in-plan-type`). Archived plans cannot be assigned.
+  2. **Snapshot:** a subscription copies price, grace days and limits from the plan cycle when it is assigned, renewed, upgraded or downgraded. Editing a plan changes no running subscription.
+  3. **Dates:** `date` values in the company timezone; `endDate` is inclusive. End = start + 7 days, 1 month or 1 year, minus one day (a month-end start stays at month end).
+  4. **Statuses:** `trial`, `active`, `grace`, `expired`, `paused`, `cancelled`. **Actions** (`applySubscriptionAction`, with reason): `assign` (no current subscription; trial when trial days > 0), `upgrade`, `downgrade` (both apply the new limits at once; dates unchanged; no proration, **OQ-12**), `renew` (extends by one cycle from the current end), `pause`, `resume` (end date moves by the paused days), `cancel` (ends at the end date, no grace; undone by `renew`). Anything else → 422 `invalid-subscription-action`. One current subscription per company (partial unique index; a lost race → 409).
+  5. **Company status follows:** trial → `trial`; active → `active`; grace → `expired` (users still sign in and see a banner); expired → `suspended` with all sessions revoked. `company_status_history` gets a `source` (`manual` | `subscription`). A renewal or payment reactivates only a suspension whose source is `subscription`; a manual suspension is lifted only by the Super Admin.
+  6. **Job runner:** in-process `BackgroundService` ticking every 15 minutes; each job takes a PostgreSQL advisory lock, is idempotent for the company's local date, and writes `job_runs` (job, started, finished, counts, error). No new library (Hangfire only if a dashboard or retries are needed later).
+  7. **Expiry job:** for each current subscription not paused: today > end → grace (event, company `expired`); today > end + grace days → expired and company suspended (REQ-009 AC 1: with 3 grace days this happens on day 4). A trial that ends follows the same path. One failing company is logged and does not stop the others.
+  8. Companies without a subscription (those created in MS-1.1) are left alone and have no limits (**OQ-13**).
+- Data model changes: section 3.5.
+- Error handling and edge cases: actions on a deleted company → 404; stale `version` → 409; the same `Idempotency-Key` replays the first result.
+- Open risks: one API instance runs the jobs; the advisory lock keeps two instances safe.
 
-### TS-009 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Plan limits, fair-use metering and notifications foundation
+### TS-009 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Plan limits, fair-use metering and notifications foundation
 - Implements: REQ-009 (reminders), REQ-010, REQ-123
-- Outline: `ILimitService.Check(company, limit)` called by the services that create staff, products and orders → 422 `plan-limit-reached` with `limit`, `used` and `upgradeHint` (REQ-010 AC 1); enabled modules intersect effective permissions (TS-003). Fair use: ASP.NET Core rate limiter partitioned by `company_id` (token bucket, limits per plan, default open: OQ-T7) → 429 with `Retry-After`, other companies unaffected (REQ-010 AC 2); `usage_counters` (company, metric, period, value) updated by the services and by a nightly reconciliation. Notifications: `notifications` (company, user, type, title, body, link, read_at), `notification_preferences` (user, type, channel in_app|email, enabled); `INotificationService` writes in-app and sends email by preference (REQ-123 AC 2); reminder job at 7, 3, 1 days before expiry (REQ-009 AC 3). Indexes: `ix_notifications_user_created (user_id, created_at DESC)`, `ix_notifications_user_unread (user_id) WHERE read_at IS NULL`, `ux_usage_counters_company_metric_period`.
+- Components touched: `Application/Limits`, `Application/Notifications`, rate limiter, `PermissionService`, email templates, admin screens
+- Technical flow:
+  1. **Limits:** `ILimitService` replaces `NoPlanLimits`. Inside the creating transaction it takes an advisory lock on the company, counts and refuses with 422 `plan-limit-reached` (`limit`, `used`, `max`, `upgradeHint`), so two parallel creates cannot pass the limit. Staff count = staff users that are `invited` or `active`; activating a deactivated user checks again. Products and monthly orders use the same service when those modules arrive (WB-1.4.1, PH-2). A downgrade below current usage removes nothing; new creates are refused.
+  2. **Modules:** effective permissions are intersected with the subscription's enabled modules. `dashboard`, `staff`, `roles`, `audit` and `settings` are always on. eCommerce off removes the eCommerce modules (REQ-008 AC 2). Changing the subscription bumps `permissions_version`.
+  3. **Fair use:** token bucket per `company_id` for authenticated company requests (including login-as): default 600 per minute, burst 100, overridable per plan cycle (OQ-T7, accepted); 429 `rate-limited` with `Retry-After`. Super Admin, health and anonymous routes keep their own limits. `shortcut(BE-025)`: counters live in one instance's memory.
+  4. **Metering:** API requests are counted in memory and added to `usage_counters` (company, metric, period `yyyy-MM`) every 60 seconds and at shutdown. Staff and product usage stay live counts, so nothing can drift. `getCompanyUsage` gains the plan maximums.
+  5. **Notifications:** `INotificationService.Notify(users, type, title, body, link, dedupeKey)` writes the in-app row in the caller's transaction and queues email after commit when the user's preference allows it. Types now: `subscription-expiring`, `subscription-expired`, `payment-received`. In-app cannot be switched off; email can, per type (REQ-123 AC 2). Text is plain; links are app-relative paths. Read, read-all and preference routes act only on the caller's own rows and refuse login-as tokens.
+  6. **Reminder job:** 7, 3 and 1 days before the end date, to the Company Admin; `dedupeKey` `sub:{id}:{endDate}:{days}` makes a second run silent.
+- Data model changes: section 3.5.
+- Error handling and edge cases: email failure is logged and never undoes the in-app row; another user's notification id → 404.
+- Open risks: the email queue is in memory (existing sender); an email queued during a restart is lost.
 
-### TS-010 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.3 Subscription invoices and Razorpay for the platform
-- Implements: REQ-011
-- Outline: `subscription_invoices` (company, subscription, number, financial year, issue date, platform GSTIN and company GSTIN snapshot, place of supply, taxable value, CGST/SGST or IGST from the platform tax settings, total, status issued|paid|cancelled, PDF file), `subscription_payments` (invoice, method manual|razorpay, amount, reference, Razorpay order/payment ids, status, paid_at). Numbering per financial year, consecutive, ≤ 16 characters (same rule as REQ-043), allocated under a row lock on a `document_sequences` row. PDF generation library chosen at G2 (QuestPDF candidate; check its licence terms). Razorpay: create order server-side with the platform keys; webhook `POST /v1/webhooks/razorpay` verifies `X-Razorpay-Signature` (HMAC-SHA256 over the raw body, constant-time compare), deduplicates by event id, marks paid and renews (REQ-011 AC 1); bad signature → 400, logged (AC 2). Indexes: `ux_subscription_invoices_fy_number`, `ix_subscription_invoices_company_issue_date`, `ux_subscription_payments_razorpay_payment_id`, `ux_webhook_events_provider_event_id`.
+### TS-010 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Subscription invoices and manual payments
+- Implements: REQ-011 (invoices, manual payments, history)
+- Components touched: `Domain/Billing` (`SubscriptionInvoice`, `TaxSplit`, `InvoiceNumber`), `Application/Billing`, `Infrastructure/Pdf`, admin screens
+- Technical flow:
+  1. **Billing settings** (first section of `platform_settings`): legal name, GSTIN (validated like a company's), address, SAC code, GST rate, invoice prefix. Issuing is refused with 422 `billing-settings-missing` until all are saved; nothing is pre-filled (**OQ-14**). `getPlatformSettings` and `updatePlatformSettings` are built here with the full contract shapes; the other sections and the secrets arrive with TS-011.
+  2. **Issue:** from a subscription for a period. Taxable value = plan price (tax added on top, **OQ-14**); supplier and company state codes equal → CGST and SGST at half the rate each, otherwise IGST; each tax rounded half-up to 2 decimals. Names, addresses, GSTINs, SAC, rates and amounts are stored as a snapshot and never recalculated.
+  3. **Number:** `<prefix>/<yy><yy>/<5 digits>` per financial year (April start), at most 16 characters, allocated from `document_sequences` under a row lock inside the insert transaction, so there are no gaps or repeats. One invoice per subscription and period (unique index) → 409 `invoice-exists`.
+  4. **Renewal invoice job:** issues the next period's invoice 7 days before the end date for a subscription that is not cancelled or paused (**OQ-15**). A `renew` action issues it too.
+  5. **PDF:** rendered on demand from the snapshot with MigraDoc/PDFsharp (MIT licence) and an embedded open-licence font (**OQ-16**). The layout needs the CA's confirmation (listing §4.21).
+  6. **Manual payment:** method, reference, paid date, amount equal to the amount due (no part payments); `Idempotency-Key` required. In one transaction: payment row, invoice `paid`, subscription end moved to the invoice's period end when it is later (so a prior `renew` is not counted twice), company reactivated per TS-008 step 5, notification to the Company Admin.
+  7. **History:** payments per company, newest first.
+- Data model changes: section 3.5.
+- Error handling and edge cases: paying a paid invoice → 422 `invoice-not-payable`; wrong amount → 422 `amount-mismatch`; invoice cancellation and credit notes are not in this milestone (**OQ-17**).
+- Open risks: tax treatment and invoice wording are not confirmed by a CA.
 
-### TS-011 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Platform administration
+### TS-022 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Razorpay payments for subscriptions
+- Implements: REQ-011 (online payment)
+- Components touched: `Application/Billing` (`IPaymentGateway`, `RazorpayWebhookService`), `Infrastructure/Razorpay`, secret store (TS-011), Company Admin billing screen
+- Technical flow:
+  1. Settings: key id, key secret and webhook secret, stored in the secret store. Missing → 422 `online-payment-not-configured` and the button is hidden.
+  2. **Order:** the Company Admin asks for an order for an own unpaid invoice; the server computes the amount in paise from the invoice, creates the Razorpay order through a named `HttpClient` (fixed host, timeout), stores a payment row `created` and returns order id, key id and amount. An open order for the same amount is reused. A failed payment allows a new order (retry).
+  3. **Checkout** runs in the browser. Its success callback only shows "Waiting for confirmation"; the browser never marks anything paid.
+  4. **Webhook** `POST /v1/webhooks/razorpay` (anonymous, per-IP limit, body ≤ 64 KB): HMAC-SHA256 of the **raw bytes** with the webhook secret, constant-time compare with `X-Razorpay-Signature`; bad → 400, security log and audit entry without the body (REQ-011 AC 2). Events are recorded once by `X-Razorpay-Event-Id`. `payment.captured` and `order.paid`: order id, amount and currency must match the stored row, then the transaction of TS-010 step 6 runs once (REQ-011 AC 1). `payment.failed`: row `failed`. A second captured payment for a paid invoice is stored as `excess` for a manual refund. Unknown events and orders → 200, recorded as ignored.
+  5. **Suspended companies** cannot sign in, so they cannot pay online; the Super Admin records their payment (**OQ-18**).
+- Data model changes: `webhook_events`; Razorpay columns of `subscription_payments`.
+- Error handling and edge cases: gateway error or timeout → 502 `payment-gateway-error`, nothing marked; processing failure → 500 so Razorpay sends the event again (the event row commits with the effect).
+- Open risks: the real test-mode checkout and a delivered webhook need the developer's test keys and a public URL; automation signs its own events with a test secret and uses a fake gateway (manual check BE-M-001).
+
+### TS-011 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform administration
 - Implements: REQ-004 (Super Admin activity log), REQ-013, REQ-014, REQ-015, REQ-016, REQ-017
-- Outline: dashboard and reports as read queries over companies, subscriptions and invoices (counts by status, revenue by plan, signups by month, expiring within N days, churn, plan distribution). `announcements` (kind announcement|maintenance, title, body as plain text, starts/ends) + `announcement_dismissals` (user) → shown until dismissed (REQ-014). `compliance_profiles` (food, packaged, other; field definitions) and `global_categories` (name, parent, profile) (REQ-015). `platform_settings` (non-secret values) and secrets through the shared `ISecretStore` (`secret_values`, AES-256-GCM, master key from the secret store, `last4` stored for masked display, every reveal/use logged) (REQ-016); missing bank-verification settings block bank detail saves (used in PH-3). Platform activity log = `audit_log` filtered by company and `actor_role_kind = super_admin`. Offboarding: `offboarding_requests` (company, requested_by, retention_until, status requested|exporting|exported|deleted, export file) with the export job (zip of CSV per table + files) and the retention deletion job (deletes only after `retention_until`, REQ-017 AC). Indexes: `ix_audit_log_actor_kind_occurred (actor_role_kind, occurred_at DESC)`, `ix_announcements_active (starts_at, ends_at)`, `ix_offboarding_requests_status_retention`.
+- Components touched: `Application/Platform`, `Application/Secrets`, jobs, admin screens
+- Technical flow:
+  1. **Secret store:** `ISecretStore` over `secret_values` (scope, name, ciphertext, nonce, tag, key version, `last4`), AES-256-GCM with a new 96-bit nonce per write, scope and name as additional data, master key `Secrets:MasterKey` from user-secrets or the secret store. API fields are write-only; reads return `configured` and `last4`; every use is logged. No master key → secret writes and uses fail with 422 `secret-store-not-configured`; the rest of the API runs.
+  2. **Settings:** sections `billing`, `email`, `sms`, `whatsapp`, `storage`, `bankVerification`, `taxTemplates`, `retention`. Email settings replace the configured SMTP values when saved. Storage offers `local` only until hosting is chosen. SMS, WhatsApp and bank verification are stored, not called. `bankVerification.configured` is exposed for PH-3, where it blocks saving bank details (REQ-016 AC 2 is proven there).
+  3. **Dashboard:** companies not deleted: total, trial, active, expired (company `expired` or suspended by subscription), suspended manually; new signups per month (12 months); subscriptions ending within `days` (default 7); revenue by plan = taxable value of paid invoices in the range.
+  4. **Reports** `revenue` | `churn` | `plan-distribution` with a date range, returned as `rows`. Churn per month = subscriptions that expired or were cancelled ÷ subscriptions current at the start of the month.
+  5. **Announcements:** kind `announcement` | `maintenance`, title, plain-text body, start and end. Every signed-in company user sees active ones not yet dismissed; dismissal is per user (REQ-014).
+  6. **Compliance profiles** are seeded: `food` (FSSAI: veg or non-veg, ingredients, nutrition per 100 g/ml, allergens, storage), `packaged` (Legal Metrology: manufacturer or packer, generic name, net quantity, consumer care, country of origin), `other` (none). **Global categories:** name, optional parent (two levels), profile; unique name under a parent; delete refused with children (and, from WB-1.3.2, when used).
+  7. **Activity log:** `audit_log` rows with `actor_role_kind = super_admin`, filtered by company, actor and date range.
+  8. **Offboarding:** start needs the company name typed exactly and a reason; the company is suspended (source `offboarding`), sessions revoked, `retention_until` = today + retention days (default 90, minimum 30, **OQ-19**). Status `requested` → `exporting` → `exported` | `export-failed` → `deleted`, or `cancelled`. **Export job:** zip with one CSV per tenant table plus the company row, users and audit trail, and the uploaded files; password hashes, token hashes and secrets are never included; CSV cells are formula-safe. Download is Super Admin only and audited. **Cancel** is possible until deletion. **Deletion job:** only for `exported` requests with today > `retention_until`; one transaction through the purge role (the audit trigger allows `DELETE` for `kalgee_purge` only), files removed after commit, retried safely. Kept: the offboarding record, platform audit entries, subscription invoices and payments, and a bare company row (name, GSTIN, `purged_at`) that they refer to; the GSTIN and PAN unique indexes then ignore purged rows (**OQ-20**).
+- Data model changes: section 3.5.
+- Error handling and edge cases: a second open request → 409 `offboarding-open`; download before `exported` → 422 `export-not-ready`; a failed export blocks deletion and can be restarted by cancelling and starting again.
+- Open risks: legal retention periods are not confirmed; large exports run in the API process.
+
+### TS-023 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 History panel names (rest of BUG-004)
+- Implements: REQ-004, REQ-NFR-005
+- Technical flow: `listAuditLog` and `listPlatformAuditLog` add `labels` (id → name) per entry for referenced ids (`companyId`, `adminRoleId`, photo and logo file ids, role ids, user ids), resolved in one batch per page inside the caller's tenant scope; an id the caller may not see or that no longer exists gets no label and is shown as "Unknown". The panel shows the label instead of the id.
+- Data model changes: none.
+
+### MS-1.3 and MS-1.4: item-level designs (full detail at each milestone's G2)
 
 ### TS-012 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company settings, Master Configuration and encrypted keys
 - Implements: REQ-059, REQ-060, REQ-NFR-008
 - Outline: `company_settings` (one row per company: profile extras, bank details, invoice template choice, numbering settings, alert thresholds, adjustment approval value, idle timeout override, RMC price basis, tax-inclusive flag; FEFO and no-negative-stock are constants returned read-only), `master_configuration` (company, feature code: whatsapp, sms, email, store_razorpay, cod, custom_domain, production_rmc, default_tax, ca_contact, ca_monthly_send, ca_include_salary, payroll, ecommerce_settings; `enabled`, `active`, non-secret fields jsonb), secrets in `secret_values` (shared with TS-011). Rule: `active = enabled AND required keys saved AND the provider's validation hook passes` (stubs until providers arrive), so "switched on without keys" stays inactive with a message (REQ-060 AC 1); reads return `last4` only (AC 2); Company Admin only (`RequireCompanyAdmin`, AC 3). Subscription view reads TS-008/TS-009/TS-010 data. Indexes: `ux_company_settings_company`, `ux_master_configuration_company_feature`, `ux_secret_values_owner_name`.
 
-### TS-013 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Catalogue masters
+### TS-013 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 @WB-1.3.2 Catalogue masters
 - Implements: REQ-020, REQ-085 (supplier GSTIN)
 - Outline: `categories` (company, parent, name, compliance profile; company rows) read together with `global_categories` through one query service (global rows read-only, flagged `isGlobal`, REQ-020 AC 1), `brands`, `units` (company, code, name, decimals allowed), `unit_conversions` (from unit, to unit, factor `numeric(18,6)`; conversion service, REQ-020 AC 2), `suppliers` (name, contact, address, payment terms days, GSTIN validated with the `Gstin` value object, state code derived). Indexes: `ux_categories_company_parent_name`, `ux_brands_company_name`, `ux_units_company_code`, `ux_unit_conversions_company_from_to`, `ix_suppliers_company_name`, `ix_suppliers_company_gstin`; name search with `pg_trgm` GIN only if measured slow (small tables).
 
-### TS-014 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Tax master, company defaults and place of supply
+### TS-014 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 @WB-1.3.3 Tax master, company defaults and place of supply
 - Implements: REQ-021, REQ-062, REQ-085
 - Outline: `tax_systems` (code `IN-GST`, country IN, currency INR), `tax_rates` (system, code, components jsonb or child rows CGST/SGST/IGST with `numeric(5,2)` rates), `hsn_codes` (system, code 4–8 digits, description, default rate); a second country is a new `tax_systems` row without changing GST rows (REQ-021 AC 2). `company_tax_defaults` (company, CGST, SGST, IGST, tax-inclusive flag). Products carry `tax_on_default` (bool) + own rates; changing the default updates only `tax_on_default = true` products in one set-based update, plus "apply to selected" (REQ-062 AC 1). `tax_rate_changes` (who, when, scope default|product, old and new rates) (AC 3). `TaxCalculator` (Domain): inclusive → taxable = price × 100 / (100 + rate), rounding to 2 decimals half away from zero (AC 2: 112 at 12% → 100 + 12). `PlaceOfSupplyService`: seller state vs buyer state (from GSTIN or address) → CGST+SGST or IGST (REQ-085 AC 2). Indexes: `ux_hsn_codes_system_code`, `ix_products_company_tax_on_default` (MS-1.4), `ix_tax_rate_changes_company_changed`.
 
-### TS-015 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Excel/CSV import and export framework
+### TS-015 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Excel/CSV import and export framework
 - Implements: REQ-022
 - Outline: generic `IImportDefinition<TRow>` per entity (columns, parser, row validator, upsert by natural key), `import_jobs` (company, entity, file, file hash, status uploaded|validating|previewed|confirming|completed|failed, counts), `import_rows` (job, row number, raw jsonb, errors jsonb, status valid|invalid|imported). Flow: template → upload (≤ 5 MB, ≤ 5,000 rows, xlsx/csv) → background validation → preview grid with row errors (REQ-022 AC 1) → fix rows and re-validate → confirm (`Idempotency-Key` required; a confirmed job cannot be confirmed again, rows upsert by natural key, so nothing is imported twice, AC 2) → audit. Export streams xlsx/csv of the filtered list (AC 3); cells starting with `= + - @` are prefixed to stop formula injection. Libraries chosen at G2 (ClosedXML, CsvHelper candidates). Indexes: `ix_import_jobs_company_created`, `ix_import_rows_job_status_row`.
 
@@ -235,16 +316,16 @@ Holdings query (`TS-017.Q1`): `SELECT … FROM stock_batches|inventory_lots WHER
 - Implements: REQ-031, REQ-037
 - Outline: `raw_materials` (company, code, name, unit, category, default supplier, price), `packing_items` (company, name, kind box|pouch|bottle|cap|carton|other, unit, price), `labels` (company, product, size, language, design reference file, price); each creates its `stock_items` row. Stock-in, opening, adjustments and wastage go through `StockPostingService` (lots). `price_history` (company, item type, item id, lot id, unit price, qty, effective_at): latest = last row, average = Σ(price × qty) / Σ qty (REQ-031 AC 1); wastage reasons spoilage|wastage|misprint with a wastage list (REQ-031 AC 2, REQ-037 AC 1). Indexes: `ux_raw_materials_company_code`, `ix_packing_items_company_name`, `ix_labels_company_product`, `ix_price_history_company_item_effective (company_id, item_type, item_id, effective_at DESC)`, `ix_stock_movements_company_source_occurred (company_id, movement_source, occurred_at DESC)` for the wastage list.
 
-### TS-019 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Alerts, valuation, barcodes and product import
+### TS-019 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 @WB-1.4.3 Alerts, valuation, barcodes and product import
 - Implements: REQ-027, REQ-028, REQ-029, REQ-037, REQ-084
 - Outline: `alert_rules` (company, kind low_stock|expiry, thresholds: per item min stock on `stock_items`, expiry days default 30/15/7 in company settings), `alerts` (company, kind, stock item, holding, threshold, raised_at, acknowledged_at, resolved_at) with a partial unique index so the daily job raises one open alert per item/holding/threshold ("appears once", REQ-027 AC 1 and 2) and notifies via TS-009. Valuation query: Σ holding qty × unit cost and × selling price (batch selling price for finished goods; OQ-T9 for other types), REQ-028. Barcodes: Code 128 and QR rendered server-side (PNG/SVG) and a label-sheet PDF (`count` labels) (REQ-029); library at G2 (ZXing.Net + the TS-010 PDF library candidates). Product import = TS-015 definition for products (HSN required, tax rates, REQ-084 AC 2). Indexes: `ux_alerts_open (company_id, kind, stock_item_id, holding_id, threshold) WHERE resolved_at IS NULL` (NULLS NOT DISTINCT), `ix_alerts_company_raised`, `ix_stock_batches_company_expiry (company_id, expiry_date) WHERE qty_on_hand > 0`, `ix_inventory_lots_company_expiry` (same shape), `ix_stock_items_company_below_min (company_id) WHERE on_hand_qty < min_stock_qty` (partial index serving the low-stock scan of the daily job).
 
-### TS-020 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.5 @WB-1.3.5 @WB-1.4.5 Milestone integration and phase gate
+### TS-020 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 @WB-1.3.4 @WB-1.4.4 Milestone integration and phase gate
 - Implements: REQ-NFR-001, REQ-NFR-009 (regression), journeys over the milestone REQs
-- Outline: each integration batch re-runs the cross-tenant suite and the mobile-readiness and backward-compatibility checks of TS-007 over all endpoints built so far, adds its milestone journey (subscription lifecycle with a fake clock; company setup from zero including imports; product → opening stock → adjustment with approval → valuation → alerts), writes `docs/demo/MS-1.x.md` / `docs/demo/PH-1.md`, and WB-1.4.5 runs the `/security-audit` scanners. WB-1.4.5 also re-runs REQ-001 AC 1 on the real Products module and REQ-007 AC 2 with real product counts.
+- Outline: each integration batch re-runs the cross-tenant suite and the mobile-readiness and backward-compatibility checks of TS-007 over all endpoints built so far, adds its milestone journey (subscription lifecycle with a fake clock; company setup from zero including imports; product → opening stock → adjustment with approval → valuation → alerts), writes `docs/demo/MS-1.x.md` / `docs/demo/PH-1.md`, and WB-1.4.4 runs the `/security-audit` scanners. WB-1.4.4 also re-runs REQ-001 AC 1 on the real Products module and REQ-007 AC 2 with real product counts.
 
 ## 2. API contract
-Defined in `api-contract.yaml` (OpenAPI 3.0.3). Contract changes are tagged there as `x-status`; each operation has `x-implements`, `x-permission` (or `x-auth`) and, for MS-1.2 to MS-1.4 operations, `x-detail: outline` (path, method and purpose fixed now; schemas written at that milestone's G2). The mobile app (PH-6) depends on: `/v1` versioning, `login` device fields, `refreshToken` in the body for `clientType=mobile`, `listSessions`/`revokeSession`/`logoutAll`, `registerPushToken`/`removePushToken`, the `Page*` envelopes, `Idempotency-Key`, problem details and `version` for edits.
+Defined in `api-contract.yaml` (OpenAPI 3.0.3). Contract changes are tagged there as `x-status`; each operation has `x-implements`, `x-permission` (or `x-auth`) and, for MS-1.3 and MS-1.4 operations, `x-detail: outline` (path, method and purpose fixed now; schemas written at that milestone's G2). The mobile app (PH-6) depends on: `/v1` versioning, `login` device fields, `refreshToken` in the body for `clientType=mobile`, `listSessions`/`revokeSession`/`logoutAll`, `registerPushToken`/`removePushToken`, the `Page*` envelopes, `Idempotency-Key`, problem details and `version` for edits.
 
 ## 3. Data model
 
@@ -318,6 +399,62 @@ Foreign keys that are joined or filtered (`company_status_history.company_id`, `
 ### 3.4 Migrations
 EF Core migrations in `src/Kalgee.Migrations`, one migration per work batch (plus separate migrations for seeds), reviewed as SQL (`dotnet ef migrations script`); raw SQL inside migrations only for what EF cannot express (partial/expression indexes with `NULLS NOT DISTINCT`, CHECK constraints, append-only triggers). Migrations are tested from an empty database in every integration test run.
 
+### 3.5 MS-1.2 tables and indexes
+Audit columns and `version` as in 3.1. One migration per batch.
+
+| Table | Main columns and constraints | Tenant | Batch |
+|-------|------------------------------|--------|-------|
+| `plans` | name unique (case-insensitive); plan_type CHECK (inventory, inventory_ecommerce); archived_at | platform | 1.2.1 |
+| `plan_cycles` | plan_id FK; cycle CHECK (weekly, monthly, yearly); price numeric(18,2) ≥ 0; trial_days, grace_days ≥ 0; max_staff, max_products, max_orders_per_month, api_requests_per_minute int null; ecommerce bool; modules text[] | platform | 1.2.1 |
+| `subscriptions` | company_id; plan_id; cycle; status CHECK; start_date, end_date; snapshot columns (price, grace_days, limits, modules, ecommerce); paused_on date null; cancel_at_end bool | yes | 1.2.1 |
+| `subscription_events` | company_id; subscription_id; action; from_status, to_status; details jsonb; reason; actor_user_id null (job); occurred_at; append-only through the API | yes | 1.2.1 |
+| `job_runs` | job; started_at, finished_at; succeeded bool; counts jsonb; error text null | platform | 1.2.1 |
+| `company_status_history` + `source` | CHECK (manual, subscription, offboarding), default manual | yes | 1.2.1 |
+| `usage_counters` | company_id; metric; period char(7); value bigint ≥ 0 | yes | 1.2.2 |
+| `notifications` | company_id; user_id; type; title; body; link null; dedupe_key null; read_at null; created_at | yes | 1.2.2 |
+| `notification_preferences` | company_id; user_id; type; email_enabled bool | yes | 1.2.2 |
+| `platform_settings` | section PK; value jsonb | platform | 1.2.2 |
+| `document_sequences` | scope; financial_year; last_number int | platform | 1.2.2 |
+| `subscription_invoices` | company_id; subscription_id; number varchar(16); financial_year; issue_date; period_start, period_end; supplier and recipient snapshot jsonb; place_of_supply char(2); sac; tax_rate numeric(5,2); taxable, cgst, sgst, igst, total numeric(18,2); status CHECK (issued, paid) | yes | 1.2.2 |
+| `subscription_payments` | company_id; invoice_id; method CHECK (manual, razorpay); status CHECK (created, paid, failed, excess); amount numeric(18,2); reference; razorpay_order_id, razorpay_payment_id null; paid_at | yes | 1.2.2 (Razorpay columns 1.2.3) |
+| `webhook_events` | provider; event_id; event_type; outcome; received_at | platform | 1.2.3 |
+| `secret_values` | scope; name; ciphertext, nonce, tag bytea; key_version int; last4 varchar(4) | platform | 1.2.3 |
+| `announcements` / `announcement_dismissals` | kind, title (1–120), body (1–2000), starts_at, ends_at / announcement_id, user_id | platform / user | 1.2.3 |
+| `compliance_profiles` / `global_categories` | code PK, name, fields jsonb (seed) / name, parent_id null, profile_code | reference / platform | 1.2.3 |
+| `offboarding_requests` | company_id; status CHECK; reason; requested_by; retention_until date; export_file_key null; exported_at, deleted_at, cancelled_at | platform | 1.2.3 |
+| `companies` + `purged_at` | `ux_companies_gstin` and `ux_companies_pan` become partial `WHERE purged_at IS NULL` | – | 1.2.3 |
+
+| Index | Columns / predicate | Serves |
+|-------|---------------------|--------|
+| `ux_plans_name` | lower(name), unique | TS-008 plan list, uniqueness |
+| `ux_plan_cycles_plan_cycle` | plan_id, cycle; unique | TS-008 plan read |
+| `ux_subscriptions_company_current` | company_id; unique `WHERE status IN ('trial','active','grace','paused')` | TS-008 current subscription |
+| `ix_subscriptions_status_end` | status, end_date | TS-008 expiry job, TS-009 reminders, TS-011 expiring soon |
+| `ix_subscriptions_company_created` | company_id, created_at DESC | latest subscription of a company |
+| `ix_subscription_events_company_occurred` | company_id, occurred_at DESC | history; TS-011 churn |
+| `ix_job_runs_job_started` | job, started_at DESC | last run of a job |
+| `ux_usage_counters` | company_id, metric, period; unique | TS-009 upsert and read |
+| `ix_notifications_user_created` | company_id, user_id, created_at DESC | list |
+| `ix_notifications_user_unread` | company_id, user_id `WHERE read_at IS NULL` | unread count, read-all |
+| `ux_notifications_dedupe` | user_id, dedupe_key; unique `WHERE dedupe_key IS NOT NULL` | no repeated reminders |
+| `ux_notification_preferences` | company_id, user_id, type; unique | preference read |
+| `ux_document_sequences` | scope, financial_year; unique | TS-010 row lock |
+| `ux_subscription_invoices_fy_number` | financial_year, number; unique | numbering |
+| `ux_subscription_invoices_period` | subscription_id, period_start; unique | one invoice per period |
+| `ix_subscription_invoices_company_issued` | company_id, issue_date DESC | company list |
+| `ix_subscription_invoices_status_issued` | status, issue_date DESC | platform list, revenue |
+| `ix_subscription_payments_company_paid` | company_id, paid_at DESC | history |
+| `ix_subscription_payments_invoice` | invoice_id | open order, paid check |
+| `ux_subscription_payments_razorpay_order` / `_payment` | unique, `WHERE … IS NOT NULL` | webhook lookup, no double payment |
+| `ux_webhook_events_provider_event` | provider, event_id; unique | TS-022 replay |
+| `ux_secret_values_scope_name` | scope, name; unique | TS-011 |
+| `ix_announcements_window` | starts_at, ends_at | active announcements |
+| `ux_announcement_dismissals` | user_id, announcement_id; unique | dismissed filter |
+| `ux_global_categories_parent_name` | parent_id, lower(name); unique `NULLS NOT DISTINCT` | uniqueness, list |
+| `ux_offboarding_open` | company_id; unique `WHERE status NOT IN ('deleted','cancelled')` | one open request |
+| `ix_offboarding_status_retention` | status, retention_until | export and deletion jobs |
+| `ix_audit_log_actor_kind_occurred` | actor_role_kind, occurred_at DESC, id DESC | TS-011 activity log |
+
 ## 4. Sequence diagrams
 
 **Login and refresh rotation (TS-002)**
@@ -383,6 +520,24 @@ sequenceDiagram
   end
 ```
 
+**Online subscription payment (TS-022)**
+```mermaid
+sequenceDiagram
+  participant CA as Company Admin
+  participant API as Kalgee.Api
+  participant RZ as Razorpay
+  participant DB as PostgreSQL
+  CA->>API: POST .../invoices/{id}/razorpay-order
+  API->>RZ: create order (amount from the invoice)
+  API->>DB: payment row 'created'
+  API-->>CA: order id, key id, amount
+  CA->>RZ: Checkout
+  RZ->>API: POST /v1/webhooks/razorpay (signed)
+  API->>API: verify HMAC over raw body
+  API->>DB: event row, payment 'paid', invoice 'paid', extend subscription, reactivate
+  API-->>RZ: 200
+```
+
 ## 5. Technical risks and mitigations
 | Risk | Mitigation |
 |------|-----------|
@@ -396,9 +551,9 @@ sequenceDiagram
 ### 5.1 Open questions and contradictions
 | # | Question / contradiction | Default used until answered | Owner |
 |---|--------------------------|-----------------------------|-------|
-| C-1 | REQ-001 AC 1 and the MS-1.1 milestone acceptance use "Products: view", but the Products module is built in WB-1.4.1 | MS-1.1 proves the rule on the `staff` module (API 403 + hidden controls); WB-1.4.5 re-runs it on Products | developer |
+| C-1 | REQ-001 AC 1 and the MS-1.1 milestone acceptance use "Products: view", but the Products module is built in WB-1.4.1 | MS-1.1 proves the rule on the `staff` module (API 403 + hidden controls); WB-1.4.4 re-runs it on Products | developer |
 | C-2 | Example GSTIN `24AAAAA0000A1Z5` (REQ-006, WB-1.1.4, MS-1.1 acceptance) fails the GSTIN checksum that WB-1.1.4's tests require; the valid check character is 8 | Tests use `24AAAAA0000A1Z8` | developer: default accepted 2026-11-15 |
-| C-3 | Company logo (WB-1.1.4) and profile photo (WB-1.1.3) need file storage, which the plan places in WB-1.2.4 / WB-1.4.1 | Minimal `files` + local-disk `IFileStorage` in WB-1.1.3; WB-1.2.4 adds provider settings | developer: default accepted 2026-11-15 |
+| C-3 | Company logo (WB-1.1.4) and profile photo (WB-1.1.3) need file storage, which the plan places in WB-1.2.3 / WB-1.4.1 | Minimal `files` + local-disk `IFileStorage` in WB-1.1.3; WB-1.2.3 adds provider settings | developer: default accepted 2026-11-15 |
 | C-4 | REQ-031 / WB-1.4.3 AC "purchases at 50 and 60": purchases are PH-2 | PH-1 price history is fed by opening-stock and manual stock-in lots; purchase bills feed it from WB-2.1.3 | developer: default accepted 2026-11-15 |
 | OQ-T1 | Who configures the inactivity timeout (REQ-003 "configurable"): platform or each company? | 30 min platform default; company override in `company_settings` (WB-1.3.1) | developer: default accepted 2026-11-15 |
 | OQ-T2 | Lock window after 5 failed logins (REQ-NFR-002) | 15 minutes | developer: default accepted 2026-11-15 |
@@ -411,3 +566,12 @@ sequenceDiagram
 | OQ-T9 | REQ-028 values every stock type at selling price, but raw material, packing and labels have no selling price | Selling-price valuation shown for finished goods only; others show cost | developer: default accepted 2026-11-15 |
 | OQ-T10 | PostgreSQL row-level security as a second tenant guard (stack-postgresql default) is not in SD-105 | Not built in PH-1; decide at G2 (SEC-004) | developer: not built in PH-1, accepted 2026-11-15 (R-1 stays open) |
 | OQ-T11 | Email and mobile unique across the whole platform (one person cannot be staff in two companies with the same email) | Unique platform-wide | developer: default accepted 2026-11-15 |
+| OQ-12 | Upgrade or downgrade in the middle of a cycle: is the price difference charged? | No proration; new limits at once, new price from the next invoice | developer: default accepted 2026-11-29 |
+| OQ-13 | Companies without a subscription: blocked, or unlimited until a plan is assigned? | Unlimited and ignored by the jobs | developer: default accepted 2026-11-29 |
+| OQ-14 | Platform invoice: GSTIN, SAC code, GST rate; are plan prices before tax? | Entered in settings by the developer, confirmed with the CA; prices before tax | developer: default accepted 2026-11-29 |
+| OQ-15 | When is the renewal invoice issued? | 7 days before the end date | developer: default accepted 2026-11-29 |
+| OQ-16 | PDF library | MigraDoc/PDFsharp (MIT); QuestPDF was the earlier candidate, with revenue-based licence terms to check | developer: default accepted 2026-11-29 |
+| OQ-17 | Cancelling or correcting an issued subscription invoice | Not in MS-1.2; add with credit notes later | developer: default accepted 2026-11-29 |
+| OQ-18 | A suspended company cannot sign in, so it cannot pay online | Super Admin records the payment; online payment works during trial, active and grace | developer: default accepted 2026-11-29 |
+| OQ-19 | Offboarding retention period | 90 days, adjustable, at least 30 | developer: default accepted 2026-11-29 |
+| OQ-20 | Records kept after offboarding deletion | Platform invoices, payments, platform audit and a bare company row; confirm with the CA | developer: default accepted 2026-11-29 |

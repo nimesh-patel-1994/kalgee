@@ -3,7 +3,7 @@
 > What the frontend builder must deliver. Stack comes from `SystemDesign.md` header.
 > Owned by the `ui-scope` skill.
 > Header `frontend`: `react` for `apps/admin` (role admin) and `apps/storefront` (role storefront). **PH-1 touches only `apps/admin`**; the storefront section starts in PH-4 (UI-first, WB-4.2.1, OQ-1 in SystemDesign). Profile: `stack-react`. Decisions: SD-108 (shadcn/ui on Tailwind with design tokens, Hallmark lint), SD-109 (TanStack Query, React Hook Form + Zod, React Router, TanStack Table).
-> MS-1.1 items are complete; MS-1.2 to MS-1.4 items are one line each (`@WB-` tag), detailed at that milestone's G2. Every item lists the operationIds it uses from `api-contract.yaml`; no other calls are allowed.
+> MS-1.1 items are complete; MS-1.2 items are complete (G2 approved 2026-11-29); MS-1.3 and MS-1.4 items are one line each (`@WB-` tag), detailed at that milestone's G2. Every item lists the operationIds it uses from `api-contract.yaml`; no other calls are allowed.
 > Default states for every screen item unless stated: **loading** (skeleton rows/fields, no layout shift), **empty** (plain sentence + primary action if permitted), **error** (problem `title`/`detail` in an inline alert with Retry; field errors from `errors`), **success** (toast for writes, data otherwise), **permission denied** (403 page for routes; controls hidden when the action is missing).
 
 ## App: admin (`apps/admin`)
@@ -73,7 +73,7 @@
   - Uses API: getMyPermissions, getMe
   - Behaviour: menu items declared once with `{ module, action: 'view' }` (or role kind for Company-Admin-only and Super Admin areas) and shown only when permitted; `usePermission(module, action)` hides create/edit/delete/export controls; routes check the same rule and render the 403 page ("You don't have access to this page."). UX only: the API enforces (SEC-UI-003).
   - States to handle: loading (menu skeleton), error (menu shows only Dashboard + Profile and an alert), success, permission denied (403 page).
-  - Done when: AC WB-1.1.3 #1 (view-only role: create/edit/delete hidden; proven on Staff in MS-1.1, Products in WB-1.4.5) passes in UI-T-010 and J-3.
+  - Done when: AC WB-1.1.3 #1 (view-only role: create/edit/delete hidden; proven on Staff in MS-1.1, Products in WB-1.4.4) passes in UI-T-010 and J-3.
 - UI-010 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Staff roles list and role form with permission matrix
   - App: admin
   - Implements: REQ-001, TS-003, DES-040
@@ -143,20 +143,78 @@
   - Uses API: as UI-001 to UI-018
   - Done when: J-5 passes; Hallmark audit has no Floor finding; axe checks of every MS-1.1 route have no serious or critical violation (UI-T-020); demo script `docs/demo/MS-1.1.md` steps work.
 
-### MS-1.2 Subscriptions and platform administration (item level)
-- UI-020 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Super Admin plan list and plan form (type, cycles, prices, trial days, limits) — REQ-008, TS-008; listPlans, createPlan, getPlan, updatePlan, archivePlan
-- UI-021 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.1 Company subscription panel on company detail (actions, dates, grace, history) — REQ-009, TS-008; getCompanySubscription, applySubscriptionAction, listSubscriptionEvents
-- UI-022 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Notification bell, list with read state, notification preferences on the profile — REQ-123, TS-009; listNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, getNotificationPreferences, updateNotificationPreferences
-- UI-023 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.2 Plan-limit messages with upgrade hint and module gating of the menu by enabled modules — REQ-010, TS-009; getMyPermissions (+ 422 `plan-limit-reached` from any create)
-- UI-024 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.3 Super Admin billing: invoices list, issue invoice, record manual payment, payment history, PDF — REQ-011, TS-010; listSubscriptionInvoices, issueSubscriptionInvoice, getSubscriptionInvoice, downloadSubscriptionInvoicePdf, recordManualPayment, listCompanyPayments
-- UI-025 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.3 Company Admin 'pay now' (Razorpay Checkout) and invoice download — REQ-011, TS-010; listMySubscriptionInvoices, downloadMySubscriptionInvoicePdf, createSubscriptionRazorpayOrder
-- UI-026 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Platform dashboard and platform reports — REQ-013, TS-011; getPlatformDashboard, getPlatformReport
-- UI-027 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Announcements management (Super Admin) and announcement/maintenance display until dismissed (all companies) — REQ-014, TS-011; listAnnouncements, createAnnouncement, updateAnnouncement, listActiveAnnouncements, dismissAnnouncement
-- UI-028 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Global categories with compliance profile — REQ-015, TS-011; listGlobalCategories, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, listComplianceProfiles
-- UI-029 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Platform settings with masked, write-only secret fields — REQ-016, TS-011; getPlatformSettings, updatePlatformSettings
-- UI-030 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Super Admin activity log (company, actor, date filters) — REQ-004, REQ-007, TS-011; listPlatformAuditLog
-- UI-031 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 Company offboarding (mark, export status, download, retention date) — REQ-017, TS-011; startOffboarding, listOffboardingRequests, downloadOffboardingExport
-- UI-032 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.5 MS-1.2 integration: journey J-6, Hallmark and axe pass of the new screens — REQ-008 to REQ-017, TS-020
+### MS-1.2 Subscriptions and platform administration (full detail, G2 approved 2026-11-29)
+Every item: App admin; states loading, empty, error, success and permission denied unless stated. Mocked browser tests carry the tag `@WB-1.2.x`; each batch's "Done when" runs that tag.
+
+- UI-020 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Super Admin plan list and plan form
+  - Implements: REQ-008, TS-008
+  - Uses API: listPlans, createPlan, getPlan, updatePlan, archivePlan
+  - Behaviour: list with type filter and "show archived"; form with type and up to three cycles (price, trial days, grace days, limits, API limit, eCommerce, modules); empty limit shows "Unlimited"; eCommerce disabled for the Inventory type; archive asks for confirmation.
+  - Done when: UI-T-021 passes.
+- UI-021 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Company subscription panel on company detail
+  - Implements: REQ-009, TS-008
+  - Uses API: getCompanySubscription, applySubscriptionAction, listSubscriptionEvents, listPlans
+  - Behaviour: current plan, status badge, dates, grace and limits; only the actions valid for the status, each with a dialog and required reason; history list; "No plan" state with Assign.
+  - Done when: UI-T-022 passes.
+- UI-022 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Notification bell, list and preferences
+  - Implements: REQ-123, TS-009
+  - Uses API: listNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, getNotificationPreferences, updateNotificationPreferences
+  - Behaviour: bell with unread count (refreshed every 60 s and on focus); panel with newest first, mark one or all read, link to the target; email switches on the profile; hidden during login-as and for the Super Admin.
+  - Done when: UI-T-023 passes.
+- UI-023 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Plan-limit messages, module gating of the menu and expiry banner
+  - Implements: REQ-010, REQ-009, TS-009
+  - Uses API: getMyPermissions, createStaff, activateStaff, getCompanyUsage
+  - Behaviour: 422 `plan-limit-reached` shows used, maximum and the upgrade hint; menu follows permissions (already intersected with modules); company in `expired` shows a renewal banner; 429 shows "Too many requests" with the wait time; Super Admin usage card shows maximums.
+  - Done when: UI-T-024 passes.
+- UI-024 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.2 Super Admin billing: billing settings, invoices, manual payment, history, PDF
+  - Implements: REQ-011, TS-010
+  - Uses API: getPlatformSettings, updatePlatformSettings, listSubscriptionInvoices, issueSubscriptionInvoice, getSubscriptionInvoice, downloadSubscriptionInvoicePdf, recordManualPayment, listCompanyPayments
+  - Behaviour: billing settings form (billing section only in this batch) with "complete these first" when missing; invoice list with company and status filters; issue dialog; payment dialog pre-filled with the amount due; paid badge; payment history on company detail.
+  - Done when: UI-T-025 and UI-T-058 pass.
+- UI-025 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Company Admin invoices and "Pay now"
+  - Implements: REQ-011, TS-022
+  - Uses API: listMySubscriptionInvoices, downloadMySubscriptionInvoicePdf, createSubscriptionRazorpayOrder
+  - Behaviour: page `/settings/subscription` (Company Admin) with invoices and download; "Pay now" loads Razorpay Checkout only on click; success shows "Waiting for confirmation" and refetches until paid or 60 s; closed or failed checkout allows retry; button hidden when online payment is not configured (422).
+  - Done when: UI-T-026 and UI-T-059 pass.
+- UI-026 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform dashboard and reports
+  - Implements: REQ-013, TS-011
+  - Uses API: getPlatformDashboard, getPlatformReport
+  - Behaviour: count tiles, revenue by plan, signups, expiring-soon list linking to companies; three reports with a date range, as tables.
+  - Done when: UI-T-027 passes.
+- UI-027 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Announcement management and display until dismissed
+  - Implements: REQ-014, TS-011
+  - Uses API: listAnnouncements, createAnnouncement, updateAnnouncement, listActiveAnnouncements, dismissAnnouncement
+  - Behaviour: Super Admin list and form with start and end; company users see banners (maintenance first) with Dismiss; text rendered as text.
+  - Done when: UI-T-028 passes.
+- UI-028 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Global categories with compliance profile
+  - Implements: REQ-015, TS-011
+  - Uses API: listGlobalCategories, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, listComplianceProfiles
+  - Behaviour: two-level list; form with parent and profile; profile fields shown read-only; delete refused message.
+  - Done when: UI-T-029 passes.
+- UI-029 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform settings with write-only secrets
+  - Implements: REQ-016, TS-011
+  - Uses API: getPlatformSettings, updatePlatformSettings
+  - Behaviour: one tab per section; secret fields empty with "Saved, ends in 1234" and Replace; secret values cleared from form state after saving.
+  - Done when: UI-T-030 passes.
+- UI-030 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Super Admin activity log
+  - Implements: REQ-004, REQ-007, TS-011
+  - Uses API: listPlatformAuditLog, listCompanies
+  - Behaviour: filters company, actor and date range; same entry rendering as the History panel.
+  - Done when: UI-T-031 passes.
+- UI-031 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Company offboarding
+  - Implements: REQ-017, TS-011
+  - Uses API: startOffboarding, listOffboardingRequests, downloadOffboardingExport, cancelOffboarding
+  - Behaviour: start dialog needs the typed company name and reason; list with status and deletion date; download when exported; cancel with confirmation until deleted.
+  - Done when: UI-T-032 passes.
+- UI-032 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 MS-1.2 integration: journey J-6, Hallmark and axe pass of the new screens
+  - Implements: REQ-008 to REQ-017, TS-020
+  - Uses API: those above
+  - Done when: UI-T-033 passes, axe has no serious or critical finding and Hallmark no Floor finding.
+- UI-057 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 History panel shows names for referenced ids (rest of BUG-004)
+  - Implements: REQ-004, REQ-NFR-005, TS-023
+  - Uses API: listAuditLog, listPlatformAuditLog
+  - Behaviour: label in place of the id; "Unknown" when there is none.
+  - Done when: UI-T-060 passes.
 
 ### MS-1.3 Company setup and master data (item level)
 - UI-033 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company settings tabs (profile, bank, invoice template and numbering, alerts and notifications, stock rules read-only, RMC basis) — REQ-059, TS-012; getCompanyProfile, updateCompanyProfile, getCompanySettings, updateCompanySettings, uploadFile
@@ -164,16 +222,19 @@
 - UI-035 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company subscription page (plan, usage vs limits, renewal date, invoices) — REQ-059, TS-012; getMySubscription, listMySubscriptionInvoices
 - UI-036 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories (own editable, global read-only badge, compliance profile) — REQ-020, TS-013; listCategories, createCategory, updateCategory, deleteCategory, listComplianceProfiles
 - UI-037 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands — REQ-020, TS-013; listBrands, createBrand, updateBrand, deleteBrand
-- UI-038 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Units and conversions (with a conversion check) — REQ-020, TS-013; listUnits, createUnit, updateUnit, listUnitConversions, createUnitConversion, convertUnits
+- UI-038 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Units and conversions (with a conversion check) — REQ-020, TS-013; listUnits, createUnit, updateUnit, listUnitConversions, createUnitConversion, convertUnits
 - UI-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers (GSTIN check, state derived, payment terms) — REQ-020, REQ-085, TS-013; listSuppliers, createSupplier, getSupplier, updateSupplier
-- UI-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Tax settings page, default change dialog with 'apply to selected', tax rate change history — REQ-021, REQ-062, TS-014; listTaxSystems, listTaxRates, listHsnCodes, getCompanyTaxDefaults, updateCompanyTaxDefaults, applyTaxDefaultToProducts, listTaxRateChanges
-- UI-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Import wizard (template, upload, preview grid with row errors, fix, re-validate, confirm) — REQ-022, TS-015; downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport
-- UI-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Export buttons on master lists (xlsx/csv, needs `export`) — REQ-022, TS-015; exportEntity
-- UI-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.5 MS-1.3 integration: journey J-7, Hallmark and axe pass — REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, TS-020
+- UI-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Tax settings page — REQ-021, REQ-062, TS-014; listTaxSystems, listTaxRates, listHsnCodes, getCompanyTaxDefaults, updateCompanyTaxDefaults
+
+- UI-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import wizard (template, upload, preview grid with row errors, fix, re-validate, confirm) — REQ-022, TS-015; downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport
+- UI-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export buttons on master lists (xlsx/csv, needs `export`) — REQ-022, TS-015; exportEntity
+- UI-058 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Default change dialog with 'apply to selected' and tax rate change history — REQ-062, TS-014; applyTaxDefaultToProducts, listTaxRateChanges
+- UI-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 MS-1.3 integration: journey J-7, Hallmark and axe pass — REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, TS-020
 
 ### MS-1.4 Products and the stock engine (item level)
 - UI-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product list (search, category filter, visible-on-website badge) — REQ-023, TS-016; listProducts
 - UI-045 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product form with prices (selling ≤ MRP), tax pre-filled from default, HSN, dynamic compliance section by category profile, images — REQ-023, REQ-083, REQ-084, REQ-126, TS-016; createProduct, getProduct, updateProduct, deleteProduct, setProductImages, uploadFile, listCategories, listUnits, listHsnCodes, getCompanyTaxDefaults, listComplianceProfiles
+- UI-059 [NEW 2026-11-29 14:40] @PH-1 @WB-1.4.1 Product import through the wizard — REQ-084, TS-019; uploadImport (products)
 - UI-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock entry (lots for RM/packing/labels, batches for finished goods) — REQ-024, REQ-032, TS-017; postOpeningStock, listStockItems
 - UI-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustment form (add/reduce, reason required, FEFO preview or chosen batch, "needs approval" notice) — REQ-026, REQ-025, REQ-033, TS-017; createStockAdjustment, previewStockAllocation, getStockItem, listStockAdjustments
 - UI-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Approval inbox (Company Admin) — REQ-026, TS-017; listApprovals, approveRequest, rejectRequest
@@ -181,10 +242,10 @@
 - UI-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw materials master with stock view, stock-in and price history — REQ-031, TS-018; listRawMaterials, createRawMaterial, updateRawMaterial, getRawMaterialPriceHistory, postStockReceipt
 - UI-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock view and stock-in — REQ-037, TS-018; listPackingItems, createPackingItem, updatePackingItem, postStockReceipt
 - UI-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Labels master with stock view; wastage/spoilage/misprint entry and wastage list — REQ-037, REQ-031, TS-018; listLabels, createLabel, updateLabel, recordWastage, listWastage, uploadFile
-- UI-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Alerts list, dashboard widgets (low stock, expiring), batch-wise expiry view, minimum stock settings — REQ-027, REQ-037, TS-019; listAlerts, acknowledgeAlert, listBatchExpiry, setStockThresholds
-- UI-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Valuation view (cost and selling price per stock type) — REQ-028, TS-019; getStockValuation
-- UI-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Print labels dialog (barcode/QR, count) and product import through the wizard — REQ-029, REQ-084, TS-019; getProductBarcode, printBarcodeLabels, uploadImport (products)
-- UI-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.5 Phase integration: journey J-8, Products view-only check, Hallmark and axe pass of all PH-1 screens — REQ-001, REQ-023 to REQ-033, TS-020
+- UI-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Alerts list, dashboard widgets (low stock, expiring), batch-wise expiry view, minimum stock settings — REQ-027, REQ-037, TS-019; listAlerts, acknowledgeAlert, listBatchExpiry, setStockThresholds
+- UI-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Valuation view (cost and selling price per stock type) — REQ-028, TS-019; getStockValuation
+- UI-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Print labels dialog (barcode/QR, count) — REQ-029, TS-019; getProductBarcode, printBarcodeLabels
+- UI-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Phase integration: journey J-8, Products view-only check, Hallmark and axe pass of all PH-1 screens — REQ-001, REQ-023 to REQ-033, TS-020
 
 ## 2. Screens and navigation
 | Screen | Route | Roles allowed | Notes |
@@ -192,7 +253,7 @@
 | Login | `/login` | anonymous | UI-004 |
 | Forgot password | `/forgot-password` | anonymous | UI-005 |
 | Reset / set password | `/reset-password?token=` | anonymous | UI-005 (invite links use the same route) |
-| Dashboard | `/` | signed in | empty in PH-1 until WB-1.4.4 widgets |
+| Dashboard | `/` | signed in | empty in PH-1 until WB-1.4.3 widgets |
 | Profile | `/profile` | signed in | UI-012 |
 | Change password | `/profile/password` | signed in | UI-006 |
 | Active sessions | `/profile/sessions` | signed in | UI-007 |
@@ -203,7 +264,11 @@
 | Company detail | `/platform/companies/:companyId` | Super Admin | UI-017, UI-018 |
 | Company Admin roles | `/platform/admin-roles`, `/platform/admin-roles/:roleId` | Super Admin | UI-014 |
 | Forbidden / Not found | `/403`, `*` | any | UI-009, UI-001 |
+| Plans, Billing, Platform dashboard | `/platform/plans`, `/platform/billing`, `/platform/dashboard` | Super Admin | UI-020, UI-024, UI-026 |
+| Announcements, Global categories, Settings, Activity, Offboarding | `/platform/announcements`, `/platform/categories`, `/platform/settings`, `/platform/activity`, `/platform/offboarding` | Super Admin | UI-027 to UI-031 |
+| Subscription and invoices | `/settings/subscription` | Company Admin | UI-025, extended by UI-035 |
 | MS-1.2 to MS-1.4 screens | `/platform/plans`, `/platform/billing`, `/platform/dashboard`, `/platform/announcements`, `/platform/categories`, `/platform/settings`, `/platform/activity`, `/platform/offboarding`, `/settings/*`, `/settings/master-configuration`, `/settings/subscription`, `/masters/{categories,brands,units,suppliers}`, `/settings/tax`, `/imports/:jobId`, `/products`, `/products/:productId`, `/stock`, `/stock/:stockItemId`, `/stock/opening`, `/stock/adjustments`, `/approvals`, `/raw-materials`, `/packing-items`, `/labels`, `/stock/wastage`, `/alerts`, `/stock/valuation` | per module permission; settings, Master Configuration, approvals, subscription: Company Admin only | fixed at each milestone's G2 |
+
 
 Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, Labels, Masters, Staff, Roles, Settings (Company Admin). Super Admin: Platform dashboard, Companies, Plans, Billing, Global categories, Announcements, Company Admin roles, Activity log, Settings.
 
@@ -274,21 +339,21 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 | UI-T-025 | BillingPage | record manual payment | invoice Paid, payment in history (AC REQ-011 #3) | UI-024 |
 | UI-T-026 | PayNow | Razorpay checkout success callback | invoice refetched as paid | UI-025 |
 | UI-T-027 | PlatformDashboard | 10 / 7 / 3 fixture | tiles show 10, 7, 3; expiring list (AC REQ-013) | UI-026 |
-| UI-T-028 | AnnouncementBanner | maintenance notice; dismiss | shown until dismissed (AC WB-1.2.4 #1) | UI-027 |
+| UI-T-028 | AnnouncementBanner | maintenance notice; dismiss | shown until dismissed (AC WB-1.2.3 #3) | UI-027 |
 | UI-T-029 | GlobalCategories | create with Food profile | profile saved and shown | UI-028 |
 | UI-T-030 | PlatformSettings | reload after saving a key | masked value only (AC REQ-016 #1) | UI-029 |
 | UI-T-031 | ActivityLog | filter by company | only that company's Super Admin actions (AC REQ-004 #2) | UI-030 |
-| UI-T-032 | Offboarding | export finished, retention in future | download enabled, deletion date shown (AC WB-1.2.4 #2) | UI-031 |
+| UI-T-032 | Offboarding | export finished, retention in future | download enabled, deletion date shown (AC WB-1.2.3 #4) | UI-031 |
 | UI-T-033 | Journey J-6 | subscription lifecycle | passes | UI-032 |
 | UI-T-034 | SettingsTabs | stock rules section | FEFO and no-negative shown read-only (AC REQ-059 #1) | UI-033 |
 | UI-T-035 | MasterConfiguration | WhatsApp on without keys; staff user | "keys needed", inactive (AC WB-1.3.1 #1); 403 page (AC REQ-060 #3) | UI-034 |
 | UI-T-036 | SubscriptionPage | 3 of 5 staff | "3 of 5" and renewal date (AC REQ-059 #2) | UI-035 |
 | UI-T-037 | Categories | global row | read-only badge, no edit (AC WB-1.3.2 #1) | UI-036 |
 | UI-T-038 | Brands | duplicate name 409 | field error | UI-037 |
-| UI-T-039 | Units | 1 box = 12 pcs, convert 2 | 24 pcs shown (AC WB-1.3.2 #2) | UI-038 |
+| UI-T-039 | Units | 1 box = 12 pcs, convert 2 | 24 pcs shown (AC WB-1.3.1 #3) | UI-038 |
 | UI-T-040 | SupplierForm | invalid GSTIN | field error, nothing sent (AC REQ-085 #1) | UI-039 |
-| UI-T-041 | TaxDefaultDialog | change default with 'apply to selected' | selected products listed; payload correct (AC WB-1.3.3 #1) | UI-040 |
-| UI-T-042 | ImportWizard | preview with one invalid row; confirm | invalid row marked, others valid (AC WB-1.3.4 #1); confirm disabled after success | UI-041 |
+| UI-T-041 | TaxDefaultDialog | change default with 'apply to selected' | selected products listed; payload correct (AC WB-1.3.3 #1) | UI-058 |
+| UI-T-042 | ImportWizard | preview with one invalid row; confirm | invalid row marked, others valid (AC WB-1.3.3 #3); confirm disabled after success | UI-041 |
 | UI-T-043 | ExportButton | without `export` permission | hidden | UI-042 |
 | UI-T-044 | Journey J-7 | company setup from zero | passes | UI-043 |
 | UI-T-045 | ProductList | hidden product | badge "Hidden on website" | UI-044 |
@@ -304,6 +369,9 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 | UI-T-055 | Valuation | 10 units cost 50 / selling 80 | 500 and 800 (AC REQ-028) | UI-054 |
 | UI-T-056 | PrintLabelsDialog | count 10 | PDF requested with 10 (AC REQ-029) | UI-055 |
 | UI-T-057 | Journey J-8 | product to alerts; Products view-only staff | passes; create/edit/delete hidden (C-1) | UI-056 |
+| UI-T-058 | BillingSettings | issue with settings missing; then saved | "complete these first"; invoice issued | UI-024 |
+| UI-T-059 | CompanyInvoices | online payment not configured; checkout closed | no pay button; retry offered | UI-025 |
+| UI-T-060 | HistoryDrawer | entry with labels; id without label | names shown; "Unknown" | UI-057 |
 
 E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links):
 - J-1 (WB-1.1.1) Shell smoke: start page loads, menu opens on a phone viewport.
@@ -311,7 +379,7 @@ E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links)
 - J-3 (WB-1.1.3) Company Admin creates a role "Viewer" with `staff:view`, creates a staff user, staff sets password from the invite, signs in and sees only permitted menu items without create/edit controls; Company Admin deactivates the staff user → sign-in refused.
 - J-4 (WB-1.1.4) Super Admin creates a company (invalid GSTIN refused, valid accepted, duplicate refused), creates its Company Admin, Admin sets password and signs in; Super Admin logs in as the company, edits a staff record, history shows the Super Admin and the company.
 - J-5 (WB-1.1.5) MS-1.1 milestone journey: Super Admin creates company → Company Admin signs in → creates a staff role and user → staff sees only the permitted menu; plus axe and Hallmark audit.
-- J-6 (WB-1.2.5) Subscription lifecycle with fake clock, payment renewal, limit block. J-7 (WB-1.3.5) Company setup from zero including imports. J-8 (WB-1.4.5) Product → opening stock → adjustment with approval → valuation → alerts.
+- J-6 (WB-1.2.4) Super Admin creates a plan with 5 staff and assigns it; invoice issued and paid; the 6th staff user is refused; with the clock moved the company goes to grace (banner, reminder) and then suspended (sign-in refused); a recorded payment reactivates it. J-7 (WB-1.3.4) Company setup from zero including imports. J-8 (WB-1.4.4) Product → opening stock → adjustment with approval → valuation → alerts.
 
 ## App: storefront (`apps/storefront`)
 Not in PH-1 (no `@PH-1` requirement uses it). Its scope is written at the start of PH-4 (UI-first, WB-4.2.1).

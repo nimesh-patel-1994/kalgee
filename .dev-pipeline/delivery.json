@@ -5,6 +5,7 @@
     "phases_max":  6,
     "phase_working_days":  20,
     "batches_per_milestone":  5,
+    "batches_per_milestone_overrides":  { "1.2": 4, "1.3": 4, "1.4": 4 },
     "milestones_per_phase":  4,
     "milestones_per_phase_overrides":  {
                                            "5":  3,

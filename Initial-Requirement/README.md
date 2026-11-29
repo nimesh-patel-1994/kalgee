@@ -1,7 +1,7 @@
 # Kalgee: delivery plan (Release 1)
 
 > Phase → Milestone → Work batch (toolkit 1.5.0, phasing skill). One work batch is one working day and uses at most 90% of the day's usage budget.
-> Structure: 4 milestones per phase, 5 work batches per milestone (the 5th is integration, demo and buffer), 5 working days a week.
+> Structure: 4 milestones per phase, 5 work batches per milestone (the last is integration, demo and buffer), 5 working days a week. From MS-1.2 to the end of PH-1 a milestone has 4 work batches (re-sized 2026-11-29).
 > Scope: Release 1 of `FeatureListing.md` v1.5 (sections referenced as §n.n): the web system (PH-1 to PH-5) and the ERP Mobile App for staff and owners (PH-6, §14). Release 2 (including the Flutter customer app, §5.14, a separate app) is planned separately.
 > Stack: .NET (API), React (Admin Panel and storefront), PostgreSQL, Flutter (ERP Mobile App).
 > Written 2026-11-01, PH-6 (mobile) added 2026-11-11. Phase 1 is detailed; later phases are outlines, detailed when they start, after re-planning with the measured points per batch.
@@ -16,15 +16,15 @@
 ## Phases
 | Phase | Title | Milestones | Work batches | Status |
 |-------|-------|------------|--------------|--------|
-| [PH-1](Phase-1/requirement.md) | Platform foundation, tenancy, subscriptions and catalogue | 4 | 20 | PLANNED |
+| [PH-1](Phase-1/requirement.md) | Platform foundation, tenancy, subscriptions and catalogue | 4 | 17 | ACTIVE |
 | [PH-2](Phase-2/requirement.md) | Buying, selling and production | 4 | 20 | OUTLINE |
 | [PH-3](Phase-3/requirement.md) | Costs, people, exhibitions and GST compliance | 4 | 20 | OUTLINE |
 | [PH-4](Phase-4/requirement.md) | eCommerce store | 4 | 20 | OUTLINE |
 | [PH-5](Phase-5/requirement.md) | Reports, insights and release readiness | 3 | 15 | OUTLINE |
 | [PH-6](Phase-6/requirement.md) | ERP Mobile App (Flutter, Android first then iOS) | 3 | 15 | OUTLINE |
-| | **Total** | 22 | **110** (about 22 weeks) | |
+| | **Total** | 22 | **107** (about 21 weeks) | |
 
-The total is an estimate. The web system (PH-1 to PH-5) is 95 work batches (about 19 weeks) and goes live at the end of PH-5; the ERP Mobile App (PH-6, 15 work batches) follows once the web system is complete. It firms up after the calibration batches: if a work batch delivers more than 6 points, phases shrink and merge; if less, they grow.
+The total is an estimate. The web system (PH-1 to PH-5) is 92 work batches (about 18 weeks) and goes live at the end of PH-5; the ERP Mobile App (PH-6, 15 work batches) follows once the web system is complete. It firms up after the calibration batches: if a work batch delivers more than 6 points, phases shrink and merge; if less, they grow.
 
 ## Calibration (filled at every batch close-out)
 | Work batch | Date | Points planned | Points done | Usage used (% of window) | Points per batch (rolling) | Notes |
@@ -38,6 +38,10 @@ The total is an estimate. The web system (PH-1 to PH-5) is 95 work batches (abou
 ## Re-plans
 | Date | Why | What moved |
 |------|-----|------------|
+| 2026-11-29 | Rolling 8.3 points per batch against 6 planned (4 measured batches). Approved by the developer | MS-1.2, MS-1.3 and MS-1.4: 5 batches to 4 each (15 to 12); MS-1.1 unchanged. Added: SEC-BE-009 (2 points, WB-1.2.1) and the rest of BUG-004 (1, WB-1.2.4) |
+| 2026-11-29 | MS-1.2 | Plan limits stay with notifications; subscription invoices and manual payments moved from old WB-1.2.3 to WB-1.2.2; Razorpay and platform administration (old WB-1.2.4) form WB-1.2.3; integration is WB-1.2.4 |
+| 2026-11-29 | MS-1.3 | Units moved to WB-1.3.1; tax master and company defaults to WB-1.3.2; default changes, place of supply and import/export form WB-1.3.3; integration is WB-1.3.4 |
+| 2026-11-29 | MS-1.4 | Product import moved to WB-1.4.1; stock engine stays 7 points (WB-1.4.2); alerts, valuation and barcodes joined WB-1.4.3 (9 points); integration and phase gate is WB-1.4.4 |
 
 ## ERP Mobile App (PH-6) and mobile-ready APIs
 - The ERP Mobile App is for Company Admins and Company Staff only, with the Must and Should features of `FeatureListing.md` §14.2 and §14.3 (about 15 screen groups); heavy set-up and analysis stay on the web (§14.6). Offline works for sales and stall billing and stock scans only; scanning is by camera only.

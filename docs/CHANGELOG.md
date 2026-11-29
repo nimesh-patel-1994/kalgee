@@ -237,3 +237,17 @@
 ## CHG-027 2026-11-29 13:12: second GitHub run failed; two causes fixed
 - BUG-006: NEW → IN-PROGRESS (visible change on phones: long names wrap in the pinned column). Test timing fix in a11y.spec.ts; no assertion weakened.
 - Checked by the orchestrator only: lint, typecheck, vitest 219, Playwright 42 on Windows and on Linux (also one slow processor and widened text). No separate review.
+
+## CHG-028 2026-11-29 14:01: GitHub run 8 passed
+- BUG-005, BUG-006: IN-PROGRESS → IMPLEMENTED (commit 0add212; jobs backend, admin (42 browser tests), api-contract and secret-scan passed).
+
+## CHG-029 2026-11-29 14:40: MS-1.2 specs and PH-1 re-sizing (planning, no product code)
+- Re-sizing approved by the developer: PH-1 remaining batches 15 to 12 (4 per milestone), stock valuation in WB-1.4.3. SEC-BE-009 added to WB-1.2.1, the rest of BUG-004 to WB-1.2.4. WB references moved in requirements, traceability, specs and contract tags; history entries keep the old numbers. Details: Initial-Requirement/README.md "Re-plans".
+- MS-1.2 specs written, waiting for gate G2: TS-008 to TS-011 detailed, TS-021 to TS-023 new; BE-064, BE-065, BE-067 and UI-057 new, BE-066, UI-058, UI-059 split out for later batches; SEC-BE-009 and SEC-BE-011 detailed, SEC-BE-015 and SEC-BE-016 new; BE-T-123 to BE-T-134, BE-M-001, UI-T-058 to UI-T-060; open questions OQ-12 to OQ-20.
+- API contract: 42 MS-1.2 outline operations detailed, `cancelOffboarding` added. `api-contract.approved.yaml` unchanged: oasdiff reports 20 expected differences (outline operations gaining bodies and parameters) until G2 is approved and the snapshot is replaced.
+- Tooling: `.dev-pipeline/redate.mjs` and `delivery.json` accept a batch count per milestone.
+
+## CHG-030 2026-11-29 14:51: gate G2 approved for MS-1.2
+- The developer approved the MS-1.2 specs (CHG-029) with the defaults of OQ-12 to OQ-20.
+- docs/api-contract.approved.yaml replaced by docs/api-contract.yaml (BE-T-075 baseline).
+- Next: WB-1.2.1.

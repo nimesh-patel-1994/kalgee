@@ -14,14 +14,14 @@ points_per_usage_pct: unknown   <!-- calibrated after the first batches; WB-1.1.
 ## Plan
 | Phase (kind) | Goal | Deliverable (what you can run or see) | REQ items | Points | Depends on | Status |
 |-------|------|----------------------------------------|-----------|--------|------------|--------|
-| PH-1 (walking skeleton + foundation) | Platform foundation, tenancy, subscriptions and catalogue | Super Admin creates companies and plans; Company Admin logs in, sets up the company, staff and permissions, maintains master data and products, holds correct stock (lots, batches, FEFO, no negative stock) with alerts and valuation | `@PH-1` in `docs/requirements.md` | 111 | none | PH-1 [ACTIVE 2026-11-15] |
+| PH-1 (walking skeleton + foundation) | Platform foundation, tenancy, subscriptions and catalogue | Super Admin creates companies and plans; Company Admin logs in, sets up the company, staff and permissions, maintains master data and products, holds correct stock (lots, batches, FEFO, no negative stock) with alerts and valuation | `@PH-1` in `docs/requirements.md` | 114 | none | PH-1 [ACTIVE 2026-11-15] |
 | PH-2 | Buying, selling and production | Purchases, GST sales invoices with FEFO stock, customers, offers, messaging channels, full production flow with QA and batch pricing | `@PH-2` | 116 (est.) | PH-1 | PH-2 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-3 | Costs, people, exhibitions and GST compliance | Expenses, batch costing, stock counts, payroll, exhibition billing, marketing campaigns, GST ledger and CA pack | `@PH-3` | 116 (est.) | PH-2 | PH-3 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-4 | eCommerce store | Per-company store on its own domain: catalogue, checkout (Razorpay, COD), accounts, online order handling, content, reviews, complaints | `@PH-4` | 116 (est.) | PH-3 | PH-4 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-5 | Reports, insights and release readiness | All reports and profit analytics, owner insights, platform features, security, performance, UAT, go-live of the web Release 1 | `@PH-5` | 87 (est.) | PH-4 | PH-5 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-6 | ERP Mobile App (Flutter) | Android (then iOS) staff and owner app: sign-in, dashboard, stock lookup and scan, quick and stall billing with offline queue, online orders, GRN, production and QA, approvals, expenses, owner insights | `@PH-6` | 87 (est.) | PH-5 | PH-6 [PLANNED 2026-11-14 10:50] (outline) |
 
-Total 110 work batches (22 milestones). At one work batch a day from 2026-11-14 the rough end is 2027-04-15; at two a day about 2027-01-28 (see `Initial-Requirement/TIMELINE.md`, no holidays listed yet).
+Total 107 work batches (22 milestones). Rough dates: `Initial-Requirement/TIMELINE.md` (one work batch a day, no holidays listed yet).
 
 ## Phase details
 Detailed in `Initial-Requirement/Phase-p/requirement.md`: goal, requirements covered, milestones, cross-milestone contracts, risks and definition of done. Specs (tech-spec, scopes, API contract, security) are written only for the ACTIVE phase (PH-1 now); each milestone's specs are approved (G2) on its first day.

@@ -1,6 +1,6 @@
 # MS-1.3: Company setup and master data
 
-**Phase:** PH-1 | **Status:** PLANNED | **Week:** 3 | **Points planned:** 26
+**Phase:** PH-1 | **Status:** PLANNED | **Week:** 3 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 26
 
 ## Goal and end-of-week demo
 A Company Admin configures the company (profile, Master Configuration with keys, tax defaults) and maintains every master, including bulk import and export.
@@ -8,28 +8,25 @@ A Company Admin configures the company (profile, Master Configuration with keys,
 ## Work batches and how they connect
 | Work batch | Title | Depends on | Produces for later batches |
 |------------|-------|------------|----------------------------|
-| WB-1.3.1 | Company settings and Master Configuration | WB-1.2.2 (limits, usage), WB-1.2.3 (invoices). | `company_settings`, `master_configuration`, `secret_values` (encrypted). |
-| WB-1.3.2 | Catalogue masters | WB-1.2.4 (global categories), WB-1.3.1. | `categories`, `brands`, `units`, `unit_conversions`, `suppliers`. |
-| WB-1.3.3 | Tax master and GST setup | WB-1.3.1. | `tax_systems`, `tax_rates`, `hsn_codes`, `company_tax_defaults`, `tax_rate_changes`. |
-| WB-1.3.4 | Excel/CSV import and export framework | WB-1.3.2, WB-1.3.3. | `import_jobs`, `import_rows`. |
-| WB-1.3.5 | Integration: company setup and masters (milestone demo) | WB-1.3.1 to WB-1.3.4. | Demo script and regression results |
+| WB-1.3.1 | Company settings, Master Configuration and units | WB-1.2.2, WB-1.2.3. | `company_settings`, `master_configuration`, `units`, `unit_conversions`. |
+| WB-1.3.2 | Catalogue masters, tax master and company tax defaults | WB-1.2.3, WB-1.3.1. | `categories`, `brands`, `suppliers`, `tax_systems`, `tax_rates`, `hsn_codes`, `company_tax_defaults`. |
+| WB-1.3.3 | Tax default changes, place of supply and import/export | WB-1.3.1, WB-1.3.2. | `tax_rate_changes`, `import_jobs`, `import_rows`. |
+| WB-1.3.4 | Integration: company setup and masters (milestone demo) | WB-1.3.1 to WB-1.3.3. | Demo script and regression results |
 
 ```mermaid
 flowchart LR
   B1["WB-1.3.1"] --> B2["WB-1.3.2"]
-  B2["WB-1.3.2"] --> B3["WB-1.3.3"]
-  B3["WB-1.3.3"] --> B4["WB-1.3.4"]
-  B4["WB-1.3.4"] --> B5["WB-1.3.5"]
+  B2 --> B3["WB-1.3.3"]
+  B3 --> B4["WB-1.3.4"]
 ```
 
 ## Integration points
-Each work batch builds on the tables, endpoints, services and screens of the batch before it (see "Depends on" and "Produces"); the last batch (WB-1.3.5) joins them into one end-to-end journey, runs the regression of earlier milestones and prepares the demo. Shared building blocks used across batches: the tenant filter and authorisation policy (MS-1.1), the audit log (WB-1.1.3), the import framework (WB-1.3.4) and the stock engine (WB-1.4.2).
+Each work batch builds on the tables, endpoints, services and screens of the batch before it (see "Depends on" and "Produces"); the last batch (WB-1.3.4) joins them into one end-to-end journey, runs the regression of earlier milestones and prepares the demo. Shared building blocks used across batches: the tenant filter and authorisation policy (MS-1.1), the audit log (WB-1.1.3), the import framework (WB-1.3.3) and the stock engine (WB-1.4.2).
 
 ## Complete requirement of the milestone
-- **Company settings and Master Configuration:** The Company Admin sets up the company and switches modules and channels on and off from one Master Configuration table, with keys stored safely.
-- **Catalogue masters:** Categories, brands, units and suppliers are maintained per company, with global categories shared and compliance profiles applied.
-- **Tax master and GST setup:** Tax rates, HSN and company defaults work as specified, and the design keeps other countries possible later.
-- **Excel/CSV import and export framework:** One reusable import flow (template, upload, preview with row-level validation, fix, confirm) and export, applied to the masters so far.
+- **Company settings, Master Configuration and units:** The Company Admin sets up the company, switches modules and channels on and off from one Master Configuration table with keys stored safely, sees the subscription, and keeps units of measure.
+- **Catalogue masters, tax master and company tax defaults:** Categories, brands and suppliers are maintained per company with global categories shared; the tax master and company tax defaults exist.
+- **Tax default changes, place of supply and import/export:** Tax default changes reach only the right products, place of supply is decided from state codes, and one import and export flow serves the masters.
 - **Integration: company setup and masters (milestone demo):** A new company is fully set up from zero (settings, Master Configuration, tax, masters by import); regression and demo.
 
 **Milestone acceptance:**

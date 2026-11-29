@@ -6,7 +6,7 @@ info:
     Contract-first: the admin app, the storefront (PH-4) and the ERP Mobile App (PH-6) build against this file.
     Status per operation in `x-status`; requirements in `x-implements`; authorisation in `x-permission`
     (`<module>:<action>`) or `x-auth` (`anonymous`, `authenticated`, `company-admin`, `super-admin`,
-    `impersonation`). Operations with `x-detail: outline` (MS-1.2 to MS-1.4) fix method, path and purpose now;
+    `impersonation`). Operations with `x-detail: outline` (MS-1.3 and MS-1.4) fix method, path and purpose now;
     their schemas are written at that milestone's G2.
     Conventions (TS-001): all business routes under /v1; camelCase JSON; RFC 7807 problem details with
     `type: urn:kalgee:problem:<code>`; lists are paged (page, pageSize <= 100); creates accept `Idempotency-Key`;
@@ -29,9 +29,10 @@ tags:
   - name: Platform companies
   - name: Platform roles
   - name: Reference
-  - name: Subscriptions (outline)
-  - name: Notifications (outline)
-  - name: Platform administration (outline)
+  - name: Subscriptions
+  - name: Notifications
+  - name: Subscription billing
+  - name: Platform administration
   - name: Company settings (outline)
   - name: Masters (outline)
   - name: Tax (outline)
@@ -155,6 +156,9 @@ paths:
       tags: [Auth]
       operationId: logout
       summary: Log out the current session (device); removes its push token and clears the web cookie
+      description: >-
+        With a 'login as' token only that login-as session ends and the web cookie (the Super Admin's own) is left in place.
+        A refused logout or refresh (401) removes the cookie when the cookie's own session has already ended.
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-003]
       x-auth: authenticated
@@ -173,6 +177,7 @@ paths:
       responses:
         "204": { description: All sessions revoked }
         "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
 
   /v1/auth/sessions:
     get:
@@ -193,6 +198,7 @@ paths:
               schema: { $ref: '#/components/schemas/PageSession' }
         "400": { $ref: '#/components/responses/ValidationProblem' }
         "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
 
   /v1/auth/sessions/{sessionId}:
     delete:
@@ -207,6 +213,7 @@ paths:
       responses:
         "204": { description: Session revoked }
         "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
         "404": { $ref: '#/components/responses/Problem404' }
 
   /v1/auth/forgot:
@@ -270,6 +277,7 @@ paths:
         "204": { description: Password changed }
         "400": { $ref: '#/components/responses/ValidationProblem' }
         "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
         "409": { $ref: '#/components/responses/Problem409' }
         "422":
           description: '`invalid-current-password`'
@@ -296,6 +304,7 @@ paths:
         "204": { description: Stored on the current session }
         "400": { $ref: '#/components/responses/ValidationProblem' }
         "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     delete:
       tags: [Devices]
       operationId: removePushToken
@@ -306,6 +315,7 @@ paths:
       responses:
         "204": { description: Removed (also when none was set) }
         "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
 
   # ------------------------------------------------------------------ WB-1.1.3 Me, files
   /v1/me:
@@ -343,6 +353,7 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         "400": { $ref: '#/components/responses/ValidationProblem' }
         "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
         "409": { $ref: '#/components/responses/Problem409' }
 
   /v1/me/permissions:
@@ -632,6 +643,7 @@ paths:
         "400": { $ref: '#/components/responses/ValidationProblem' }
         "401": { $ref: '#/components/responses/Problem401' }
         "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
         "409":
           description: '`email-taken`, `mobile-taken`, `idempotency-in-progress`'
           content:
@@ -691,6 +703,11 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`cannot-manage-self`, `permission-not-grantable`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /v1/staff/{userId}/deactivate:
     post:
@@ -717,6 +734,11 @@ paths:
         "403": { $ref: '#/components/responses/Problem403' }
         "404": { $ref: '#/components/responses/Problem404' }
         "409": { $ref: '#/components/responses/Problem409' }
+        "422":
+          description: '`cannot-manage-self`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /v1/staff/{userId}/activate:
     post:
@@ -1015,7 +1037,7 @@ paths:
     delete:
       tags: [Platform companies]
       operationId: deleteCompany
-      summary: Soft-delete a company (hidden, sessions revoked; data removal is offboarding, WB-1.2.4)
+      summary: Soft-delete a company (hidden, sessions revoked; data removal is offboarding, WB-1.2.3)
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-005]
       x-auth: super-admin
@@ -1250,454 +1272,1060 @@ paths:
               schema: { $ref: '#/components/schemas/PageGstState' }
         "401": { $ref: '#/components/responses/Problem401' }
 
-  # ================================================================== MS-1.2 (outline)
+  # ================================================================== MS-1.2
   /v1/platform/plans:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: listPlans
-      summary: Plans of both plan types with cycles, prices, trial days and limits
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Plans with their cycles, prices, trial and grace days and limits'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-008]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: planType, in: query, schema: { type: string, enum: [inventory, inventory_ecommerce] } }
+        - { name: includeArchived, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: 'Plans'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PagePlan' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: createPlan
-      summary: Create a plan (type, weekly/monthly/yearly cycles with price, trial days, limits)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Create a plan'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-008]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`plan-name-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`ecommerce-not-in-plan-type`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/plans/{planId}:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: getPlan
-      summary: One plan
-      x-status: NEW 2026-11-14 11:00
+      summary: 'One plan'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-008]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      parameters: [ { $ref: '#/components/parameters/PlanId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/PlanId' }
+      responses:
+        "200":
+          description: 'Plan'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
     put:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: updatePlan
-      summary: Edit a plan (existing subscriptions keep their terms until renewal unless upgraded)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Edit a plan; running subscriptions keep their terms until renewal or a change of plan'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-008]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      parameters: [ { $ref: '#/components/parameters/PlanId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/PlanId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanUpdate' }
+      responses:
+        "200":
+          description: 'Plan'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `plan-name-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`ecommerce-not-in-plan-type`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/plans/{planId}/archive:
     post:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: archivePlan
-      summary: Archive a plan (no new assignments)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Archive a plan (no new assignments)'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-008]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      parameters: [ { $ref: '#/components/parameters/PlanId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/PlanId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionOnly' }
+      responses:
+        "200":
+          description: 'Plan'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/companies/{companyId}/subscription:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: getCompanySubscription
-      summary: Current subscription of a company
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Latest subscription of a company, empty when none was assigned'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-009]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CompanyId' }
+      responses:
+        "200":
+          description: 'Subscription or none'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanySubscription' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/platform/companies/{companyId}/subscription/actions:
     post:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: applySubscriptionAction
-      summary: Assign, upgrade, downgrade, renew, pause or cancel (dates, grace period)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Assign, upgrade, downgrade, renew, pause, resume or cancel'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-009]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CompanyId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubscriptionActionRequest' }
+      responses:
+        "200":
+          description: 'Subscription after the action'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanySubscription' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `subscription-exists`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`invalid-subscription-action`, `plan-archived`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/companies/{companyId}/subscription/events:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscriptions]
       operationId: listSubscriptionEvents
-      summary: Subscription history of a company (paged)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Subscription history of a company, newest first'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-009]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.1)
-      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CompanyId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'History'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageSubscriptionEvent' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/notifications:
     get:
-      tags: [Notifications (outline)]
+      tags: [Notifications]
       operationId: listNotifications
-      summary: In-app notifications of the user (paged, unread filter)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-123, REQ-009]
+      summary: 'Own notifications, newest first'
+      x-status: NEW 2026-11-29 14:40
+      x-implements: [REQ-123]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: unreadOnly, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: 'Notifications'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageNotification' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/notifications/unread-count:
     get:
-      tags: [Notifications (outline)]
+      tags: [Notifications]
       operationId: getUnreadNotificationCount
-      summary: Badge count for the bell
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Number of own unread notifications'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-123]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.2)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      responses:
+        "200":
+          description: 'Count'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnreadCount' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/notifications/{notificationId}/read:
     post:
-      tags: [Notifications (outline)]
+      tags: [Notifications]
       operationId: markNotificationRead
-      summary: Mark one notification read
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Mark one own notification read'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-123]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.2)
-      parameters: [ { $ref: '#/components/parameters/NotificationId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/NotificationId' }
+      responses:
+        "204":
+          description: 'Marked'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/notifications/read-all:
     post:
-      tags: [Notifications (outline)]
+      tags: [Notifications]
       operationId: markAllNotificationsRead
-      summary: Mark all notifications read
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Mark all own notifications read'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-123]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.2)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      responses:
+        "204":
+          description: 'Marked'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/me/notification-preferences:
     get:
-      tags: [Notifications (outline)]
+      tags: [Notifications]
       operationId: getNotificationPreferences
-      summary: Channel preferences per notification type
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Own email preferences per notification type'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-123]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.2)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      responses:
+        "200":
+          description: 'Preferences'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPreferences' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     put:
-      tags: [Notifications (outline)]
+      tags: [Notifications]
       operationId: updateNotificationPreferences
-      summary: Set channel preferences (in-app always on; email on/off; SMS/WhatsApp later)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Change own email preferences (in-app is always on)'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-123]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.2)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationPreferences' }
+      responses:
+        "200":
+          description: 'Preferences'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPreferences' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/platform/subscription-invoices:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: listSubscriptionInvoices
-      summary: Subscription GST invoices (filters company, status, period)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Subscription invoices of all companies'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: companyId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string, enum: [issued, paid] } }
+      responses:
+        "200":
+          description: 'Invoices'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageSubscriptionInvoice' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: issueSubscriptionInvoice
-      summary: Issue a GST tax invoice for a subscription period
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Issue the GST invoice of a subscription period'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueInvoiceRequest' }
+      responses:
+        "201":
+          description: 'Issued'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubscriptionInvoice' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`invoice-exists`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`billing-settings-missing`, `no-subscription`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/subscription-invoices/{invoiceId}:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: getSubscriptionInvoice
-      summary: One subscription invoice with payments
-      x-status: NEW 2026-11-14 11:00
+      summary: 'One subscription invoice'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/InvoiceId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/InvoiceId' }
+      responses:
+        "200":
+          description: 'Invoice'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubscriptionInvoice' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/platform/subscription-invoices/{invoiceId}/pdf:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: downloadSubscriptionInvoicePdf
-      summary: Invoice PDF (Super Admin)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Invoice as PDF'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/InvoiceId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/InvoiceId' }
+      responses:
+        "200":
+          description: 'PDF file'
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/platform/subscription-invoices/{invoiceId}/payments:
     post:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: recordManualPayment
-      summary: Record a manual payment against an invoice
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Record a manual payment of the full amount'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/InvoiceId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/InvoiceId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManualPaymentRequest' }
+      responses:
+        "201":
+          description: 'Recorded'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubscriptionPayment' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`invoice-not-payable`, `amount-mismatch`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/companies/{companyId}/payments:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: listCompanyPayments
-      summary: Payment history of a company (paged)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Payment history of a company, newest first'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CompanyId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Payments'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageSubscriptionPayment' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/company/subscription/invoices:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: listMySubscriptionInvoices
-      summary: The company's own subscription invoices (Company Admin)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-011, REQ-059]
+      summary: 'Own company subscription invoices'
+      x-status: NEW 2026-11-29 14:40
+      x-implements: [REQ-011]
       x-auth: company-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Invoices'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageSubscriptionInvoice' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/company/subscription/invoices/{invoiceId}/pdf:
     get:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: downloadMySubscriptionInvoicePdf
-      summary: Invoice PDF download (Company Admin)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Own invoice as PDF'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: company-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/InvoiceId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/InvoiceId' }
+      responses:
+        "200":
+          description: 'PDF file'
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/company/subscription/invoices/{invoiceId}/razorpay-order:
     post:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: createSubscriptionRazorpayOrder
-      summary: Create a Razorpay order on the platform account for 'pay now'
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Create (or reuse) a Razorpay order for an own unpaid invoice'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
       x-auth: company-admin
-      x-detail: outline (WB-1.2.3)
-      parameters: [ { $ref: '#/components/parameters/InvoiceId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/InvoiceId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      responses:
+        "201":
+          description: 'Order'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RazorpayOrder' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`invoice-not-payable`, `online-payment-not-configured`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "502":
+          description: '`payment-gateway-error`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/webhooks/razorpay:
     post:
-      tags: [Subscriptions (outline)]
+      tags: [Subscription billing]
       operationId: razorpayWebhook
-      summary: Razorpay webhook (HMAC signature on the raw body, deduplicated by event id); marks paid and renews
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Razorpay events, verified by signature'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-011]
-      x-auth: anonymous (signature)
-      x-detail: outline (WB-1.2.3)
+      x-auth: webhook-signature
       security: []
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { name: X-Razorpay-Signature, in: header, required: true, schema: { type: string, maxLength: 200 } }
+        - { name: X-Razorpay-Event-Id, in: header, required: true, schema: { type: string, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RazorpayEvent' }
+      responses:
+        "200":
+          description: 'Processed, already processed or ignored'
+        "400":
+          description: '`invalid-signature`, `validation-failed`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "413":
+          description: '`payload-too-large`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "429": { $ref: '#/components/responses/Problem429' }
   /v1/platform/dashboard:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: getPlatformDashboard
-      summary: Totals, active vs expired, revenue by plan, new signups, expiring soon
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Company counts, revenue by plan, new signups, expiring soon'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-013]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 7 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: 'Figures'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformDashboard' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/platform/reports/{report}:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: getPlatformReport
-      summary: Platform reports revenue, churn, plan-distribution (period filter, export)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Revenue, churn or plan distribution for a date range'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-013]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
       parameters:
         - { name: report, in: path, required: true, schema: { type: string, enum: [revenue, churn, plan-distribution] } }
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: 'Report'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformReport' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/platform/announcements:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: listAnnouncements
-      summary: Announcements and maintenance notices (paged)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'All announcements and maintenance notices'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-014]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Announcements'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageAnnouncement' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: createAnnouncement
-      summary: Publish an announcement or maintenance notice (plain text)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Publish an announcement or maintenance notice'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-014]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnnouncementWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Announcement' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/announcements/{announcementId}:
     put:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: updateAnnouncement
-      summary: Edit or end an announcement
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Edit or end an announcement'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-014]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/AnnouncementId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/AnnouncementId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnnouncementUpdate' }
+      responses:
+        "200":
+          description: 'Announcement'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Announcement' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/announcements/active:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: listActiveAnnouncements
-      summary: Active announcements not yet dismissed by the user (paged)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Active announcements the signed-in company user has not dismissed'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-014]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Announcements'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageAnnouncement' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/announcements/{announcementId}/dismiss:
     post:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: dismissAnnouncement
-      summary: Dismiss an announcement for the user
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Dismiss an announcement for oneself'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-014]
       x-auth: authenticated
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/AnnouncementId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/AnnouncementId' }
+      responses:
+        "204":
+          description: 'Dismissed'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/platform/compliance-profiles:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: listComplianceProfiles
-      summary: Compliance profiles (Food/FSSAI, Packaged/Legal Metrology, Other) with field definitions
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-015, REQ-083]
-      x-auth: authenticated
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      summary: 'Compliance profiles with their fields'
+      x-status: NEW 2026-11-29 14:40
+      x-implements: [REQ-015]
+      x-auth: super-admin
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Profiles'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageComplianceProfile' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/platform/global-categories:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: listGlobalCategories
-      summary: Global category master (paged)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Global categories'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-015]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: parentId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: 'Categories'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageGlobalCategory' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: createGlobalCategory
-      summary: Create a global category with a compliance profile
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Create a global category'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-015]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GlobalCategoryWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GlobalCategory' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`category-name-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`invalid-parent`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/global-categories/{categoryId}:
     put:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: updateGlobalCategory
-      summary: Edit a global category
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Edit a global category'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-015]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/CategoryId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CategoryId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GlobalCategoryUpdate' }
+      responses:
+        "200":
+          description: 'Category'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GlobalCategory' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `category-name-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`invalid-parent`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     delete:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: deleteGlobalCategory
-      summary: Delete an unused global category
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Delete an unused global category'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-015]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/CategoryId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CategoryId' }
+      responses:
+        "204":
+          description: 'Deleted'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`category-in-use`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/settings:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: getPlatformSettings
-      summary: Provider, storage, default tax template and bank-verification settings (secrets masked)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-016]
+      summary: 'Platform settings; secrets only as configured and last 4 characters'
+      x-status: NEW 2026-11-29 14:40
+      x-implements: [REQ-016, REQ-NFR-008]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      responses:
+        "200":
+          description: 'Settings'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettings' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     put:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: updatePlatformSettings
-      summary: Update settings; secret fields write-only (stored encrypted, returned as last 4)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-016]
+      summary: 'Save the sections and secrets that are sent'
+      x-status: NEW 2026-11-29 14:40
+      x-implements: [REQ-016, REQ-NFR-008]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformSettingsUpdate' }
+      responses:
+        "200":
+          description: 'Settings'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettings' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`secret-store-not-configured`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/audit-log:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: listPlatformAuditLog
-      summary: Super Admin activity log, filter by company, actor and date range
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Super Admin actions, newest first'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-004, REQ-007]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: companyId, in: query, schema: { type: string, format: uuid } }
+        - { name: actorUserId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: 'Entries'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageAuditEntry' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/platform/companies/{companyId}/offboarding:
     post:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: startOffboarding
-      summary: Mark a company for offboarding (starts the export; deletion after the retention date)
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Start offboarding: suspend, export, delete after the retention date'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-017]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CompanyId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OffboardingStart' }
+      responses:
+        "201":
+          description: 'Started'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OffboardingRequest' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`offboarding-open`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`name-mismatch`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/platform/offboarding-requests:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: listOffboardingRequests
-      summary: Offboarding requests with status and retention date
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Offboarding requests'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-017]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Requests'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageOffboardingRequest' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/platform/offboarding-requests/{requestId}/export:
     get:
-      tags: [Platform administration (outline)]
+      tags: [Platform administration]
       operationId: downloadOffboardingExport
-      summary: Download the company export (zip) once finished
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Download the export zip'
+      x-status: NEW 2026-11-29 14:40
       x-implements: [REQ-017]
       x-auth: super-admin
-      x-detail: outline (WB-1.2.4)
-      parameters: [ { $ref: '#/components/parameters/RequestId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/RequestId' }
+      responses:
+        "200":
+          description: 'Zip file'
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`export-not-ready`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/platform/offboarding-requests/{requestId}/cancel:
+    post:
+      tags: [Platform administration]
+      operationId: cancelOffboarding
+      summary: 'Cancel before deletion; the company stays suspended until reactivated'
+      x-status: NEW 2026-11-29 14:40
+      x-implements: [REQ-017]
+      x-auth: super-admin
+      parameters:
+        - { $ref: '#/components/parameters/RequestId' }
+      responses:
+        "200":
+          description: 'Request'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OffboardingRequest' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`offboarding-not-open`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   # ================================================================== MS-1.3 (outline)
   /v1/company/profile:
@@ -1862,7 +2490,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:view
-      x-detail: outline (WB-1.3.2)
+      x-detail: outline (WB-1.3.1)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
     post:
@@ -1872,7 +2500,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:create
-      x-detail: outline (WB-1.3.2)
+      x-detail: outline (WB-1.3.1)
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/units/{unitId}:
@@ -1883,7 +2511,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:edit
-      x-detail: outline (WB-1.3.2)
+      x-detail: outline (WB-1.3.1)
       parameters: [ { $ref: '#/components/parameters/UnitId' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/unit-conversions:
@@ -1894,7 +2522,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:view
-      x-detail: outline (WB-1.3.2)
+      x-detail: outline (WB-1.3.1)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
     post:
@@ -1904,7 +2532,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:create
-      x-detail: outline (WB-1.3.2)
+      x-detail: outline (WB-1.3.1)
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/units/convert:
@@ -1915,7 +2543,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:view
-      x-detail: outline (WB-1.3.2)
+      x-detail: outline (WB-1.3.1)
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/suppliers:
     get:
@@ -1967,7 +2595,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-021]
       x-permission: tax:view
-      x-detail: outline (WB-1.3.3)
+      x-detail: outline (WB-1.3.2)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/tax/rates:
@@ -1978,7 +2606,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-021]
       x-permission: tax:view
-      x-detail: outline (WB-1.3.3)
+      x-detail: outline (WB-1.3.2)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/tax/hsn-codes:
@@ -1989,7 +2617,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-021, REQ-084]
       x-permission: tax:view
-      x-detail: outline (WB-1.3.3)
+      x-detail: outline (WB-1.3.2)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/company/tax-defaults:
@@ -2000,7 +2628,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-062]
       x-auth: company-admin
-      x-detail: outline (WB-1.3.3)
+      x-detail: outline (WB-1.3.2)
       responses: { default: { $ref: '#/components/responses/Outline' } }
     put:
       tags: [Tax (outline)]
@@ -2009,7 +2637,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-062]
       x-auth: company-admin
-      x-detail: outline (WB-1.3.3)
+      x-detail: outline (WB-1.3.2)
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/company/tax-defaults/apply-to-products:
     post:
@@ -2051,7 +2679,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-permission: <entity>:create
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters: [ { $ref: '#/components/parameters/ImportEntity' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/imports/{entity}:
@@ -2062,7 +2690,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-permission: <entity>:create
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters: [ { $ref: '#/components/parameters/ImportEntity' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/import-jobs/{jobId}:
@@ -2073,7 +2701,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-auth: authenticated (owner or same entity permission)
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters: [ { $ref: '#/components/parameters/JobId' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/import-jobs/{jobId}/rows:
@@ -2084,7 +2712,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-auth: authenticated (owner or same entity permission)
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters: [ { $ref: '#/components/parameters/JobId' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/import-jobs/{jobId}/rows/{rowId}:
@@ -2095,7 +2723,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-auth: authenticated (owner)
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters: [ { $ref: '#/components/parameters/JobId' }, { $ref: '#/components/parameters/RowId' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/import-jobs/{jobId}/revalidate:
@@ -2106,7 +2734,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-auth: authenticated (owner)
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters: [ { $ref: '#/components/parameters/JobId' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/import-jobs/{jobId}/confirm:
@@ -2117,7 +2745,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-auth: authenticated (owner)
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters: [ { $ref: '#/components/parameters/JobId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/exports/{entity}:
@@ -2128,7 +2756,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
       x-permission: <entity>:export
-      x-detail: outline (WB-1.3.4)
+      x-detail: outline (WB-1.3.3)
       parameters:
         - { $ref: '#/components/parameters/ImportEntity' }
         - { name: format, in: query, schema: { type: string, enum: [xlsx, csv], default: xlsx } }
@@ -2454,7 +3082,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-027, REQ-037]
       x-permission: alerts:view
-      x-detail: outline (WB-1.4.4)
+      x-detail: outline (WB-1.4.3)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/alerts/{alertId}/acknowledge:
@@ -2465,7 +3093,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-027]
       x-permission: alerts:edit
-      x-detail: outline (WB-1.4.4)
+      x-detail: outline (WB-1.4.3)
       parameters: [ { $ref: '#/components/parameters/AlertId' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/stock/items/{stockItemId}/thresholds:
@@ -2476,7 +3104,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-027, REQ-037]
       x-permission: stock:edit
-      x-detail: outline (WB-1.4.4)
+      x-detail: outline (WB-1.4.3)
       parameters: [ { $ref: '#/components/parameters/StockItemId' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/stock/expiry:
@@ -2487,7 +3115,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-027]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.4)
+      x-detail: outline (WB-1.4.3)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/stock/valuation:
@@ -2498,7 +3126,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-028, REQ-037]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.4)
+      x-detail: outline (WB-1.4.3)
       parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/products/{productId}/barcode:
@@ -2509,7 +3137,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-029]
       x-permission: products:view
-      x-detail: outline (WB-1.4.4)
+      x-detail: outline (WB-1.4.3)
       parameters: [ { $ref: '#/components/parameters/ProductId' } ]
       responses: { default: { $ref: '#/components/responses/Outline' } }
   /v1/barcode-labels/pdf:
@@ -2520,7 +3148,7 @@ paths:
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-029]
       x-permission: products:view
-      x-detail: outline (WB-1.4.4)
+      x-detail: outline (WB-1.4.3)
       responses: { default: { $ref: '#/components/responses/Outline' } }
 
 components:
@@ -3243,3 +3871,510 @@ components:
             items:
               type: array
               items: { $ref: '#/components/schemas/GstState' }
+
+    PlanType: { type: string, enum: [inventory, inventory_ecommerce] }
+
+    BillingCycle: { type: string, enum: [weekly, monthly, yearly] }
+
+    SubscriptionStatus: { type: string, enum: [trial, active, grace, expired, paused, cancelled] }
+
+    PlanCycle:
+      type: object
+      required: [cycle, price, trialDays, graceDays, ecommerce, modules]
+      properties:
+        cycle: { $ref: '#/components/schemas/BillingCycle' }
+        price: { type: number, format: double, minimum: 0 }
+        trialDays: { type: integer, minimum: 0, maximum: 366 }
+        graceDays: { type: integer, minimum: 0, maximum: 90 }
+        maxStaff: { type: integer, minimum: 0, nullable: true }
+        maxProducts: { type: integer, minimum: 0, nullable: true }
+        maxOrdersPerMonth: { type: integer, minimum: 0, nullable: true }
+        apiRequestsPerMinute: { type: integer, minimum: 60, maximum: 100000, nullable: true }
+        ecommerce: { type: boolean }
+        modules: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 50 } }
+
+    PlanWrite:
+      type: object
+      required: [name, planType, cycles]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        planType: { $ref: '#/components/schemas/PlanType' }
+        cycles: { type: array, minItems: 1, maxItems: 3, items: { $ref: '#/components/schemas/PlanCycle' } }
+
+    PlanUpdate:
+      allOf:
+        - $ref: '#/components/schemas/PlanWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    Plan:
+      allOf:
+        - $ref: '#/components/schemas/PlanWrite'
+        - type: object
+          required: [id, version, archived]
+          properties:
+            id: { type: string, format: uuid }
+            version: { $ref: '#/components/schemas/Version' }
+            archived: { type: boolean }
+
+    PagePlan:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Plan' } }
+
+    Subscription:
+      type: object
+      required: [id, planId, planName, planType, cycle, status, startDate, endDate, graceDays, price, limits, cancelAtEnd, version]
+      properties:
+        id: { type: string, format: uuid }
+        planId: { type: string, format: uuid }
+        planName: { type: string }
+        planType: { $ref: '#/components/schemas/PlanType' }
+        cycle: { $ref: '#/components/schemas/BillingCycle' }
+        status: { $ref: '#/components/schemas/SubscriptionStatus' }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        graceDays: { type: integer, minimum: 0 }
+        price: { type: number, format: double, minimum: 0 }
+        limits: { $ref: '#/components/schemas/SubscriptionLimits' }
+        cancelAtEnd: { type: boolean }
+        pausedOn: { type: string, format: date, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    SubscriptionLimits:
+      type: object
+      required: [ecommerce, modules]
+      properties:
+        maxStaff: { type: integer, minimum: 0, nullable: true }
+        maxProducts: { type: integer, minimum: 0, nullable: true }
+        maxOrdersPerMonth: { type: integer, minimum: 0, nullable: true }
+        apiRequestsPerMinute: { type: integer, minimum: 60, maximum: 100000, nullable: true }
+        ecommerce: { type: boolean }
+        modules: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 50 } }
+
+    CompanySubscription:
+      type: object
+      properties:
+        subscription: { nullable: true, allOf: [ { $ref: '#/components/schemas/Subscription' } ] }
+
+    SubscriptionActionRequest:
+      type: object
+      required: [action, reason]
+      properties:
+        action: { type: string, enum: [assign, upgrade, downgrade, renew, pause, resume, cancel] }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        planId: { type: string, format: uuid, nullable: true }
+        cycle: { type: string, enum: [weekly, monthly, yearly] }
+        startDate: { type: string, format: date, nullable: true }
+        version: { type: integer, format: int64, nullable: true }
+
+    SubscriptionEvent:
+      type: object
+      required: [id, action, toStatus, occurredAt]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        fromStatus: { type: string, nullable: true }
+        toStatus: { $ref: '#/components/schemas/SubscriptionStatus' }
+        reason: { type: string, nullable: true }
+        actorName: { type: string, nullable: true }
+        planName: { type: string, nullable: true }
+        endDate: { type: string, format: date, nullable: true }
+        occurredAt: { type: string, format: date-time }
+
+    PageSubscriptionEvent:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SubscriptionEvent' } }
+
+    NotificationType: { type: string, enum: [subscription-expiring, subscription-expired, payment-received] }
+
+    Notification:
+      type: object
+      required: [id, type, title, body, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        title: { type: string }
+        body: { type: string }
+        link: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: string, format: date-time, nullable: true }
+
+    PageNotification:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+
+    UnreadCount:
+      type: object
+      required: [unread]
+      properties:
+        unread: { type: integer, minimum: 0 }
+
+    NotificationPreference:
+      type: object
+      required: [type, email]
+      properties:
+        type: { $ref: '#/components/schemas/NotificationType' }
+        email: { type: boolean }
+
+    NotificationPreferences:
+      type: object
+      required: [preferences]
+      properties:
+        preferences: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/NotificationPreference' } }
+
+    SubscriptionInvoice:
+      type: object
+      required: [id, companyId, companyName, number, issueDate, periodStart, periodEnd, taxableValue, cgst, sgst, igst, total, status]
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        companyName: { type: string }
+        number: { type: string, maxLength: 16 }
+        issueDate: { type: string, format: date }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        supplierGstin: { type: string }
+        recipientGstin: { type: string }
+        placeOfSupply: { type: string }
+        sac: { type: string }
+        taxRate: { type: number, format: double, minimum: 0 }
+        taxableValue: { type: number, format: double, minimum: 0 }
+        cgst: { type: number, format: double, minimum: 0 }
+        sgst: { type: number, format: double, minimum: 0 }
+        igst: { type: number, format: double, minimum: 0 }
+        total: { type: number, format: double, minimum: 0 }
+        status: { type: string, enum: [issued, paid] }
+        paidAt: { type: string, format: date-time, nullable: true }
+
+    PageSubscriptionInvoice:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SubscriptionInvoice' } }
+
+    IssueInvoiceRequest:
+      type: object
+      required: [companyId, periodStart]
+      properties:
+        companyId: { type: string, format: uuid }
+        periodStart: { type: string, format: date }
+
+    ManualPaymentRequest:
+      type: object
+      required: [method, reference, paidOn, amount]
+      properties:
+        method: { type: string, enum: [bank-transfer, upi, cheque, cash, other] }
+        reference: { type: string, minLength: 1, maxLength: 100 }
+        paidOn: { type: string, format: date }
+        amount: { type: number, format: double, minimum: 0 }
+
+    SubscriptionPayment:
+      type: object
+      required: [id, invoiceId, invoiceNumber, channel, status, amount]
+      properties:
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        invoiceNumber: { type: string }
+        channel: { type: string, enum: [manual, razorpay] }
+        method: { type: string, nullable: true }
+        status: { type: string, enum: [created, paid, failed, excess] }
+        amount: { type: number, format: double, minimum: 0 }
+        reference: { type: string, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true }
+
+    PageSubscriptionPayment:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SubscriptionPayment' } }
+
+    RazorpayOrder:
+      type: object
+      required: [orderId, keyId, amountPaise, currency, invoiceNumber]
+      properties:
+        orderId: { type: string }
+        keyId: { type: string }
+        amountPaise: { type: integer, format: int64 }
+        currency: { type: string }
+        invoiceNumber: { type: string }
+
+    RevenueByPlan:
+      type: object
+      required: [planName, taxableValue]
+      properties:
+        planName: { type: string }
+        taxableValue: { type: number, format: double, minimum: 0 }
+
+    MonthCount:
+      type: object
+      required: [month, count]
+      properties:
+        month: { type: string }
+        count: { type: integer, minimum: 0 }
+
+    ExpiringCompany:
+      type: object
+      required: [companyId, companyName, planName, endDate]
+      properties:
+        companyId: { type: string, format: uuid }
+        companyName: { type: string }
+        planName: { type: string }
+        endDate: { type: string, format: date }
+
+    PlatformDashboard:
+      type: object
+      required: [totalCompanies, trialCompanies, activeCompanies, expiredCompanies, suspendedCompanies, revenueByPlan, newSignups, expiringSoon]
+      properties:
+        totalCompanies: { type: integer, minimum: 0 }
+        trialCompanies: { type: integer, minimum: 0 }
+        activeCompanies: { type: integer, minimum: 0 }
+        expiredCompanies: { type: integer, minimum: 0 }
+        suspendedCompanies: { type: integer, minimum: 0 }
+        revenueByPlan: { type: array, items: { $ref: '#/components/schemas/RevenueByPlan' } }
+        newSignups: { type: array, items: { $ref: '#/components/schemas/MonthCount' } }
+        expiringSoon: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ExpiringCompany' } }
+
+    ReportRow:
+      type: object
+      required: [label, value]
+      properties:
+        label: { type: string }
+        value: { type: number, format: double }
+        count: { type: integer, minimum: 0, nullable: true }
+
+    PlatformReport:
+      type: object
+      required: [report, from, to, rows]
+      properties:
+        report: { type: string, enum: [revenue, churn, plan-distribution] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows: { type: array, items: { $ref: '#/components/schemas/ReportRow' } }
+
+    AnnouncementWrite:
+      type: object
+      required: [kind, title, body, startsAt]
+      properties:
+        kind: { type: string, enum: [announcement, maintenance] }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time, nullable: true }
+
+    AnnouncementUpdate:
+      allOf:
+        - $ref: '#/components/schemas/AnnouncementWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    Announcement:
+      allOf:
+        - $ref: '#/components/schemas/AnnouncementWrite'
+        - type: object
+          required: [id, version]
+          properties:
+            id: { type: string, format: uuid }
+            version: { $ref: '#/components/schemas/Version' }
+
+    PageAnnouncement:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Announcement' } }
+
+    ComplianceField:
+      type: object
+      required: [code, label, type, required]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        type: { type: string, enum: [text, long-text, choice] }
+        required: { type: boolean }
+        choices: { type: array, items: { type: string } }
+
+    ComplianceProfile:
+      type: object
+      required: [code, name, fields]
+      properties:
+        code: { type: string, enum: [food, packaged, other] }
+        name: { type: string }
+        fields: { type: array, items: { $ref: '#/components/schemas/ComplianceField' } }
+
+    PageComplianceProfile:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ComplianceProfile' } }
+
+    GlobalCategoryWrite:
+      type: object
+      required: [name, profileCode]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        parentId: { type: string, format: uuid, nullable: true }
+        profileCode: { type: string, enum: [food, packaged, other] }
+
+    GlobalCategoryUpdate:
+      allOf:
+        - $ref: '#/components/schemas/GlobalCategoryWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    GlobalCategory:
+      allOf:
+        - $ref: '#/components/schemas/GlobalCategoryWrite'
+        - type: object
+          required: [id, version]
+          properties:
+            id: { type: string, format: uuid }
+            version: { $ref: '#/components/schemas/Version' }
+
+    PageGlobalCategory:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/GlobalCategory' } }
+
+    BillingSettings:
+      type: object
+      required: [legalName, gstin, address, sac, taxRate, invoicePrefix]
+      properties:
+        legalName: { type: string, minLength: 1, maxLength: 200 }
+        gstin: { type: string, minLength: 15, maxLength: 15 }
+        address: { type: string, minLength: 1, maxLength: 500 }
+        sac: { type: string, pattern: '^[0-9]{4,8}$' }
+        taxRate: { type: number, format: double, minimum: 0, maximum: 100 }
+        invoicePrefix: { type: string, pattern: '^[A-Z0-9]{1,5}$' }
+
+    EmailSettings:
+      type: object
+      required: [host, port, from]
+      properties:
+        host: { type: string, minLength: 1, maxLength: 200 }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        from: { type: string, minLength: 3, maxLength: 254 }
+        user: { type: string, maxLength: 200, nullable: true }
+
+    ProviderSettings:
+      type: object
+      required: [provider]
+      properties:
+        provider: { type: string, maxLength: 50 }
+        senderId: { type: string, maxLength: 50, nullable: true }
+        baseUrl: { type: string, maxLength: 300, nullable: true }
+
+    TaxTemplate:
+      type: object
+      required: [name, rate]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 50 }
+        rate: { type: number, format: double, minimum: 0 }
+
+    SecretState:
+      type: object
+      required: [name, configured]
+      properties:
+        name: { type: string, enum: [smtpPassword, smsApiKey, whatsappApiKey, bankVerificationApiKey, razorpayKeyId, razorpayKeySecret, razorpayWebhookSecret] }
+        configured: { type: boolean }
+        last4: { type: string, nullable: true }
+
+    SecretWrite:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string, enum: [smtpPassword, smsApiKey, whatsappApiKey, bankVerificationApiKey, razorpayKeyId, razorpayKeySecret, razorpayWebhookSecret] }
+        value: { type: string, minLength: 4, maxLength: 500, writeOnly: true }
+
+    PlatformSettingsUpdate:
+      type: object
+      required: [version]
+      properties:
+        billing: { $ref: '#/components/schemas/BillingSettings' }
+        email: { $ref: '#/components/schemas/EmailSettings' }
+        sms: { $ref: '#/components/schemas/ProviderSettings' }
+        whatsapp: { $ref: '#/components/schemas/ProviderSettings' }
+        storageProvider: { type: string, enum: [local] }
+        bankVerification: { $ref: '#/components/schemas/ProviderSettings' }
+        taxTemplates: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/TaxTemplate' } }
+        retentionDays: { type: integer, minimum: 30, maximum: 3650 }
+        secrets: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/SecretWrite' } }
+        version: { $ref: '#/components/schemas/Version' }
+
+    PlatformSettings:
+      type: object
+      required: [secrets, version]
+      properties:
+        billing: { $ref: '#/components/schemas/BillingSettings' }
+        email: { $ref: '#/components/schemas/EmailSettings' }
+        sms: { $ref: '#/components/schemas/ProviderSettings' }
+        whatsapp: { $ref: '#/components/schemas/ProviderSettings' }
+        storageProvider: { type: string, enum: [local] }
+        bankVerification: { $ref: '#/components/schemas/ProviderSettings' }
+        taxTemplates: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/TaxTemplate' } }
+        retentionDays: { type: integer, minimum: 30, maximum: 3650 }
+        secrets: { type: array, items: { $ref: '#/components/schemas/SecretState' } }
+        bankVerificationConfigured: { type: boolean }
+        version: { $ref: '#/components/schemas/Version' }
+
+    OffboardingStart:
+      type: object
+      required: [confirmName, reason]
+      properties:
+        confirmName: { type: string, minLength: 1, maxLength: 200 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        retentionDays: { type: integer, minimum: 30, maximum: 3650, nullable: true }
+
+    OffboardingRequest:
+      type: object
+      required: [id, companyId, companyName, status, retentionUntil, requestedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        companyName: { type: string }
+        status: { type: string, enum: [requested, exporting, exported, export-failed, deleted, cancelled] }
+        reason: { type: string }
+        retentionUntil: { type: string, format: date }
+        requestedAt: { type: string, format: date-time }
+        exportedAt: { type: string, format: date-time, nullable: true }
+        deletedAt: { type: string, format: date-time, nullable: true }
+
+    PageOffboardingRequest:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/OffboardingRequest' } }
+
+    RazorpayEvent:
+      type: object
+      description: Razorpay event body; the signature covers the raw bytes
+      additionalProperties: true

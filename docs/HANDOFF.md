@@ -4,6 +4,19 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-29 14:51: G2 approved for MS-1.2, next WB-1.2.1
+- Specs and OQ-12 to OQ-20 defaults approved (CHG-030); approved contract replaced. No product code, nothing committed.
+- Developer: commit and push. Then, in a fresh session, /batch next for WB-1.2.1 (2026-11-30).
+- Needed later: billing GSTIN, SAC code and rate (WB-1.2.2); Razorpay test keys, a public tunnel and Secrets:MasterKey (WB-1.2.3, BE-M-001).
+
+## 2026-11-29 14:40: MS-1.2 specs wait for G2
+- PH-1 re-sized (CHG-029): MS-1.2 is WB-1.2.1 to WB-1.2.4, from 2026-11-30. Specs written, not approved. No product code, nothing committed.
+- Developer: review and approve (G2), answer OQ-12 to OQ-20. On approval copy docs/api-contract.yaml over docs/api-contract.approved.yaml before committing, or the CI contract job fails. Then /batch next for WB-1.2.1.
+
+## 2026-11-29 14:01: MS-1.1 closed, GitHub green, MS-1.2 next
+- Commit 0add212 passes all four CI jobs; BUG-005 and BUG-006 closed (CHG-028). These three record files are not committed yet.
+- Next: a separate session proposes the batch re-size and drafts the MS-1.2 specs, then stops at G2. Still open: SEC-BE-009; unnamed ids in History; the Products criterion of MS-1.1.
+
 ## 2026-11-29 13:12: BUG-005 and BUG-006 wait for the GitHub run
 - The developer commits and pushes. Close both when the `admin` job passes; its annotations name any failing test.
 

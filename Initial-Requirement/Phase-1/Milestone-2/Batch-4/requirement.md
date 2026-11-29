@@ -1,39 +1,41 @@
-# WB-1.2.4: Platform administration
+# WB-1.2.4: Integration: subscriptions and platform (milestone demo)
 
 **Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
 
 ## Goal
-The Super Admin runs the platform: dashboard, announcements, global categories, platform settings, platform reports, activity log and company offboarding.
+Trial → active → expiring → expired → suspended works with jobs, limits block correctly, payments renew subscriptions, the History panel names every id, and the demo is ready.
 
 ## Requirements in this batch
 | Ref | Requirement (short) | Size (S=1, M=2, L=4) |
 |-----|---------------------|----------------------|
-| §3.3 | Platform dashboard (total companies, active vs expired, revenue by plan, new signups, expiring soon); platform reports (revenue, churn, plan distribution) | M |
-| §3.3 | Global announcements and maintenance notices shown to all companies | S |
-| §3.3, §4.2 | Global category master with compliance profile (Food: FSSAI fields; Packaged: Legal Metrology fields; Other) | S |
-| §3.3 | Platform settings: email, SMS and WhatsApp providers, storage, default tax templates, bank verification API settings; keys encrypted and masked | S |
-| §3.3 | Super Admin activity log view; company offboarding: export all company data, delete after the agreed retention period | S |
+| MS-1.2 | End-to-end subscription journey with a fake clock; payment renewal; limit enforcement across modules built so far | M |
+| MS-1.1 regression | Regression of the access milestone; fixes from review | M |
+| calibration | Milestone-end recalibration and re-size of the batches not yet started | S |
+| BUG-004 | History panel: name the company, admin-role and photo ids that still appear unnamed | S |
 
 ## Depends on
-WB-1.2.3, WB-1.1.3 (audit log).
+WB-1.2.1 to WB-1.2.3.
 
 ## Deliverables
-- Database: `announcements`, `global_categories`, `compliance_profiles`, `platform_settings`, `offboarding_requests`.
-- API: Dashboard figures, announcements, global categories, settings, export job, retention deletion job.
-- Screens: Super Admin dashboard, announcements, global categories, settings, activity log, offboarding.
-- Jobs, integrations: Data export job (zip of CSV and files); scheduled deletion after retention.
+- Database: —
+- API: Audit entries carry names for referenced ids.
+- Screens: Demo script `docs/demo/MS-1.2.md`; names in the History panel.
+- Jobs, integrations: —
 
 ## Acceptance criteria
-- Given a maintenance notice, when any Company Admin signs in, then it is shown until dismissed.
-- Given a company marked for offboarding, when the export finishes, then the Super Admin can download it, and deletion happens only after the retention date.
+- Given the demo script, when followed, then every step works without manual fixes.
+- Given a history entry that refers to a company, admin role or photo, when the panel opens, then a name is shown, not an id.
 
 ## Tests
-- Dashboard query tests
-- Settings encryption tests
-- E2E: global category with Food profile
+- End-to-end milestone journey
+- Regression suite
+- Smoke
+
+## Done when (automated check)
+Docker running. `dotnet test Kalgee.sln` and, in `apps/admin`, `npm test -- --run` and `npm run e2e` pass with 0 failed (BE-T-090, BE-T-134 and journey J-6 among them); the live J-6 journey and `run/smoke.ps1` pass on a throwaway database.
 
 ## Out of scope (moves to a later batch)
-- Support tickets (Release 2)
+- New features
 
 ## Definition of done
-Built, reviewed and tested within the batch budget; closed out (statuses, changelog, calibration row with `make-plan.ps1 -Action close`). Anything unfinished is CARRIED-OVER to the next batch with the developer's OK.
+Built, reviewed and tested within the batch budget; the "Done when" check passes; closed out (statuses, changelog, calibration row with `make-plan.ps1 -Action close`). Anything unfinished is CARRIED-OVER to the next batch with the developer's OK.

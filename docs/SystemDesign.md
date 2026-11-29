@@ -106,7 +106,7 @@ Source: `developer` = stated by the developer (never overridden); `suggested` = 
 | System | Purpose | Protocol | Auth |
 |--------|---------|----------|------|
 | Razorpay | Platform subscription payments, storefront payments, webhooks | REST + webhooks | API key (test keys in dev), webhook signature |
-| Email, SMS, WhatsApp providers | Notifications and marketing (WB-1.2.4, WB-2.3.4) | provider REST APIs | provider keys in a secret store |
+| Email, SMS, WhatsApp providers | Notifications and marketing (WB-1.2.3, WB-2.3.4) | provider REST APIs | provider keys in a secret store |
 | Firebase Cloud Messaging / APNs | Mobile push | SDK | project credentials per environment |
 | Courier | Manual courier and tracking entry now; automation is Release 2 | none | none |
 | GST portal / e-invoice | Not in Release 1 (fields reserved) | none | none |
@@ -121,6 +121,7 @@ Logging (structured, no secrets or personal data), error format (problem details
 | 2026-11-14 | Kalagee is shared on the Claude account with a 50% project share | Developer's answer at init | none |
 | 2026-11-14 | PH-6 ERP Mobile App added after the web phases; customer storefront app stays in Release 2 | FeatureListing v1.5 decisions 42 to 46 | none |
 | 2026-11-15 | G2 approved: documents accepted as written, including the suggested decisions SD-102, SD-104, SD-108 to SD-110 (shadcn/ui with Tailwind); storefront stays a React SPA for now (OQ-1 to be revisited before WB-4.2.1); tenant isolation stays application-level, R-1 (no database row-level security) stays open and is revisited at MS-1.1 integration | Developer said "Okay done go ahead" without changing anything | none |
+| 2026-11-29 | G2 approved for MS-1.2: specs accepted as written, with the suggested defaults of OQ-12 to OQ-20 (tech-spec section 5.1); PH-1 re-sized to 4 work batches per milestone from MS-1.2 | Developer's approval | none |
 
 ## 8. Open questions
 | # | Question | Owner | Resolved? |
