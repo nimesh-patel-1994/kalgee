@@ -251,3 +251,48 @@
 - The developer approved the MS-1.2 specs (CHG-029) with the defaults of OQ-12 to OQ-20.
 - docs/api-contract.approved.yaml replaced by docs/api-contract.yaml (BE-T-075 baseline).
 - Next: WB-1.2.1.
+
+## CHG-031 2026-11-29 15:20: database least privilege (BE-064, WB-1.2.1)
+- BE-064: NEW → IN-PROGRESS (builder started; stays IN-PROGRESS until the security review and the tester pass).
+- Three database roles: owner (migrations), `kalgee_app` (the running API), `kalgee_purge` (retention job, not read yet). New `ops/db/roles.sql`, one-shot Compose service `db-roles`, migration `LeastPrivilege` (grants only), startup guard `Api/Startup/DatabaseRoleGuard.cs`.
+- Changed for developers: `start.cmd` applies the roles before the migrations; `dotnet ef` now needs `ConnectionStrings__Migrations` (owner); the API refuses an owner or superuser in `ConnectionStrings__Default` (a local `.env` or user secret that sets it has to name `kalgee_app`). CI applies roles and migrations to a new database.
+- Tests: the integration tests run the API as the application role; test set-up DDL uses an owner connection. BE-T-123 and BE-T-124 added (traits `Batch=WB-1.2.1`).
+- Known shortcuts: shortcut(BE-064) `roles.sql` sends the password inside `ALTER ROLE`, so a server logging DDL would record it; upgrade to a pre-hashed SCRAM verifier when hosting is decided (SD-010).
+- Security review fixes (M-1, m-1, m-2, m-4): the guard also refuses CREATEROLE, CREATEDB, BYPASSRLS, REPLICATION, membership of any role and CREATE on the database, and checks each connection string on its own; `roles.sql` runs in one transaction and also refuses REPLICATION and any membership; `.env.example` says the three database passwords stay equal for `start.cmd`.
+- Constraint: later migrations must run as the same owner role, because the default privileges of `LeastPrivilege` apply only to objects that role creates.
+- Due in WB-1.2.3 (BE-067), not fixed here (m-3): the `audit_log` trigger blocks `DELETE` by `kalgee_purge`.
+- Accepted, no change (m-5): the database roles may still create temporary tables.
+
+## CHG-032 2026-11-29 16:10: plans, subscription life cycle and job runner (BE-021 to BE-023, WB-1.2.1)
+- BE-021, BE-022, BE-023: NEW → IN-PROGRESS (builder started; they stay IN-PROGRESS until the review and the tester pass).
+- API: the five plan operations, `getCompanySubscription`, `applySubscriptionAction` and `listSubscriptionEvents`, Super Admin only. The contract is unchanged.
+- Database: migration `Subscriptions` (`plans`, `plan_cycles`, `subscriptions`, `subscription_events`, `job_runs`, `company_status_history.source`; `changed_by` may be empty for changes made by a job). `subscription_events` is append-only for `kalgee_app`; `kalgee_purge` may read and delete `subscriptions` and `subscription_events`.
+- Jobs: in-process runner (15 minutes, one advisory lock per job, `job_runs`) with the expiry, grace and suspension job.
+- Tests: BE-T-076, BE-T-077, BE-T-078, BE-T-125, BE-T-126 (traits `Batch=WB-1.2.1`); the cross-tenant suite, the contract test and the migration test cover the new routes, tables and indexes. Test hosts do not start the job scheduler unless a test asks for it.
+- Decisions of the builder where TS-008 is silent: actions per status are upgrade and downgrade on any current subscription; renew on any but paused; pause only while active; cancel on trial, active and grace; a cancelled subscription that reaches its end suspends the company; pausing leaves the company status as it is.
+- Review fixes (M1, m1, m2): manual reactivate follows the subscription and is refused when it has ended; a lost race for the current subscription is 409 for every action; pause, upgrade, downgrade and cancel are judged as of today, not on a status the job has not yet advanced. TS-008 records these rules.
+- Open (developer decision, not fixed): m3, a future `startDate` is accepted; m4, a company suspended by its subscription cannot also be suspended manually.
+- Known shortcuts: none new.
+
+## CHG-033 2026-11-29 16:54: plan screens and company subscription panel (UI-020, UI-021, WB-1.2.1)
+- UI-020, UI-021: NEW → IN-PROGRESS (builder started; they stay IN-PROGRESS until the review and the tester pass).
+- Admin app: `/platform/plans` list, new and edit form, "Plans" menu entry; "Subscription" tab on company detail with the actions valid for the status and the history. Client types regenerated from `api-contract.yaml` (contract unchanged).
+- Mock API: plans, subscriptions and history added; a manual reactivation is refused when the subscription has ended; one dummy company with an expired subscription.
+- Tests: UI-T-021, UI-T-022; browser journey and accessibility scans tagged @WB-1.2.1. Run by the builder on Windows: vitest 246, lint, typecheck, build, mocked e2e 47 (5 tagged), 0 failed.
+- Review fixes (UI-020, UI-021): the open action dialog keeps the subscription version it opened with, so a retry after a lost response repeats body and Idempotency-Key (a version conflict offers "Reload"); a cancellation after the end date says that it ends now and suspends the company; actions are offered by today's date in the company time zone and the renew message follows the returned status; reactivate text corrected; a failed plan refetch keeps the dialog form; archive moves focus to the list and has its own conflict message; a refused module list focuses its first checkbox. Mock mirrors the dated rules; its expired company now ended five days ago and the journey renews it.
+- Tests after the fixes (Windows): vitest 259 in 25 files with `--maxWorkers=3` (with the default workers 10 files did not start: worker start timeout, little free memory), coverage lines 96.87 %; lint, typecheck, build; mocked e2e 47 (5 tagged @WB-1.2.1), 0 failed.
+- Known shortcuts: shortcut(UI-021) the plan picker offers the first 100 plans; upgrade to a searchable picker when there are more.
+
+## CHG-034 2026-11-29 17:52: close-out of WB-1.2.1
+- Budget: the developer raised this batch's weekly stop from 55% to 95% ("Raise 95%"); used 10 points (46% to 56%).
+- Reviews: BE-064 security review approved (round 2); CHG-032 approved (round 2); CHG-033 approved (round 2). Tester: PASS (docs/test-results/WB-1.2.1.md). Tester added one audit-trail test in PlanTests.cs.
+- BE-064, BE-021, BE-022, BE-023: IN-PROGRESS → IMPLEMENTED (tested)
+- UI-020, UI-021: IN-PROGRESS → IMPLEMENTED (tested)
+- TS-021, TS-008: NEW → IMPLEMENTED
+- SEC-BE-009: NEW → IN-PROGRESS (stock tables not built; purge-role audit delete due in BE-067)
+- REQ-008, REQ-009: NEW → IN-PROGRESS (remaining criteria in WB-1.2.2)
+- docs/tech-spec.md TS-008: run-out subscription rule added.
+- Incident: during CHG-031 one docker compose exec reached the developer database container and ran read-only SELECTs; nothing written, restarted or removed.
+- Open decisions: future start dates (m3); manual suspension over a subscription suspension (m4); a paused subscription keeps the earlier company status on reactivate (review note).
+- Client guide unchanged: no requirement became IMPLEMENTED.
+

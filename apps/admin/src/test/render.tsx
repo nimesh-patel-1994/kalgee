@@ -27,6 +27,8 @@ import '@/features/platform-roles/AdminRolesPage'
 import '@/features/profile/ProfilePage'
 import '@/features/staff/StaffFormPage'
 import '@/features/staff/StaffListPage'
+import '@/features/subscriptions/PlanFormPage'
+import '@/features/subscriptions/PlansPage'
 
 /** `signedIn: true` starts with a session in memory; `false` lets the silent refresh decide (MSW default: no cookie). */
 export function renderApp(path = '/', { signedIn = true }: { signedIn?: boolean } = {}) {

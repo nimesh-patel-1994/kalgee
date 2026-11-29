@@ -380,8 +380,7 @@ public sealed class PasswordTests : AuthTestBase
     private Task<int> SessionCountAsync(Guid userId) => InScopeAsync(s =>
         s.GetRequiredService<TestDbContext>().UserSessions.CountAsync(x => x.UserId == userId));
 
-    private Task SqlAsync(string sql) => InScopeAsync(services =>
-        services.GetRequiredService<TestDbContext>().Database.ExecuteSqlRawAsync(sql));
+    private Task SqlAsync(string sql) => Factory.ExecuteAsOwnerAsync(sql);
 
     [Theory]
     [Trait("Scenario", "BE-010")]

@@ -12,10 +12,12 @@ using Kalgee.Application.Files;
 using Kalgee.Application.Profile;
 using Kalgee.Application.Reference;
 using Kalgee.Application.Staff;
+using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Users;
 using Kalgee.Infrastructure.Email;
 using Kalgee.Infrastructure.Files;
 using Kalgee.Infrastructure.Idempotency;
+using Kalgee.Infrastructure.Jobs;
 using Kalgee.Infrastructure.Persistence;
 using Kalgee.Infrastructure.Persistence.Interceptors;
 using Kalgee.Infrastructure.Security;
@@ -55,6 +57,7 @@ public static class InfrastructureServiceCollectionExtensions
         AddAuth(services, configuration);
         AddAccess(services, configuration);
         AddCompanies(services);
+        AddSubscriptions(services);
         return services;
     }
 
@@ -74,6 +77,20 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<CompanyAdminCreateRequest>, CompanyAdminCreateRequestValidator>();
         services.AddScoped<IValidator<CompanyAdminUpdateRequest>, CompanyAdminUpdateRequestValidator>();
         services.AddScoped<IValidator<ImpersonationStartRequest>, ImpersonationStartRequestValidator>();
+    }
+
+    /// <summary>Plans, subscriptions and the job runner (TS-008).</summary>
+    private static void AddSubscriptions(IServiceCollection services)
+    {
+        services.AddScoped<PlanService>();
+        services.AddScoped<SubscriptionService>();
+        services.AddScoped<IScheduledJob, SubscriptionExpiryJob>();
+        services.AddSingleton<JobRunner>();
+        services.AddHostedService<JobSchedulerService>();
+
+        services.AddScoped<IValidator<PlanWriteRequest>, PlanWriteRequestValidator>();
+        services.AddScoped<IValidator<PlanUpdateRequest>, PlanUpdateRequestValidator>();
+        services.AddScoped<IValidator<SubscriptionActionRequest>, SubscriptionActionRequestValidator>();
     }
 
     /// <summary>Authentication, sessions, password recovery and email (TS-002).</summary>
@@ -139,7 +156,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<UpdateMeRequest>, UpdateMeRequestValidator>();
     }
 
-    /// <summary>Npgsql, snake_case names, the migrations assembly and the save interceptors (audit columns, tenant guard, then audit trail).</summary>
+    /// <summary>
+    /// Npgsql, snake_case names, the migrations assembly, the save interceptors (audit columns, tenant guard, then audit trail) and
+    /// the connection interceptors the host registered (the API's database role guard).
+    /// </summary>
     public static void ConfigureDbContext(IServiceProvider sp, DbContextOptionsBuilder options)
     {
         ArgumentNullException.ThrowIfNull(sp);
@@ -150,6 +170,7 @@ public static class InfrastructureServiceCollectionExtensions
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(MigrationsAssembly))
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(sp.GetRequiredService<AuditColumnsInterceptor>(), sp.GetRequiredService<TenantGuardInterceptor>(), sp.GetRequiredService<AuditInterceptor>())
+            .AddInterceptors(sp.GetServices<IDbConnectionInterceptor>())
             // The failed-command event carries no cause, and some failures are expected (a lost race on a unique index). A failure is
             // still logged at Error by EF Core's save or query event, the exception handler or the background job that ran it.
             .ConfigureWarnings(warnings => warnings.Log((RelationalEventId.CommandError, LogLevel.Debug)));

@@ -55,11 +55,15 @@ internal sealed class CompanyStatusChangeConfiguration : IEntityTypeConfiguratio
         {
             t.HasCheckConstraint("ck_company_status_history_from", "from_status in " + CompanyConfiguration.StatusValues);
             t.HasCheckConstraint("ck_company_status_history_to", "to_status in " + CompanyConfiguration.StatusValues);
+            t.HasCheckConstraint("ck_company_status_history_source", "source in ('manual', 'subscription', 'offboarding')");
         });
         builder.ConfigureEntity();
         builder.Property(h => h.FromStatus).HasConversion(v => EnumText.ToDb(v!.Value), v => EnumText.Parse<CompanyStatus>(v));
         builder.Property(h => h.ToStatus).HasConversion(v => EnumText.ToDb(v), v => EnumText.Parse<CompanyStatus>(v)).IsRequired();
         builder.Property(h => h.Reason).HasMaxLength(CompanyStatusChange.MaxReasonLength).IsRequired();
+        // Manual is the default and also the first enum member, so every value is sent as it is.
+        builder.Property(h => h.Source).HasConversion(v => EnumText.ToDb(v), v => EnumText.Parse<StatusChangeSource>(v))
+            .HasDefaultValue(StatusChangeSource.Manual).IsRequired();
         builder.HasOne<Company>().WithMany().HasForeignKey(h => h.CompanyId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(h => new { h.CompanyId, h.ChangedAt }).IsDescending(false, true).HasDatabaseName("ix_company_status_history_company_changed");
     }

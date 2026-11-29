@@ -2,6 +2,7 @@
 // with bodies typed by the contract so `npm run typecheck` fails when the mock drifts.
 import type { Route } from '@playwright/test'
 import type { components } from '../src/api/schema.ts'
+import { subscriptionMock } from './mock-subscriptions.ts'
 
 type Schemas = components['schemas']
 
@@ -38,10 +39,40 @@ export function companyMock() {
       fyStartMonth: 4,
       version: 1,
     },
+    {
+      id: uuid(8, 2),
+      name: 'Old Mill',
+      gstin: '24AABCO1234M1Z5',
+      pan: 'AABCO1234M',
+      stateCode: '24',
+      stateName: 'Gujarat',
+      status: 'suspended',
+      adminName: null,
+      hasAdmin: false,
+      deleted: false,
+      createdAt: '2026-08-01T04:15:00Z',
+      logoFileId: null,
+      address: { line1: '9 Mill Lane', line2: null, city: 'Surat', pincode: '395001' },
+      contactEmail: 'office@oldmill.example.test',
+      contactPhone: '0261 4000000',
+      currency: 'INR',
+      timezone: 'Asia/Kolkata',
+      fyStartMonth: 4,
+      version: 4,
+    },
   ]
   const history: (Schemas['CompanyStatusHistoryEntry'] & { companyId: string })[] = []
   const admins: { record: Schemas['CompanyAdmin']; password?: string }[] = []
   let impersonation: NonNullable<Schemas['Me']['impersonation']> | null = null
+  const subscriptions = subscriptionMock({ ownerName: OWNER.fullName })
+  subscriptions.seedEnded(uuid(8, 2))
+  /** Companies the Super Admin suspended by hand: a subscription never lifts that. */
+  const manuallySuspended = new Set<string>()
+
+  function changeStatus(company: Schemas['Company'], toStatus: Schemas['Company']['status'], reason: string) {
+    history.unshift({ id: uuid(9, history.length + 1), companyId: company.id, fromStatus: company.status, toStatus, reason, changedByName: OWNER.fullName, changedAt: new Date().toISOString() })
+    Object.assign(company, { status: toStatus, version: company.version + 1 })
+  }
 
   const pageOf = <T>(url: URL, items: T[]) => {
     const page = Number(url.searchParams.get('page') ?? 1)
@@ -69,9 +100,10 @@ export function companyMock() {
       impersonation = null
       return reply(204)
     }
-    if (parts[0] !== 'platform' || parts[1] !== 'companies') return false
+    if (parts[0] !== 'platform' || (parts[1] !== 'companies' && parts[1] !== 'plans')) return false
     // Platform routes refuse company users and impersonation tokens.
     if (!caller.superAdmin || caller.asCompany) return problem(403, 'forbidden', 'Forbidden')
+    if (parts[1] === 'plans') return subscriptions.handle(route, parts, undefined, () => {})
 
     const [, , id, sub, action] = parts
     if (!id) {
@@ -134,13 +166,26 @@ export function companyMock() {
       }
       return admin ? reply(200, admin.record satisfies Schemas['CompanyAdmin']) : problem(404, 'not-found', 'Not found')
     }
+    if (sub === 'subscription') {
+      return subscriptions.handle(route, parts, company, (status, reason) => {
+        if (status !== company.status && !(company.status === 'suspended' && manuallySuspended.has(id))) changeStatus(company, status, reason)
+      })
+    }
     if (sub === 'status') {
       const body = request.postDataJSON() as Schemas['CompanyStatusChange']
-      // Like the API, reactivating restores the status the company had before it was suspended (history is newest first).
+      if (body.action === 'suspend') {
+        manuallySuspended.add(id)
+        changeStatus(company, 'suspended', body.reason)
+        return reply(200, company)
+      }
+      const follows = subscriptions.reactivation(id)
+      if (follows.refusal) {
+        return reply(422, { type: 'urn:kalgee:problem:invalid-status-transition', title: 'Not possible', status: 422, code: 'invalid-status-transition', detail: follows.refusal, traceId: 'trace-e2e-3' } satisfies Schemas['Problem'])
+      }
+      // Without a subscription status the API restores the status the company had before it was suspended (history is newest first).
       const before = history.find((h) => h.companyId === id && h.toStatus === 'suspended')?.fromStatus
-      const toStatus = body.action === 'suspend' ? 'suspended' : (before ?? 'active')
-      history.unshift({ id: uuid(9, history.length + 1), companyId: id, fromStatus: company.status, toStatus, reason: body.reason, changedByName: OWNER.fullName, changedAt: new Date().toISOString() })
-      Object.assign(company, { status: toStatus, version: company.version + 1 })
+      manuallySuspended.delete(id)
+      changeStatus(company, follows.status ?? before ?? 'active', body.reason)
       return reply(200, company)
     }
     if (sub === 'status-history') {

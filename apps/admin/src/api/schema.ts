@@ -69,7 +69,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log out the current session (device); removes its push token and clears the web cookie */
+        /**
+         * Log out the current session (device); removes its push token and clears the web cookie
+         * @description With a 'login as' token only that login-as session ends and the web cookie (the Super Admin's own) is left in place. A refused logout or refresh (401) removes the cookie when the cookie's own session has already ended.
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -473,7 +476,7 @@ export interface paths {
         get: operations["getCompany"];
         put?: never;
         post?: never;
-        /** Soft-delete a company (hidden, sessions revoked; data removal is offboarding, WB-1.2.4) */
+        /** Soft-delete a company (hidden, sessions revoked; data removal is offboarding, WB-1.2.3) */
         delete: operations["deleteCompany"];
         options?: never;
         head?: never;
@@ -626,10 +629,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Plans of both plan types with cycles, prices, trial days and limits */
+        /** Plans with their cycles, prices, trial and grace days and limits */
         get: operations["listPlans"];
         put?: never;
-        /** Create a plan (type, weekly/monthly/yearly cycles with price, trial days, limits) */
+        /** Create a plan */
         post: operations["createPlan"];
         delete?: never;
         options?: never;
@@ -646,7 +649,7 @@ export interface paths {
         };
         /** One plan */
         get: operations["getPlan"];
-        /** Edit a plan (existing subscriptions keep their terms until renewal unless upgraded) */
+        /** Edit a plan; running subscriptions keep their terms until renewal or a change of plan */
         put: operations["updatePlan"];
         post?: never;
         delete?: never;
@@ -679,7 +682,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current subscription of a company */
+        /** Latest subscription of a company, empty when none was assigned */
         get: operations["getCompanySubscription"];
         put?: never;
         post?: never;
@@ -698,7 +701,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Assign, upgrade, downgrade, renew, pause or cancel (dates, grace period) */
+        /** Assign, upgrade, downgrade, renew, pause, resume or cancel */
         post: operations["applySubscriptionAction"];
         delete?: never;
         options?: never;
@@ -713,7 +716,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Subscription history of a company (paged) */
+        /** Subscription history of a company, newest first */
         get: operations["listSubscriptionEvents"];
         put?: never;
         post?: never;
@@ -730,7 +733,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** In-app notifications of the user (paged, unread filter) */
+        /** Own notifications, newest first */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -747,7 +750,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Badge count for the bell */
+        /** Number of own unread notifications */
         get: operations["getUnreadNotificationCount"];
         put?: never;
         post?: never;
@@ -766,7 +769,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark one notification read */
+        /** Mark one own notification read */
         post: operations["markNotificationRead"];
         delete?: never;
         options?: never;
@@ -783,7 +786,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark all notifications read */
+        /** Mark all own notifications read */
         post: operations["markAllNotificationsRead"];
         delete?: never;
         options?: never;
@@ -798,9 +801,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Channel preferences per notification type */
+        /** Own email preferences per notification type */
         get: operations["getNotificationPreferences"];
-        /** Set channel preferences (in-app always on; email on/off; SMS/WhatsApp later) */
+        /** Change own email preferences (in-app is always on) */
         put: operations["updateNotificationPreferences"];
         post?: never;
         delete?: never;
@@ -816,10 +819,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Subscription GST invoices (filters company, status, period) */
+        /** Subscription invoices of all companies */
         get: operations["listSubscriptionInvoices"];
         put?: never;
-        /** Issue a GST tax invoice for a subscription period */
+        /** Issue the GST invoice of a subscription period */
         post: operations["issueSubscriptionInvoice"];
         delete?: never;
         options?: never;
@@ -834,7 +837,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One subscription invoice with payments */
+        /** One subscription invoice */
         get: operations["getSubscriptionInvoice"];
         put?: never;
         post?: never;
@@ -851,7 +854,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Invoice PDF (Super Admin) */
+        /** Invoice as PDF */
         get: operations["downloadSubscriptionInvoicePdf"];
         put?: never;
         post?: never;
@@ -870,7 +873,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a manual payment against an invoice */
+        /** Record a manual payment of the full amount */
         post: operations["recordManualPayment"];
         delete?: never;
         options?: never;
@@ -885,7 +888,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Payment history of a company (paged) */
+        /** Payment history of a company, newest first */
         get: operations["listCompanyPayments"];
         put?: never;
         post?: never;
@@ -902,7 +905,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The company's own subscription invoices (Company Admin) */
+        /** Own company subscription invoices */
         get: operations["listMySubscriptionInvoices"];
         put?: never;
         post?: never;
@@ -919,7 +922,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Invoice PDF download (Company Admin) */
+        /** Own invoice as PDF */
         get: operations["downloadMySubscriptionInvoicePdf"];
         put?: never;
         post?: never;
@@ -938,7 +941,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a Razorpay order on the platform account for 'pay now' */
+        /** Create (or reuse) a Razorpay order for an own unpaid invoice */
         post: operations["createSubscriptionRazorpayOrder"];
         delete?: never;
         options?: never;
@@ -955,7 +958,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Razorpay webhook (HMAC signature on the raw body, deduplicated by event id); marks paid and renews */
+        /** Razorpay events, verified by signature */
         post: operations["razorpayWebhook"];
         delete?: never;
         options?: never;
@@ -970,7 +973,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Totals, active vs expired, revenue by plan, new signups, expiring soon */
+        /** Company counts, revenue by plan, new signups, expiring soon */
         get: operations["getPlatformDashboard"];
         put?: never;
         post?: never;
@@ -987,7 +990,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Platform reports revenue, churn, plan-distribution (period filter, export) */
+        /** Revenue, churn or plan distribution for a date range */
         get: operations["getPlatformReport"];
         put?: never;
         post?: never;
@@ -1004,10 +1007,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Announcements and maintenance notices (paged) */
+        /** All announcements and maintenance notices */
         get: operations["listAnnouncements"];
         put?: never;
-        /** Publish an announcement or maintenance notice (plain text) */
+        /** Publish an announcement or maintenance notice */
         post: operations["createAnnouncement"];
         delete?: never;
         options?: never;
@@ -1039,7 +1042,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Active announcements not yet dismissed by the user (paged) */
+        /** Active announcements the signed-in company user has not dismissed */
         get: operations["listActiveAnnouncements"];
         put?: never;
         post?: never;
@@ -1058,7 +1061,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Dismiss an announcement for the user */
+        /** Dismiss an announcement for oneself */
         post: operations["dismissAnnouncement"];
         delete?: never;
         options?: never;
@@ -1073,7 +1076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Compliance profiles (Food/FSSAI, Packaged/Legal Metrology, Other) with field definitions */
+        /** Compliance profiles with their fields */
         get: operations["listComplianceProfiles"];
         put?: never;
         post?: never;
@@ -1090,10 +1093,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Global category master (paged) */
+        /** Global categories */
         get: operations["listGlobalCategories"];
         put?: never;
-        /** Create a global category with a compliance profile */
+        /** Create a global category */
         post: operations["createGlobalCategory"];
         delete?: never;
         options?: never;
@@ -1126,9 +1129,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Provider, storage, default tax template and bank-verification settings (secrets masked) */
+        /** Platform settings; secrets only as configured and last 4 characters */
         get: operations["getPlatformSettings"];
-        /** Update settings; secret fields write-only (stored encrypted, returned as last 4) */
+        /** Save the sections and secrets that are sent */
         put: operations["updatePlatformSettings"];
         post?: never;
         delete?: never;
@@ -1144,7 +1147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Super Admin activity log, filter by company, actor and date range */
+        /** Super Admin actions, newest first */
         get: operations["listPlatformAuditLog"];
         put?: never;
         post?: never;
@@ -1163,7 +1166,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark a company for offboarding (starts the export; deletion after the retention date) */
+        /** Start offboarding: suspend, export, delete after the retention date */
         post: operations["startOffboarding"];
         delete?: never;
         options?: never;
@@ -1178,7 +1181,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Offboarding requests with status and retention date */
+        /** Offboarding requests */
         get: operations["listOffboardingRequests"];
         put?: never;
         post?: never;
@@ -1195,10 +1198,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the company export (zip) once finished */
+        /** Download the export zip */
         get: operations["downloadOffboardingExport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/offboarding-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel before deletion; the company stays suspended until reactivated */
+        post: operations["cancelOffboarding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2668,6 +2688,403 @@ export interface components {
         };
         PageGstState: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["GstState"][];
+        };
+        /** @enum {string} */
+        PlanType: "inventory" | "inventory_ecommerce";
+        /** @enum {string} */
+        BillingCycle: "weekly" | "monthly" | "yearly";
+        /** @enum {string} */
+        SubscriptionStatus: "trial" | "active" | "grace" | "expired" | "paused" | "cancelled";
+        PlanCycle: {
+            cycle: components["schemas"]["BillingCycle"];
+            /** Format: double */
+            price: number;
+            trialDays: number;
+            graceDays: number;
+            maxStaff?: number | null;
+            maxProducts?: number | null;
+            maxOrdersPerMonth?: number | null;
+            apiRequestsPerMinute?: number | null;
+            ecommerce: boolean;
+            modules: string[];
+        };
+        PlanWrite: {
+            name: string;
+            planType: components["schemas"]["PlanType"];
+            cycles: components["schemas"]["PlanCycle"][];
+        };
+        PlanUpdate: components["schemas"]["PlanWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        Plan: components["schemas"]["PlanWrite"] & {
+            /** Format: uuid */
+            id: string;
+            version: components["schemas"]["Version"];
+            archived: boolean;
+        };
+        PagePlan: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Plan"][];
+        };
+        Subscription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            planId: string;
+            planName: string;
+            planType: components["schemas"]["PlanType"];
+            cycle: components["schemas"]["BillingCycle"];
+            status: components["schemas"]["SubscriptionStatus"];
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            graceDays: number;
+            /** Format: double */
+            price: number;
+            limits: components["schemas"]["SubscriptionLimits"];
+            cancelAtEnd: boolean;
+            /** Format: date */
+            pausedOn?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        SubscriptionLimits: {
+            maxStaff?: number | null;
+            maxProducts?: number | null;
+            maxOrdersPerMonth?: number | null;
+            apiRequestsPerMinute?: number | null;
+            ecommerce: boolean;
+            modules: string[];
+        };
+        CompanySubscription: {
+            subscription?: components["schemas"]["Subscription"] | null;
+        };
+        SubscriptionActionRequest: {
+            /** @enum {string} */
+            action: "assign" | "upgrade" | "downgrade" | "renew" | "pause" | "resume" | "cancel";
+            reason: string;
+            /** Format: uuid */
+            planId?: string | null;
+            /** @enum {string} */
+            cycle?: "weekly" | "monthly" | "yearly";
+            /** Format: date */
+            startDate?: string | null;
+            /** Format: int64 */
+            version?: number | null;
+        };
+        SubscriptionEvent: {
+            /** Format: uuid */
+            id: string;
+            action: string;
+            fromStatus?: string | null;
+            toStatus: components["schemas"]["SubscriptionStatus"];
+            reason?: string | null;
+            actorName?: string | null;
+            planName?: string | null;
+            /** Format: date */
+            endDate?: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        PageSubscriptionEvent: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SubscriptionEvent"][];
+        };
+        /** @enum {string} */
+        NotificationType: "subscription-expiring" | "subscription-expired" | "payment-received";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["NotificationType"];
+            title: string;
+            body: string;
+            link?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt?: string | null;
+        };
+        PageNotification: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Notification"][];
+        };
+        UnreadCount: {
+            unread: number;
+        };
+        NotificationPreference: {
+            type: components["schemas"]["NotificationType"];
+            email: boolean;
+        };
+        NotificationPreferences: {
+            preferences: components["schemas"]["NotificationPreference"][];
+        };
+        SubscriptionInvoice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            companyId: string;
+            companyName: string;
+            number: string;
+            /** Format: date */
+            issueDate: string;
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            supplierGstin?: string;
+            recipientGstin?: string;
+            placeOfSupply?: string;
+            sac?: string;
+            /** Format: double */
+            taxRate?: number;
+            /** Format: double */
+            taxableValue: number;
+            /** Format: double */
+            cgst: number;
+            /** Format: double */
+            sgst: number;
+            /** Format: double */
+            igst: number;
+            /** Format: double */
+            total: number;
+            /** @enum {string} */
+            status: "issued" | "paid";
+            /** Format: date-time */
+            paidAt?: string | null;
+        };
+        PageSubscriptionInvoice: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SubscriptionInvoice"][];
+        };
+        IssueInvoiceRequest: {
+            /** Format: uuid */
+            companyId: string;
+            /** Format: date */
+            periodStart: string;
+        };
+        ManualPaymentRequest: {
+            /** @enum {string} */
+            method: "bank-transfer" | "upi" | "cheque" | "cash" | "other";
+            reference: string;
+            /** Format: date */
+            paidOn: string;
+            /** Format: double */
+            amount: number;
+        };
+        SubscriptionPayment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            /** @enum {string} */
+            channel: "manual" | "razorpay";
+            method?: string | null;
+            /** @enum {string} */
+            status: "created" | "paid" | "failed" | "excess";
+            /** Format: double */
+            amount: number;
+            reference?: string | null;
+            /** Format: date-time */
+            paidAt?: string | null;
+        };
+        PageSubscriptionPayment: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SubscriptionPayment"][];
+        };
+        RazorpayOrder: {
+            orderId: string;
+            keyId: string;
+            /** Format: int64 */
+            amountPaise: number;
+            currency: string;
+            invoiceNumber: string;
+        };
+        RevenueByPlan: {
+            planName: string;
+            /** Format: double */
+            taxableValue: number;
+        };
+        MonthCount: {
+            month: string;
+            count: number;
+        };
+        ExpiringCompany: {
+            /** Format: uuid */
+            companyId: string;
+            companyName: string;
+            planName: string;
+            /** Format: date */
+            endDate: string;
+        };
+        PlatformDashboard: {
+            totalCompanies: number;
+            trialCompanies: number;
+            activeCompanies: number;
+            expiredCompanies: number;
+            suspendedCompanies: number;
+            revenueByPlan: components["schemas"]["RevenueByPlan"][];
+            newSignups: components["schemas"]["MonthCount"][];
+            expiringSoon: components["schemas"]["ExpiringCompany"][];
+        };
+        ReportRow: {
+            label: string;
+            /** Format: double */
+            value: number;
+            count?: number | null;
+        };
+        PlatformReport: {
+            /** @enum {string} */
+            report: "revenue" | "churn" | "plan-distribution";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["ReportRow"][];
+        };
+        AnnouncementWrite: {
+            /** @enum {string} */
+            kind: "announcement" | "maintenance";
+            title: string;
+            body: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+        };
+        AnnouncementUpdate: components["schemas"]["AnnouncementWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        Announcement: components["schemas"]["AnnouncementWrite"] & {
+            /** Format: uuid */
+            id: string;
+            version: components["schemas"]["Version"];
+        };
+        PageAnnouncement: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Announcement"][];
+        };
+        ComplianceField: {
+            code: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "long-text" | "choice";
+            required: boolean;
+            choices?: string[];
+        };
+        ComplianceProfile: {
+            /** @enum {string} */
+            code: "food" | "packaged" | "other";
+            name: string;
+            fields: components["schemas"]["ComplianceField"][];
+        };
+        PageComplianceProfile: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ComplianceProfile"][];
+        };
+        GlobalCategoryWrite: {
+            name: string;
+            /** Format: uuid */
+            parentId?: string | null;
+            /** @enum {string} */
+            profileCode: "food" | "packaged" | "other";
+        };
+        GlobalCategoryUpdate: components["schemas"]["GlobalCategoryWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        GlobalCategory: components["schemas"]["GlobalCategoryWrite"] & {
+            /** Format: uuid */
+            id: string;
+            version: components["schemas"]["Version"];
+        };
+        PageGlobalCategory: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["GlobalCategory"][];
+        };
+        BillingSettings: {
+            legalName: string;
+            gstin: string;
+            address: string;
+            sac: string;
+            /** Format: double */
+            taxRate: number;
+            invoicePrefix: string;
+        };
+        EmailSettings: {
+            host: string;
+            port: number;
+            from: string;
+            user?: string | null;
+        };
+        ProviderSettings: {
+            provider: string;
+            senderId?: string | null;
+            baseUrl?: string | null;
+        };
+        TaxTemplate: {
+            name: string;
+            /** Format: double */
+            rate: number;
+        };
+        SecretState: {
+            /** @enum {string} */
+            name: "smtpPassword" | "smsApiKey" | "whatsappApiKey" | "bankVerificationApiKey" | "razorpayKeyId" | "razorpayKeySecret" | "razorpayWebhookSecret";
+            configured: boolean;
+            last4?: string | null;
+        };
+        SecretWrite: {
+            /** @enum {string} */
+            name: "smtpPassword" | "smsApiKey" | "whatsappApiKey" | "bankVerificationApiKey" | "razorpayKeyId" | "razorpayKeySecret" | "razorpayWebhookSecret";
+            value: string;
+        };
+        PlatformSettingsUpdate: {
+            billing?: components["schemas"]["BillingSettings"];
+            email?: components["schemas"]["EmailSettings"];
+            sms?: components["schemas"]["ProviderSettings"];
+            whatsapp?: components["schemas"]["ProviderSettings"];
+            /** @enum {string} */
+            storageProvider?: "local";
+            bankVerification?: components["schemas"]["ProviderSettings"];
+            taxTemplates?: components["schemas"]["TaxTemplate"][];
+            retentionDays?: number;
+            secrets?: components["schemas"]["SecretWrite"][];
+            version: components["schemas"]["Version"];
+        };
+        PlatformSettings: {
+            billing?: components["schemas"]["BillingSettings"];
+            email?: components["schemas"]["EmailSettings"];
+            sms?: components["schemas"]["ProviderSettings"];
+            whatsapp?: components["schemas"]["ProviderSettings"];
+            /** @enum {string} */
+            storageProvider?: "local";
+            bankVerification?: components["schemas"]["ProviderSettings"];
+            taxTemplates?: components["schemas"]["TaxTemplate"][];
+            retentionDays?: number;
+            secrets: components["schemas"]["SecretState"][];
+            bankVerificationConfigured?: boolean;
+            version: components["schemas"]["Version"];
+        };
+        OffboardingStart: {
+            confirmName: string;
+            reason: string;
+            retentionDays?: number | null;
+        };
+        OffboardingRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            companyId: string;
+            companyName: string;
+            /** @enum {string} */
+            status: "requested" | "exporting" | "exported" | "export-failed" | "deleted" | "cancelled";
+            reason?: string;
+            /** Format: date */
+            retentionUntil: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            exportedAt?: string | null;
+            /** Format: date-time */
+            deletedAt?: string | null;
+        };
+        PageOffboardingRequest: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["OffboardingRequest"][];
+        };
+        /** @description Razorpay event body; the signature covers the raw bytes */
+        RazorpayEvent: {
+            [key: string]: unknown;
         };
     };
     responses: {
@@ -4357,14 +4774,33 @@ export interface operations {
     };
     listPlans: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                planType?: "inventory" | "inventory_ecommerce";
+                includeArchived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Plans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagePlan"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createPlan: {
@@ -4377,9 +4813,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `plan-name-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `ecommerce-not-in-plan-type`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getPlan: {
@@ -4393,7 +4863,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     updatePlan: {
@@ -4405,9 +4886,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `plan-name-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `ecommerce-not-in-plan-type` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     archivePlan: {
@@ -4419,9 +4934,34 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionOnly"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getCompanySubscription: {
@@ -4435,7 +4975,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Subscription or none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySubscription"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     applySubscriptionAction: {
@@ -4450,9 +5001,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionActionRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Subscription after the action */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySubscription"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `subscription-exists`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid-subscription-action`, `plan-archived`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listSubscriptionEvents: {
@@ -4470,7 +5055,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description History */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSubscriptionEvent"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listNotifications: {
@@ -4479,6 +5076,11 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                /** @description Inclusive start (default now minus 30 days); range max 366 days */
+                from?: components["parameters"]["From"];
+                /** @description Exclusive end (default now) */
+                to?: components["parameters"]["To"];
+                unreadOnly?: boolean;
             };
             header?: never;
             path?: never;
@@ -4486,7 +5088,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Notifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageNotification"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     getUnreadNotificationCount: {
@@ -4498,7 +5111,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     markNotificationRead: {
@@ -4512,7 +5135,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     markAllNotificationsRead: {
@@ -4524,7 +5156,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     getNotificationPreferences: {
@@ -4536,7 +5176,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     updateNotificationPreferences: {
@@ -4546,9 +5196,24 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferences"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     listSubscriptionInvoices: {
@@ -4557,6 +5222,10 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                companyId?: string;
+                status?: "issued" | "paid";
             };
             header?: never;
             path?: never;
@@ -4564,7 +5233,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSubscriptionInvoice"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     issueSubscriptionInvoice: {
@@ -4577,9 +5257,44 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueInvoiceRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Issued */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionInvoice"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `invoice-exists`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `billing-settings-missing`, `no-subscription`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getSubscriptionInvoice: {
@@ -4593,7 +5308,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionInvoice"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     downloadSubscriptionInvoicePdf: {
@@ -4607,24 +5333,69 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description PDF file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     recordManualPayment: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Client-generated UUID; a retry with the same key and body replays the first result (kept 7 days) */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
                 invoiceId: components["parameters"]["InvoiceId"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualPaymentRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPayment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invoice-not-payable`, `amount-mismatch`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listCompanyPayments: {
@@ -4642,7 +5413,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Payments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSubscriptionPayment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listMySubscriptionInvoices: {
@@ -4658,7 +5441,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSubscriptionInvoice"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     downloadMySubscriptionInvoicePdf: {
@@ -4672,15 +5466,26 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description PDF file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     createSubscriptionRazorpayOrder: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Client-generated UUID; a retry with the same key and body replays the first result (kept 7 days) */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
                 invoiceId: components["parameters"]["InvoiceId"];
@@ -4689,36 +5494,124 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Order */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RazorpayOrder"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invoice-not-payable`, `online-payment-not-configured`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `payment-gateway-error` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     razorpayWebhook: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-Razorpay-Signature": string;
+                "X-Razorpay-Event-Id": string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RazorpayEvent"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Processed, already processed or ignored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid-signature`, `validation-failed` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `payload-too-large` */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["Problem429"];
         };
     };
     getPlatformDashboard: {
         parameters: {
-            query?: never;
+            query?: {
+                days?: number;
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Figures */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDashboard"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     getPlatformReport: {
         parameters: {
-            query?: never;
+            query: {
+                from: string;
+                to: string;
+            };
             header?: never;
             path: {
                 report: "revenue" | "churn" | "plan-distribution";
@@ -4727,7 +5620,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformReport"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     listAnnouncements: {
@@ -4743,7 +5647,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Announcements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAnnouncement"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createAnnouncement: {
@@ -4756,9 +5671,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateAnnouncement: {
@@ -4770,9 +5719,34 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Announcement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listActiveAnnouncements: {
@@ -4788,7 +5762,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Announcements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAnnouncement"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     dismissAnnouncement: {
@@ -4802,7 +5787,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Dismissed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listComplianceProfiles: {
@@ -4818,7 +5812,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageComplianceProfile"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     listGlobalCategories: {
@@ -4827,6 +5832,9 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                parentId?: string;
             };
             header?: never;
             path?: never;
@@ -4834,7 +5842,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Categories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageGlobalCategory"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createGlobalCategory: {
@@ -4847,9 +5866,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GlobalCategoryWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlobalCategory"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `category-name-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid-parent`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateGlobalCategory: {
@@ -4861,9 +5914,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GlobalCategoryUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Category */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlobalCategory"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `category-name-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid-parent` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteGlobalCategory: {
@@ -4877,7 +5964,25 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `category-in-use` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getPlatformSettings: {
@@ -4889,7 +5994,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     updatePlatformSettings: {
@@ -4899,9 +6014,42 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformSettingsUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `secret-store-not-configured` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listPlatformAuditLog: {
@@ -4914,6 +6062,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description Exclusive end (default now) */
                 to?: components["parameters"]["To"];
+                companyId?: string;
+                actorUserId?: string;
             };
             header?: never;
             path?: never;
@@ -4921,7 +6071,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAuditEntry"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     startOffboarding: {
@@ -4936,9 +6097,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OffboardingStart"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffboardingRequest"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `offboarding-open`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `name-mismatch`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listOffboardingRequests: {
@@ -4954,7 +6149,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOffboardingRequest"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     downloadOffboardingExport: {
@@ -4968,7 +6174,61 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Zip file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `export-not-ready` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelOffboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffboardingRequest"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `offboarding-not-open` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getCompanyProfile: {

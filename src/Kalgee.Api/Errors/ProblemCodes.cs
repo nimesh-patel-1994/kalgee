@@ -1,5 +1,6 @@
 using Kalgee.Application.Auth;
 using Kalgee.Application.Companies;
+using Kalgee.Application.Subscriptions;
 
 namespace Kalgee.Api.Errors;
 
@@ -33,6 +34,11 @@ public static class ProblemCodes
     public const string PanTaken = CompanyProblemCodes.PanTaken;
     public const string CompanyAdminExists = CompanyProblemCodes.CompanyAdminExists;
     public const string InvalidStatusTransition = CompanyProblemCodes.InvalidStatusTransition;
+    public const string PlanNameTaken = SubscriptionProblemCodes.PlanNameTaken;
+    public const string EcommerceNotInPlanType = SubscriptionProblemCodes.EcommerceNotInPlanType;
+    public const string PlanArchived = SubscriptionProblemCodes.PlanArchived;
+    public const string SubscriptionExists = SubscriptionProblemCodes.SubscriptionExists;
+    public const string InvalidSubscriptionAction = SubscriptionProblemCodes.InvalidSubscriptionAction;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

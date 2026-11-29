@@ -1,6 +1,7 @@
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.Subscriptions;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Users;
 
@@ -17,12 +18,16 @@ public sealed class CompanyStatusService
     private readonly ICurrentUser _currentUser;
     private readonly CompanyService _companies;
 
-    public CompanyStatusService(IAppDbContext db, IClock clock, ICurrentUser currentUser, CompanyService companies)
+    private readonly SubscriptionService _subscriptions;
+
+    public CompanyStatusService(
+        IAppDbContext db, IClock clock, ICurrentUser currentUser, CompanyService companies, SubscriptionService subscriptions)
     {
         _db = db;
         _clock = clock;
         _currentUser = currentUser;
         _companies = companies;
+        _subscriptions = subscriptions;
     }
 
     public async Task<CompanyDto> ChangeAsync(Guid companyId, CompanyStatusChangeRequest request, CancellationToken cancellationToken)
@@ -37,7 +42,7 @@ public sealed class CompanyStatusService
 
         var from = company.Status;
         var suspend = request.Action == CompanyStatusAction.Suspend;
-        var changed = suspend ? company.TrySuspend() : company.TryReactivate(await StatusBeforeSuspensionAsync(companyId, cancellationToken));
+        var changed = suspend ? company.TrySuspend() : company.TryReactivate(await StatusAfterSuspensionAsync(company, cancellationToken));
         if (!changed)
         {
             throw new BusinessRuleException(
@@ -80,7 +85,7 @@ public sealed class CompanyStatusService
         var rows = await history.OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id)
             .Skip(request.Skip).Take(request.PageSize)
             .ToListAsync(cancellationToken);
-        var actorIds = rows.Select(r => r.ChangedBy).Distinct().ToList();
+        var actorIds = rows.Where(r => r.ChangedBy != null).Select(r => r.ChangedBy!.Value).Distinct().ToList();
         var names = await _db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => actorIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
@@ -89,11 +94,17 @@ public sealed class CompanyStatusService
             {
                 FromStatus = r.FromStatus?.ToDto(),
                 ChangedBy = r.ChangedBy,
-                ChangedByName = names.GetValueOrDefault(r.ChangedBy),
+                ChangedByName = r.ChangedBy is { } actor ? names.GetValueOrDefault(actor) : null,
             })
             .ToList();
         return PageResult<CompanyStatusHistoryEntryDto>.From(items, request, total);
     }
+
+    /// <summary>What the subscription says; without one, or when it is paused, the status held before the suspension.</summary>
+    private async Task<CompanyStatus> StatusAfterSuspensionAsync(Company company, CancellationToken cancellationToken) =>
+        // A company that is not suspended is refused for that, whatever its subscription says.
+        (company.Status == CompanyStatus.Suspended ? await _subscriptions.StatusOnReactivationAsync(company, cancellationToken) : null)
+        ?? await StatusBeforeSuspensionAsync(company.Id, cancellationToken);
 
     private async Task<CompanyStatus> StatusBeforeSuspensionAsync(Guid companyId, CancellationToken cancellationToken) =>
         await _db.CompanyStatusHistory.IgnoreQueryFilters()

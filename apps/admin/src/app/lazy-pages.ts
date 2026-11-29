@@ -17,3 +17,5 @@ export const AdminRoleFormPage = lazy(() => import('@/features/platform-roles/Ad
 export const CompaniesPage = lazy(() => import('@/features/platform-companies/CompaniesPage'))
 export const CompanyFormPage = lazy(() => import('@/features/platform-companies/CompanyFormPage'))
 export const CompanyDetailPage = lazy(() => import('@/features/platform-companies/CompanyDetailPage'))
+export const PlansPage = lazy(() => import('@/features/subscriptions/PlansPage'))
+export const PlanFormPage = lazy(() => import('@/features/subscriptions/PlanFormPage'))

@@ -190,13 +190,11 @@ public sealed class AuditTriggerTests
     [Trait("Scenario", "BE-T-053")]
     public async Task UpdateDeleteAndTruncate_AreAlwaysRefused()
     {
-        await using var factory = new ApiFactory(await _postgres.CreateDatabaseAsync(), withTestModel: false);
-        using (var scope = factory.Services.CreateScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<Kalgee.Infrastructure.Persistence.AppDbContext>().Database.MigrateAsync();
-        }
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        await PostgresFixture.MigrateAsOwnerAsync(connectionString);
 
-        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        // The owner, who has every right on the table: the trigger alone refuses (the application role's rights are BE-T-123).
+        await using var connection = new NpgsqlConnection(PostgresFixture.AsOwner(connectionString));
         await connection.OpenAsync();
         await ExecuteAsync(connection, """
             insert into audit_log (id, occurred_at, actor_role_kind, via_impersonation, entity_type, action)

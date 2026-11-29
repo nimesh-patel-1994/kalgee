@@ -94,19 +94,19 @@
 ### MS-1.2 Subscriptions and platform administration (full detail, G2 approved 2026-11-29)
 Test classes carry the trait `Batch=WB-1.2.x` next to `Scenario=BE-T-...`; each batch's "Done when" runs that filter.
 
-- BE-064 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Database least privilege: owner, application and purge roles, grants, startup guard (built first; own change set and security review)
+- BE-064 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Database least privilege: owner, application and purge roles, grants, startup guard (built first; own change set and security review)
   - Implements: SEC-BE-009, REQ-NFR-005, TS-021
   - Files/modules expected: `ops/db/roles.sql`, `docker-compose.dev.yml` (one-shot role service), `run/run.json`, `.env.example`, CI workflow, migration for grants, `DesignTimeDbContextFactory`, `Api/Startup/DatabaseRoleGuard.cs`, test fixtures running the API as the application role.
   - Done when: BE-T-123 and BE-T-124 pass; the whole existing suite passes as the application role; `start.cmd` dry check and `run/smoke.ps1` pass on an existing volume.
-- BE-021 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Plans and plan cycles
+- BE-021 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Plans and plan cycles
   - Implements: REQ-008, TS-008
   - Files/modules expected: `Domain/Subscriptions/Plan.cs`, `Application/Subscriptions/PlanService.cs`, validators, `Api/Endpoints/Platform/PlanEndpoints.cs`, migration (`plans`, `plan_cycles`).
   - Done when: BE-T-076 passes; the five plan operations match the contract.
-- BE-022 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Subscription state machine, actions, snapshot and history
+- BE-022 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Subscription state machine, actions, snapshot and history
   - Implements: REQ-009, TS-008
   - Files/modules expected: `Domain/Subscriptions/Subscription.cs`, `BillingPeriod.cs`, `Application/Subscriptions/SubscriptionService.cs`, `Api/Endpoints/Platform/SubscriptionEndpoints.cs`, migration (`subscriptions`, `subscription_events`, `company_status_history.source`).
   - Done when: AC WB-1.2.1 #2 (BE-T-077) and BE-T-125 pass.
-- BE-023 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Job runner and daily expiry, grace and suspension job
+- BE-023 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Job runner and daily expiry, grace and suspension job
   - Implements: REQ-009, TS-008
   - Files/modules expected: `Infrastructure/Jobs/JobRunner.cs`, `Application/Subscriptions/SubscriptionExpiryJob.cs`, migration (`job_runs`).
   - Done when: AC WB-1.2.1 #1 (BE-T-078, fake clock) and BE-T-126 pass.

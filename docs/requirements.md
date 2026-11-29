@@ -61,12 +61,12 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given the Super Admin uses 'login as', when they change a record, then the audit entry names the Super Admin and the company.
     - Given a company with 3 users and 12 products, when the Super Admin opens its usage overview, then it shows 3 users and 12 products.
-- REQ-008 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.1 The Super Admin defines plans of two plan types, Inventory Panel only and Inventory Panel + eCommerce Website, each with weekly, monthly and yearly cycles, a price, trial days and limits (staff, products, orders per month, eCommerce on/off, modules enabled); the website, its APIs, blogs, feedback and storefront settings exist only on the second type.
+- REQ-008 [IN-PROGRESS 2026-11-29 17:52] @PH-1 @WB-1.2.1 The Super Admin defines plans of two plan types, Inventory Panel only and Inventory Panel + eCommerce Website, each with weekly, monthly and yearly cycles, a price, trial days and limits (staff, products, orders per month, eCommerce on/off, modules enabled); the website, its APIs, blogs, feedback and storefront settings exist only on the second type.
   - priority: Must · ref: §3.2, §9 #24
   - Acceptance criteria:
     - Given a plan type, when the Super Admin creates a plan, then weekly, monthly and yearly cycles can be defined, each with price, trial days and limits.
     - Given a company on an Inventory Panel only plan, when its Admin opens the eCommerce settings or its storefront API is called, then they are not available.
-- REQ-009 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.1 @WB-1.2.2 The Super Admin assigns, upgrades, downgrades, renews, pauses and cancels a company's plan, with start and end dates and a grace period; subscriptions expire and companies are suspended automatically after the grace period, and the Company Admin receives expiry reminders in-app and by email.
+- REQ-009 [IN-PROGRESS 2026-11-29 17:52] @PH-1 @WB-1.2.1 @WB-1.2.2 The Super Admin assigns, upgrades, downgrades, renews, pauses and cancels a company's plan, with start and end dates and a grace period; subscriptions expire and companies are suspended automatically after the grace period, and the Company Admin receives expiry reminders in-app and by email.
   - priority: Must · ref: §3.2
   - Acceptance criteria:
     - Given a monthly plan ending today with 3 grace days, when the daily job runs on day 4 after the end, then the company becomes Suspended and its users cannot sign in.

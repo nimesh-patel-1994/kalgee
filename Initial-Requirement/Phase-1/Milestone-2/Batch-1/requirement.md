@@ -1,6 +1,6 @@
 # WB-1.2.1: Database least privilege, plans and subscription lifecycle
 
-**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 1 | **Status:** PLANNED | **Points planned:** 8 | **Budget:** 90% of the day
+**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 1 | **Status:** DONE 2026-11-29 17:52 | **Points planned:** 8 | **Budget:** 90% of the day
 
 ## Goal
 The API runs with a database role that cannot change the schema or rewrite the audit trail; the Super Admin defines plans and runs each company's subscription through its whole life, with automatic expiry and suspension.

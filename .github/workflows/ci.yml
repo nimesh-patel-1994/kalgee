@@ -33,6 +33,15 @@ jobs:
         run: dotnet format Kalgee.sln --no-restore --verify-no-changes
       - name: Test (integration tests start PostgreSQL 17 with Testcontainers; Docker is on the runner)
         run: dotnet test Kalgee.sln --no-build
+      - name: Database roles and migrations on a new database (as start.cmd does; dev-only credentials)
+        env:
+          ConnectionStrings__Migrations: Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee
+          PGPASSWORD: kalgee_dev_only
+        run: |
+          docker compose -f docker-compose.dev.yml up -d --wait postgres
+          docker compose -f docker-compose.dev.yml run --rm -T db-roles
+          dotnet tool restore
+          dotnet ef database update --project src/Kalgee.Migrations --startup-project src/Kalgee.Migrations
       - name: Vulnerable packages
         shell: bash
         run: |

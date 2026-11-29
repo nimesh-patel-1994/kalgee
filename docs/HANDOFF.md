@@ -4,6 +4,21 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-29 17:52: WB-1.2.1 DONE
+- Completed: BE-064, BE-021..023, UI-020, UI-021. Reviews approved, tester PASS (docs/test-results/WB-1.2.1.md). Nothing committed; base 073641b.
+- Developer: stop.cmd then start.cmd (upgrades the dev database with the new roles); check any user secret or .env connection string names kalgee_app; smoke.cmd; try plan, assign, upgrade, renew; commit and push, then check the GitHub run (new roles step not run there yet).
+- Open decisions: future start dates (m3); manual suspension over a subscription suspension (m4); paused subscription on reactivate. Re-size of unstarted batches waits for approval.
+- Later: BE-067 (purge role audit delete, WB-1.2.3); billing GSTIN, SAC code and rate (WB-1.2.2); Razorpay test keys, tunnel, Secrets:MasterKey (WB-1.2.3).
+- Next: /batch next for WB-1.2.2 in a fresh session.
+
+## 2026-11-29: WB-1.2.1 budget raised
+- Developer: "Raise 95%". This batch only: weekly stop 95% (was 55%). delivery.json unchanged.
+- BE-064 security-approved. BE-021..023 reviewed, fixes running. UI-020, UI-021 now being built.
+
+## 2026-11-29 14:57: WB-1.2.1 ACTIVE
+- Started with /batch next. Budget: 7-day window 46% to 55% (5-hour 48% at start). Base commit 073641b.
+- Order: be-builder BE-064 (own change set) + security review; be-builder BE-021..023; fe-builder UI-020, UI-021; review (max 3 rounds); test; close-out.
+
 ## 2026-11-29 14:51: G2 approved for MS-1.2, next WB-1.2.1
 - Specs and OQ-12 to OQ-20 defaults approved (CHG-030); approved contract replaced. No product code, nothing committed.
 - Developer: commit and push. Then, in a fresh session, /batch next for WB-1.2.1 (2026-11-30).

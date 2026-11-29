@@ -9,6 +9,7 @@ using Kalgee.Api.Errors;
 using Kalgee.Api.Health;
 using Kalgee.Api.Middleware;
 using Kalgee.Api.RateLimiting;
+using Kalgee.Api.Startup;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Infrastructure;
@@ -35,6 +36,7 @@ builder.Services.AddSerilog((services, logger) => logger
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddDatabaseRoleGuard();
 builder.Services.AddKalgeeAuthentication();
 builder.Services.AddKalgeeAuthorization();
 builder.Services.AddAuthRateLimits();
@@ -134,6 +136,8 @@ app.MapAudit();
 app.MapFiles();
 app.MapAdminRoles();
 app.MapCompanies();
+app.MapPlans();
+app.MapSubscriptions();
 app.MapReference();
 foreach (var mapper in app.Services.GetServices<IEndpointMapper>())
 {

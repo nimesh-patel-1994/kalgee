@@ -34,6 +34,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/files/{fileId}"] = r => r.FileId,
         ["/v1/platform/admin-roles/{roleId}"] = r => r.AdminRoleId,
         ["/v1/platform/companies/{companyId}"] = r => r.CompanyId,
+        ["/v1/platform/plans/{planId}"] = r => r.PlanId,
         ["/v1/roles/{roleId}"] = r => r.RoleId,
         ["/v1/staff/{userId}"] = r => r.StaffId,
     };
@@ -47,6 +48,9 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["POST /v1/platform/companies/{companyId}/admin"] = r => new { fullName = "Second Admin", email = NewEmail(), adminRoleId = r.AdminRoleId },
         ["POST /v1/platform/companies/{companyId}/impersonation"] = _ => new { reason = "Support call about stock" },
         ["POST /v1/platform/companies/{companyId}/status"] = _ => new { action = "suspend", reason = "Payment follow-up" },
+        ["POST /v1/platform/companies/{companyId}/subscription/actions"] = _ => new { action = "renew", reason = "Paid for the next period" },
+        ["POST /v1/platform/plans/{planId}/archive"] = _ => new { version = 0 },
+        ["PUT /v1/platform/plans/{planId}"] = r => PlanBody($"Renamed {r.PlanId:N}", version: 0),
         ["POST /v1/staff/{userId}/activate"] = _ => new { version = 0 },
         ["POST /v1/staff/{userId}/deactivate"] = _ => new { version = 0 },
         ["PUT /v1/platform/admin-roles/{roleId}"] = _ => new { name = "Renamed admin role", permissions = EveryPermission(), version = 0 },
@@ -93,6 +97,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
             Task.FromResult(Send(HttpMethod.Post, $"{Platform}/{own.CompanyId}/admin", new { fullName = "Second Admin", email = NewEmail(), adminRoleId = other.AdminRoleId }))),
         ["PATCH /v1/platform/companies/{companyId}/admin body:adminRoleId"] = new(HttpStatusCode.Forbidden, async (caller, own, other) =>
             Send(HttpMethod.Patch, $"{Platform}/{own.CompanyId}/admin", new { version = await VersionAsync(caller, $"{Platform}/{own.CompanyId}/admin"), adminRoleId = other.AdminRoleId })),
+        ["POST /v1/platform/companies/{companyId}/subscription/actions body:planId"] = new(HttpStatusCode.Forbidden, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, $"{Platform}/{own.CompanyId}/subscription/actions", new { action = "assign", reason = "New plan", planId = other.PlanId, cycle = "monthly" }))),
     };
 
     /// <summary>Company lists and records without an id parameter: company B must see itself there, company A must not see B.</summary>
@@ -343,6 +349,14 @@ public sealed class CrossTenantSuite : CompanyTestBase
 
     private static string NewEmail() => $"cross.{Guid.NewGuid():N}@example.test";
 
+    private static object PlanBody(string name, long version = 0) => new
+    {
+        name,
+        planType = "inventory",
+        version,
+        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "products" } } },
+    };
+
     private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
 
     /// <summary>The current version of the record, or 0 when the caller may not read it (the request is then refused anyway).</summary>
@@ -381,6 +395,11 @@ public sealed class CrossTenantSuite : CompanyTestBase
         // History rows; done before the company signs in, because a suspension ends every session.
         await ExpectAsync(StatusAsync(platform, companyId, "suspend"), HttpStatusCode.OK);
         await ExpectAsync(StatusAsync(platform, companyId, "reactivate"), HttpStatusCode.OK);
+        var planId = (await ExpectAsync(platform.PostAsJsonAsync("/v1/platform/plans", PlanBody($"{name} plan")), HttpStatusCode.Created))
+            .GetProperty("id").GetGuid();
+        await ExpectAsync(
+            platform.PostAsJsonAsync($"{company}/subscription/actions", new { action = "assign", reason = "First plan", planId, cycle = "monthly" }),
+            HttpStatusCode.OK);
 
         var admin = await AsAsync(adminId);
         using var roleRequest = Send(HttpMethod.Post, "/v1/roles", new { name = $"{name} counter", permissions = Permissions("staff:view") });
@@ -398,7 +417,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         var sessions = await ExpectAsync(other.GetAsync("/v1/auth/sessions"), HttpStatusCode.OK);
         var sessionId = sessions.GetProperty("items").EnumerateArray().Single(s => s.GetProperty("current").GetBoolean()).GetProperty("id").GetGuid();
 
-        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId), admin);
+        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId), admin);
     }
 
     private static async Task<List<string>> TenantTablesAsync(NpgsqlConnection connection)
@@ -571,7 +590,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
         new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
 
-    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId);
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId);
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
     {

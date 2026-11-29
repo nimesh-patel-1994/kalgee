@@ -294,10 +294,9 @@ public sealed class PermissionTests : AccessTestBase
             return (await AuditRowsAsync()).Count(a => a.Action == "permission-denied");
         }
 
-        await using var db = Factory.CreateDbContext(CompanyA);
-        await db.Database.ExecuteSqlRawAsync("alter table audit_log add constraint ck_test_refuse check (action <> 'permission-denied')");
+        await Factory.ExecuteAsOwnerAsync("alter table audit_log add constraint ck_test_refuse check (action <> 'permission-denied')");
         Assert.Equal(0, await RefuseAsync());
-        await db.Database.ExecuteSqlRawAsync("alter table audit_log drop constraint ck_test_refuse");
+        await Factory.ExecuteAsOwnerAsync("alter table audit_log drop constraint ck_test_refuse");
 
         Assert.Equal(1, await RefuseAsync());
         Assert.Equal(1, await RefuseAsync());

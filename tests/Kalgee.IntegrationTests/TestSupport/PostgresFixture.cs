@@ -1,19 +1,90 @@
+using System.Security.Cryptography;
+
+using Kalgee.Application.Common;
+using Kalgee.Infrastructure;
+using Kalgee.Infrastructure.Persistence;
+
+using Microsoft.EntityFrameworkCore;
+
 using Npgsql;
 
 using Testcontainers.PostgreSql;
 
 namespace Kalgee.IntegrationTests.TestSupport;
 
-/// <summary>One PostgreSQL 17 container for the whole test run; every test class gets its own empty database in it.</summary>
+/// <summary>
+/// One PostgreSQL 17 container for the whole test run; every test class gets its own empty database in it. The roles are those of
+/// a real installation (BE-064): the owner creates the schema, and the API under test signs in as the application role, both made
+/// by <c>ops/db/roles.sql</c>.
+/// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    public const string OwnerRole = "kalgee";
+    public const string AppRole = "kalgee_app";
+    public const string PurgeRole = "kalgee_purge";
 
-    public Task InitializeAsync() => _container.StartAsync();
+    // Random per test run, so no password is written in the tests.
+    private static readonly string OwnerPassword = RandomPassword(); // secret-scan:ignore (random)
+    private static readonly string AppPassword = RandomPassword(); // secret-scan:ignore (random)
+    private static readonly string PurgePassword = RandomPassword(); // secret-scan:ignore (random)
+
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
+        .WithUsername(OwnerRole)
+        .WithPassword(OwnerPassword)
+        .Build();
+
+    public async Task InitializeAsync()
+    {
+        await _container.StartAsync();
+        await _container.CopyAsync(await File.ReadAllBytesAsync(RolesScriptPath()), "/tmp/roles.sql");
+        var (exitCode, error) = await RunRolesScriptAsync(AppPassword, PurgePassword);
+        if (exitCode != 0)
+        {
+            throw new InvalidOperationException("ops/db/roles.sql failed: " + error);
+        }
+    }
 
     public async Task DisposeAsync() => await _container.DisposeAsync();
 
-    /// <summary>Creates an empty database and returns its connection string.</summary>
+    /// <summary>Runs <c>ops/db/roles.sql</c> with psql inside the container, as the compose service does; null leaves a password unset.</summary>
+    public async Task<(long ExitCode, string Error)> RunRolesScriptAsync(string? appPassword, string? purgePassword)
+    {
+        List<string> command = ["env"];
+        if (appPassword is not null)
+        {
+            command.Add("KALGEE_APP_PASSWORD=" + appPassword);
+        }
+
+        if (purgePassword is not null)
+        {
+            command.Add("KALGEE_PURGE_PASSWORD=" + purgePassword);
+        }
+
+        command.AddRange(["psql", "-X", "-q", "-U", OwnerRole, "-d", "postgres", "-f", "/tmp/roles.sql"]);
+        var result = await _container.ExecAsync(command);
+        return (result.ExitCode ?? -1, result.Stderr);
+    }
+
+    /// <summary>Runs the real script again with the passwords of this run.</summary>
+    public Task<(long ExitCode, string Error)> RerunRolesScriptAsync() => RunRolesScriptAsync(AppPassword, PurgePassword);
+
+    /// <summary>The same database for the owner: set-up DDL of the tests, never the API under test.</summary>
+    public static string AsOwner(string connectionString) => As(connectionString, OwnerRole, OwnerPassword);
+
+    public static string AsPurge(string connectionString) => As(connectionString, PurgeRole, PurgePassword);
+
+    /// <summary>Applies the migrations as the owner, optionally only up to <paramref name="target"/>.</summary>
+    public static async Task MigrateAsOwnerAsync(string connectionString, string? target = null)
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql(AsOwner(connectionString), npgsql => npgsql.MigrationsAssembly(InfrastructureServiceCollectionExtensions.MigrationsAssembly))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        await using var db = new AppDbContext(options, new RequestContext());
+        await db.Database.MigrateAsync(target);
+    }
+
+    /// <summary>Creates an empty database and returns the application role's connection string to it.</summary>
     public async Task<string> CreateDatabaseAsync()
     {
         var name = "kalgee_" + Guid.NewGuid().ToString("N");
@@ -25,7 +96,24 @@ public sealed class PostgresFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
 
-        return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, Pooling = false }.ToString();
+        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, Pooling = false };
+        return As(owned.ToString(), AppRole, AppPassword);
+    }
+
+    private static string As(string connectionString, string role, string password) =>
+        new NpgsqlConnectionStringBuilder(connectionString) { Username = role, Password = password }.ToString(); // secret-scan:ignore (variable)
+
+    private static string RandomPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+
+    private static string RolesScriptPath()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Kalgee.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return Path.Combine(dir?.FullName ?? throw new InvalidOperationException("Kalgee.sln not found."), "ops", "db", "roles.sql");
     }
 }
 

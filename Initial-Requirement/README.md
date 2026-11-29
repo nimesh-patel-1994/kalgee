@@ -34,6 +34,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 92 work batches (abou
 | WB-1.1.3 | 2026-11-29 | 6 | 6 | 7 | 6.6 | |
 | WB-1.1.4 | 2026-11-29 | 6 | 6 | 5 | 8 | |
 | WB-1.1.5 | 2026-11-29 | 5 | 5 | 5 | 8.3 | Integration batch, no new features. Review 1 round, test 1 round. The 5 used by WB-1.1.4 was about 4 by the app reading. |
+| WB-1.2.1 | 2026-11-29 | 8 | 8 | 10 | 8.1 | |
 
 ## Re-plans
 | Date | Why | What moved |
@@ -42,6 +43,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 92 work batches (abou
 | 2026-11-29 | MS-1.2 | Plan limits stay with notifications; subscription invoices and manual payments moved from old WB-1.2.3 to WB-1.2.2; Razorpay and platform administration (old WB-1.2.4) form WB-1.2.3; integration is WB-1.2.4 |
 | 2026-11-29 | MS-1.3 | Units moved to WB-1.3.1; tax master and company defaults to WB-1.3.2; default changes, place of supply and import/export form WB-1.3.3; integration is WB-1.3.4 |
 | 2026-11-29 | MS-1.4 | Product import moved to WB-1.4.1; stock engine stays 7 points (WB-1.4.2); alerts, valuation and barcodes joined WB-1.4.3 (9 points); integration and phase gate is WB-1.4.4 |
+| 2026-11-29 | WB-1.2.1 budget | Developer raised the weekly stop for this batch only from 55% to 95%; nothing moved, 10 points used |
 
 ## ERP Mobile App (PH-6) and mobile-ready APIs
 - The ERP Mobile App is for Company Admins and Company Staff only, with the Must and Should features of `FeatureListing.md` §14.2 and §14.3 (about 15 screen groups); heavy set-up and analysis stay on the web (§14.6). Offline works for sales and stall billing and stock scans only; scanning is by camera only.

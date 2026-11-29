@@ -5,7 +5,11 @@
     "phases_max":  6,
     "phase_working_days":  20,
     "batches_per_milestone":  5,
-    "batches_per_milestone_overrides":  { "1.2": 4, "1.3": 4, "1.4": 4 },
+    "batches_per_milestone_overrides":  {
+                                            "1.2":  4,
+                                            "1.3":  4,
+                                            "1.4":  4
+                                        },
     "milestones_per_phase":  4,
     "milestones_per_phase_overrides":  {
                                            "5":  3,
@@ -32,7 +36,7 @@
     "mode":  "one-per-day",
     "calibration":  {
                         "points_per_batch_estimate":  6,
-                        "points_per_batch":  8.3,
+                        "points_per_batch":  8.1,
                         "usage_per_point":  null,
                         "recalibrate_after_batches":  3,
                         "history":  [
@@ -75,6 +79,16 @@
                                             "used":  5,
                                             "budget":  9,
                                             "points_per_full_budget":  9
+                                        },
+                                        {
+                                            "batch":  "WB-1.2.1",
+                                            "date":  "2026-11-29",
+                                            "window":  "seven_day",
+                                            "points_planned":  8,
+                                            "points_done":  8,
+                                            "used":  10,
+                                            "budget":  9,
+                                            "points_per_full_budget":  7.2
                                         }
                                     ]
                     }

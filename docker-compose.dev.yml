@@ -21,6 +21,27 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  db-roles:
+    # One-shot (BE-064, TS-021): creates the application and purge roles and sets their passwords, on an old volume too.
+    # start.cmd runs it before every API start: docker compose -f docker-compose.dev.yml run --rm -T db-roles
+    # The profile keeps it out of "up --wait", which fails on a container that ends.
+    image: postgres:17-alpine
+    profiles: [setup]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-kalgee_dev}
+      PGUSER: ${POSTGRES_USER:-kalgee}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-kalgee_dev_only}
+      KALGEE_APP_PASSWORD: ${KALGEE_APP_PASSWORD:-kalgee_dev_only}
+      KALGEE_PURGE_PASSWORD: ${KALGEE_PURGE_PASSWORD:-kalgee_dev_only}
+    volumes:
+      - ./ops/db/roles.sql:/ops/db/roles.sql:ro
+    command: ["psql", "-X", "-q", "-f", "/ops/db/roles.sql"]
+    restart: "no"
+
   mailpit:
     # Dev mail catcher (BE-006): SMTP on 1025, web UI on 8025.
     image: axllent/mailpit:v1.33.1

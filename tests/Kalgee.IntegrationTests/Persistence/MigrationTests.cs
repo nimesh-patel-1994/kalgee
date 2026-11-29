@@ -27,7 +27,7 @@ public sealed class MigrationTests
     [Trait("Scenario", "BE-T-002")]
     public async Task Migrate_EmptyDatabase_CreatesSnakeCaseSchemaWithoutPendingModelChanges()
     {
-        var connectionString = await _postgres.CreateDatabaseAsync();
+        var connectionString = PostgresFixture.AsOwner(await _postgres.CreateDatabaseAsync());
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Default"] = connectionString })
@@ -108,6 +108,8 @@ public sealed class MigrationTests
             "ux_admin_roles_name", "ux_roles_company_name", "ix_user_roles_company_role", "ix_audit_log_company_occurred",
             "ix_audit_log_company_entity", "ix_audit_log_actor_occurred", "ix_files_company",
             "ux_companies_gstin", "ux_companies_pan", "ix_companies_status_name", "ix_company_status_history_company_changed",
+            "ux_plans_name", "ux_plan_cycles_plan_cycle", "ux_subscriptions_company_current", "ix_subscriptions_status_end",
+            "ix_subscriptions_company_created", "ix_subscription_events_company_occurred", "ix_job_runs_job_started",
         ];
         Assert.Subset(indexes.ToHashSet(), expected.ToHashSet());
     }

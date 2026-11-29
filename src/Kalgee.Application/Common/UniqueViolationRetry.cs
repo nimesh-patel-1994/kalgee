@@ -8,6 +8,8 @@ internal static class UniqueViolationRetry
     private const string UniqueViolation = "23505";
     private const int Attempts = 5;
 
+    public static bool IsUniqueViolation(Exception ex) => (ex as DbException ?? ex.InnerException as DbException)?.SqlState == UniqueViolation;
+
     public static async Task RunAsync(Func<Task> write)
     {
         for (var attempt = 1; ; attempt++)
@@ -17,7 +19,7 @@ internal static class UniqueViolationRetry
                 await write();
                 return;
             }
-            catch (Exception ex) when (attempt < Attempts && (ex as DbException ?? ex.InnerException as DbException)?.SqlState == UniqueViolation)
+            catch (Exception ex) when (attempt < Attempts && IsUniqueViolation(ex))
             {
                 // The other request has committed: the next run sees its row.
             }

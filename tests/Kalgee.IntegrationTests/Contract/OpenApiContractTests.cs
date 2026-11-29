@@ -67,6 +67,14 @@ public sealed class OpenApiContractTests
         ("post", "/v1/platform/companies/{companyId}/impersonation"),
         ("post", "/v1/platform/impersonation/end"),
         ("get", "/v1/platform/companies/{companyId}/usage"),
+        ("get", "/v1/platform/plans"),
+        ("post", "/v1/platform/plans"),
+        ("get", "/v1/platform/plans/{planId}"),
+        ("put", "/v1/platform/plans/{planId}"),
+        ("post", "/v1/platform/plans/{planId}/archive"),
+        ("get", "/v1/platform/companies/{companyId}/subscription"),
+        ("post", "/v1/platform/companies/{companyId}/subscription/actions"),
+        ("get", "/v1/platform/companies/{companyId}/subscription/events"),
         ("get", "/v1/reference/gst-states"),
     ];
 

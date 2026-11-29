@@ -146,12 +146,12 @@
 ### MS-1.2 Subscriptions and platform administration (full detail, G2 approved 2026-11-29)
 Every item: App admin; states loading, empty, error, success and permission denied unless stated. Mocked browser tests carry the tag `@WB-1.2.x`; each batch's "Done when" runs that tag.
 
-- UI-020 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Super Admin plan list and plan form
+- UI-020 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Super Admin plan list and plan form
   - Implements: REQ-008, TS-008
   - Uses API: listPlans, createPlan, getPlan, updatePlan, archivePlan
   - Behaviour: list with type filter and "show archived"; form with type and up to three cycles (price, trial days, grace days, limits, API limit, eCommerce, modules); empty limit shows "Unlimited"; eCommerce disabled for the Inventory type; archive asks for confirmation.
   - Done when: UI-T-021 passes.
-- UI-021 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.1 Company subscription panel on company detail
+- UI-021 [IMPLEMENTED 2026-11-29 17:52] @PH-1 @WB-1.2.1 Company subscription panel on company detail
   - Implements: REQ-009, TS-008
   - Uses API: getCompanySubscription, applySubscriptionAction, listSubscriptionEvents, listPlans
   - Behaviour: current plan, status badge, dates, grace and limits; only the actions valid for the status, each with a dialog and required reason; history list; "No plan" state with Assign.

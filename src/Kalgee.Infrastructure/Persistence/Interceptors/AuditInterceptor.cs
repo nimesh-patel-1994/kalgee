@@ -6,6 +6,7 @@ using Kalgee.Domain.Audit;
 using Kalgee.Domain.Common;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -233,6 +234,7 @@ public sealed class AuditInterceptor : SaveChangesInterceptor
         User user => user.CompanyId,
         Company company => company.Id,
         StoredFile file => file.CompanyId,
+        Subscription subscription => subscription.CompanyId,
         _ => null,
     };
 

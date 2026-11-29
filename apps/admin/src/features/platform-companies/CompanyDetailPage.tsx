@@ -1,9 +1,10 @@
-// UI-017, UI-018: one company: status actions, 'login as', profile, Company Admin, status history and usage.
+// UI-017, UI-018, UI-021: one company: status actions, 'login as', profile, Company Admin, subscription, history and usage.
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { writeMessage } from '@/features/access/messages'
 import { problemOf } from '@/features/auth/messages'
 import { useFileQuery } from '@/features/files/api'
+import { SubscriptionTab } from '@/features/subscriptions/SubscriptionTab'
 import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { Button } from '@/shared/ui/button'
@@ -73,7 +74,7 @@ function Actions({ company }: { company: Company }) {
             title={suspended ? `Reactivate ${company.name}?` : `Suspend ${company.name}?`}
             description={
               suspended
-                ? 'Its users can sign in again. The company returns to the status it had before.'
+                ? 'Its users can sign in again. The status follows the subscription; the previous status returns only when there is none or it is paused. Refused if the subscription has ended.'
                 : 'Its users are signed out at once and cannot sign in until you reactivate it.'
             }
             confirmLabel={suspended ? 'Reactivate company' : 'Suspend company'}
@@ -109,6 +110,7 @@ export default function CompanyDetailPage() {
             <TabsList>
               <TabsTrigger value="profile">Profile</TabsTrigger>
               <TabsTrigger value="admin">Company Admin</TabsTrigger>
+              <TabsTrigger value="subscription">Subscription</TabsTrigger>
               <TabsTrigger value="history">Status history</TabsTrigger>
               <TabsTrigger value="usage">Usage</TabsTrigger>
             </TabsList>
@@ -118,6 +120,9 @@ export default function CompanyDetailPage() {
           </TabsContent>
           <TabsContent value="admin">
             <CompanyAdminTab companyId={data.id} readOnly={Boolean(data.deleted)} />
+          </TabsContent>
+          <TabsContent value="subscription">
+            <SubscriptionTab companyId={data.id} timeZone={data.timezone} readOnly={Boolean(data.deleted)} />
           </TabsContent>
           <TabsContent value="history">
             <StatusHistoryTab companyId={data.id} />

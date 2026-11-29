@@ -2,6 +2,7 @@ using Kalgee.Domain.Access;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
 using Kalgee.Domain.Users;
 
@@ -42,6 +43,13 @@ public interface IAppDbContext
     DbSet<AuditLogEntry> AuditLog { get; }
 
     DbSet<StoredFile> Files { get; }
+
+    DbSet<Plan> Plans { get; }
+
+    DbSet<Subscription> Subscriptions { get; }
+
+    /// <summary>Only ever added to.</summary>
+    DbSet<SubscriptionEvent> SubscriptionEvents { get; }
 
     /// <summary>For the few writes that need an explicit transaction.</summary>
     DatabaseFacade Database { get; }

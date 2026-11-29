@@ -23,11 +23,13 @@
       "health": "http://localhost:5000/health",
       "health_timeout_sec": 120,
       "install": ["dotnet tool restore", "dotnet restore Kalgee.sln"],
-      "start": "dotnet ef database update --project src/Kalgee.Migrations --startup-project src/Kalgee.Migrations && dotnet run --project src/Kalgee.Api --no-launch-profile --urls http://localhost:5000",
+      "start": "docker compose -f docker-compose.dev.yml run --rm -T db-roles && dotnet ef database update --project src/Kalgee.Migrations --startup-project src/Kalgee.Migrations && dotnet run --project src/Kalgee.Api --no-launch-profile --urls http://localhost:5000",
       "depends_on": ["db"],
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ConnectionStrings__Default": "Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee",
+        "ConnectionStrings__Default": "Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee_app",
+        "ConnectionStrings__Migrations": "Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee",
+        "ConnectionStrings__Purge": "Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee_purge",
         "PGPASSWORD": "kalgee_dev_only"
       },
       "open_browser": false

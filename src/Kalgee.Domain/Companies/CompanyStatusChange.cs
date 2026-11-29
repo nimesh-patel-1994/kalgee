@@ -18,7 +18,10 @@ public sealed class CompanyStatusChange : Entity
 
     public required string Reason { get; init; }
 
-    public required Guid ChangedBy { get; init; }
+    /// <summary>Null when the daily job made the change.</summary>
+    public required Guid? ChangedBy { get; init; }
 
     public required DateTimeOffset ChangedAt { get; init; }
+
+    public StatusChangeSource Source { get; init; }
 }

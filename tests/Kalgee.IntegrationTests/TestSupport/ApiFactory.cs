@@ -7,6 +7,7 @@ using Kalgee.Api.Endpoints;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Common;
 using Kalgee.Infrastructure;
+using Kalgee.Infrastructure.Jobs;
 using Kalgee.Infrastructure.Persistence;
 using Kalgee.Infrastructure.Persistence.Interceptors;
 using Kalgee.Infrastructure.Security;
@@ -16,6 +17,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
 
 namespace Kalgee.IntegrationTests.TestSupport;
 
@@ -51,6 +54,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Users signed in through the test headers (see <see cref="StandInSessionCache"/>).</summary>
     public ConcurrentDictionary<Guid, bool> StandInSessions { get; } = new();
 
+    /// <summary>
+    /// The 15-minute job scheduler of the API; off, so a test runs the jobs itself with its fake clock. Set before the first
+    /// client is created.
+    /// </summary>
+    public bool RunJobScheduler { get; set; }
+
     /// <summary>Extra configuration; set before the first client is created.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
 
@@ -59,16 +68,32 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Everything the API logged (Serilog picks up registered sinks), as rendered text plus exception text.</summary>
     public CollectingLogSink Logs { get; } = new();
 
-    /// <summary>Creates the schema (including the test table) from the model. Call once after construction.</summary>
+    /// <summary>
+    /// Starts the host and creates the schema (including the test table) from the model, as the owner: the API's own role may not.
+    /// Call once after construction.
+    /// </summary>
     public async Task CreateSchemaAsync()
     {
-        using var scope = Services.CreateScope();
-        var database = scope.ServiceProvider.GetRequiredService<TestDbContext>().Database;
-        await database.EnsureCreatedAsync();
-        foreach (var sql in SchemaSql.Create)
+        _ = Services;
+        var options = new DbContextOptionsBuilder<TestDbContext>()
+            .UseNpgsql(PostgresFixture.AsOwner(_connectionString))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        await using var owner = new TestDbContext(options, new RequestContext());
+        await owner.Database.EnsureCreatedAsync();
+        foreach (var sql in SchemaSql.Create.Append(SchemaSql.PlanNameIndex).Append(SchemaSql.LeastPrivilege).Append(SchemaSql.SubscriptionGrants))
         {
-            await database.ExecuteSqlRawAsync(sql);
+            await owner.Database.ExecuteSqlRawAsync(sql);
         }
+    }
+
+    /// <summary>Set-up DDL of a test (for example a trigger that makes a write fail), run as the owner.</summary>
+    public async Task ExecuteAsOwnerAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(PostgresFixture.AsOwner(_connectionString));
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     /// <summary>A context outside the HTTP pipeline for a given tenant and user, with the same interceptors as the API.</summary>
@@ -113,6 +138,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IClock>(Clock);
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
+            if (!RunJobScheduler)
+            {
+                services.Remove(services.Single(d => d.ImplementationType == typeof(JobSchedulerService)));
+            }
+
             if (!_withTestModel)
             {
                 return;

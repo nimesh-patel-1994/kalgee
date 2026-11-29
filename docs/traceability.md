@@ -15,8 +15,8 @@
 | REQ-005 | PH-1 | WB-1.1.4 | TS-005 | BE-016, BE-017; UI-015, UI-016, UI-017 | SEC-BE-006 | src/, apps/admin | docs/test-results/WB-1.1.4.md §4 | IMPLEMENTED 2026-11-29 03:12 |
 | REQ-006 | PH-1 | WB-1.1.4 | TS-005 | BE-016, BE-036; UI-016 | SEC-BE-006, SEC-005 | src/, apps/admin | WB-1.1.4 part: docs/test-results/WB-1.1.4.md §4 | IN-PROGRESS 2026-11-29 03:12 |
 | REQ-007 | PH-1 | WB-1.1.4 | TS-006 | BE-018, BE-033; UI-017, UI-018 | SEC-008, SEC-UI-006 | src/, apps/admin | WB-1.1.4 part: docs/test-results/WB-1.1.4.md §4 | IN-PROGRESS 2026-11-29 03:12 |
-| REQ-008 | PH-1 | WB-1.2.1 | TS-008 | BE-021, BE-024; UI-020 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-009 | PH-1 | WB-1.2.1, WB-1.2.2 | TS-005, TS-008, TS-009, TS-010 | BE-016, BE-022, BE-023, BE-026; UI-021 | SEC-BE-004, SEC-BE-016 | - | - | NEW 2026-11-14 10:25 |
+| REQ-008 | PH-1 | WB-1.2.1 | TS-008 | BE-021, BE-024; UI-020 | - | src/, apps/admin | WB-1.2.1 part: docs/test-results/WB-1.2.1.md §3 (AC-1: BE-T-076, UI-T-021, `@WB-1.2.1` journey; AC-2: WB-1.2.2 and later) | IN-PROGRESS 2026-11-29 17:52 |
+| REQ-009 | PH-1 | WB-1.2.1, WB-1.2.2 | TS-005, TS-008, TS-009, TS-010 | BE-016, BE-022, BE-023, BE-026; UI-021 | SEC-BE-004, SEC-BE-016 | src/, apps/admin | WB-1.2.1 part: docs/test-results/WB-1.2.1.md §3 (AC-1: BE-T-078, BE-T-125, BE-T-126; AC-2: BE-T-077, UI-T-022, `@WB-1.2.1` journey; AC-3: WB-1.2.2) | IN-PROGRESS 2026-11-29 17:52 |
 | REQ-010 | PH-1 | WB-1.2.2 | TS-009 | BE-024, BE-025; UI-023 | SEC-013, SEC-BE-016 | - | - | NEW 2026-11-14 10:25 |
 | REQ-011 | PH-1 | WB-1.2.2, WB-1.2.3 | TS-010, TS-022 | BE-027, BE-028, BE-065; UI-024, UI-025 | SEC-BE-011, SEC-UI-004, SEC-BE-016 | - | - | NEW 2026-11-14 10:25 |
 | REQ-012 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
@@ -160,7 +160,7 @@
 | REQ-NFR-002 | PH-1 | WB-1.1.2 | TS-002 | BE-007, BE-008; UI-004 | SEC-BE-001, SEC-BE-002, SEC-BE-003, SEC-BE-004, SEC-005 | src/, apps/admin | docs/test-results/WB-1.1.2.md §4 (SEC-005 completes later) | IN-PROGRESS 2026-11-29 01:50 |
 | REQ-NFR-003 | PH-5 | WB-5.3.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-NFR-004 | PH-1 | WB-1.1.1 | TS-001 | UI-001, UI-019 | - | src/, apps/admin, tests/ | WB-1.1.5 part: docs/test-results/WB-1.1.5.md §1 | IN-PROGRESS 2026-11-29 08:50 |
-| REQ-NFR-005 | PH-1 | WB-1.1.3, WB-1.2.1, WB-1.2.4 | TS-004, TS-021, TS-023 | BE-002, BE-014; UI-013, BE-064, BE-067, UI-057 | SEC-005, SEC-BE-009 | src/, apps/admin | WB-1.1.3 part: docs/test-results/WB-1.1.3.md §4 | IN-PROGRESS 2026-11-29 01:50 |
+| REQ-NFR-005 | PH-1 | WB-1.1.3, WB-1.2.1, WB-1.2.4 | TS-004, TS-021, TS-023 | BE-002, BE-014; UI-013, BE-064, BE-067, UI-057 | SEC-005, SEC-BE-009 | src/, apps/admin, ops/db | WB-1.1.3 part: docs/test-results/WB-1.1.3.md §4; WB-1.2.1 part: docs/test-results/WB-1.2.1.md §3 (SEC-BE-009: BE-T-123, BE-T-124; plan price change recorded: `Update_OfAPrice_IsInTheAuditTrailWithOldAndNewValueAndActor`) | IN-PROGRESS 2026-11-29 01:50 |
 | REQ-NFR-006 | PH-5 | WB-5.2.4, WB-5.3.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-NFR-007 | PH-2 | WB-2.2.2 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-NFR-008 | PH-1 | WB-1.3.1 | TS-012 | BE-032, BE-037; UI-034 | SEC-007, SEC-BE-012 | - | - | NEW 2026-11-14 10:25 |

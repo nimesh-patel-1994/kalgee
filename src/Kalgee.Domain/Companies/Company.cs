@@ -11,6 +11,14 @@ public enum CompanyStatus
     Suspended,
 }
 
+/// <summary>Who changed a company's status; only a suspension by the subscription is lifted by it (TS-008 step 5).</summary>
+public enum StatusChangeSource
+{
+    Manual,
+    Subscription,
+    Offboarding,
+}
+
 /// <summary>The editable profile of a company (TS-005 step 1), already validated and normalised by the caller.</summary>
 public sealed record CompanyProfile(
     string Name,
@@ -123,7 +131,7 @@ public sealed class Company : AuditedEntity
         return true;
     }
 
-    /// <param name="previous">The status held before the suspension.</param>
+    /// <param name="previous">The status to return to: the one of the subscription, else the one held before the suspension.</param>
     /// <returns>False when the company is not suspended.</returns>
     public bool TryReactivate(CompanyStatus previous)
     {
@@ -133,6 +141,20 @@ public sealed class Company : AuditedEntity
         }
 
         Status = previous;
+        return true;
+    }
+
+    /// <summary>Takes the status that follows from the subscription.</summary>
+    /// <param name="suspendedBy">Who suspended the company, when it is suspended.</param>
+    /// <returns>False when nothing changes: the status is already there, or someone else's suspension stands.</returns>
+    public bool TryFollowSubscription(CompanyStatus target, StatusChangeSource? suspendedBy)
+    {
+        if (Status == target || (Status == CompanyStatus.Suspended && suspendedBy != StatusChangeSource.Subscription))
+        {
+            return false;
+        }
+
+        Status = target;
         return true;
     }
 

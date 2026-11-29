@@ -40,10 +40,13 @@ public sealed class RunKitManifestTests
         var start = api.GetProperty("start").GetString()!;
 
         // start.ps1 runs prepare only on the first run, so the migration belongs to the start command (WB-1.1.2 finding F-1).
-        Assert.StartsWith("dotnet ef database update ", start, StringComparison.Ordinal);
+        // The roles come first (BE-064): the migration grants to them.
+        Assert.StartsWith("docker compose -f docker-compose.dev.yml run --rm -T db-roles && dotnet ef database update ", start, StringComparison.Ordinal);
         Assert.Contains("&& dotnet run ", start, StringComparison.Ordinal);
 
-        // start.ps1 passes the app env to the start command.
-        Assert.False(string.IsNullOrWhiteSpace(api.GetProperty("env").GetProperty("ConnectionStrings__Default").GetString()));
+        // start.ps1 passes the app env to the start command: migrations as the owner, the API as the application role.
+        var env = api.GetProperty("env");
+        Assert.EndsWith("Username=kalgee_app", env.GetProperty("ConnectionStrings__Default").GetString(), StringComparison.Ordinal);
+        Assert.EndsWith("Username=kalgee", env.GetProperty("ConnectionStrings__Migrations").GetString(), StringComparison.Ordinal);
     }
 }

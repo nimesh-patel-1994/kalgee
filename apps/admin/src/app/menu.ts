@@ -1,4 +1,4 @@
-import { Building2, CircleUser, LayoutDashboard, ShieldCheck, UserCog, Users, type LucideIcon } from 'lucide-react'
+import { Building2, CircleUser, CreditCard, LayoutDashboard, ShieldCheck, UserCog, Users, type LucideIcon } from 'lucide-react'
 import type { Access } from '@/features/access/permissions'
 
 export interface MenuItem {
@@ -17,6 +17,7 @@ export const menuItems: MenuItem[] = [
   { to: '/staff', label: 'Staff', icon: Users, access: { module: 'staff', action: 'view' } },
   { to: '/roles', label: 'Roles', icon: ShieldCheck, access: { module: 'roles', action: 'view' } },
   { to: '/platform/companies', label: 'Companies', icon: Building2, access: 'super-admin' },
+  { to: '/platform/plans', label: 'Plans', icon: CreditCard, access: 'super-admin' },
   { to: '/platform/admin-roles', label: 'Company Admin roles', icon: UserCog, access: 'super-admin' },
   { to: '/profile', label: 'Profile', icon: CircleUser, ownAccount: true },
 ]
