@@ -20,43 +20,43 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
 <!-- One line per requirement. Each must be testable. -->
 
 ### 3.1 Users, roles and access (§2)
-- REQ-001 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.3 Access is controlled by configurable roles at two levels: the Super Admin defines roles and module access for Company Admins, and the Company Admin defines roles for own staff (view, create, edit, delete, export per module) and can never grant more than they hold. The Company Admin creates, edits and deactivates staff users and assigns roles; every user has a profile with photo and contact details.
+- REQ-001 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 Access is controlled by configurable roles at two levels: the Super Admin defines roles and module access for Company Admins, and the Company Admin defines roles for own staff (view, create, edit, delete, export per module) and can never grant more than they hold. The Company Admin creates, edits and deactivates staff users and assigns roles; every user has a profile with photo and contact details.
   - priority: Must · ref: §2, §3.3, §4.16, §9 #2
   - Acceptance criteria:
     - Given a staff role with 'Products: view' only, when that staff member opens Products, then they can view but every create, edit and delete control is hidden and the API returns 403.
     - Given a Company Admin whose own role lacks 'export', when they edit a staff role, then 'export' cannot be granted.
     - Given a deactivated staff user, when they try to sign in, then sign-in is refused.
-- REQ-002 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.2 Users sign in with email or mobile number plus password, can recover a forgotten password through an emailed reset link, and can change their password.
+- REQ-002 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.2 Users sign in with email or mobile number plus password, can recover a forgotten password through an emailed reset link, and can change their password.
   - priority: Must · ref: §2
   - Acceptance criteria:
     - Given a user with mobile 98xxxxxxx and a password, when they sign in with the mobile number, then they reach the dashboard.
     - Given a user who requested a reset, when they open the emailed link and set a new password, then they can sign in with the new password and the old one is refused.
-- REQ-003 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.2 Sessions are managed per device: automatic logout after inactivity (default 30 minutes, configurable), a list of active sessions with the device name, logout of one device and logout from all devices; a device can register a push token, which is removed when that device is logged out.
+- REQ-003 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.2 Sessions are managed per device: automatic logout after inactivity (default 30 minutes, configurable), a list of active sessions with the device name, logout of one device and logout from all devices; a device can register a push token, which is removed when that device is logged out.
   - priority: Must · ref: §2, §13, §14.4
   - Acceptance criteria:
     - Given two active sessions, when the user chooses 'log out from all devices', then both refresh tokens stop working.
     - Given 30 minutes without activity, when the user clicks anything, then they are signed out.
     - Given a mobile login that sends a device name and push token, when the user lists sessions, then the device appears by name, and after logging out that device its push token is removed.
-- REQ-004 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.3 @WB-1.2.4 An activity and audit log records who did what and when, with old and new values, for every create and edit; the Super Admin has an activity log view of Super Admin actions.
+- REQ-004 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 @WB-1.2.4 An activity and audit log records who did what and when, with old and new values, for every create and edit; the Super Admin has an activity log view of Super Admin actions.
   - priority: Must · ref: §2, §3.3, §7
   - Acceptance criteria:
     - Given any create or edit, when it is saved, then an audit entry shows who, when, and the old and new values.
     - Given Super Admin actions in a company, when the Super Admin opens the activity log filtered by that company, then each action is listed with time and user.
 
 ### 3.2 Super Admin: companies, subscriptions, platform (§3)
-- REQ-005 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 The Super Admin creates, edits, suspends, reactivates and deletes companies (profile: name, logo, GST/tax number, PAN, address, contact, currency, timezone, financial-year start; status Trial, Active, Expired, Suspended), creates the single Company Admin of each company and can reset that Admin's credentials; a company never has more than one Company Admin.
+- REQ-005 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 The Super Admin creates, edits, suspends, reactivates and deletes companies (profile: name, logo, GST/tax number, PAN, address, contact, currency, timezone, financial-year start; status Trial, Active, Expired, Suspended), creates the single Company Admin of each company and can reset that Admin's credentials; a company never has more than one Company Admin.
   - priority: Must · ref: §3.1
   - Acceptance criteria:
     - Given a company that already has an Admin, when a second Admin is created, then it is refused.
     - Given an active company, when the Super Admin suspends it, then its status is Suspended and the change is in the company's status history.
     - Given the Super Admin resets the Company Admin's credentials, when the Admin tries the old password, then it is refused.
-- REQ-006 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 Each company has exactly one GSTIN and one PAN, each unique across the platform; a business with another GSTIN or PAN is set up as a new company; a wrong number can be corrected only by the Super Admin, with an audit trail.
+- REQ-006 [IN-PROGRESS 2026-11-29 03:12] @PH-1 @WB-1.1.4 Each company has exactly one GSTIN and one PAN, each unique across the platform; a business with another GSTIN or PAN is set up as a new company; a wrong number can be corrected only by the Super Admin, with an audit trail.
   - priority: Must · ref: §3.1, §9 #38
   - Acceptance criteria:
     - Given a company with GSTIN 24AAAAA0000A1Z5, when another company is created with the same GSTIN, then it is refused.
     - Given a company with a PAN, when another company is created with the same PAN, then it is refused.
     - Given a Company Admin, when they try to change the company GSTIN, then it is refused; when the Super Admin corrects it, then the audit entry shows the old and new value.
-- REQ-007 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 The Super Admin can view and manage any company's data and screens, including 'login as' a company, with every Super Admin action audited, and sees a company-wise usage overview (users, products, orders, storage).
+- REQ-007 [IN-PROGRESS 2026-11-29 03:12] @PH-1 @WB-1.1.4 The Super Admin can view and manage any company's data and screens, including 'login as' a company, with every Super Admin action audited, and sees a company-wise usage overview (users, products, orders, storage).
   - priority: Must · ref: §3.1, §9 #1
   - Acceptance criteria:
     - Given the Super Admin uses 'login as', when they change a record, then the audit entry names the Super Admin and the company.
@@ -785,7 +785,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given two companies' rows in a tenant table, when a query runs for company A, then no row of company B is returned (automated test).
     - Given a token of company A, when any company-B id is requested on any endpoint, then the API returns 404 or 403.
-- REQ-NFR-002 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.2 Authentication security: passwords stored only as strong one-way hashes, all traffic over HTTPS, login throttling and lockout, and security events (login, failed login, lockout, logout) logged.
+- REQ-NFR-002 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.2 Authentication security: passwords stored only as strong one-way hashes, all traffic over HTTPS, login throttling and lockout, and security events (login, failed login, lockout, logout) logged.
   - priority: Must · ref: §7
   - Acceptance criteria:
     - Given 5 failed logins, when a 6th is tried within the lock window, then it is refused with a clear message.
@@ -799,7 +799,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given the design tokens, when the shell is linted by Hallmark, then there is no Floor finding.
     - Given a desktop, a tablet and a phone browser, when any panel or store screen opens, then all its content and actions are usable.
-- REQ-NFR-005 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.3 Audit trail: every change to stock, bills and prices (including tax rates) is recorded with who, when and the old and new values, and cannot be edited by users.
+- REQ-NFR-005 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 Audit trail: every change to stock, bills and prices (including tax rates) is recorded with who, when and the old and new values, and cannot be edited by users.
   - priority: Must · ref: §7, §4.17
   - Acceptance criteria:
     - Given a price change, when the audit trail opens, then the old and new price, user and time are shown and no edit control exists.

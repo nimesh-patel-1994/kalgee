@@ -7,7 +7,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useMediaQuery } from '@/shared/use-media-query'
-import { signOut, useMeQuery } from '@/features/auth/api'
+import { signOut, useMeQuery, useSession } from '@/features/auth/api'
+import { ImpersonationBanner } from '@/features/platform-companies/ImpersonationBanner'
 import { DevHealthBanner } from '@/features/shell/DevHealthBanner'
 import { SideMenu } from './SideMenu'
 
@@ -26,6 +27,7 @@ export function AppShell() {
   const [sheetOpen, setSheetOpen] = useState(false)
   // UI-003: the signed-in user and company come from /v1/me (the Super Admin has no company).
   const me = useMeQuery().data
+  const impersonating = Boolean(useSession().impersonation)
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -35,50 +37,59 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background px-3 md:px-4">
-        {isDesktop ? (
-          <Button variant="ghost" size="icon" aria-label={collapsed ? 'Expand side menu' : 'Collapse side menu'} aria-expanded={!collapsed} onClick={() => setCollapsed((c) => !c)}>
-            {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-          </Button>
-        ) : (
-          <Button variant="ghost" size="icon" aria-label="Open menu" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
-            <Menu aria-hidden="true" />
-          </Button>
-        )}
-        <span className="text-xl font-semibold text-primary">Kalgee</span>
-        <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:inline" data-testid="company-name">
-          {me && (me.company?.name ?? 'Platform administration')}
-        </span>
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="Notifications (coming soon)" disabled>
-            <Bell aria-hidden="true" />
-          </Button>
-          {/* Non-modal: a modal menu puts aria-hidden on a page that still holds focusable elements (axe aria-hidden-focus). */}
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="User menu">
-                <CircleUser aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-56">
-              <DropdownMenuLabel>
-                <span className="block truncate text-foreground">{me?.fullName ?? 'Account'}</span>
-                {me && <span className="block truncate font-normal">{me.email}</span>}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled>Profile</DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/profile/password">Change password</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/profile/sessions">Active sessions</Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
+      <div className="sticky top-0 z-30">
+        <ImpersonationBanner />
+        <header className="flex h-14 items-center gap-2 border-b bg-background px-3 md:px-4">
+          {isDesktop ? (
+            <Button variant="ghost" size="icon" aria-label={collapsed ? 'Expand side menu' : 'Collapse side menu'} aria-expanded={!collapsed} onClick={() => setCollapsed((c) => !c)}>
+              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            </Button>
+          ) : (
+            <Button variant="ghost" size="icon" aria-label="Open menu" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
+              <Menu aria-hidden="true" />
+            </Button>
+          )}
+          <span className="text-xl font-semibold text-primary">Kalgee</span>
+          <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:inline" data-testid="company-name">
+            {me && (me.company?.name ?? 'Platform administration')}
+          </span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button variant="ghost" size="icon" aria-label="Notifications (coming soon)" disabled>
+              <Bell aria-hidden="true" />
+            </Button>
+            {/* Non-modal: a modal menu puts aria-hidden on a page that still holds focusable elements (axe aria-hidden-focus). */}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="User menu">
+                  <CircleUser aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-56">
+                <DropdownMenuLabel>
+                  <span className="block truncate text-foreground">{me?.fullName ?? 'Account'}</span>
+                  {me && <span className="block truncate font-normal">{me.email}</span>}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {!impersonating && (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link to="/profile">Profile</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/profile/password">Change password</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/profile/sessions">Active sessions</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+      </div>
 
       <div className="flex flex-1">
         {isDesktop ? (

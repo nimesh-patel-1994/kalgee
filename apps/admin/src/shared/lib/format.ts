@@ -3,3 +3,19 @@ const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeSty
 
 /** A server date-time (UTC, ISO 8601) in the user's time zone, e.g. "15 Nov 2026, 2:30 pm". */
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
+
+const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' })
+const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 })
+
+/** The day of a server date-time, e.g. "15 Nov 2026". */
+export const formatDate = (iso: string) => date.format(new Date(iso))
+
+/** en-IN digit grouping, e.g. "1,23,456". */
+export const formatNumber = (value: number) => number.format(value)
+
+/** A size in bytes as B, KB, MB or GB. */
+export function formatBytes(bytes: number) {
+  const units = ['B', 'KB', 'MB', 'GB']
+  const power = Math.min(units.length - 1, Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024)))
+  return `${formatNumber(bytes / 1024 ** power)} ${units[power]}`
+}

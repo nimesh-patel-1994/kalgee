@@ -18,6 +18,7 @@ public enum PushProvider
 }
 
 /// <summary>One signed-in device of a user (TS-002): refresh-token hashes, activity time, push token.</summary>
+[NotAudited]
 public sealed class UserSession : AuditedEntity
 {
     public const string ReasonLogout = "logout";
@@ -29,6 +30,10 @@ public sealed class UserSession : AuditedEntity
     public const string ReasonPasswordReset = "password-reset";
     public const string ReasonPasswordChanged = "password-changed";
     public const string ReasonUserInactive = "user-inactive";
+    public const string ReasonCompanySuspended = "company-suspended";
+    public const string ReasonCompanyDeleted = "company-deleted";
+    public const string ReasonCredentialsReset = "credentials-reset";
+    public const string ReasonImpersonationEnded = "impersonation-ended";
 
     public UserSession(Guid userId, Guid? companyId, string deviceName, DevicePlatform platform, DateTimeOffset lastActivityAt)
     {
@@ -77,6 +82,20 @@ public sealed class UserSession : AuditedEntity
     public PushProvider? PushProvider { get; private set; }
 
     public DateTimeOffset? PushTokenUpdatedAt { get; private set; }
+
+    /// <summary>
+    /// A 'login as' session: the Super Admin's, bound to one company, without a refresh token; <see cref="RefreshExpiresAt"/>
+    /// is its absolute end.
+    /// </summary>
+    public static UserSession ForImpersonation(
+        Guid userId, Guid companyId, string deviceName, DevicePlatform platform, DateTimeOffset now, DateTimeOffset expiresAt, IPAddress? address, string? userAgent) =>
+        new(userId, null, deviceName, platform, now)
+        {
+            ImpersonatedCompanyId = companyId,
+            RefreshExpiresAt = expiresAt,
+            IpAddress = address,
+            UserAgent = userAgent is { Length: > 512 } agent ? agent[..512] : userAgent,
+        };
 
     public void SetRefreshToken(byte[] hash, DateTimeOffset expiresAt)
     {

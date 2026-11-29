@@ -1,5 +1,6 @@
 using System.Net;
 
+using Kalgee.Application.Audit;
 using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
@@ -23,7 +24,7 @@ public sealed class PasswordService
     private readonly IRefreshTokenService _tokens;
     private readonly IEmailSender _email;
     private readonly SessionRevoker _revoker;
-    private readonly ISecurityEventWriter _events;
+    private readonly IAuditWriter _events;
     private readonly AuthOptions _options;
 
     public PasswordService(
@@ -34,7 +35,7 @@ public sealed class PasswordService
         IRefreshTokenService tokens,
         IEmailSender email,
         SessionRevoker revoker,
-        ISecurityEventWriter events,
+        IAuditWriter events,
         IOptions<AuthOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -79,6 +80,20 @@ public sealed class PasswordService
         }
 
         await IssueLinkAsync(user, PasswordTokenPurpose.Invite, EmailTemplate.Invite, null, cancellationToken);
+    }
+
+    /// <summary>The link after the Super Admin removed the password: a new invite for a user who never signed up, else a reset link.</summary>
+    public async Task SendNewPasswordLinkAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await _db.Users.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new NotFoundException();
+        var invited = user.Status == UserStatus.Invited;
+        await IssueLinkAsync(
+            user,
+            invited ? PasswordTokenPurpose.Invite : PasswordTokenPurpose.Reset,
+            invited ? EmailTemplate.Invite : EmailTemplate.PasswordReset,
+            null,
+            cancellationToken);
     }
 
     /// <summary>Sets the password with a reset or invite token (single use), then ends every session of the user.</summary>
@@ -128,12 +143,12 @@ public sealed class PasswordService
                 },
                 cancellationToken);
             await _revoker.RevokeAsync(s => s.UserId == user.Id, UserSession.ReasonPasswordReset, cancellationToken);
+            await _events.WriteAsync(new SecurityEvent(SecurityEvents.PasswordReset, user.Id, user.CompanyId) { Actor = user.RoleKind }, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
         // Again after the commit: a request during the transaction may have cached the old session state.
         await _revoker.EvictAsync(s => s.UserId == user.Id, cancellationToken);
-        _events.Write(SecurityEvents.PasswordReset, user.Id, user.CompanyId);
     }
 
     /// <summary>Changes the own password; a wrong current password counts towards the lock. Every other session ends.</summary>
@@ -154,7 +169,7 @@ public sealed class PasswordService
         {
             if (ownLock is not null)
             {
-                _events.Write(SecurityEvents.Lockout, user.Id, user.CompanyId, _currentUser.SessionId);
+                await _events.WriteAsync(new SecurityEvent(SecurityEvents.Lockout, user.Id, user.CompanyId) { SessionId = _currentUser.SessionId }, cancellationToken);
             }
 
             throw CurrentPasswordWrong();
@@ -190,12 +205,12 @@ public sealed class PasswordService
                 },
                 cancellationToken);
             await _revoker.RevokeAsync(s => s.UserId == user.Id && s.Id != currentSessionId, UserSession.ReasonPasswordChanged, cancellationToken);
+            await _events.WriteAsync(new SecurityEvent(SecurityEvents.PasswordChanged, user.Id, user.CompanyId) { SessionId = currentSessionId }, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
         // Again after the commit: a request during the transaction may have cached the old session state.
         await _revoker.EvictAsync(s => s.UserId == user.Id && s.Id != currentSessionId, cancellationToken);
-        _events.Write(SecurityEvents.PasswordChanged, user.Id, user.CompanyId, currentSessionId);
     }
 
     private async Task IssueLinkAsync(User user, PasswordTokenPurpose purpose, EmailTemplate template, IPAddress? requestedIp, CancellationToken cancellationToken)

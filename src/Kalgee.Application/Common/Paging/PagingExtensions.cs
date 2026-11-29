@@ -1,8 +1,7 @@
-using Kalgee.Application.Common.Paging;
 
 using Microsoft.EntityFrameworkCore;
 
-namespace Kalgee.Infrastructure.Persistence;
+namespace Kalgee.Application.Common.Paging;
 
 public static class PagingExtensions
 {

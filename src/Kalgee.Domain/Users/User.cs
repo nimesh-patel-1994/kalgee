@@ -1,5 +1,5 @@
+using Kalgee.Domain.Access;
 using Kalgee.Domain.Common;
-
 namespace Kalgee.Domain.Users;
 
 public enum RoleKind
@@ -48,19 +48,29 @@ public sealed class User : AuditedEntity
 
     public string? Mobile { get; private set; }
 
+    [AuditMasked]
     public string? PasswordHash { get; private set; }
 
     public UserStatus Status { get; private set; }
 
+    [NotAudited]
     public int FailedLoginCount { get; private set; }
 
+    [NotAudited]
     public DateTimeOffset? LockoutUntil { get; private set; }
 
+    [NotAudited]
     public DateTimeOffset? LastFailedLoginAt { get; private set; }
 
+    [NotAudited]
     public DateTimeOffset? LastLoginAt { get; private set; }
 
     public DateTimeOffset? PasswordChangedAt { get; private set; }
+
+    /// <summary>The platform role of a Company Admin (level 1); null for everyone else.</summary>
+    public Guid? AdminRoleId { get; private set; }
+
+    public Guid? PhotoFileId { get; private set; }
 
     /// <summary>The platform owner: no company. Email and mobile must already be normalised.</summary>
     public static User CreateSuperAdmin(string fullName, string email, string? mobile = null) =>
@@ -79,7 +89,10 @@ public sealed class User : AuditedEntity
             throw new ArgumentException("A company user needs a company.", nameof(companyId));
         }
 
-        return new User(companyId, roleKind, fullName, email, mobile, UserStatus.Invited);
+        return new User(companyId, roleKind, fullName, email, mobile, UserStatus.Invited)
+        {
+            AdminRoleId = roleKind == RoleKind.CompanyAdmin ? AdminRole.FullAccessId : null,
+        };
     }
 
     public bool IsLockedOut(DateTimeOffset now) => LockoutUntil is { } until && until > now;
@@ -130,6 +143,14 @@ public sealed class User : AuditedEntity
         }
     }
 
+    /// <summary>Removes the password (reset of the credentials by the Super Admin): no sign-in until a new one is set by link.</summary>
+    public void ClearPassword(DateTimeOffset now)
+    {
+        PasswordHash = null;
+        PasswordChangedAt = now;
+        ClearFailedLogins();
+    }
+
     /// <summary>Replaces the hash after a successful sign-in when the hashing parameters changed (the password itself is unchanged).</summary>
     public void UpgradePasswordHash(string passwordHash)
     {
@@ -140,6 +161,29 @@ public sealed class User : AuditedEntity
     public void Activate() => Status = UserStatus.Active;
 
     public void Deactivate() => Status = UserStatus.Inactive;
+
+    /// <summary>Re-activates a deactivated user; without a password the user is invited again.</summary>
+    public void Reactivate() => Status = PasswordHash is null ? UserStatus.Invited : UserStatus.Active;
+
+    public void Rename(string fullName) => FullName = fullName;
+
+    /// <summary>The address must already be normalised.</summary>
+    public void ChangeEmail(string email) => Email = email;
+
+    /// <summary>The number must already be normalised.</summary>
+    public void ChangeMobile(string? mobile) => Mobile = mobile;
+
+    public void SetPhoto(Guid? fileId) => PhotoFileId = fileId;
+
+    public void AssignAdminRole(Guid adminRoleId)
+    {
+        if (RoleKind != RoleKind.CompanyAdmin)
+        {
+            throw new InvalidOperationException("Only a Company Admin has an admin role.");
+        }
+
+        AdminRoleId = adminRoleId;
+    }
 
     /// <summary>Forgets the failed attempts and lifts the lock: only after the password was proven or replaced.</summary>
     public void ClearFailedLogins()

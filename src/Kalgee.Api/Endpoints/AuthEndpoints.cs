@@ -1,5 +1,6 @@
 using FluentValidation;
 
+using Kalgee.Api.Authorization;
 using Kalgee.Api.Errors;
 using Kalgee.Api.Filters;
 using Kalgee.Api.RateLimiting;
@@ -78,11 +79,13 @@ public static class AuthEndpoints
                 return Results.NoContent();
             })
             .WithName("changePassword")
+            .RequireNotImpersonating()
             .RequireAuthorization()
             .WithValidation<ChangePasswordRequest>()
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status422UnprocessableEntity)
             .Produces(StatusCodes.Status429TooManyRequests);

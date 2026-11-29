@@ -44,6 +44,8 @@ export function useLoginMutation() {
 /** Logs out the current session on the server (best effort) and always clears the token; the cache is cleared by `AuthProvider`. */
 export async function signOut(reason: SessionEndReason = 'signed-out') {
   try {
+    // While acting as a company, end that session first (it would otherwise live until it expires).
+    if (getSession().impersonation) await apiClient.POST('/v1/platform/impersonation/end').catch(() => undefined)
     await apiClient.POST('/v1/auth/logout')
   } catch {
     // offline: the server ends the session by its own idle timeout

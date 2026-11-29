@@ -1,0 +1,18 @@
+// UI-009: the one rule behind the menu, the route guards and hidden controls. Decided from `getMyPermissions`,
+// never from role names (UI-REV-008). UX only: the API authorises every request (SEC-UI-003).
+import { useMyPermissionsQuery, type MyPermissions } from './api'
+import type { Action } from './grants'
+
+export type Access = { module: string; action: Action } | 'super-admin'
+
+export function isAllowed(mine: MyPermissions, access: Access) {
+  // Platform pages: the Super Admin, and not while acting as a company.
+  if (access === 'super-admin') return mine.roleKind === 'super_admin' && !mine.impersonating
+  return mine.permissions.some((p) => p.module === access.module && p.actions.includes(access.action))
+}
+
+/** False until the permissions are loaded, so a control is never shown by mistake. */
+export function usePermission(module: string, action: Action) {
+  const { data } = useMyPermissionsQuery()
+  return data ? isAllowed(data, { module, action }) : false
+}

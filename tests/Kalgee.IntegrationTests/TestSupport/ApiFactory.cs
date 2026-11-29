@@ -38,6 +38,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public FakeClock Clock { get; } = new();
 
+    /// <summary>Uploaded files of this factory; removed with it.</summary>
+    public string StorageRoot { get; } = Path.Combine(Path.GetTempPath(), "kalgee-tests", Guid.NewGuid().ToString("N"));
+
     /// <summary>Random per factory, so no key is written in the tests.</summary>
     public string SigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
 
@@ -60,7 +63,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public async Task CreateSchemaAsync()
     {
         using var scope = Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureCreatedAsync();
+        var database = scope.ServiceProvider.GetRequiredService<TestDbContext>().Database;
+        await database.EnsureCreatedAsync();
+        foreach (var sql in SchemaSql.Create)
+        {
+            await database.ExecuteSqlRawAsync(sql);
+        }
     }
 
     /// <summary>A context outside the HTTP pipeline for a given tenant and user, with the same interceptors as the API.</summary>
@@ -73,6 +81,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .AddInterceptors(new AuditColumnsInterceptor(Clock, context), new TenantGuardInterceptor(context))
             .Options;
         return new TestDbContext(options, context);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (Directory.Exists(StorageRoot))
+        {
+            Directory.Delete(StorageRoot, recursive: true);
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -88,6 +105,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Email:Host"] = string.Empty,
                 ["Seed:SuperAdmin:Email"] = string.Empty,
                 ["Seed:SuperAdmin:Password"] = string.Empty,
+                ["FileStorage:RootPath"] = StorageRoot,
             })
             .AddInMemoryCollection(Settings));
         builder.ConfigureTestServices(services =>

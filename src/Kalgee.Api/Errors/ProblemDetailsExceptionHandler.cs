@@ -120,11 +120,21 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
         InvalidRequestException e => Build(400, e.Code, "Bad request", e.Message),
         TooManyRequestsException e => Build(429, e.Code, "Too many requests", e.Message),
         ConflictException e => Build(409, e.Code, "Conflict", e.Message),
-        BusinessRuleException e => Build(422, e.Code, "Business rule refused", e.Message),
+        BusinessRuleException e => (e.Extensions ?? new Dictionary<string, object>()).Aggregate(
+            Build(422, e.Code, "Business rule refused", e.Message, e.Errors),
+            (problem, extension) => With(problem, extension.Key, extension.Value)),
+        PayloadTooLargeException e => With(Build(413, e.Code, "Payload too large", e.Message), "maxBytes", e.MaxBytes),
+        UnsupportedFileTypeException e => Build(415, e.Code, "Unsupported media type", e.Message),
         DbUpdateConcurrencyException => Build(409, ProblemCodes.ConflictVersion, "Conflict", "The record was changed by someone else. Reload and try again."),
         BadHttpRequestException e => Build(e.StatusCode, ProblemCodes.FromStatus(e.StatusCode), "Bad request", "The request could not be read."),
         _ => Build(500, ProblemCodes.InternalError, "Internal error", null),
     };
+
+    private static ProblemDetails With(ProblemDetails problem, string name, object value)
+    {
+        problem.Extensions[name] = value;
+        return problem;
+    }
 
     private static ProblemDetails Build(int status, string code, string title, string? detail, IReadOnlyDictionary<string, string[]>? errors = null)
     {

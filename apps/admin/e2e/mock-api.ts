@@ -2,6 +2,8 @@
 // against the production build without the backend. Shapes follow docs/api-contract.yaml; the data is dummy.
 import type { Page, Route } from '@playwright/test'
 import type { components } from '../src/api/schema.ts'
+import { accessMock, INVITE_TOKEN, type StaffAccount } from './mock-access.ts'
+import { COMPANY_TOKEN, companyMock, OWNER } from './mock-companies.ts'
 
 // Contract guard for the mock: these bodies are typed by the types generated from docs/api-contract.yaml (the API is
 // compared with the same file by BE-T-012), so `npm run typecheck` fails when the mock drifts from the contract.
@@ -36,7 +38,28 @@ export interface MockApi {
   calls: string[]
 }
 
-export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boolean } = {}): Promise<MockApi> {
+export async function mockApi(
+  page: Page,
+  { signedIn = false, role = 'company_admin' }: { signedIn?: boolean; role?: 'company_admin' | 'super_admin' } = {},
+): Promise<MockApi> {
+  const access = accessMock()
+  const companies = companyMock()
+  /** The signed-in staff member; undefined while it is the account chosen with `role`. */
+  let staffUser: StaffAccount | undefined
+  /** The signed-in Company Admin that the Super Admin created. */
+  let companyAdmin: (typeof companies.admins)[number] | undefined
+  const superAdmin: Schemas['Me'] = { ...me, fullName: OWNER.fullName, email: OWNER.email, roleKind: 'super_admin', company: null }
+  const profile = (): Schemas['Me'] => {
+    if (companyAdmin) {
+      const { id, fullName, email, mobile, version, companyId } = companyAdmin.record
+      return { ...me, id, fullName, email, mobile, version, company: companies.summaryOf(companyId) }
+    }
+    if (staffUser) {
+      const { id, fullName, email, mobile, photoFileId, version } = staffUser.record
+      return { ...me, id, fullName, email, mobile, photoFileId, version, roleKind: 'staff' }
+    }
+    return role === 'super_admin' ? superAdmin : me
+  }
   const state: MockApi = { signedIn, password: USER.password, failedLogins: 0, calls: [] }
   let sessions = initialSessions()
   let tokenCount = 0
@@ -51,7 +74,7 @@ export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boo
     accessTokenExpiresAt: '2026-11-16T09:10:00Z',
     sessionId: '0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f0201',
     idleTimeoutMinutes: 30,
-    user: me,
+    user: profile(),
   })
 
   await page.route('**/v1/**', async (route) => {
@@ -60,7 +83,10 @@ export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boo
     const key = `${request.method()} ${path}`
     state.calls.push(key)
     const body = (request.postDataJSON() ?? {}) as Record<string, string>
-    const authorised = state.signedIn && (request.headers()['authorization'] ?? '').startsWith('Bearer access-token-')
+    const authorization = request.headers()['authorization'] ?? ''
+    // The 'login as' token works only while that session is open.
+    const impersonation = authorization === `Bearer ${COMPANY_TOKEN}` ? companies.impersonation() : null
+    const authorised = state.signedIn && (authorization.startsWith('Bearer access-token-') || impersonation !== null)
 
     switch (key) {
       case 'POST /v1/auth/refresh':
@@ -69,9 +95,24 @@ export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boo
       case 'POST /v1/auth/login': {
         if (state.failedLogins >= 5) return problem(route, 429, 'login-locked', 'Too many attempts', { 'Retry-After': '900' })
         const known = [USER.email, USER.mobile, `+91${USER.mobile}`].includes(body.identifier)
-        if (!known || body.password !== state.password) {
+        const member = access.staff.find((s) => s.record.email === body.identifier)
+        const admin = companies.admins.find((a) => a.record.email === body.identifier && a.password === body.password)
+        companyAdmin = admin
+        if (body.identifier === OWNER.email && body.password === OWNER.password) {
+          role = 'super_admin'
+          staffUser = undefined
+        } else if (admin) {
+          role = 'company_admin'
+          staffUser = undefined
+        } else if (member?.password === body.password) {
+          if (member.record.status !== 'active') return problem(route, 403, 'account-inactive', 'Inactive')
+          staffUser = member
+        } else if (!known || body.password !== state.password) {
           state.failedLogins++
           return problem(route, 401, 'invalid-credentials', 'Invalid credentials')
+        } else {
+          role = 'company_admin'
+          staffUser = undefined
         }
         state.signedIn = true
         sessions = initialSessions()
@@ -80,6 +121,7 @@ export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boo
       case 'POST /v1/auth/forgot':
         return empty(route, 202)
       case 'POST /v1/auth/reset':
+        if (body.token === INVITE_TOKEN && (companies.acceptInvite(body.newPassword) || access.acceptInvite(body.newPassword))) return empty(route, 204)
         if (body.token !== RESET_TOKEN) return problem(route, 400, 'invalid-reset-token', 'Invalid token')
         state.password = body.newPassword // secret-scan:ignore (dummy test value or field name, not a secret)
         state.signedIn = false
@@ -90,7 +132,8 @@ export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boo
     if (!authorised) return problem(route, 401, 'unauthenticated', 'Sign in')
     switch (key) {
       case 'GET /v1/me':
-        return json(route, 200, me)
+        if (!impersonation) return json(route, 200, profile())
+        return json(route, 200, { ...superAdmin, company: companies.summaryOf(impersonation.companyId ?? ''), impersonation } satisfies Schemas['Me'])
       case 'POST /v1/auth/logout':
       case 'POST /v1/auth/logout-all':
         state.signedIn = false
@@ -107,6 +150,12 @@ export async function mockApi(page: Page, { signedIn = false }: { signedIn?: boo
       sessions = sessions.filter((s) => s.id !== path.split('/').pop())
       return empty(route, 204)
     }
+    const isSuperAdmin = !staffUser && !companyAdmin && role === 'super_admin'
+    if (await companies.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null })) return
+    const handled = impersonation
+      ? await access.handle(route, access.everything, { actorName: OWNER.fullName, actorRoleKind: 'super_admin', viaImpersonation: true })
+      : await access.handle(route, access.permissionsOf(staffUser ?? role))
+    if (handled) return
     return problem(route, 404, 'not-found', 'Not found')
   })
   return state

@@ -1,0 +1,3 @@
+# Defects
+
+BUG-001 [IMPLEMENTED 2026-11-29 05:52] Uploading a photo or logo over 2 MB often shows "We could not reach the server" instead of "The file is larger than 2 MB." (always at 10 MB in Chrome). Affects UI-012 and the company logo field; nothing wrong is stored. Evidence: `docs/test-results/self-test-2026-11-29.md` section 3. Fixed: the admin app checks the size before uploading (`apps/admin/src/features/files/PhotoField.tsx`); the server limit stays. Regression test: `UI-T-013 / BUG-001` in `ProfilePage.test.tsx`. shortcut(BUG-001): a client that sends an oversize file straight to the API can still lose the 413 answer; handle on the server before the mobile app uploads photos (PH-6).

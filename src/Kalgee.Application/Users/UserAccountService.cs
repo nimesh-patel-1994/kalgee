@@ -40,17 +40,35 @@ public sealed class UserAccountService
     }
 
     /// <summary>A Company Admin or staff member, invited (no password yet).</summary>
-    public async Task<User> CreateCompanyUserAsync(Guid companyId, RoleKind roleKind, string fullName, string email, string? mobile, CancellationToken cancellationToken)
+    public Task<User> CreateCompanyUserAsync(Guid companyId, RoleKind roleKind, string fullName, string email, string? mobile, CancellationToken cancellationToken) =>
+        CreateCompanyUserAsync(companyId, roleKind, fullName, email, mobile, null, cancellationToken);
+
+    /// <param name="configure">Adds what must be saved together with the new user (roles, photo).</param>
+    public async Task<User> CreateCompanyUserAsync(Guid companyId, RoleKind roleKind, string fullName, string email, string? mobile, Action<User>? configure, CancellationToken cancellationToken)
     {
-        string? normalisedMobile = null;
-        if (!string.IsNullOrWhiteSpace(mobile))
+        var user = User.CreateCompanyUser(companyId, roleKind, NormaliseName(fullName), NormaliseEmail(email), NormaliseMobile(mobile));
+        configure?.Invoke(user);
+        return await AddAsync(user, cancellationToken);
+    }
+
+    /// <summary>Applies the given contact changes, normalised, to a user; null name or email means unchanged.</summary>
+    public static void ApplyContact(User user, string? fullName, string? email, bool changeMobile, string? mobile)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (fullName is not null)
         {
-            normalisedMobile = MobileNumber.Normalize(mobile)
-                ?? throw new ValidationFailedException("mobile", "Enter a 10-digit Indian mobile number.");
+            user.Rename(NormaliseName(fullName));
         }
 
-        var user = User.CreateCompanyUser(companyId, roleKind, NormaliseName(fullName), NormaliseEmail(email), normalisedMobile);
-        return await AddAsync(user, cancellationToken);
+        if (email is not null)
+        {
+            user.ChangeEmail(NormaliseEmail(email));
+        }
+
+        if (changeMobile)
+        {
+            user.ChangeMobile(NormaliseMobile(mobile));
+        }
     }
 
     private async Task<User> AddAsync(User user, CancellationToken cancellationToken)
@@ -72,9 +90,11 @@ public sealed class UserAccountService
         return user;
     }
 
-    private async Task ThrowIfTakenAsync(User user, CancellationToken cancellationToken)
+    /// <summary>409 when another user on the platform has this email or mobile.</summary>
+    public async Task ThrowIfTakenAsync(User user, CancellationToken cancellationToken)
     {
-        var users = _db.Users.IgnoreQueryFilters().AsNoTracking();
+        ArgumentNullException.ThrowIfNull(user);
+        var users = _db.Users.IgnoreQueryFilters().AsNoTracking().Where(u => u.Id != user.Id);
         if (await users.AnyAsync(u => u.Email == user.Email, cancellationToken))
         {
             throw new ConflictException(AuthProblemCodes.EmailTaken, "This email address is already used by another user.");
@@ -85,6 +105,11 @@ public sealed class UserAccountService
             throw new ConflictException(AuthProblemCodes.MobileTaken, "This mobile number is already used by another user.");
         }
     }
+
+    private static string? NormaliseMobile(string? mobile) =>
+        string.IsNullOrWhiteSpace(mobile)
+            ? null
+            : MobileNumber.Normalize(mobile) ?? throw new ValidationFailedException("mobile", "Enter a 10-digit Indian mobile number.");
 
     private static string NormaliseEmail(string email) =>
         EmailAddress.Normalize(email) ?? throw new ValidationFailedException("email", "Enter a valid email address.");

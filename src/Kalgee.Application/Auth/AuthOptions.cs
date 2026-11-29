@@ -12,6 +12,9 @@ public sealed class AuthOptions
     public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30);
 
     /// <summary>A rotated refresh token presented again within this window is a tab race (409), not theft.</summary>
+    /// <summary>A 'login as' session and its token, without refresh (TS-006).</summary>
+    public static readonly TimeSpan ImpersonationLifetime = TimeSpan.FromMinutes(30);
+
     public static readonly TimeSpan RefreshRaceWindow = TimeSpan.FromSeconds(10);
 
     /// <summary><c>last_activity_at</c> is written at most this often.</summary>

@@ -1,4 +1,6 @@
+using Kalgee.Domain.Access;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Files;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             t.HasCheckConstraint("ck_users_role_kind", "role_kind in ('super_admin', 'company_admin', 'staff')");
             t.HasCheckConstraint("ck_users_status", "status in ('invited', 'active', 'inactive')");
             t.HasCheckConstraint("ck_users_super_admin_has_no_company", "(role_kind = 'super_admin') = (company_id is null)");
+            t.HasCheckConstraint("ck_users_company_admin_has_admin_role", "role_kind <> 'company_admin' or admin_role_id is not null");
         });
         builder.ConfigureEntity();
         builder.HasOne<Company>().WithMany().HasForeignKey(u => u.CompanyId).OnDelete(DeleteBehavior.Restrict);
@@ -27,6 +30,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Email).HasMaxLength(EmailAddress.MaxLength).IsRequired();
         builder.Property(u => u.Mobile).HasMaxLength(16);
         builder.Property(u => u.FailedLoginCount).HasDefaultValue(0);
+        builder.HasOne<AdminRole>().WithMany().HasForeignKey(u => u.AdminRoleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(u => u.PhotoFileId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(u => u.Email).IsUnique().HasDatabaseName("ux_users_email");
         builder.HasIndex(u => u.Mobile).IsUnique().HasFilter("mobile is not null").HasDatabaseName("ux_users_mobile");

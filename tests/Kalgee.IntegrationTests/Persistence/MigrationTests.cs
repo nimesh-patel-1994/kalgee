@@ -38,6 +38,7 @@ public sealed class MigrationTests
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<RequestContext>());
         services.AddScoped<Kalgee.Infrastructure.Persistence.Interceptors.AuditColumnsInterceptor>();
         services.AddScoped<Kalgee.Infrastructure.Persistence.Interceptors.TenantGuardInterceptor>();
+        services.AddScoped<Kalgee.Infrastructure.Persistence.Interceptors.AuditInterceptor>();
         services.AddDbContext<AppDbContext>(InfrastructureServiceCollectionExtensions.ConfigureDbContext);
         await using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
@@ -64,7 +65,15 @@ public sealed class MigrationTests
 
         Assert.All(columns, c => Assert.Matches("^[a-z][a-z0-9_]*$", c.Column));
         var companies = columns.Where(c => c.Table == "companies").Select(c => c.Column).Order().ToList();
-        Assert.Equal(["created_at", "created_by", "id", "name", "status", "updated_at", "updated_by"], companies);
+        Assert.Equal(
+            [
+                "address_line1", "address_line2", "city", "contact_email", "contact_phone", "created_at", "created_by", "currency",
+                "deleted_at", "fy_start_month", "gstin", "id", "logo_file_id", "name", "pan", "permissions_version", "pincode",
+                "state_code", "status", "timezone", "updated_at", "updated_by",
+            ],
+            companies);
+        Assert.Contains(columns, c => c.Table == "company_status_history" && c.Column == "changed_by");
+        Assert.Contains(columns, c => c.Table == "gst_states" && c.Column == "is_union_territory");
         // xmin is a PostgreSQL system column, so it is not listed here; the concurrency test proves it works.
         Assert.Contains(columns, c => c.Table == "idempotency_keys" && c.Column == "request_hash");
         Assert.Contains(columns, c => c.Table == "users" && c.Column == "password_hash");
@@ -96,6 +105,9 @@ public sealed class MigrationTests
             "ux_users_email", "ux_users_mobile", "ux_users_company_admin", "ix_users_company_kind_status_name",
             "ix_user_sessions_user_active", "ux_user_sessions_refresh_hash", "ix_user_sessions_previous_hash", "ux_user_sessions_push_token",
             "ux_password_reset_tokens_hash", "ix_password_reset_tokens_user_open",
+            "ux_admin_roles_name", "ux_roles_company_name", "ix_user_roles_company_role", "ix_audit_log_company_occurred",
+            "ix_audit_log_company_entity", "ix_audit_log_actor_occurred", "ix_files_company",
+            "ux_companies_gstin", "ux_companies_pan", "ix_companies_status_name", "ix_company_status_history_company_changed",
         ];
         Assert.Subset(indexes.ToHashSet(), expected.ToHashSet());
     }

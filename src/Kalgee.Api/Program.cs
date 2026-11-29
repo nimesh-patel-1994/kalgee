@@ -2,7 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Kalgee.Api.Authentication;
+using Kalgee.Api.Authorization;
 using Kalgee.Api.Endpoints;
+using Kalgee.Api.Endpoints.Platform;
 using Kalgee.Api.Errors;
 using Kalgee.Api.Health;
 using Kalgee.Api.Middleware;
@@ -33,6 +35,7 @@ builder.Services.AddSerilog((services, logger) => logger
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddKalgeeAuthentication();
+builder.Services.AddKalgeeAuthorization();
 builder.Services.AddAuthRateLimits();
 
 // Contract enums are snake_case text (role_kind "super_admin"); enum numbers and quoted numbers are refused.
@@ -121,6 +124,14 @@ app.MapHealth();
 app.MapAuth();
 app.MapSessions();
 app.MapDevices();
+app.MapMe();
+app.MapRoles();
+app.MapStaff();
+app.MapAudit();
+app.MapFiles();
+app.MapAdminRoles();
+app.MapCompanies();
+app.MapReference();
 foreach (var mapper in app.Services.GetServices<IEndpointMapper>())
 {
     mapper.Map(app);

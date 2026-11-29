@@ -39,7 +39,7 @@ public sealed class AuditColumnsInterceptor : SaveChangesInterceptor
         }
 
         var now = _clock.UtcNow;
-        foreach (var entry in tracker.Entries<AuditedEntity>())
+        foreach (var entry in tracker.Entries<IStampable>())
         {
             if (entry.State is EntityState.Added)
             {
@@ -48,8 +48,8 @@ public sealed class AuditColumnsInterceptor : SaveChangesInterceptor
             else if (entry.State is EntityState.Modified)
             {
                 entry.Entity.Stamp(now, _user.UserId, isNew: false);
-                entry.Property(nameof(AuditedEntity.CreatedAt)).IsModified = false;
-                entry.Property(nameof(AuditedEntity.CreatedBy)).IsModified = false;
+                entry.Property(nameof(IStampable.CreatedAt)).IsModified = false;
+                entry.Property(nameof(IStampable.CreatedBy)).IsModified = false;
             }
         }
     }

@@ -1,10 +1,13 @@
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
+using Kalgee.Domain.Access;
+using Kalgee.Domain.Audit;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Files;
+using Kalgee.Domain.Tax;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
-
 namespace Kalgee.Infrastructure.Persistence;
 
 /// <summary>
@@ -28,6 +31,10 @@ public class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<Company> Companies => Set<Company>();
 
+    public DbSet<CompanyStatusChange> CompanyStatusHistory => Set<CompanyStatusChange>();
+
+    public DbSet<GstState> GstStates => Set<GstState>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<UserSession> UserSessions => Set<UserSession>();
@@ -35,6 +42,22 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 
     public DbSet<Idempotency.IdempotencyKey> IdempotencyKeys => Set<Idempotency.IdempotencyKey>();
+
+    public DbSet<AppModule> Modules => Set<AppModule>();
+
+    public DbSet<AdminRole> AdminRoles => Set<AdminRole>();
+
+    public DbSet<AdminRolePermission> AdminRolePermissions => Set<AdminRolePermission>();
+
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
+    public DbSet<StoredFile> Files => Set<StoredFile>();
 
     /// <summary>Used by the tenant query filter. Throws when there is no tenant, so a tenant query never returns every company's rows.</summary>
     internal Guid CurrentCompanyId => _tenant.CompanyId ?? throw new TenantContextMissingException();
@@ -48,5 +71,10 @@ public class AppDbContext : DbContext, IAppDbContext
         // Users are tenant rows whose company is null for the Super Admin, so they cannot be ITenantOwned; they get the same
         // fail-closed filter. Sign-in, recovery and platform services read them through allow-listed unfiltered queries (TS-002).
         modelBuilder.Entity<User>().HasQueryFilter(u => u.CompanyId == CurrentCompanyId);
+        // The same for audit entries and files, whose company is null for platform rows.
+        modelBuilder.Entity<AuditLogEntry>().HasQueryFilter(a => a.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<StoredFile>().HasQueryFilter(f => f.CompanyId == CurrentCompanyId);
+        // The status history is written by the Super Admin, who has no tenant, so it is filtered here as well.
+        modelBuilder.Entity<CompanyStatusChange>().HasQueryFilter(h => h.CompanyId == CurrentCompanyId);
     }
 }

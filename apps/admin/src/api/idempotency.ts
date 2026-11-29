@@ -12,5 +12,16 @@ export function useIdempotencyKey() {
   const renew = useCallback(() => {
     ref.current = null
   }, [])
-  return { key, renew }
+  const signature = useRef<string | null>(null)
+  /** The key of this submission: a changed body is a new submission (the server refuses a reused key with another body). */
+  const keyFor = useCallback(
+    (body: unknown) => {
+      const next = JSON.stringify(body)
+      if (next !== signature.current) renew()
+      signature.current = next
+      return key()
+    },
+    [key, renew],
+  )
+  return { key, keyFor, renew }
 }

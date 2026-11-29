@@ -47,9 +47,9 @@ public abstract class AuthTestBase : ApiTestBase
         await InScopeAsync(async services =>
         {
             var db = services.GetRequiredService<TestDbContext>();
-            foreach (var (id, name) in new[] { (CompanyA, "Alpha Foods"), (CompanyB, "Beta Traders") })
+            foreach (var (id, name, pan) in new[] { (CompanyA, "Alpha Foods", "ALPHA0001A"), (CompanyB, "Beta Traders", "BETAT0002B") })
             {
-                var company = new Company(name, CompanyStatus.Active);
+                var company = TestCompanies.New(name, CompanyStatus.Active, "24", pan);
                 db.Entry(company).Property(c => c.Id).CurrentValue = id;
                 db.Companies.Add(company);
             }

@@ -1,4 +1,5 @@
 using Kalgee.Application.Auth;
+using Kalgee.Application.Companies;
 
 namespace Kalgee.Api.Errors;
 
@@ -27,6 +28,11 @@ public static class ProblemCodes
     public const string InvalidCredentials = AuthProblemCodes.InvalidCredentials;
     public const string LoginLocked = AuthProblemCodes.LoginLocked;
     public const string AccountInactive = AuthProblemCodes.AccountInactive;
+    public const string CompanySuspended = AuthProblemCodes.CompanySuspended;
+    public const string GstinTaken = CompanyProblemCodes.GstinTaken;
+    public const string PanTaken = CompanyProblemCodes.PanTaken;
+    public const string CompanyAdminExists = CompanyProblemCodes.CompanyAdminExists;
+    public const string InvalidStatusTransition = CompanyProblemCodes.InvalidStatusTransition;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

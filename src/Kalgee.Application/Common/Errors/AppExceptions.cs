@@ -31,10 +31,17 @@ public sealed class ConflictException : AppException
 
 public sealed class BusinessRuleException : AppException
 {
-    public BusinessRuleException(string code, string message)
+    public BusinessRuleException(string code, string message, IReadOnlyDictionary<string, string[]>? errors = null)
         : base(code, message)
     {
+        Errors = errors;
     }
+
+    /// <summary>What was refused, when the rule can name it.</summary>
+    public IReadOnlyDictionary<string, string[]>? Errors { get; }
+
+    /// <summary>Further problem members the contract names for this code.</summary>
+    public IReadOnlyDictionary<string, object>? Extensions { get; init; }
 }
 
 public sealed class ForbiddenException : AppException
@@ -117,4 +124,25 @@ public sealed class TooManyRequestsException : AppException
     }
 
     public int RetryAfterSeconds { get; }
+}
+
+/// <summary>An upload over the size limit: 413 with the limit in <c>maxBytes</c>.</summary>
+public sealed class PayloadTooLargeException : AppException
+{
+    public PayloadTooLargeException(long maxBytes)
+        : base("payload-too-large", $"The file is larger than {maxBytes} bytes.")
+    {
+        MaxBytes = maxBytes;
+    }
+
+    public long MaxBytes { get; }
+}
+
+/// <summary>A file whose content is not an accepted type: 415.</summary>
+public sealed class UnsupportedFileTypeException : AppException
+{
+    public UnsupportedFileTypeException(string message)
+        : base("unsupported-media-type", message)
+    {
+    }
 }

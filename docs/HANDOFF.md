@@ -4,6 +4,40 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-29 05:40: self-test done, BUG-001 open
+- All automated checks and the live journeys ran on a throwaway stack (docs/test-results/self-test-2026-11-29.md). Smoke passed; start.cmd itself was not run, the developer database was not used.
+- BUG-001 fixed and checked in real Chrome (2026-11-29 05:52, CHG-018). Nothing committed.
+
+## 2026-11-29 03:12: WB-1.1.4 DONE, stopped; next WB-1.1.5
+**Completed (this session)**
+- WB-1.1.3 and WB-1.1.4 (company management, login-as): review 1 round each with fixes, independent test PASS each (docs/test-results/). WB-1.1.4: dotnet 355, vitest 218, mock e2e 36, live 7 plus 9 regression. CHG-009 to CHG-016.
+- Calibration: 3 batches recorded, rolling 8 points per batch (WB-1.1.4: 6 points for 5 weekly points).
+**Next (ordered)**
+1. Developer: run start.cmd then smoke.cmd; recreate the dev database if it applied the first AccessAuditAndFiles migration or holds hand-inserted companies; review, commit and push (nothing committed since 043b821).
+2. Decide whether to re-size the batches not yet started (not applied; needs your OK).
+3. /budget, then /batch next for WB-1.1.5 (MS-1.1 integration and demo) in a fresh session.
+**Open**
+- Low: logout accepts a login-as token and expires the Super Admin refresh cookie (WB-1.1.4 F-1); expected refusals log at Error (F-2). SEC-BE-009 non-owner database role due before the PH-1 gate. gitleaks, Semgrep, Firefox and CI not run for these batches.
+
+## 2026-11-29 01:55: WB-1.1.3 DONE, WB-1.1.4 ACTIVE
+**Completed**
+- WB-1.1.3 roles, permissions, staff, audit trail, profile: BE-011..015, UI-009..014, TS-003, TS-004 IMPLEMENTED. Review 1 round (3 major findings fixed, checked by tester and orchestrator), independent test PASS (docs/test-results/WB-1.1.3.md): dotnet 289, vitest, 33 mocked and 9 live browser tests. Calibration: 6 points, 7 weekly points.
+- WB-1.1.2 traceability rows flipped (CHG-012). docs/FEATURE.html created.
+**Open for the developer**
+- Nothing of WB-1.1.3 is committed. Recreate any dev database that applied the first version of migration AccessAuditAndFiles. Run start.cmd then smoke.cmd.
+- SEC-BE-009 (non-owner database role) is open, due before the PH-1 gate. Other shortcuts: CHANGELOG CHG-009..011.
+**In progress**
+- WB-1.1.4 started on the developer's instruction (same day, on top of the uncommitted WB-1.1.3 work).
+
+## 2026-11-28 23:53: WB-1.1.3 ACTIVE
+- Started with /batch next. Budget: 7-day window 19% to 28% (project share 50%); 5-hour 48% at start, reset 00:10 IST.
+- Order: be-builder (BE-011..015), fe-builder (UI-009..014), review (max 3 rounds), test, close-out. Still to do at close-out: traceability rows of WB-1.1.2 (docs/test-results/WB-1.1.2.md section 4).
+
+## 2026-11-28 23:27: ready for WB-1.1.3
+- WB-1.1.1 and WB-1.1.2 are committed and pushed (043b821); the developer confirmed all three CI jobs green.
+- Developer caches moved to D:devcache (Gradle, Pub, npm); Playwright browsers still on C:.
+- Next: in a fresh session run /budget (ask for real 5-hour and weekly percentages), then /batch next for WB-1.1.3; read its Carried over section first.
+
 ## 2026-11-28 19:49: WB-1.1.2 DONE
 **Completed**
 - WB-1.1.2 authentication and sessions: BE-007..010, UI-003..008, TS-002 IMPLEMENTED. Security review approved (3 rounds); independent test PASS (docs/test-results/WB-1.1.2.md). WB-1.1.1 earlier.

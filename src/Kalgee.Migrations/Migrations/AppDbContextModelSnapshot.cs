@@ -23,7 +23,7 @@ namespace Kalgee.Migrations.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Kalgee.Domain.Companies.Company", b =>
+            modelBuilder.Entity("Kalgee.Domain.Access.AdminRole", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -37,17 +37,1026 @@ namespace Kalgee.Migrations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsSystem")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_system");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_admin_roles");
+
+                    b.ToTable("admin_roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("01900000-0000-7000-8000-000000000001"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsSystem = true,
+                            Name = "Company Admin – full",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.AdminRolePermission", b =>
+                {
+                    b.Property<Guid>("AdminRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_role_id");
+
+                    b.Property<string>("ModuleCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module_code");
+
+                    b.Property<string>("Action")
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("AdminRoleId", "ModuleCode", "Action")
+                        .HasName("pk_admin_role_permissions");
+
+                    b.HasIndex("ModuleCode")
+                        .HasDatabaseName("ix_admin_role_permissions_module_code");
+
+                    b.ToTable("admin_role_permissions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_admin_role_permissions_action", "action in ('view', 'create', 'edit', 'delete', 'export')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "alerts",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "alerts",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "audit",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "audit",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "brands",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "brands",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "brands",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "brands",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "brands",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "categories",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "categories",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "categories",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "categories",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "categories",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "labels",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "labels",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "labels",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "labels",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "labels",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "packing_items",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "packing_items",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "packing_items",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "packing_items",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "packing_items",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "products",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "products",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "products",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "products",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "products",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "raw_materials",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "raw_materials",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "raw_materials",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "raw_materials",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "raw_materials",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "roles",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "roles",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "roles",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "roles",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "staff",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "staff",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "staff",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "stock",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "stock",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "stock",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "stock",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "suppliers",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "suppliers",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "suppliers",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "suppliers",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "suppliers",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "tax",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "tax",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "tax",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "tax",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "units",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "units",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "units",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "units",
+                            Action = "delete",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "units",
+                            Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.AppModule", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.PrimitiveCollection<string[]>("AllowedActions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("allowed_actions");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Code")
+                        .HasName("pk_modules");
+
+                    b.ToTable("modules", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "staff",
+                            AllowedActions = new[] { "view", "create", "edit" },
+                            Name = "Staff",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Code = "roles",
+                            AllowedActions = new[] { "view", "create", "edit", "delete" },
+                            Name = "Roles",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Code = "audit",
+                            AllowedActions = new[] { "view", "export" },
+                            Name = "Audit trail",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Code = "categories",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Categories",
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Code = "brands",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Brands",
+                            SortOrder = 5
+                        },
+                        new
+                        {
+                            Code = "units",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Units",
+                            SortOrder = 6
+                        },
+                        new
+                        {
+                            Code = "suppliers",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Suppliers",
+                            SortOrder = 7
+                        },
+                        new
+                        {
+                            Code = "tax",
+                            AllowedActions = new[] { "view", "create", "edit", "delete" },
+                            Name = "Tax",
+                            SortOrder = 8
+                        },
+                        new
+                        {
+                            Code = "products",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Products",
+                            SortOrder = 9
+                        },
+                        new
+                        {
+                            Code = "stock",
+                            AllowedActions = new[] { "view", "create", "edit", "export" },
+                            Name = "Stock",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Code = "raw_materials",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Raw materials",
+                            SortOrder = 11
+                        },
+                        new
+                        {
+                            Code = "packing_items",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Packing items",
+                            SortOrder = 12
+                        },
+                        new
+                        {
+                            Code = "labels",
+                            AllowedActions = new[] { "view", "create", "edit", "delete", "export" },
+                            Name = "Labels",
+                            SortOrder = 13
+                        },
+                        new
+                        {
+                            Code = "alerts",
+                            AllowedActions = new[] { "view", "edit" },
+                            Name = "Alerts",
+                            SortOrder = 14
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_roles");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_roles_company_id");
+
+                    b.ToTable("roles", (string)null);
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.RolePermission", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.Property<string>("ModuleCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module_code");
+
+                    b.Property<string>("Action")
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("CompanyId", "RoleId", "ModuleCode", "Action")
+                        .HasName("pk_role_permissions");
+
+                    b.HasIndex("ModuleCode")
+                        .HasDatabaseName("ix_role_permissions_module_code");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_role_permissions_role_id");
+
+                    b.ToTable("role_permissions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_role_permissions_action", "action in ('view', 'create', 'edit', 'delete', 'export')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.UserRole", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("CompanyId", "UserId", "RoleId")
+                        .HasName("pk_user_roles");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_user_roles_role_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_user_roles_user_id");
+
+                    b.HasIndex("CompanyId", "RoleId")
+                        .HasDatabaseName("ix_user_roles_company_role");
+
+                    b.ToTable("user_roles", (string)null);
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Audit.AuditLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("ActorRoleKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor_role_kind");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("Changes")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("changes");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<IPAddress>("Ip")
+                        .HasColumnType("inet")
+                        .HasColumnName("ip");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("TraceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("trace_id");
+
+                    b.Property<bool>("ViaImpersonation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("via_impersonation");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_log");
+
+                    b.HasIndex("ActorUserId", "OccurredAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_audit_log_actor_occurred");
+
+                    b.HasIndex("CompanyId", "OccurredAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_audit_log_company_occurred");
+
+                    b.HasIndex("CompanyId", "EntityType", "EntityId", "OccurredAt")
+                        .IsDescending(false, false, false, true)
+                        .HasDatabaseName("ix_audit_log_company_entity");
+
+                    b.ToTable("audit_log", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_log_actor_role_kind", "actor_role_kind in ('super_admin', 'company_admin', 'staff', 'system', 'anonymous')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Companies.Company", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AddressLine1")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("address_line1");
+
+                    b.Property<string>("AddressLine2")
+                        .HasColumnType("text")
+                        .HasColumnName("address_line2");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("city");
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contact_email");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("contact_phone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("INR")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<short>("FyStartMonth")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)4)
+                        .HasColumnName("fy_start_month");
+
+                    b.Property<string>("Gstin")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("gstin");
+
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_file_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<string>("Pan")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("pan");
+
+                    b.Property<int>("PermissionsVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("permissions_version");
+
+                    b.Property<string>("Pincode")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("pincode");
+
+                    b.Property<string>("StateCode")
+                        .IsRequired()
+                        .HasColumnType("character(2)")
+                        .HasColumnName("state_code");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
+
+                    b.Property<string>("Timezone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Asia/Kolkata")
+                        .HasColumnName("timezone");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -66,9 +1075,428 @@ namespace Kalgee.Migrations.Migrations
                     b.HasKey("Id")
                         .HasName("pk_companies");
 
+                    b.HasIndex("Gstin")
+                        .IsUnique()
+                        .HasDatabaseName("ux_companies_gstin");
+
+                    b.HasIndex("LogoFileId")
+                        .HasDatabaseName("ix_companies_logo_file_id");
+
+                    b.HasIndex("Pan")
+                        .IsUnique()
+                        .HasDatabaseName("ux_companies_pan");
+
+                    b.HasIndex("StateCode")
+                        .HasDatabaseName("ix_companies_state_code");
+
+                    b.HasIndex("Status", "Name")
+                        .HasDatabaseName("ix_companies_status_name")
+                        .HasFilter("deleted_at is null");
+
                     b.ToTable("companies", null, t =>
                         {
-                            t.HasCheckConstraint("ck_companies_status", "status in ('trial', 'active', 'suspended')");
+                            t.HasCheckConstraint("ck_companies_fy_start_month", "fy_start_month between 1 and 12");
+
+                            t.HasCheckConstraint("ck_companies_pincode", "pincode ~ '^[1-9][0-9]{5}$'");
+
+                            t.HasCheckConstraint("ck_companies_status", "status in ('trial', 'active', 'expired', 'suspended')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Companies.CompanyStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid>("ChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("FromStatus")
+                        .HasColumnType("text")
+                        .HasColumnName("from_status");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("to_status");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_status_history");
+
+                    b.HasIndex("CompanyId", "ChangedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_company_status_history_company_changed");
+
+                    b.ToTable("company_status_history", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_company_status_history_from", "from_status in ('trial', 'active', 'expired', 'suspended')");
+
+                            t.HasCheckConstraint("ck_company_status_history_to", "to_status in ('trial', 'active', 'expired', 'suspended')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Files.StoredFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_name");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("purpose");
+
+                    b.Property<byte[]>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sha256");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("storage_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_files");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_files_company");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId"), new[] { "SizeBytes" });
+
+                    b.ToTable("files", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo')");
+
+                            t.HasCheckConstraint("ck_files_size", "size_bytes > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Tax.GstState", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("character(2)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsUnionTerritory")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_union_territory");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.HasKey("Code")
+                        .HasName("pk_gst_states");
+
+                    b.ToTable("gst_states", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "01",
+                            IsUnionTerritory = true,
+                            Name = "Jammu and Kashmir"
+                        },
+                        new
+                        {
+                            Code = "02",
+                            IsUnionTerritory = false,
+                            Name = "Himachal Pradesh"
+                        },
+                        new
+                        {
+                            Code = "03",
+                            IsUnionTerritory = false,
+                            Name = "Punjab"
+                        },
+                        new
+                        {
+                            Code = "04",
+                            IsUnionTerritory = true,
+                            Name = "Chandigarh"
+                        },
+                        new
+                        {
+                            Code = "05",
+                            IsUnionTerritory = false,
+                            Name = "Uttarakhand"
+                        },
+                        new
+                        {
+                            Code = "06",
+                            IsUnionTerritory = false,
+                            Name = "Haryana"
+                        },
+                        new
+                        {
+                            Code = "07",
+                            IsUnionTerritory = true,
+                            Name = "Delhi"
+                        },
+                        new
+                        {
+                            Code = "08",
+                            IsUnionTerritory = false,
+                            Name = "Rajasthan"
+                        },
+                        new
+                        {
+                            Code = "09",
+                            IsUnionTerritory = false,
+                            Name = "Uttar Pradesh"
+                        },
+                        new
+                        {
+                            Code = "10",
+                            IsUnionTerritory = false,
+                            Name = "Bihar"
+                        },
+                        new
+                        {
+                            Code = "11",
+                            IsUnionTerritory = false,
+                            Name = "Sikkim"
+                        },
+                        new
+                        {
+                            Code = "12",
+                            IsUnionTerritory = false,
+                            Name = "Arunachal Pradesh"
+                        },
+                        new
+                        {
+                            Code = "13",
+                            IsUnionTerritory = false,
+                            Name = "Nagaland"
+                        },
+                        new
+                        {
+                            Code = "14",
+                            IsUnionTerritory = false,
+                            Name = "Manipur"
+                        },
+                        new
+                        {
+                            Code = "15",
+                            IsUnionTerritory = false,
+                            Name = "Mizoram"
+                        },
+                        new
+                        {
+                            Code = "16",
+                            IsUnionTerritory = false,
+                            Name = "Tripura"
+                        },
+                        new
+                        {
+                            Code = "17",
+                            IsUnionTerritory = false,
+                            Name = "Meghalaya"
+                        },
+                        new
+                        {
+                            Code = "18",
+                            IsUnionTerritory = false,
+                            Name = "Assam"
+                        },
+                        new
+                        {
+                            Code = "19",
+                            IsUnionTerritory = false,
+                            Name = "West Bengal"
+                        },
+                        new
+                        {
+                            Code = "20",
+                            IsUnionTerritory = false,
+                            Name = "Jharkhand"
+                        },
+                        new
+                        {
+                            Code = "21",
+                            IsUnionTerritory = false,
+                            Name = "Odisha"
+                        },
+                        new
+                        {
+                            Code = "22",
+                            IsUnionTerritory = false,
+                            Name = "Chhattisgarh"
+                        },
+                        new
+                        {
+                            Code = "23",
+                            IsUnionTerritory = false,
+                            Name = "Madhya Pradesh"
+                        },
+                        new
+                        {
+                            Code = "24",
+                            IsUnionTerritory = false,
+                            Name = "Gujarat"
+                        },
+                        new
+                        {
+                            Code = "25",
+                            IsUnionTerritory = true,
+                            Name = "Daman and Diu"
+                        },
+                        new
+                        {
+                            Code = "26",
+                            IsUnionTerritory = true,
+                            Name = "Dadra and Nagar Haveli and Daman and Diu"
+                        },
+                        new
+                        {
+                            Code = "27",
+                            IsUnionTerritory = false,
+                            Name = "Maharashtra"
+                        },
+                        new
+                        {
+                            Code = "28",
+                            IsUnionTerritory = false,
+                            Name = "Andhra Pradesh (before division)"
+                        },
+                        new
+                        {
+                            Code = "29",
+                            IsUnionTerritory = false,
+                            Name = "Karnataka"
+                        },
+                        new
+                        {
+                            Code = "30",
+                            IsUnionTerritory = false,
+                            Name = "Goa"
+                        },
+                        new
+                        {
+                            Code = "31",
+                            IsUnionTerritory = true,
+                            Name = "Lakshadweep"
+                        },
+                        new
+                        {
+                            Code = "32",
+                            IsUnionTerritory = false,
+                            Name = "Kerala"
+                        },
+                        new
+                        {
+                            Code = "33",
+                            IsUnionTerritory = false,
+                            Name = "Tamil Nadu"
+                        },
+                        new
+                        {
+                            Code = "34",
+                            IsUnionTerritory = true,
+                            Name = "Puducherry"
+                        },
+                        new
+                        {
+                            Code = "35",
+                            IsUnionTerritory = true,
+                            Name = "Andaman and Nicobar Islands"
+                        },
+                        new
+                        {
+                            Code = "36",
+                            IsUnionTerritory = false,
+                            Name = "Telangana"
+                        },
+                        new
+                        {
+                            Code = "37",
+                            IsUnionTerritory = false,
+                            Name = "Andhra Pradesh"
+                        },
+                        new
+                        {
+                            Code = "38",
+                            IsUnionTerritory = true,
+                            Name = "Ladakh"
+                        },
+                        new
+                        {
+                            Code = "97",
+                            IsUnionTerritory = true,
+                            Name = "Other Territory"
+                        },
+                        new
+                        {
+                            Code = "99",
+                            IsUnionTerritory = false,
+                            Name = "Centre Jurisdiction"
                         });
                 });
 
@@ -137,6 +1565,10 @@ namespace Kalgee.Migrations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AdminRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_role_id");
+
                     b.Property<Guid?>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -192,6 +1624,10 @@ namespace Kalgee.Migrations.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<Guid?>("PhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_file_id");
+
                     b.Property<string>("RoleKind")
                         .IsRequired()
                         .HasColumnType("text")
@@ -219,6 +1655,9 @@ namespace Kalgee.Migrations.Migrations
                     b.HasKey("Id")
                         .HasName("pk_users");
 
+                    b.HasIndex("AdminRoleId")
+                        .HasDatabaseName("ix_users_admin_role_id");
+
                     b.HasIndex("CompanyId")
                         .IsUnique()
                         .HasDatabaseName("ux_users_company_admin")
@@ -233,11 +1672,16 @@ namespace Kalgee.Migrations.Migrations
                         .HasDatabaseName("ux_users_mobile")
                         .HasFilter("mobile is not null");
 
+                    b.HasIndex("PhotoFileId")
+                        .HasDatabaseName("ix_users_photo_file_id");
+
                     b.HasIndex("CompanyId", "RoleKind", "Status", "FullName")
                         .HasDatabaseName("ix_users_company_kind_status_name");
 
                     b.ToTable("users", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_company_admin_has_admin_role", "role_kind <> 'company_admin' or admin_role_id is not null");
+
                             t.HasCheckConstraint("ck_users_role_kind", "role_kind in ('super_admin', 'company_admin', 'staff')");
 
                             t.HasCheckConstraint("ck_users_status", "status in ('invited', 'active', 'inactive')");
@@ -461,6 +1905,102 @@ namespace Kalgee.Migrations.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Kalgee.Domain.Access.AdminRolePermission", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Access.AdminRole", null)
+                        .WithMany()
+                        .HasForeignKey("AdminRoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_admin_role_permissions_admin_roles_admin_role_id");
+
+                    b.HasOne("Kalgee.Domain.Access.AppModule", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_admin_role_permissions_modules_module_code");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.Role", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_roles_companies_company_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.RolePermission", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Access.AppModule", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_modules_module_code");
+
+                    b.HasOne("Kalgee.Domain.Access.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_roles_role_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Access.UserRole", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Access.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_roles_roles_role_id");
+
+                    b.HasOne("Kalgee.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_roles_users_user_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Companies.Company", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("LogoFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_files_logo_file_id");
+
+                    b.HasOne("Kalgee.Domain.Tax.GstState", null)
+                        .WithMany()
+                        .HasForeignKey("StateCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_companies_gst_states_state_code");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Companies.CompanyStatusChange", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_status_history_companies_company_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Files.StoredFile", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_files_companies_company_id");
+                });
+
             modelBuilder.Entity("Kalgee.Domain.Users.PasswordResetToken", b =>
                 {
                     b.HasOne("Kalgee.Domain.Users.User", null)
@@ -473,11 +2013,23 @@ namespace Kalgee.Migrations.Migrations
 
             modelBuilder.Entity("Kalgee.Domain.Users.User", b =>
                 {
+                    b.HasOne("Kalgee.Domain.Access.AdminRole", null)
+                        .WithMany()
+                        .HasForeignKey("AdminRoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_admin_roles_admin_role_id");
+
                     b.HasOne("Kalgee.Domain.Companies.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_users_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("PhotoFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_files_photo_file_id");
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Users.UserSession", b =>

@@ -98,3 +98,106 @@
 - Test: the forgot-password browser test raced the lazy page load (3 of 25 runs failed); it now waits for the page. 140 of 140 over 5 repeats.
 - Docs: CLAUDE.md type-check command for the web apps; apps/admin/DESIGN.md menu rule.
 - Checked by hand in the running app: sign in, stay signed in after reload, sessions list and log out one session, change-password screen, sign out. Known: GET /v1/me answers 404 until WB-1.1.3.
+
+## CHG-009 2026-11-29 00:30: WB-1.1.3 backend (roles, permissions, staff, audit trail, profile and files) (be-builder)
+- BE-011, BE-012, BE-013, BE-014, BE-015: NEW → IN-PROGRESS (builder started and built; waiting for review and independent test). Build -warnaserror, format check and 287 tests pass (8 architecture, 94 unit, 185 integration).
+- Database: migration `AccessAuditAndFiles` (modules, admin_roles, admin_role_permissions, roles, role_permissions, user_roles, audit_log with append-only trigger, files, users.admin_role_id and photo_file_id, companies.permissions_version).
+- API: /v1/me (GET, PATCH), /v1/me/permissions, /v1/files, /v1/modules, /v1/roles, /v1/staff, /v1/audit-log, /v1/platform/admin-roles.
+- Contract (additions only): createStaff gains 404; updateStaff and deactivateStaff gain 422.
+- Security events are now stored in audit_log as well as the log (replaces shortcut(BE-008) log only).
+- F-3 fixed on the server: an anonymous endpoint called with a bearer token no longer updates last_activity_at.
+- Stricter than the specs, to be confirmed: a caller who is not the Company Admin can only grant, assign and manage within their own permissions; nobody manages their own account through the staff endpoints.
+- Known shortcuts: shortcut(BE-013) no staff plan limit until BE-024; shortcut(BE-015) local disk file storage until WB-1.2.4; shortcut(BE-015) company users cannot read a platform company-logo file until WB-1.1.4; shortcut(BE-015) an upload retried with a new multipart boundary under the same Idempotency-Key gets 422.
+
+## CHG-010 2026-11-29 01:00: WB-1.1.3 admin UI (permissions menu, roles, staff, profile, history, Company Admin roles) (fe-builder)
+- UI-009, UI-010, UI-011, UI-012, UI-013, UI-014: NEW → IN-PROGRESS (tagged 2026-11-29 00:38; built, waiting for review and independent test).
+- API client regenerated from the contract. The shared 403 page replaces shortcut(UI-003).
+- Tests: npm run lint, typecheck, build pass; 160 vitest pass (UI-T-010 to UI-T-015 included, line coverage 96.8 %); 33 Playwright tests pass on the mocked API (journey J-3 and axe on the new screens); Hallmark source lint 0 FAIL, 4 WARN. Not run against the real API.
+- Known shortcuts: shortcut(UI-011) role pickers and filters offer the first 100 roles; shortcut(UI-011) for a staff caller the grant ceiling is read role by role (at most 100); shortcut(UI-013) record history shows the last 12 months only.
+
+## CHG-011 2026-11-29 01:08: WB-1.1.3 review round 1 fixes (be-builder)
+- BE-014: the `kalgee.purge` bypass is removed from the audit_log trigger (migration `AccessAuditAndFiles`, uncommitted, amended in place; recreate a dev database that already applied it). The WB-1.2.4 retention purge must use a separate database role. TS-004 updated.
+- BE-011: the system-role refusal code is `system-role`; `permission-not-grantable` carries `refused: [{module, action}]` (admin UI and mock read it); a failed permission-denied audit write no longer turns a 403 into a 500, and repeats are recorded once a minute per user and route.
+- BE-015: the Super Admin logged in as a company can set the photo just uploaded (same company rule as upload).
+- TS-003 clarification: non-admins grant and manage only within their own permissions and cannot manage themselves.
+- Known shortcuts: shortcut(BE-015) no upload rate limit or orphan file clean-up; shortcut(BE-011) foreign keys to roles and users are not composite with company_id; SEC-BE-009 non-owner database role still open (due before the PH-1 gate); a multipart upload retried under the same Idempotency-Key gets 422 (due before PH-6); company logo files not readable by company users (WB-1.1.4); shortcut(UI-011) role pickers limited to 100 roles.
+
+## CHG-012 2026-11-29 01:50: WB-1.1.3 close-out (review approved after round 1 fixes, independent test PASS)
+- BE-011: IN-PROGRESS → IMPLEMENTED
+- BE-012: IN-PROGRESS → IMPLEMENTED
+- BE-013: IN-PROGRESS → IMPLEMENTED
+- BE-014: IN-PROGRESS → IMPLEMENTED
+- BE-015: IN-PROGRESS → IMPLEMENTED
+- UI-009: IN-PROGRESS → IMPLEMENTED
+- UI-010: IN-PROGRESS → IMPLEMENTED
+- UI-011: IN-PROGRESS → IMPLEMENTED
+- UI-012: IN-PROGRESS → IMPLEMENTED
+- UI-013: IN-PROGRESS → IMPLEMENTED
+- UI-014: IN-PROGRESS → IMPLEMENTED
+- TS-003: NEW → IN-PROGRESS → IMPLEMENTED
+- TS-004: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-BE-001: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-BE-002: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-BE-003: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-BE-004: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-BE-005: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-012: CHANGED → IN-PROGRESS → IMPLEMENTED
+- SEC-UI-001: NEW → IN-PROGRESS → IMPLEMENTED
+- REQ-002: NEW → IN-PROGRESS → IMPLEMENTED
+- REQ-003: NEW → IN-PROGRESS → IMPLEMENTED
+- REQ-001: NEW → IN-PROGRESS
+- REQ-004: NEW → IN-PROGRESS
+- REQ-NFR-002: NEW → IN-PROGRESS
+- REQ-NFR-005: NEW → IN-PROGRESS
+- WB-1.1.2 rows left open at its close-out (REQ-002, REQ-003 and their security items) are flipped here.
+- REQ-001, REQ-004, REQ-NFR-002 and REQ-NFR-005 stay IN-PROGRESS until the items of later work batches pass.
+- The review fixes were checked by the independent tester and the orchestrator; no second reviewer round was run.
+
+## CHG-013 2026-11-29 02:14: WB-1.1.4 backend (companies, Company Admin, 'login as', usage, GST states) (be-builder)
+- BE-016, BE-017, BE-018, BE-019: NEW → IN-PROGRESS (builder started and built; waiting for review and independent test). Build -warnaserror, format check and 349 tests pass (8 architecture, 124 unit, 217 integration); Gstin validator 100% branch coverage.
+- Database: new migration `CompanyManagement` (companies completed with unique GSTIN and PAN, status `expired`, soft delete; `company_status_history`; seeded `gst_states`). It needs an empty `companies` table (no earlier API could create a company).
+- API: /v1/platform/companies (CRUD, status, status-history, admin, reset-credentials, impersonation, usage), /v1/platform/impersonation/end, /v1/reference/gst-states. Contract unchanged.
+- Sign-in, refresh and every request of a suspended or deleted company's users are refused (`company-suspended` at sign-in); company users can now read their own company's platform logo file (closes shortcut(BE-015)).
+- /v1/me carries `company` and `impersonation` during 'login as'; an audit row without a company written while impersonating gets the impersonated company.
+- GSTIN example: tests use `24AAAAA0000A1Z8` (tech spec C-2).
+- Known shortcuts: none new.
+
+## CHG-014 2026-11-29 02:34: WB-1.1.4 admin UI (company list, form, detail, login-as banner) (fe-builder)
+- UI-015, UI-016, UI-017, UI-018, SEC-UI-006: NEW → IN-PROGRESS (builder started and built; waiting for review and independent test). Lint, typecheck, build, 217 vitest tests (95.8% statements, 90.3% branches) and 36 Playwright tests on the mock API (including J-4 and axe on the new screens) pass.
+- While acting as a company the app uses the login-as token (memory only), refreshes the Super Admin session every third of the idle timeout, never retries a refused company request with the own token, clears cached data on start and end, and closes the own profile pages.
+- Shared changes: GSTIN rules in `shared/lib/gstin.ts`, `FilterSelect` moved out of the staff list, `PhotoField` takes a purpose (company logo), `useCreateSubmit` passes the created record, the error boundary now sits inside the shell, inactive tab text uses `text-muted-foreground` (contrast), a table without controls can be focused to scroll.
+- Known shortcuts: UI-017 (the first 100 admin roles in the Company Admin form); UI-018 (the browser clock decides the client-side expiry of login-as).
+
+## CHG-015 2026-11-29 02:40: WB-1.1.4 review round 1 fixes
+- BE-018 (F1): 'login as' tokens are refused (403 `forbidden`) on change password, log out all, session list and delete, PATCH /v1/me and push token register/remove; contract documents the 403, admin schema regenerated, BE-T-070 covers each route. The admin app already hid these screens while acting; the test now covers all of them.
+- UI-018 (F5): sign out ends the login-as session first, best effort; failure case now tested.
+- tech-spec.md: TS-005 (Admin email change keeps sessions), TS-006 (own account routes refuse `act`; permissions shown versus granted).
+- Known shortcuts: UI-018 (F2: the browser clock decides the client-side expiry of login-as); BE-018 (F3: /v1/me/permissions shows everything during login-as while granting stays capped).
+
+## CHG-016 2026-11-29 03:12: WB-1.1.4 close-out (review approved after round 1 fixes, independent test PASS)
+- BE-016: IN-PROGRESS → IMPLEMENTED
+- BE-017: IN-PROGRESS → IMPLEMENTED
+- BE-018: IN-PROGRESS → IMPLEMENTED
+- BE-019: IN-PROGRESS → IMPLEMENTED
+- UI-015: IN-PROGRESS → IMPLEMENTED
+- UI-016: IN-PROGRESS → IMPLEMENTED
+- UI-017: IN-PROGRESS → IMPLEMENTED
+- UI-018: IN-PROGRESS → IMPLEMENTED
+- TS-005: NEW → IN-PROGRESS → IMPLEMENTED
+- TS-006: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-BE-006: NEW → IN-PROGRESS → IMPLEMENTED
+- SEC-UI-006: IN-PROGRESS → IMPLEMENTED
+- REQ-005: NEW → IN-PROGRESS → IMPLEMENTED
+- REQ-006: NEW → IN-PROGRESS
+- REQ-007: NEW → IN-PROGRESS
+- REQ-006 and REQ-007 stay IN-PROGRESS until BE-036 (WB-1.3.1) and BE-033 (WB-1.2.4) pass.
+- Open low findings: WB-1.1.4 F-1 (logout accepts a login-as token and expires the Super Admin refresh cookie; the admin app ends login-as first) and F-2 (expected refusals logged at Error).
+- The review fixes were checked by the independent tester; no second reviewer round was run.
+
+## CHG-017 2026-11-29 05:40: self-test of WB-1.1.3 and WB-1.1.4
+- BUG-001: NEW (oversize photo upload shows the wrong message; found in the running app).
+- Added docs/test-results/self-test-2026-11-29.md and docs/bugs.md. No product code changed.
+
+## CHG-018 2026-11-29 05:52: BUG-001 fixed
+- BUG-001: NEW → IN-PROGRESS → IMPLEMENTED (size check before upload in PhotoField; regression test added).
+- Verified by the orchestrator as a quick one-layer fix: vitest 219, mocked Playwright 36, real Chrome profile and company logo; no separate reviewer or tester run.

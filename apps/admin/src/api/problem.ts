@@ -15,6 +15,8 @@ export interface AppProblem {
   retryAfterSeconds?: number
   /** Field path -> messages (validation only). */
   fieldErrors: Record<string, string[]>
+  /** The pairs of a 422 `permission-not-grantable` (contract extension `refused`). */
+  refused?: { module: string; action: string }[]
 }
 
 const GENERIC_TITLE = 'Something went wrong. Please try again.'
@@ -25,6 +27,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function str(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+function isRefused(value: unknown): value is { module: string; action: string } {
+  return isRecord(value) && typeof value.module === 'string' && typeof value.action === 'string'
 }
 
 /** Maps a problem+json body (or anything else, or nothing) and the HTTP status to an `AppProblem`. Never throws. */
@@ -49,6 +55,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
     detail: status >= 500 ? undefined : str(b.detail),
     traceId: str(b.traceId),
     fieldErrors,
+    ...(Array.isArray(b.refused) && { refused: b.refused.filter(isRefused) }),
   }
 }
 

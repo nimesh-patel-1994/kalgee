@@ -2,6 +2,9 @@
 import type { PaginationState, SortingState } from '@tanstack/react-table'
 
 export const MAX_PAGE_SIZE = 100
+/** Page sizes of the list screens (DES-040); the first is the default. */
+export const PAGE_SIZES = [25, 50, 100]
+export const FIRST_PAGE = { pageIndex: 0, pageSize: 25 }
 
 export function toPageParams(pagination: PaginationState, sorting: SortingState = []) {
   const first = sorting[0]

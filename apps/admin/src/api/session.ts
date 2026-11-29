@@ -6,6 +6,15 @@ import { ProblemError, toProblem } from './problem'
 import type { components } from './schema'
 
 export type TokenResponse = components['schemas']['TokenResponse']
+export type ImpersonationToken = components['schemas']['ImpersonationToken']
+/** UI-018: the company the Super Admin is acting as. The token itself stays private to this module. */
+export interface Impersonation {
+  companyId: string
+  companyName: string
+  expiresAt: string
+  /** Known from the page that started it; `/v1/me` does not carry it. */
+  companyDeleted: boolean
+}
 /** Why the session ended: `expired` = idle timeout or refresh refused, `signed-out` = the user chose to. */
 export type SessionEndReason = 'expired' | 'signed-out'
 
@@ -15,12 +24,16 @@ export interface SessionState {
   sessionId?: string
   idleTimeoutMinutes: number
   reason?: SessionEndReason
+  /** Set while acting as a company; the own session continues underneath. */
+  impersonation?: Impersonation
 }
 
 const DEFAULT_IDLE_MINUTES = 30 // TS-002 / OQ-T1 default; the token response overrides it
 const START: SessionState = { status: 'loading', idleTimeoutMinutes: DEFAULT_IDLE_MINUTES }
 
 let accessToken: string | null = null
+// SEC-UI-006: memory only, separate from the own token, no refresh.
+let impersonationToken: string | null = null
 let state: SessionState = START
 const listeners = new Set<() => void>()
 
@@ -40,17 +53,37 @@ export function subscribeSession(listener: () => void) {
 
 export function startSession(token: TokenResponse) {
   accessToken = token.accessToken
-  setState({ status: 'authenticated', sessionId: token.sessionId, idleTimeoutMinutes: token.idleTimeoutMinutes || DEFAULT_IDLE_MINUTES })
+  setState({
+    status: 'authenticated',
+    sessionId: token.sessionId,
+    idleTimeoutMinutes: token.idleTimeoutMinutes || DEFAULT_IDLE_MINUTES,
+    impersonation: state.impersonation, // a refresh of the own session leaves 'login as' running
+  })
+}
+
+export function startImpersonationSession({ accessToken: token, companyId, companyName, expiresAt }: ImpersonationToken, companyDeleted = false) {
+  if (state.status !== 'authenticated') return
+  impersonationToken = token
+  setState({ ...state, impersonation: { companyId, companyName, expiresAt, companyDeleted } })
+}
+
+/** Back to the own session (End, expiry or a refused company token). */
+export function endImpersonationSession() {
+  if (!state.impersonation) return
+  impersonationToken = null
+  setState({ ...state, impersonation: undefined })
 }
 
 export function endSession(reason?: SessionEndReason) {
   accessToken = null
+  impersonationToken = null
   setState({ status: 'anonymous', idleTimeoutMinutes: DEFAULT_IDLE_MINUTES, reason })
 }
 
 /** Back to the state before the silent refresh (used by tests). */
 export function resetSession() {
   accessToken = null
+  impersonationToken = null
   refreshing = null
   setState(START)
 }
@@ -104,16 +137,30 @@ export function refreshSession(): Promise<TokenResponse | null> {
 
 // Anonymous operations: no bearer token, and a 401 from them is an answer, not an expired access token.
 const ANONYMOUS_PATHS = new Set(['/v1/auth/login', '/v1/auth/refresh', '/v1/auth/forgot', '/v1/auth/reset'])
+// Signing out always ends the own session, also while acting as a company.
+const OWN_SESSION_PATHS = new Set(['/v1/auth/logout'])
 const bearer = (token: string) => `Bearer ${token}`
+const companyRequests = new WeakMap<Request, string>()
 const retryCopies = new WeakMap<Request, Request>()
 
 const authMiddleware: Middleware = {
   onRequest({ request, schemaPath }) {
     if (!accessToken || ANONYMOUS_PATHS.has(schemaPath)) return
+    if (impersonationToken && !OWN_SESSION_PATHS.has(schemaPath)) {
+      request.headers.set('Authorization', bearer(impersonationToken))
+      companyRequests.set(request, impersonationToken)
+      return
+    }
     request.headers.set('Authorization', bearer(accessToken))
     retryCopies.set(request, request.clone()) // the body can be read only once; the copy is for the single retry
   },
   async onResponse({ request, response }) {
+    const companyToken = companyRequests.get(request)
+    if (companyToken) {
+      // Never retried with the own token: the request was meant for the company, so a 401 only ends 'login as'.
+      if (response.status === 401 && companyToken === impersonationToken) endImpersonationSession()
+      return
+    }
     const copy = retryCopies.get(request)
     if (response.status !== 401 || !copy) return
     const body: unknown = await response.clone().json().catch(() => null)

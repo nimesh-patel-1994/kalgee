@@ -62,14 +62,14 @@
 - Error handling and edge cases: two refreshes racing with the same token (browser tabs) → the second sees a rotated token; to avoid false reuse alarms, a refresh within 10 s of the rotation with the previous token returns 409 `refresh-race` instead of revoking (client retries once with the new cookie). Clock skew handled server-side only. Deactivated or suspended during a session → next request 401 (session revoked by the action).
 - Open risks: inactivity default and lock window confirmation (OQ-T1, OQ-T2); SameSite=Strict requires the admin app and API on the same site in production (hosting undecided, SD-010).
 
-### TS-003 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Two-level RBAC, staff users, profile and files
+### TS-003 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Two-level RBAC, staff users, profile and files
 - Implements: REQ-001, REQ-126 (upload limits foundation), REQ-NFR-009
 - Components touched: backend (`PermissionService`, `RoleService`, `AdminRoleService`, `StaffService`, `ProfileService`, `FileService`), frontend (roles matrix, staff, profile, permission-filtered menu)
 - Technical flow:
   1. **Modules catalogue** `modules` seeded by migration: PH-1 codes `staff`, `roles`, `audit`, `categories`, `brands`, `units`, `suppliers`, `tax`, `products`, `stock`, `raw_materials`, `packing_items`, `labels`, `alerts`, each with its allowed actions (subset of view, create, edit, delete, export). Later phases add rows by data migration. Company-Admin-only areas (company settings, Master Configuration, approvals, subscription) are not grantable modules: they require role kind `company_admin` (REQ-060: staff are denied).
   2. **Level 1 (platform):** the Super Admin maintains `admin_roles` + `admin_role_permissions` (company admin roles) and assigns one to each Company Admin (`users.admin_role_id`). A seeded system role "Company Admin – full" holds every action of every module.
   3. **Level 2 (company):** the Company Admin maintains `roles` + `role_permissions` (staff roles, tenant tables) and assigns them through `user_roles` (a staff member may hold several roles; effective = union).
-  4. **Grant ceiling:** on create/update of a staff role every requested (module, action) must be in the Company Admin's effective set, else 422 `permission-not-grantable` listing the refused pairs (REQ-001 AC 2). The ceiling also applies at evaluation: staff effective = (union of staff roles) ∩ (Company Admin's current set) ∩ (plan-enabled modules, from WB-1.2.2). So reducing the admin role later can never leave staff with more than the admin.
+  4. **Grant ceiling:** on create/update of a staff role every requested (module, action) must be in the Company Admin's effective set, else 422 `permission-not-grantable` listing the refused pairs (REQ-001 AC 2). A caller who is not the Company Admin grants, assigns and manages only within their own permissions, and cannot manage their own account. The ceiling also applies at evaluation: staff effective = (union of staff roles) ∩ (Company Admin's current set) ∩ (plan-enabled modules, from WB-1.2.2). So reducing the admin role later can never leave staff with more than the admin.
   5. **Evaluation:** `PermissionService.GetEffective(userId)` cached in memory 60 s, key includes a per-company `permissions_version` counter bumped on any role, assignment or admin-role change (cache invalidated at once on this instance). Super Admin: all actions (platform) and, while impersonating, all company actions.
   6. **Enforcement:** endpoint extension `.RequirePermission("staff", "create")` → policy `perm:staff:create` via a custom `IAuthorizationPolicyProvider`; `.RequireCompanyAdmin()`; `.RequireSuperAdmin()` (refuses tokens with `act`, so an impersonation token cannot call platform endpoints). The fallback policy requires an authenticated user, so an endpoint without a policy is still closed. Missing permission → 403 `forbidden`.
   7. `GET /v1/me/permissions` returns role kind, effective module × actions and enabled modules (all in MS-1.1); the UI builds the menu and hides controls from it (UX only).
@@ -80,20 +80,20 @@
 - Error handling and edge cases: deleting a role still assigned → 409 `role-in-use`; role names unique per company (case-insensitive) → 409 `role-name-taken`; an action not allowed by a module (e.g. `export` on `roles`) → 400; uploading over the limit → 413 with the limit in the problem body; wrong type → 415.
 - Open risks: REQ-001 AC 1 names "Products", which exists only from WB-1.4.1; MS-1.1 proves the rule on the `staff` module and WB-1.4.5 re-runs it on Products (see section 5.1, C-1).
 
-### TS-004 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Activity and audit trail
+### TS-004 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Activity and audit trail
 - Implements: REQ-004, REQ-NFR-005
 - Components touched: backend (`AuditInterceptor`, `AuditQueryService`), frontend (record history drawer)
 - Technical flow:
   1. Entities marked `IAudited` are captured by a `SaveChangesInterceptor` in the **same transaction** as the change: action `create` / `update` / `delete` / domain actions (`status-change`, `deactivate`, `impersonation-start`, …), `changes` jsonb `{ field: { old, new } }` for changed properties only.
   2. Properties marked `[AuditMasked]` (password hash, token hashes, secret values, later bank account numbers) are written as `"***"`; `[NotAudited]` properties (row version, `last_activity_at`) are skipped.
   3. Actor from the request: `actor_user_id`, `actor_role_kind`, `via_impersonation`; `company_id` = tenant of the changed row (or the impersonated company), null for platform rows; `ip`, `trace_id`. Jobs write `actor_user_id = null`, `actor_role_kind = system`.
-  4. Immutability: no update/delete API; a trigger `trg_audit_log_append_only` raises on `UPDATE`/`DELETE` unless the session variable `kalgee.purge = 'on'` is set (only the offboarding retention job in WB-1.2.4 sets it).
+  4. Immutability: no update/delete API; a trigger `trg_audit_log_append_only` always raises on `UPDATE`/`DELETE` (no session bypass); the offboarding retention purge in WB-1.2.4 must use a separate database role.
   5. Query `GET /v1/audit-log` (permission `audit:view`; filters `entityType`, `entityId`, `actorUserId`, `from`, `to`; paged, newest first). The Super Admin's platform activity log (filter by company and actor) is WB-1.2.4 (TS-011).
 - Data model changes: `audit_log` (section 3).
 - Error handling and edge cases: audit write failure rolls back the business change (never a change without its audit row); large `changes` payloads (> 32 KB) are truncated per field with a marker.
 - Open risks: audit volume grows with stock postings in PH-2; monthly partitioning is deferred until measured (indexes below serve PH-1 volumes).
 
-### TS-005 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Company (tenant) management, GSTIN/PAN rules and the single Company Admin
+### TS-005 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 Company (tenant) management, GSTIN/PAN rules and the single Company Admin
 - Implements: REQ-005, REQ-006, REQ-085 (company GSTIN), REQ-009 (suspended companies cannot sign in)
 - Components touched: backend (`CompanyService`, `CompanyAdminService`, `GstinValidator`, reference data), frontend (Super Admin company screens)
 - Technical flow:
@@ -103,18 +103,18 @@
   4. **Edit** `PATCH /v1/platform/companies/{id}` (Super Admin only): profile fields and the **GSTIN/PAN correction** (re-validated, audited with old and new values, REQ-006 AC 3). The company-side profile endpoint (WB-1.3.1) has no GSTIN/PAN fields, so a Company Admin can never change them.
   5. **Status** `POST /v1/platform/companies/{id}/status` with `action` suspend | reactivate and a required `reason`: suspend allowed from trial/active/expired; reactivate returns to the status held before the suspension (read from history). Each change writes `company_status_history` and the audit log. Suspend revokes every session of the company's users. From WB-1.2.1 the subscription jobs drive trial → active → expired → suspended through the same `CompanyStatusService`.
   6. **Delete** `DELETE /v1/platform/companies/{id}`: soft delete (`deleted_at`), sessions revoked, company hidden from lists by default (`includeDeleted=true` shows it); data removal is the offboarding flow (WB-1.2.4).
-  7. **Company Admin** `POST /v1/platform/companies/{id}/admin` (`fullName`, `email`, `mobile?`, `adminRoleId`): exactly one per company, enforced by the partial unique index `ux_users_company_admin` (concurrent creates: one wins, the other → 409 `company-admin-exists`). The Admin receives an invite link (purpose `invite`). `PATCH …/admin` edits contact data and admin role. `POST …/admin/reset-credentials` clears the password hash (old password refused at once, REQ-005 AC 3), revokes all sessions, resets lockout and emails a new set-password link (purpose `reset`).
+  7. **Company Admin** `POST /v1/platform/companies/{id}/admin` (`fullName`, `email`, `mobile?`, `adminRoleId`): exactly one per company, enforced by the partial unique index `ux_users_company_admin` (concurrent creates: one wins, the other → 409 `company-admin-exists`). The Admin receives an invite link (purpose `invite`). `PATCH …/admin` edits contact data and admin role. `POST …/admin/reset-credentials` clears the password hash (old password refused at once, REQ-005 AC 3), revokes all sessions, resets lockout and emails a new set-password link (purpose `reset`). Changing the Admin's email with `PATCH …/admin` deliberately keeps the sessions (reset credentials revokes them).
   8. Reference data `GET /v1/reference/gst-states` (code, name) for forms and the place-of-supply service.
 - Data model changes: `companies` completed, `company_status_history`, `gst_states` (section 3).
 - Error handling and edge cases: invalid GSTIN → 400 with a field error on `gstin` and nothing saved (REQ-085 AC 1); status action not allowed from the current status → 422 `invalid-status-transition`; editing with a stale `version` → 409; creating an Admin for a deleted company → 404.
 - Open risks: the example GSTIN in the acceptance criteria fails the checksum (section 5.1, C-2); tests use `24AAAAA0000A1Z8`.
 
-### TS-006 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 'Login as' a company and company usage overview
+### TS-006 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 'Login as' a company and company usage overview
 - Implements: REQ-007
 - Components touched: backend (`ImpersonationService`, `UsageService`), frontend (banner, usage card)
 - Technical flow:
   1. `POST /v1/platform/companies/{id}/impersonation` (Super Admin, own token without `act`) with a required `reason`: creates a `user_sessions` row for the Super Admin with `impersonated_company_id`, returns an **access token only** (no refresh), lifetime 30 minutes, claims `cid = company`, `act = super-admin user id`. Audit `impersonation-start` (company scoped).
-  2. While impersonating the UI sends the impersonation token; the tenant filter applies to that company and every change is audited with `actor_user_id = Super Admin`, `via_impersonation = true`, `company_id = company` (REQ-007 AC 1). Platform endpoints refuse tokens with `act`.
+  2. While impersonating the UI sends the impersonation token; the tenant filter applies to that company and every change is audited with `actor_user_id = Super Admin`, `via_impersonation = true`, `company_id = company` (REQ-007 AC 1). Platform endpoints refuse tokens with `act`, and so do the Super Admin's own account routes (change password, log out all, sessions, `PATCH /v1/me`, push token). During login-as `GET /v1/me/permissions` shows everything while granting stays capped by the company's Admin.
   3. `POST /v1/platform/impersonation/end` (impersonation token) revokes that session; audit `impersonation-end`. Expiry ends it as well; the UI returns to the Super Admin's own session.
   4. `GET /v1/platform/companies/{id}/usage`: `users` (count of non-deleted users of the company, live query), `products` and `ordersThisMonth` (0 until the modules exist; switched to `usage_counters` in WB-1.2.2), `storageBytes` (sum of `files.size_bytes`).
 - Data model changes: `user_sessions.impersonated_company_id` (TS-002).

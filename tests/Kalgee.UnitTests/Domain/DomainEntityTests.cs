@@ -1,5 +1,6 @@
 using Kalgee.Domain.Common;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Tax;
 
 namespace Kalgee.UnitTests.Domain;
 
@@ -9,10 +10,15 @@ public sealed class DomainEntityTests
     private static readonly DateTimeOffset T1 = new(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset T2 = T1.AddHours(2);
 
+    private static Company NewCompany(string name, CompanyStatus status) => new(
+        new CompanyProfile(name, "1 Sample Street", null, "Sample City", "380001", "office@example.test", "+919800000000"),
+        Gstin.Parse("24AAAAA0000A1Z8", out _)!,
+        status);
+
     [Fact]
     public void Company_Created_KeepsNameStatusAndGetsVersion7Id()
     {
-        var company = new Company("Acme", CompanyStatus.Trial);
+        var company = NewCompany("Acme", CompanyStatus.Trial);
 
         Assert.Equal("Acme", company.Name);
         Assert.Equal(CompanyStatus.Trial, company.Status);
@@ -23,13 +29,16 @@ public sealed class DomainEntityTests
     [Fact]
     public void Company_TwoInstances_HaveDifferentIds()
     {
-        Assert.NotEqual(new Company("A", CompanyStatus.Active).Id, new Company("B", CompanyStatus.Active).Id);
+        Assert.NotEqual(NewCompany("A", CompanyStatus.Active).Id, NewCompany("B", CompanyStatus.Active).Id);
     }
 
     [Fact]
     public void Company_NameAndStatusChanged_AreStored()
     {
-        var company = new Company("Acme", CompanyStatus.Trial) { Name = "Acme Ltd", Status = CompanyStatus.Suspended };
+        var company = NewCompany("Acme", CompanyStatus.Trial);
+
+        company.Apply(company.Profile with { Name = "Acme Ltd" });
+        company.TrySuspend();
 
         Assert.Equal("Acme Ltd", company.Name);
         Assert.Equal(CompanyStatus.Suspended, company.Status);
@@ -39,7 +48,7 @@ public sealed class DomainEntityTests
     public void Stamp_NewEntity_SetsCreatedAndUpdatedFields()
     {
         var user = Guid.NewGuid();
-        var company = new Company("Acme", CompanyStatus.Active);
+        var company = NewCompany("Acme", CompanyStatus.Active);
 
         company.Stamp(T1, user, isNew: true);
 
@@ -54,7 +63,7 @@ public sealed class DomainEntityTests
     {
         var creator = Guid.NewGuid();
         var editor = Guid.NewGuid();
-        var company = new Company("Acme", CompanyStatus.Active);
+        var company = NewCompany("Acme", CompanyStatus.Active);
         company.Stamp(T1, creator, isNew: true);
 
         company.Stamp(T2, editor, isNew: false);
@@ -68,7 +77,7 @@ public sealed class DomainEntityTests
     [Fact]
     public void Stamp_NoUser_StoresNullUser()
     {
-        var company = new Company("Acme", CompanyStatus.Active);
+        var company = NewCompany("Acme", CompanyStatus.Active);
 
         company.Stamp(T1, null, isNew: true);
 

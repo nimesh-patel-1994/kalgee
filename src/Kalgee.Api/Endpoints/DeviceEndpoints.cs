@@ -1,3 +1,4 @@
+using Kalgee.Api.Authorization;
 using Kalgee.Api.Filters;
 using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Devices;
@@ -18,10 +19,12 @@ public static class DeviceEndpoints
                 return Results.NoContent();
             })
             .WithName("registerPushToken")
+            .RequireNotImpersonating()
             .WithValidation<PushTokenRequest>()
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
 
         devices.MapDelete("current/push-token", async (DeviceService service, CancellationToken cancellationToken) =>
             {
@@ -29,8 +32,10 @@ public static class DeviceEndpoints
                 return Results.NoContent();
             })
             .WithName("removePushToken")
+            .RequireNotImpersonating()
             .Produces(StatusCodes.Status204NoContent)
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
 
         return app;
     }

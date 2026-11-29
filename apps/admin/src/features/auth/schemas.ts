@@ -4,7 +4,7 @@ import { z } from 'zod'
 // SEC-UI-004: no `eval` under the app's CSP. Zod otherwise probes `new Function` to compile object parsers.
 z.config({ jitless: true })
 
-const MOBILE = /^(\+91)?[0-9]{10}$/ // Indian mobile, optional +91 (TS-002); the server normalises it
+export const MOBILE = /^(\+91)?[0-9]{10}$/ // Indian mobile, optional +91 (TS-002); the server normalises it
 
 const identifier = z
   .string()

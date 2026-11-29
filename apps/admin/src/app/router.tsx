@@ -1,10 +1,37 @@
+import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import type { Action } from '@/features/access/grants'
 import { AuthLayout } from '@/features/auth/AuthLayout'
 import RouteError from '@/features/shell/RouteError'
+import ForbiddenPage from '@/features/shell/ForbiddenPage'
 import NotFoundPage from '@/features/shell/NotFoundPage'
 import { AppShell } from './AppShell'
-import { ProtectedRoute } from './guards'
-import { ChangePasswordPage, DashboardPage, ForgotPasswordPage, LoginPage, ResetPasswordPage, SessionsPage } from './lazy-pages'
+import { OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } from './guards'
+import {
+  AdminRoleFormPage,
+  AdminRolesPage,
+  ChangePasswordPage,
+  CompaniesPage,
+  CompanyDetailPage,
+  CompanyFormPage,
+  DashboardPage,
+  ForgotPasswordPage,
+  LoginPage,
+  ProfilePage,
+  ResetPasswordPage,
+  RoleFormPage,
+  RolesPage,
+  SessionsPage,
+  StaffFormPage,
+  StaffListPage,
+} from './lazy-pages'
+
+const permitted = (path: string, module: string, action: Action, page: ReactNode): RouteObject => ({
+  path,
+  element: <PermissionRoute access={{ module, action }}>{page}</PermissionRoute>,
+})
+const ownAccount = (path: string, page: ReactNode): RouteObject => ({ path, element: <OwnAccountRoute>{page}</OwnAccountRoute> })
+const platform = (path: string, page: ReactNode): RouteObject => ({ path, element: <SuperAdminRoute>{page}</SuperAdminRoute> })
 
 export const routes: RouteObject[] = [
   {
@@ -17,10 +44,31 @@ export const routes: RouteObject[] = [
     ),
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'profile/password', element: <ChangePasswordPage /> },
-      { path: 'profile/sessions', element: <SessionsPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        // Inside the shell, so a failing page keeps the menu and the 'login as' banner (UI-REV-015).
+        errorElement: <RouteError />,
+        children: [
+          { index: true, element: <DashboardPage /> },
+          ownAccount('profile', <ProfilePage />),
+          ownAccount('profile/password', <ChangePasswordPage />),
+          ownAccount('profile/sessions', <SessionsPage />),
+          permitted('staff', 'staff', 'view', <StaffListPage />),
+          permitted('staff/new', 'staff', 'create', <StaffFormPage />),
+          permitted('staff/:userId', 'staff', 'view', <StaffFormPage />),
+          permitted('roles', 'roles', 'view', <RolesPage />),
+          permitted('roles/new', 'roles', 'create', <RoleFormPage />),
+          permitted('roles/:roleId', 'roles', 'view', <RoleFormPage />),
+          platform('platform/companies', <CompaniesPage />),
+          platform('platform/companies/new', <CompanyFormPage />),
+          platform('platform/companies/:companyId', <CompanyDetailPage />),
+          platform('platform/companies/:companyId/edit', <CompanyFormPage />),
+          platform('platform/admin-roles', <AdminRolesPage />),
+          platform('platform/admin-roles/new', <AdminRoleFormPage />),
+          platform('platform/admin-roles/:roleId', <AdminRoleFormPage />),
+          { path: '403', element: <ForbiddenPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
   {

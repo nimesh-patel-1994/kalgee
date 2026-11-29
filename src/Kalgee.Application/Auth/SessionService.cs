@@ -1,7 +1,11 @@
+using System.Linq.Expressions;
+
+using Kalgee.Application.Audit;
 using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Domain.Companies;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +21,10 @@ public sealed class SessionService
     private readonly ICurrentUser _currentUser;
     private readonly ISessionCache _cache;
     private readonly SessionRevoker _revoker;
-    private readonly ISecurityEventWriter _events;
+    private readonly IAuditWriter _events;
     private readonly AuthOptions _options;
 
-    public SessionService(IAppDbContext db, IClock clock, ICurrentUser currentUser, ISessionCache cache, SessionRevoker revoker, ISecurityEventWriter events, IOptions<AuthOptions> options)
+    public SessionService(IAppDbContext db, IClock clock, ICurrentUser currentUser, ISessionCache cache, SessionRevoker revoker, IAuditWriter events, IOptions<AuthOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _db = db;
@@ -36,14 +40,23 @@ public sealed class SessionService
     /// The check behind every authenticated request: false when the session is unknown, revoked, past its absolute lifetime
     /// or idle for longer than the timeout (it is then revoked). Activity is written at most once per minute.
     /// </summary>
-    public async Task<bool> ValidateAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken)
+    /// <param name="sessionId">The session of the access token.</param>
+    /// <param name="userId">The user of the access token.</param>
+    /// <param name="recordActivity">False on anonymous endpoints (health poll, refresh): such a call is not user activity.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public async Task<bool> ValidateAsync(Guid sessionId, Guid userId, bool recordActivity, CancellationToken cancellationToken)
     {
         var now = _clock.UtcNow;
         if (!_cache.TryGet(sessionId, out var snapshot) || snapshot is null)
         {
+            // A session of a suspended or deleted company counts as revoked, also one created while the suspension was saved.
             snapshot = await _db.UserSessions.AsNoTracking()
                 .Where(s => s.Id == sessionId)
-                .Select(s => new SessionSnapshot(s.UserId, s.LastActivityAt, s.RefreshExpiresAt, s.RevokedAt != null))
+                .Select(s => new SessionSnapshot(
+                    s.UserId,
+                    s.LastActivityAt,
+                    s.RefreshExpiresAt,
+                    s.RevokedAt != null || _db.Companies.Any(c => c.Id == s.CompanyId && (c.Status == CompanyStatus.Suspended || c.DeletedAt != null))))
                 .FirstOrDefaultAsync(cancellationToken);
             if (snapshot is null)
             {
@@ -70,7 +83,7 @@ public sealed class SessionService
             return false;
         }
 
-        if (now - snapshot.LastActivityAt >= AuthOptions.ActivityWriteInterval)
+        if (recordActivity && now - snapshot.LastActivityAt >= AuthOptions.ActivityWriteInterval)
         {
             var touched = await _db.UserSessions.Where(s => s.Id == sessionId && s.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastActivityAt, now), cancellationToken);
@@ -111,31 +124,49 @@ public sealed class SessionService
     }
 
     /// <summary>Logs out one device of the signed-in user; a session of anyone else is "not found".</summary>
-    public async Task RevokeAsync(Guid sessionId, CancellationToken cancellationToken)
+    public Task RevokeAsync(Guid sessionId, CancellationToken cancellationToken)
     {
         var userId = RequireUserId();
-        var revoked = await _revoker.RevokeAsync(s => s.Id == sessionId && s.UserId == userId, UserSession.ReasonRevokedByUser, cancellationToken);
-        if (revoked == 0)
-        {
-            throw new NotFoundException();
-        }
-
-        _events.Write(SecurityEvents.Logout, userId, null, sessionId);
+        return EndAsync(s => s.Id == sessionId && s.UserId == userId, UserSession.ReasonRevokedByUser, SecurityEvents.Logout, userId, sessionId, mustExist: true, cancellationToken);
     }
 
-    public async Task LogoutAsync(CancellationToken cancellationToken)
+    public Task LogoutAsync(CancellationToken cancellationToken)
     {
         var userId = RequireUserId();
         var sessionId = _currentUser.SessionId ?? throw NotSignedIn();
-        await _revoker.RevokeAsync(s => s.Id == sessionId && s.UserId == userId, UserSession.ReasonLogout, cancellationToken);
-        _events.Write(SecurityEvents.Logout, userId, null, sessionId);
+        return EndAsync(s => s.Id == sessionId && s.UserId == userId, UserSession.ReasonLogout, SecurityEvents.Logout, userId, sessionId, mustExist: false, cancellationToken);
     }
 
-    public async Task LogoutAllAsync(CancellationToken cancellationToken)
+    public Task LogoutAllAsync(CancellationToken cancellationToken)
     {
         var userId = RequireUserId();
-        await _revoker.RevokeAsync(s => s.UserId == userId, UserSession.ReasonLogoutAll, cancellationToken);
-        _events.Write(SecurityEvents.LogoutAll, userId, null, _currentUser.SessionId);
+        return EndAsync(s => s.UserId == userId, UserSession.ReasonLogoutAll, SecurityEvents.LogoutAll, userId, _currentUser.SessionId, mustExist: false, cancellationToken);
+    }
+
+    /// <summary>The revocation and its security event are stored together (SEC-005).</summary>
+    private async Task EndAsync(
+        Expression<Func<UserSession, bool>> which,
+        string reason,
+        string securityEvent,
+        Guid userId,
+        Guid? sessionId,
+        bool mustExist,
+        CancellationToken cancellationToken)
+    {
+        await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            if (await _revoker.RevokeAsync(which, reason, cancellationToken) == 0 && mustExist)
+            {
+                throw new NotFoundException();
+            }
+
+            // The writer takes the company from the request.
+            await _events.WriteAsync(new SecurityEvent(securityEvent, userId, null) { SessionId = sessionId }, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        // Again after the commit: a request during the transaction may have cached the old session state.
+        await _revoker.EvictAsync(which, cancellationToken);
     }
 
     private Guid RequireUserId() => _currentUser.UserId ?? throw NotSignedIn();

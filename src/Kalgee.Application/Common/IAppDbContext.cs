@@ -1,4 +1,8 @@
+using Kalgee.Domain.Access;
+using Kalgee.Domain.Audit;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Files;
+using Kalgee.Domain.Tax;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -12,11 +16,32 @@ public interface IAppDbContext
 {
     DbSet<Company> Companies { get; }
 
+    DbSet<CompanyStatusChange> CompanyStatusHistory { get; }
+
+    DbSet<GstState> GstStates { get; }
+
     DbSet<User> Users { get; }
 
     DbSet<UserSession> UserSessions { get; }
 
     DbSet<PasswordResetToken> PasswordResetTokens { get; }
+
+    DbSet<AppModule> Modules { get; }
+
+    DbSet<AdminRole> AdminRoles { get; }
+
+    DbSet<AdminRolePermission> AdminRolePermissions { get; }
+
+    DbSet<Role> Roles { get; }
+
+    DbSet<RolePermission> RolePermissions { get; }
+
+    DbSet<UserRole> UserRoles { get; }
+
+    /// <summary>Append-only; written by the audit interceptor and the audit writer only.</summary>
+    DbSet<AuditLogEntry> AuditLog { get; }
+
+    DbSet<StoredFile> Files { get; }
 
     /// <summary>For the few writes that need an explicit transaction.</summary>
     DatabaseFacade Database { get; }

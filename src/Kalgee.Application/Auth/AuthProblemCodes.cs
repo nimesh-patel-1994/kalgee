@@ -6,6 +6,7 @@ public static class AuthProblemCodes
     public const string InvalidCredentials = "invalid-credentials";
     public const string LoginLocked = "login-locked";
     public const string AccountInactive = "account-inactive";
+    public const string CompanySuspended = "company-suspended";
     public const string RefreshTokenInvalid = "refresh-token-invalid";
     public const string RefreshRace = "refresh-race";
     public const string SessionExpired = "session-expired";
@@ -27,4 +28,8 @@ public static class SecurityEvents
     public const string RefreshReuse = "refresh-reuse";
     public const string PasswordReset = "password-reset";
     public const string PasswordChanged = "password-changed";
+    public const string PermissionDenied = "permission-denied";
+    public const string CredentialsReset = "credentials-reset";
+    public const string ImpersonationStart = "impersonation-start";
+    public const string ImpersonationEnd = "impersonation-end";
 }

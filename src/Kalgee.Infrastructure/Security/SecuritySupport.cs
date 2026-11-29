@@ -73,24 +73,3 @@ public sealed class MemorySessionCache : ISessionCache
 
     private static string CacheKey(Guid sessionId) => "session:" + sessionId.ToString("N");
 }
-
-/// <summary>
-/// Writes security events to the structured log: event name, ids and a masked identifier only (SEC-005, SEC-006).
-/// shortcut(BE-008): the <c>audit_log</c> table arrives with WB-1.1.3 (TS-004); until then these events are in the log only.
-/// Upgrade when the audit writer exists.
-/// </summary>
-public sealed partial class SecurityEventLogger : ISecurityEventWriter
-{
-    private readonly ILogger<SecurityEventLogger> _logger;
-
-    public SecurityEventLogger(ILogger<SecurityEventLogger> logger)
-    {
-        _logger = logger;
-    }
-
-    public void Write(string securityEvent, Guid? userId, Guid? companyId, Guid? sessionId = null, string? maskedIdentifier = null) =>
-        LogEvent(securityEvent, userId, companyId, sessionId, maskedIdentifier);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Security event {SecurityEvent} (user {UserId}, company {CompanyId}, session {SessionId}, identifier {Identifier})")]
-    private partial void LogEvent(string securityEvent, Guid? userId, Guid? companyId, Guid? sessionId, string? identifier);
-}

@@ -1,3 +1,4 @@
+using Kalgee.Api.Authorization;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
@@ -30,15 +31,19 @@ public static class SessionEndpoints
                 return Results.NoContent();
             })
             .WithName("logoutAll")
+            .RequireNotImpersonating()
             .Produces(StatusCodes.Status204NoContent)
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
 
         auth.MapGet("sessions", async (int? page, int? pageSize, SessionService service, CancellationToken cancellationToken) =>
                 Results.Ok(await service.ListAsync(page, pageSize, cancellationToken)))
             .WithName("listSessions")
+            .RequireNotImpersonating()
             .Produces<PageResult<SessionDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status401Unauthorized);
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
 
         auth.MapDelete("sessions/{sessionId:guid}", async (Guid sessionId, SessionService service, ICurrentUser user, HttpResponse response, CancellationToken cancellationToken) =>
             {
@@ -51,8 +56,10 @@ public static class SessionEndpoints
                 return Results.NoContent();
             })
             .WithName("revokeSession")
+            .RequireNotImpersonating()
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
         return app;

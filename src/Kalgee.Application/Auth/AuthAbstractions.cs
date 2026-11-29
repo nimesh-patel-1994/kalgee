@@ -24,6 +24,9 @@ public sealed record AccessToken(string Value, DateTimeOffset ExpiresAt);
 public interface ITokenService
 {
     AccessToken Create(User user, Guid sessionId, DateTimeOffset now);
+
+    /// <summary>The 'login as' token of the Super Admin: the company in <c>cid</c>, the Super Admin in <c>act</c>, 30 minutes (SEC-008).</summary>
+    AccessToken CreateImpersonation(User superAdmin, Guid sessionId, Guid companyId, DateTimeOffset now);
 }
 
 /// <summary>A random token handed to the client once, and the SHA-256 hash that is stored instead of it.</summary>
@@ -48,12 +51,6 @@ public interface ILoginAttemptTracker
     /// <param name="lockedNow">True when this call started the lock.</param>
     /// <returns>Seconds left of an existing lock (nothing counted), 0 when the attempt was counted.</returns>
     int TryRegisterAttempt(string identifierKey, DateTimeOffset now, out bool lockedNow);
-}
-
-/// <summary>Records a security event without passwords, tokens or full identifiers (SEC-005, SEC-006).</summary>
-public interface ISecurityEventWriter
-{
-    void Write(string securityEvent, Guid? userId, Guid? companyId, Guid? sessionId = null, string? maskedIdentifier = null);
 }
 
 public sealed record SessionSnapshot(Guid UserId, DateTimeOffset LastActivityAt, DateTimeOffset? RefreshExpiresAt, bool Revoked);

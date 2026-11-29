@@ -1,0 +1,50 @@
+using static Kalgee.Domain.Access.PermissionAction;
+
+namespace Kalgee.Domain.Access;
+
+/// <summary>Reference row of the <c>modules</c> table (TS-003 step 1).</summary>
+public sealed class AppModule
+{
+    public required string Code { get; init; }
+
+    public required string Name { get; init; }
+
+    public required int SortOrder { get; init; }
+
+    /// <summary>Action names the module supports, for example <c>view</c>.</summary>
+#pragma warning disable CA1819 // mapped to text[]
+    public required string[] AllowedActions { get; init; }
+#pragma warning restore CA1819
+}
+
+/// <summary>The PH-1 modules that can be granted; the migration seeds them. Later phases add rows by data migration.</summary>
+public static class ModuleCatalogue
+{
+    public const string Staff = "staff";
+    public const string Roles = "roles";
+    public const string Audit = "audit";
+
+    public static IReadOnlyList<AppModule> All { get; } =
+    [
+        Module(1, Staff, "Staff", View, Create, Edit),
+        Module(2, Roles, "Roles", View, Create, Edit, Delete),
+        Module(3, Audit, "Audit trail", View, Export),
+        Module(4, "categories", "Categories", View, Create, Edit, Delete, Export),
+        Module(5, "brands", "Brands", View, Create, Edit, Delete, Export),
+        Module(6, "units", "Units", View, Create, Edit, Delete, Export),
+        Module(7, "suppliers", "Suppliers", View, Create, Edit, Delete, Export),
+        Module(8, "tax", "Tax", View, Create, Edit, Delete),
+        Module(9, "products", "Products", View, Create, Edit, Delete, Export),
+        Module(10, "stock", "Stock", View, Create, Edit, Export),
+        Module(11, "raw_materials", "Raw materials", View, Create, Edit, Delete, Export),
+        Module(12, "packing_items", "Packing items", View, Create, Edit, Delete, Export),
+        Module(13, "labels", "Labels", View, Create, Edit, Delete, Export),
+        Module(14, "alerts", "Alerts", View, Edit),
+    ];
+
+    /// <summary>Every action of every module.</summary>
+    public static PermissionSet Everything { get; } = new(All.SelectMany(m => m.AllowedActions.Select(a => new Grant(m.Code, Enum.Parse<PermissionAction>(a, ignoreCase: true)))));
+
+    private static AppModule Module(int sortOrder, string code, string name, params PermissionAction[] actions) =>
+        new() { Code = code, Name = name, SortOrder = sortOrder, AllowedActions = [.. actions.Select(Grant.ActionName)] };
+}

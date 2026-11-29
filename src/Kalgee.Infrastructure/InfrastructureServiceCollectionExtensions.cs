@@ -1,12 +1,20 @@
 using FluentValidation;
 
+using Kalgee.Application.Access;
+using Kalgee.Application.Audit;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Idempotency;
+using Kalgee.Application.Companies;
 using Kalgee.Application.Devices;
+using Kalgee.Application.Files;
+using Kalgee.Application.Profile;
+using Kalgee.Application.Reference;
+using Kalgee.Application.Staff;
 using Kalgee.Application.Users;
 using Kalgee.Infrastructure.Email;
+using Kalgee.Infrastructure.Files;
 using Kalgee.Infrastructure.Idempotency;
 using Kalgee.Infrastructure.Persistence;
 using Kalgee.Infrastructure.Persistence.Interceptors;
@@ -35,6 +43,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddScoped<AuditColumnsInterceptor>();
         services.AddScoped<TenantGuardInterceptor>();
+        services.AddScoped<AuditInterceptor>();
         services.AddDbContext<AppDbContext>(ConfigureDbContext);
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
@@ -42,7 +51,27 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IIdempotencyStore, IdempotencyStore>();
         services.AddHostedService<IdempotencyCleanupService>();
         AddAuth(services, configuration);
+        AddAccess(services, configuration);
+        AddCompanies(services);
         return services;
+    }
+
+    /// <summary>Companies, the Company Admin, 'login as', usage and reference data (TS-005, TS-006).</summary>
+    private static void AddCompanies(IServiceCollection services)
+    {
+        services.AddScoped<CompanyService>();
+        services.AddScoped<CompanyStatusService>();
+        services.AddScoped<CompanyAdminService>();
+        services.AddScoped<ImpersonationService>();
+        services.AddScoped<UsageService>();
+        services.AddScoped<ReferenceDataService>();
+
+        services.AddScoped<IValidator<CompanyCreateRequest>, CompanyCreateRequestValidator>();
+        services.AddScoped<IValidator<CompanyUpdateRequest>, CompanyUpdateRequestValidator>();
+        services.AddScoped<IValidator<CompanyStatusChangeRequest>, CompanyStatusChangeRequestValidator>();
+        services.AddScoped<IValidator<CompanyAdminCreateRequest>, CompanyAdminCreateRequestValidator>();
+        services.AddScoped<IValidator<CompanyAdminUpdateRequest>, CompanyAdminUpdateRequestValidator>();
+        services.AddScoped<IValidator<ImpersonationStartRequest>, ImpersonationStartRequestValidator>();
     }
 
     /// <summary>Authentication, sessions, password recovery and email (TS-002).</summary>
@@ -63,11 +92,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IRefreshTokenService, RefreshTokenService>();
         services.AddSingleton<ILoginAttemptTracker, UnknownIdentifierLockout>();
         services.AddSingleton<ISessionCache, MemorySessionCache>();
-        services.AddSingleton<ISecurityEventWriter, SecurityEventLogger>();
         services.AddSingleton<SmtpEmailSender>();
         services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<SmtpEmailSender>());
         services.AddHostedService(sp => sp.GetRequiredService<SmtpEmailSender>());
 
+        services.AddScoped<IAuditWriter, SecurityEventWriter>();
         services.AddScoped<SessionRevoker>();
         services.AddScoped<AuthService>();
         services.AddScoped<SessionService>();
@@ -85,7 +114,30 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<PushTokenRequest>, PushTokenRequestValidator>();
     }
 
-    /// <summary>Npgsql, snake_case names, the migrations assembly and the save interceptors (audit columns, then tenant guard).</summary>
+    /// <summary>Roles and permissions, staff, audit trail, profile and files (TS-003, TS-004).</summary>
+    private static void AddAccess(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
+        services.AddSingleton<IFileStorage, LocalDiskFileStorage>();
+        services.AddSingleton<ILimitService, NoPlanLimits>();
+
+        services.AddScoped<PermissionService>();
+        services.AddScoped<RoleService>();
+        services.AddScoped<AdminRoleService>();
+        services.AddScoped<StaffService>();
+        services.AddScoped<ProfileService>();
+        services.AddScoped<FileService>();
+        services.AddScoped<AuditQueryService>();
+
+        services.AddScoped<IValidator<RoleWriteRequest>, RoleWriteRequestValidator>();
+        services.AddScoped<IValidator<RoleUpdateRequest>, RoleUpdateRequestValidator>();
+        services.AddScoped<IValidator<StaffCreateRequest>, StaffCreateRequestValidator>();
+        services.AddScoped<IValidator<StaffUpdateRequest>, StaffUpdateRequestValidator>();
+        services.AddScoped<IValidator<VersionOnlyRequest>, VersionOnlyRequestValidator>();
+        services.AddScoped<IValidator<UpdateMeRequest>, UpdateMeRequestValidator>();
+    }
+
+    /// <summary>Npgsql, snake_case names, the migrations assembly and the save interceptors (audit columns, tenant guard, then audit trail).</summary>
     public static void ConfigureDbContext(IServiceProvider sp, DbContextOptionsBuilder options)
     {
         ArgumentNullException.ThrowIfNull(sp);
@@ -95,6 +147,6 @@ public static class InfrastructureServiceCollectionExtensions
             ?? throw new InvalidOperationException("Connection string 'Default' is not configured (set ConnectionStrings__Default).");
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(MigrationsAssembly))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(sp.GetRequiredService<AuditColumnsInterceptor>(), sp.GetRequiredService<TenantGuardInterceptor>());
+            .AddInterceptors(sp.GetRequiredService<AuditColumnsInterceptor>(), sp.GetRequiredService<TenantGuardInterceptor>(), sp.GetRequiredService<AuditInterceptor>());
     }
 }

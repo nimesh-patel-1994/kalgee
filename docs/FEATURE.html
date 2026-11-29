@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalgee: features and how to use them</title>
+<style>
+:root{--primary:#2563EB;--on-primary:#FFFFFF;--bg:#ffffff;--fg:#1f2430;--muted:#5b6475;--card:#f6f7fb;--line:#e3e6ee}
+@media (prefers-color-scheme:dark){:root{--bg:#14171f;--fg:#e8eaf0;--muted:#a3abbb;--card:#1d212c;--line:#2b3140}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header.top{background:var(--primary);color:var(--on-primary);padding:20px 24px}header.top h1{margin:0;font-size:1.6rem}header.top p{margin:4px 0 0;opacity:.9}
+.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--card)}
+.bar input{flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.bar button,.pager button,.pager a{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer;text-decoration:none}
+.layout{display:flex;gap:0;max-width:1100px;margin:0 auto}nav.toc{width:240px;flex:none;padding:20px 16px;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
+nav.toc a{display:block;padding:7px 10px;border-radius:8px;color:var(--fg);text-decoration:none}nav.toc a.active,nav.toc a:hover{background:var(--card);font-weight:600}
+nav.toc .grp{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 10px 4px}
+main{flex:1;padding:20px 24px 60px;min-width:0}section.page{margin-bottom:40px}section.page>h2{font-size:1.5rem;margin:0 0 4px;border-bottom:3px solid var(--primary);padding-bottom:6px}
+.summary{color:var(--muted);margin:8px 0 18px}article.feature{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+article.feature h3{margin:0 0 6px;font-size:1.15rem}article.feature .what{margin:0 0 10px}article.feature h4{margin:12px 0 4px;font-size:.9rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+article.feature ol,article.feature ul{margin:4px 0 4px 20px;padding:0}.tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:999px;background:var(--primary);color:var(--on-primary);margin-left:8px;vertical-align:middle}
+figure{margin:12px 0}figure img{max-width:100%;border:1px solid var(--line);border-radius:8px}figcaption{font-size:.85rem;color:var(--muted);margin-top:4px}
+.pager{display:flex;justify-content:space-between;margin-top:24px}.soon{opacity:.85}.hit{outline:3px solid var(--primary)}
+footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);font-size:.85rem}.hidden{display:none!important}
+@media (max-width:800px){.layout{display:block}nav.toc{width:auto;position:static;max-height:none}}
+@media print{.bar,nav.toc,.pager{display:none!important}body.js-pages section.page{display:block!important}header.top{-webkit-print-color-adjust:exact;print-color-adjust:exact}article.feature{break-inside:avoid}}
+</style></head>
+<body data-paginate="false">
+<header class="top"><h1>Kalgee</h1>
+<p>Business management for your company, staff and stock</p>
+<p style="font-size:.85rem">Updated 2026-11-29 &middot; In development</p></header>
+<div class="bar"><input id="q" type="search" placeholder="Search features..." aria-label="Search features"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
+<div class="layout"><nav class="toc" aria-label="Sections"><a href="#overview" data-page="overview">Overview</a>
+<a href="#sign-in" data-page="sign-in">Signing in</a>
+<a href="#companies" data-page="companies">Companies</a>
+<a href="#whats-new" data-page="whats-new">What's new</a>
+<a href="#coming-next" data-page="coming-next">Coming next</a>
+</nav><main id="main">
+<section class="page" id="overview" data-page="overview"><h2>Overview</h2>
+<p>Kalgee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.</p>
+<p class="summary">3 features across 2 area(s). Use the menu or the search box to find what you need.</p></section>
+<section class="page" id="sign-in" data-page="sign-in"><h2>Signing in</h2>
+<p class="summary">Getting into the admin panel and keeping your account safe.</p>
+<article class="feature" id="sign-in-sign-in-and-recover-your-password" data-req="REQ-002"><h3>Sign in and recover your password<span class="tag">PH-1</span></h3><p class="what">You sign in with your email address or mobile number and your password, and can set a new password if you forget it.</p>
+<h4>How to use it</h4><ol>
+<li>Open the admin panel and enter your email address or mobile number and your password.</li>
+<li>If you forgot the password, choose the forgot password link and enter your details.</li>
+<li>Open the link sent to your email and set a new password.</li>
+<li>To change your password while signed in, use the change password page from your user menu.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>After five wrong attempts, sign-in is blocked for 15 minutes.</li>
+<li>A password reset link works once and expires after 30 minutes.</li>
+<li>Password reset is sent by email.</li>
+</ul>
+</article>
+<article class="feature" id="sign-in-signed-in-devices-and-automatic-sign-out" data-req="REQ-003"><h3>Signed-in devices and automatic sign-out<span class="tag">PH-1</span></h3><p class="what">You can see the devices signed in to your account and sign them out. An unused session ends by itself.</p>
+<h4>How to use it</h4><ol>
+<li>Open your devices (sessions) page from the user menu.</li>
+<li>Sign out one device, or choose to log out from all devices.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>You are signed out after 30 minutes without activity.</li>
+</ul>
+</article>
+</section>
+<section class="page" id="companies" data-page="companies"><h2>Companies</h2>
+<p class="summary">For the platform administrator who sets up and manages companies.</p>
+<article class="feature" id="companies-create-and-manage-companies" data-req="REQ-005"><h3>Create and manage companies<span class="tag">PH-1</span></h3><p class="what">The platform administrator creates companies, gives each one a single company administrator, and can suspend, reactivate or delete a company.</p>
+<h4>How to use it</h4><ol>
+<li>Open Companies and choose to add a company.</li>
+<li>Fill in the company details, including GSTIN, PAN, address and contact, and save.</li>
+<li>On the company page, add the company administrator; they receive an invitation email to set a password.</li>
+<li>Use the status actions on the company page to suspend or reactivate the company.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>Each company has exactly one company administrator.</li>
+<li>Users of a suspended company cannot sign in.</li>
+<li>Resetting the administrator&#39;s sign-in details stops the old password at once.</li>
+</ul>
+</article>
+</section>
+<section class="page" id="whats-new" data-page="whats-new"><h2>What's new</h2><ul>
+<li><strong></strong> </li>
+<li><strong></strong> </li>
+</ul></section>
+<section class="page soon" id="coming-next" data-page="coming-next"><h2>Coming next</h2><p class="summary">Planned, not available yet.</p>
+<article class="feature"><h3></h3><p class="what"></p></article>
+<article class="feature"><h3></h3><p class="what"></p></article>
+<article class="feature"><h3></h3><p class="what"></p></article>
+<article class="feature"><h3></h3><p class="what"></p></article>
+</section>
+<div class="pager" id="pager"><button type="button" id="prev">&larr; Previous</button><button type="button" id="next">Next &rarr;</button></div>
+</main></div>
+<script>
+(function(){
+var paginated=document.body.getAttribute('data-paginate')==='true';
+var pages=[].slice.call(document.querySelectorAll('section.page'));
+var links=[].slice.call(document.querySelectorAll('nav.toc a'));
+var q=document.getElementById('q');var pager=document.getElementById('pager');
+function show(id){
+  if(!paginated)return;
+  var found=false;pages.forEach(function(p){var on=p.getAttribute('data-page')===id;p.classList.toggle('hidden',!on);if(on)found=true;});
+  if(!found&&pages.length){pages[0].classList.remove('hidden');id=pages[0].getAttribute('data-page');}
+  links.forEach(function(a){a.classList.toggle('active',a.getAttribute('data-page')===id);});
+  var i=pages.findIndex(function(p){return p.getAttribute('data-page')===id;});
+  document.getElementById('prev').style.visibility=i>0?'visible':'hidden';
+  document.getElementById('next').style.visibility=i<pages.length-1?'visible':'hidden';
+  window.scrollTo(0,0);
+}
+function go(d){var cur=pages.findIndex(function(p){return !p.classList.contains('hidden');});var n=pages[cur+d];if(n)location.hash=n.getAttribute('data-page');}
+if(paginated){
+  document.body.classList.add('js-pages');
+  window.addEventListener('hashchange',function(){show(location.hash.slice(1)||'overview');});
+  document.getElementById('prev').onclick=function(){go(-1)};document.getElementById('next').onclick=function(){go(1)};
+  show(location.hash.slice(1)||'overview');
+}else{pager.classList.add('hidden');}
+q.addEventListener('input',function(){
+  var t=q.value.trim().toLowerCase();var feats=[].slice.call(document.querySelectorAll('article.feature'));
+  feats.forEach(function(f){f.classList.remove('hit');});
+  if(!t){feats.forEach(function(f){f.classList.remove('hidden');});if(paginated)show(location.hash.slice(1)||'overview');else pages.forEach(function(p){p.classList.remove('hidden');});return;}
+  var first=null;
+  feats.forEach(function(f){var m=f.textContent.toLowerCase().indexOf(t)>-1;f.classList.toggle('hidden',!m);if(m&&!first)first=f;});
+  pages.forEach(function(p){var any=p.querySelector('article.feature:not(.hidden)');p.classList.toggle('hidden',!any);});
+  if(paginated)links.forEach(function(a){a.classList.remove('active');});
+});
+})();
+</script></body></html>

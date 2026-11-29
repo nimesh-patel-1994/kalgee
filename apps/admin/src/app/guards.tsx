@@ -2,10 +2,14 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import type { components } from '@/api/schema'
+import { useMyPermissionsQuery } from '@/features/access/api'
+import { isAllowed, type Access } from '@/features/access/permissions'
 import { signOut, useMeQuery, useSession } from '@/features/auth/api'
 import { useInactivityTimer } from '@/features/auth/use-inactivity-timer'
+import ForbiddenPage from '@/features/shell/ForbiddenPage'
 import { Button } from '@/shared/ui/button'
 import { Spinner } from '@/shared/ui/spinner'
+import { ContextSwitch } from './ContextSwitch'
 
 type Me = components['schemas']['Me']
 
@@ -33,7 +37,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   return (
     <>
       <InactivityWatcher minutes={idleTimeoutMinutes} />
-      {children}
+      <ContextSwitch>{children}</ContextSwitch>
     </>
   )
 }
@@ -49,16 +53,27 @@ function RoleRoute({ allowed, children }: { allowed: (me: Me) => boolean; childr
       </section>
     )
   }
-  if (!allowed(me.data)) {
-    // shortcut(UI-003): inline denied message; upgrade to the shared 403 page when UI-009 adds it.
+  return allowed(me.data) ? children : <ForbiddenPage />
+}
+
+/** Pages of the own account (UI-018): closed while acting as a company, whose token would act on the Super Admin. */
+export function OwnAccountRoute({ children }: { children: ReactNode }) {
+  return useSession().impersonation ? <ForbiddenPage /> : children
+}
+
+/** Pages that need a permission (UI-009): the same rule as the menu entry; the 403 page otherwise. */
+export function PermissionRoute({ access, children }: { access: Access; children: ReactNode }) {
+  const mine = useMyPermissionsQuery()
+  if (mine.isPending) return <Spinner label="Loading" />
+  if (!mine.data) {
     return (
-      <section className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-        <h1 className="text-2xl font-semibold">No access</h1>
-        <p className="text-muted-foreground">You don't have access to this page.</p>
+      <section role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
+        <p className="text-muted-foreground">Your permissions could not be loaded. Please try again.</p>
+        <Button onClick={() => void mine.refetch()}>Retry</Button>
       </section>
     )
   }
-  return children
+  return isAllowed(mine.data, access) ? children : <ForbiddenPage />
 }
 
 /** Platform pages: the Super Admin, and not while acting as a company. Use inside `ProtectedRoute`. */

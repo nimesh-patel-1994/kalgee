@@ -19,6 +19,7 @@ public sealed class JwtTokenService : ITokenService
     public const string SessionClaim = "sid";
     public const string CompanyClaim = "cid";
     public const string RoleKindClaim = "rk";
+    public const string ImpersonationClaim = "act";
 
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
 
@@ -70,18 +71,38 @@ public sealed class JwtTokenService : ITokenService
     public AccessToken Create(User user, Guid sessionId, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var expiresAt = now + AuthOptions.AccessTokenLifetime;
-        var claims = new Dictionary<string, object>
-        {
-            [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),
-            [SessionClaim] = sessionId.ToString(),
-            [RoleKindClaim] = ToClaim(user.RoleKind),
-        };
+        var claims = Claims(user, sessionId);
         if (user.CompanyId is { } companyId)
         {
             claims[CompanyClaim] = companyId.ToString();
         }
 
+        return Sign(claims, now, now + AuthOptions.AccessTokenLifetime);
+    }
+
+    public AccessToken CreateImpersonation(User superAdmin, Guid sessionId, Guid companyId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(superAdmin);
+        if (superAdmin.RoleKind != RoleKind.SuperAdmin)
+        {
+            throw new ArgumentException("Only the Super Admin can act as a company.", nameof(superAdmin));
+        }
+
+        var claims = Claims(superAdmin, sessionId);
+        claims[CompanyClaim] = companyId.ToString();
+        claims[ImpersonationClaim] = superAdmin.Id.ToString();
+        return Sign(claims, now, now + AuthOptions.ImpersonationLifetime);
+    }
+
+    private static Dictionary<string, object> Claims(User user, Guid sessionId) => new()
+    {
+        [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),
+        [SessionClaim] = sessionId.ToString(),
+        [RoleKindClaim] = ToClaim(user.RoleKind),
+    };
+
+    private AccessToken Sign(Dictionary<string, object> claims, DateTimeOffset now, DateTimeOffset expiresAt)
+    {
         var token = _handler.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = _options.Issuer,

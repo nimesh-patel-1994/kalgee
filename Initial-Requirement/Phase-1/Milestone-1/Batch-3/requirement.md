@@ -1,6 +1,6 @@
 # WB-1.1.3: Roles, permissions, staff users and audit trail
 
-**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 3 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 3 | **Status:** DONE 2026-11-29 01:50 | **Points planned:** 6 | **Budget:** 90% of the day
 
 ## Goal
 Configurable two-level RBAC works end to end, Company Admins manage staff users, and every change is recorded in an audit trail.

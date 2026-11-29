@@ -67,70 +67,70 @@
   - Behaviour: timeout from `idleTimeoutMinutes` of the token response (default 30); activity = pointer, key, scroll, focus, shared across tabs with `BroadcastChannel`; at timeout calls `logout`, clears cache and memory and shows the login page with "You were signed out after inactivity." (server enforces it too, TS-002).
   - States to handle: success only (no visible state until timeout).
   - Done when: AC WB-1.1.2 #4 (30 min without activity → next click signs out) passes in UI-T-009.
-- UI-009 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Permission-filtered menu, route guards, `usePermission` and the 403 page
+- UI-009 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Permission-filtered menu, route guards, `usePermission` and the 403 page
   - App: admin
   - Implements: REQ-001, TS-003
   - Uses API: getMyPermissions, getMe
   - Behaviour: menu items declared once with `{ module, action: 'view' }` (or role kind for Company-Admin-only and Super Admin areas) and shown only when permitted; `usePermission(module, action)` hides create/edit/delete/export controls; routes check the same rule and render the 403 page ("You don't have access to this page."). UX only: the API enforces (SEC-UI-003).
   - States to handle: loading (menu skeleton), error (menu shows only Dashboard + Profile and an alert), success, permission denied (403 page).
   - Done when: AC WB-1.1.3 #1 (view-only role: create/edit/delete hidden; proven on Staff in MS-1.1, Products in WB-1.4.5) passes in UI-T-010 and J-3.
-- UI-010 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Staff roles list and role form with permission matrix
+- UI-010 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Staff roles list and role form with permission matrix
   - App: admin
   - Implements: REQ-001, TS-003, DES-040
   - Uses API: listRoles, getRole, createRole, updateRole, deleteRole, listModules, getMyPermissions
   - Behaviour: list (name, description, users, actions); form with name, description and a matrix (rows = modules, columns = view/create/edit/delete/export; cells not supported by a module are absent; cells the Company Admin does not hold are disabled with tooltip "You can't grant a permission you don't have"; "view" auto-ticked when another action of the row is ticked); delete with confirmation (409 `role-in-use` → "Remove this role from N staff first."); 422 `permission-not-grantable` → matrix highlights the refused cells.
   - States to handle: loading, empty ("No roles yet. Create the first role."), error, success, permission denied.
   - Done when: AC WB-1.1.3 #2 (export cannot be granted) passes in UI-T-011 and J-3.
-- UI-011 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Staff list and staff form
+- UI-011 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Staff list and staff form
   - App: admin
   - Implements: REQ-001, TS-003
   - Uses API: listStaff, getStaff, createStaff, updateStaff, deactivateStaff, activateStaff, listRoles, uploadFile
   - Behaviour: list with search, status filter (invited/active/inactive), role filter, server paging and sort; form: full name, email, mobile, roles (multi-select), photo; status badge; Deactivate/Activate with confirmation dialog; invited users show "Invitation sent".
   - States to handle: loading, empty ("No staff yet." + "Add staff" if `staff:create`), error (409 `email-taken`/`mobile-taken` → field errors; 422 `plan-limit-reached` from WB-1.2.2 handled by UI-023), success, permission denied.
   - Done when: AC REQ-001 #3 (deactivated user cannot sign in) passes in J-3; UI-T-012 passes.
-- UI-012 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Profile page
+- UI-012 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Profile page
   - App: admin
   - Implements: REQ-001, TS-003
   - Uses API: getMe, updateMe, uploadFile, getFile
   - Behaviour: photo (upload ≤ 2 MB PNG/JPEG/WebP, preview), full name editable; email and mobile shown read-only with "Ask your administrator to change these."; links to Change password (UI-006) and Active sessions (UI-007).
   - States to handle: loading, error (413 → "The file is larger than 2 MB."; 415 → "Use a PNG, JPEG or WebP image."), success.
   - Done when: UI-T-013 passes.
-- UI-013 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Record history drawer (audit trail viewer)
+- UI-013 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Record history drawer (audit trail viewer)
   - App: admin
   - Implements: REQ-004, REQ-NFR-005, TS-004
   - Uses API: listAuditLog
   - Behaviour: "History" button on staff, role and (Super Admin) company detail opens a side sheet listing entries newest first: time, user (with "via login-as" badge), action, and per changed field old → new; masked values show "hidden"; read-only, no edit control anywhere.
   - States to handle: loading, empty ("No changes recorded yet."), error, success, permission denied (button hidden without `audit:view`).
   - Done when: AC REQ-NFR-005 (no edit control) and AC WB-1.1.3 #3 (who, when, old and new) visible in UI-T-014.
-- UI-014 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Super Admin: Company Admin roles
+- UI-014 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Super Admin: Company Admin roles
   - App: admin
   - Implements: REQ-001, TS-003
   - Uses API: listAdminRoles, getAdminRole, createAdminRole, updateAdminRole, deleteAdminRole, listModules
   - Behaviour: same list/matrix components as UI-010 (shared `PermissionMatrix`), no ceiling (Super Admin holds all); system role read-only; 409 `role-in-use`/`system-role` messages.
   - States to handle: default set.
   - Done when: UI-T-015 passes.
-- UI-015 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Super Admin: company list with filters
+- UI-015 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 Super Admin: company list with filters
   - App: admin
   - Implements: REQ-005, TS-005
   - Uses API: listCompanies
   - Behaviour: TanStack Table with server paging; columns name, GSTIN, state, status badge (Trial, Active, Expired, Suspended), Company Admin, created; search (name/GSTIN), status filter, "Show deleted" toggle; row → detail; "New company" button.
   - States to handle: loading, empty ("No companies yet. Create the first company."), empty-with-filters ("No company matches these filters." + Clear filters), error, success, permission denied.
   - Done when: UI-T-016 passes.
-- UI-016 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Super Admin: company form (create and edit, GSTIN/PAN correction)
+- UI-016 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 Super Admin: company form (create and edit, GSTIN/PAN correction)
   - App: admin
   - Implements: REQ-005, REQ-006, REQ-085, TS-005
   - Uses API: createCompany, updateCompany, getCompany, listGstStates, uploadFile
   - Behaviour: name, logo, GSTIN (upper-cased as typed; Zod: format + checksum + state code, same algorithm as the server, shared test vectors), PAN (must match GSTIN chars 3–12; pre-filled from the GSTIN), state shown read-only from the GSTIN, address, contact email and phone, currency (INR), timezone (Asia/Kolkata), financial-year start (April), initial status (Trial/Active, create only); edit mode shows a warning on GSTIN/PAN fields "Corrections are recorded in the audit trail."
   - States to handle: loading, error (field error on invalid GSTIN, nothing submitted; 409 `gstin-taken`/`pan-taken` → field errors "Another company already uses this GSTIN/PAN."; 409 `conflict-version` → "This company was changed by someone else. Reload."), success (to detail).
   - Done when: AC WB-1.1.4 #1 and #2 pass in UI-T-017 and J-4.
-- UI-017 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Super Admin: company detail (status actions, history, Company Admin, usage)
+- UI-017 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 Super Admin: company detail (status actions, history, Company Admin, usage)
   - App: admin
   - Implements: REQ-005, REQ-007, TS-005, TS-006
   - Uses API: getCompany, changeCompanyStatus, listCompanyStatusHistory, deleteCompany, getCompanyAdmin, createCompanyAdmin, updateCompanyAdmin, resetCompanyAdminCredentials, listAdminRoles, getCompanyUsage, listAuditLog (via UI-013 while impersonating only)
   - Behaviour: header with status badge and actions Suspend / Reactivate (dialog with required reason), Delete (typed confirmation of the company name); tabs Profile, Company Admin (create form when none: name, email, mobile, admin role; when present: details, Edit, "Reset credentials" with confirmation "The current password stops working at once."; no second-Admin action exists), Status history (paged), Usage (users, products, orders this month, storage).
   - States to handle: loading, empty (no Admin yet: "This company has no Company Admin yet." + Create), error (409 `company-admin-exists`, 422 `invalid-status-transition` as alerts), success, permission denied.
   - Done when: AC REQ-005 #1, #2, #3 visible in UI-T-018 and J-4.
-- UI-018 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 'Login as' a company and the impersonation banner
+- UI-018 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 'Login as' a company and the impersonation banner
   - App: admin
   - Implements: REQ-007, TS-006
   - Uses API: startImpersonation, endImpersonation, getMe, getMyPermissions

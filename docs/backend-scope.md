@@ -50,39 +50,39 @@
   - Implements: REQ-002, TS-002
   - Files/modules expected: `Application/Auth/PasswordService.cs`, `Application/Common/IEmailSender.cs`, `Infrastructure/Email/SmtpEmailSender.cs` (Mailpit in dev), `Infrastructure/Email/Templates/*` (reset, invite), migration for `password_reset_tokens`; rate-limit policies `forgot`, `reset`.
   - Done when: AC REQ-002 #2 (reset link → new password works, old refused) passes; no enumeration (BE-T-037 to BE-T-040).
-- BE-011 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Module catalogue, staff roles, effective permissions with grant ceiling, authorisation policies, `/me/permissions`
+- BE-011 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Module catalogue, staff roles, effective permissions with grant ceiling, authorisation policies, `/me/permissions`
   - Implements: REQ-001, TS-003
   - Files/modules expected: migrations for `modules` (seed), `roles`, `role_permissions`, `user_roles`; `Domain/Access/PermissionSet.cs` (union, intersection, `IsSubsetOf`), `Application/Access/PermissionService.cs` (cache keyed by `permissions_version`), `Application/Access/RoleService.cs`, `Api/Authorization/PermissionPolicyProvider.cs`, `PermissionRequirementHandler.cs`, endpoint extensions `RequirePermission`, `RequireCompanyAdmin`, `RequireSuperAdmin`; fallback policy = authenticated; `Api/Endpoints/RoleEndpoints.cs`, `MeEndpoints.cs` (permissions).
   - Done when: AC WB-1.1.3 #1 (view-only role: API 403 on create/edit/delete, proven on the `staff` module in MS-1.1 and on Products in WB-1.4.5) and #2 (admin without export cannot grant export) pass; one generated 403 test per endpoint × missing action (BE-T-041 to BE-T-046).
-- BE-012 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Platform-level Company Admin roles (Super Admin defines module access for Company Admins)
+- BE-012 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Platform-level Company Admin roles (Super Admin defines module access for Company Admins)
   - Implements: REQ-001, TS-003
   - Files/modules expected: migrations for `admin_roles`, `admin_role_permissions` (seed "Company Admin – full"), `Application/Access/AdminRoleService.cs`, `Api/Endpoints/Platform/AdminRoleEndpoints.cs`; bump `companies.permissions_version` of affected companies on change.
   - Done when: Super Admin CRUD works, Company Admin effective permissions follow the assigned admin role, non-Super-Admin calls get 403 (BE-T-047).
-- BE-013 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Staff users: create with invite, edit, deactivate/activate, role assignment
+- BE-013 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Staff users: create with invite, edit, deactivate/activate, role assignment
   - Implements: REQ-001, TS-003
   - Files/modules expected: `Application/Staff/StaffService.cs`, DTOs and validators, `Api/Endpoints/StaffEndpoints.cs`; deactivate revokes sessions through `SessionService`; hook point `ILimitService` (no-op until BE-024).
   - Done when: AC REQ-001 #3 (deactivated user cannot sign in) passes; a Company Admin cannot manage themselves or another company's roles (BE-T-048 to BE-T-050).
-- BE-014 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Audit trail: interceptor, masking, append-only trigger, query endpoint
+- BE-014 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Audit trail: interceptor, masking, append-only trigger, query endpoint
   - Implements: REQ-004, REQ-NFR-005, TS-004
   - Files/modules expected: migration for `audit_log` + trigger `trg_audit_log_append_only`, `Infrastructure/Persistence/Interceptors/AuditInterceptor.cs`, attributes `[AuditMasked]`, `[NotAudited]`, `Application/Audit/IAuditWriter.cs` (domain and security events), `Application/Audit/AuditQueryService.cs`, `Api/Endpoints/AuditEndpoints.cs`.
   - Done when: AC WB-1.1.3 #3 (any create or edit → who, when, old and new values) passes; entries cannot be changed (BE-T-051 to BE-T-054).
-- BE-015 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.3 Profile (`/me`) and file upload/download foundation
+- BE-015 [IMPLEMENTED 2026-11-29 01:50] @PH-1 @WB-1.1.3 Profile (`/me`) and file upload/download foundation
   - Implements: REQ-001, REQ-126, TS-003
   - Files/modules expected: `Application/Profile/ProfileService.cs`, `Application/Files/FileService.cs` (magic-byte sniffing, size limits per purpose), `Application/Common/IFileStorage.cs`, `Infrastructure/Files/LocalDiskFileStorage.cs` (root outside the web root from configuration), migration for `files`, `Api/Endpoints/MeEndpoints.cs`, `FileEndpoints.cs`; Kestrel/form limits set per endpoint.
   - Done when: avatar upload/view works; too large → 413 with the limit; wrong type → 415; another company's file → 404 (BE-T-055 to BE-T-057).
-- BE-016 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Companies: CRUD, GSTIN/PAN validation and uniqueness, state code, status actions with history, soft delete
+- BE-016 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 Companies: CRUD, GSTIN/PAN validation and uniqueness, state code, status actions with history, soft delete
   - Implements: REQ-005, REQ-006, REQ-085, REQ-009, TS-005
   - Files/modules expected: `Domain/Companies/Company.cs` (status transitions), `Domain/Tax/Gstin.cs` (format, state code, mod-36 checksum), `Domain/Tax/Pan.cs`, `Application/Companies/CompanyService.cs`, `CompanyStatusService.cs`, validators, `Api/Endpoints/Platform/CompanyEndpoints.cs`, migration completing `companies` + `company_status_history`; login refusal for suspended/deleted companies wired into `AuthService`.
   - Done when: AC WB-1.1.4 #1 (duplicate GSTIN refused) and #2 (invalid GSTIN → field error, nothing saved), AC REQ-005 #2 (suspend → Suspended + history), AC REQ-006 #1, #2, #3 pass (BE-T-058 to BE-T-065).
-- BE-017 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 Company Admin: create (exactly one), edit, reset credentials
+- BE-017 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 Company Admin: create (exactly one), edit, reset credentials
   - Implements: REQ-005, REQ-001, TS-005
   - Files/modules expected: `Application/Companies/CompanyAdminService.cs`, partial unique index `ux_users_company_admin`, endpoints under `/v1/platform/companies/{companyId}/admin`.
   - Done when: AC WB-1.1.4 #3 (second Admin refused) and AC REQ-005 #3 (old password refused after reset) pass (BE-T-066, BE-T-067).
-- BE-018 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 'Login as' (impersonation) with audit attribution; company usage overview
+- BE-018 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 'Login as' (impersonation) with audit attribution; company usage overview
   - Implements: REQ-007, TS-006
   - Files/modules expected: `Application/Companies/ImpersonationService.cs`, JWT `act` claim support in `JwtTokenService`, `RequireSuperAdmin` refusing `act` tokens, `Application/Companies/UsageService.cs`, endpoints `startImpersonation`, `endImpersonation`, `getCompanyUsage`.
   - Done when: AC WB-1.1.4 #4 (change while impersonating → audit names the Super Admin and the company) passes; usage shows the user count (BE-T-068 to BE-T-071).
-- BE-019 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.4 GST state reference data
+- BE-019 [IMPLEMENTED 2026-11-29 03:12] @PH-1 @WB-1.1.4 GST state reference data
   - Implements: REQ-085, TS-005
   - Files/modules expected: migration seed `gst_states`, `Api/Endpoints/ReferenceEndpoints.cs`.
   - Done when: list returns codes and names, used by the GSTIN validator (BE-T-072).

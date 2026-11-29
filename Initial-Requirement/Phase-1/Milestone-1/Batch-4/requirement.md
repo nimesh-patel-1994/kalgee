@@ -1,6 +1,6 @@
 # WB-1.1.4: Company (tenant) management by the Super Admin
 
-**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 4 | **Status:** DONE 2026-11-29 03:12 | **Points planned:** 6 | **Budget:** 90% of the day
 
 ## Goal
 The Super Admin creates and manages companies, each with one GSTIN, one PAN and exactly one Company Admin, and can act as a company with a full audit trail.

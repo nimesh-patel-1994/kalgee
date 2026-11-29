@@ -1,6 +1,7 @@
 // MSW handlers with the response shapes of docs/api-contract.yaml (add a handler per operation as features need it).
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
+import { adminPermissions } from './access-fixtures'
 
 type Schemas = components['schemas']
 
@@ -48,6 +49,7 @@ export const sessionPage = (items: Schemas['Session'][]): Schemas['PageSession']
 export const handlers = [
   http.get('*/health', () => HttpResponse.json({ status: 'healthy', checks: { database: 'healthy' }, serverTime: '2026-11-15T09:00:00Z' })),
   http.get('*/v1/me', () => HttpResponse.json(me)),
+  http.get('*/v1/me/permissions', () => HttpResponse.json(adminPermissions)),
   // No refresh cookie unless a test says otherwise.
   http.post('*/v1/auth/refresh', () => problem(401, 'refresh-token-invalid', 'Sign in again')),
   http.post('*/v1/auth/logout', () => new HttpResponse(null, { status: 204 })),

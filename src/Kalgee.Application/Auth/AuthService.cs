@@ -1,7 +1,9 @@
+using Kalgee.Application.Audit;
 using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
-using Kalgee.Domain.Companies;
+using Kalgee.Application.Companies;
+using Kalgee.Application.Profile;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +21,7 @@ public sealed class AuthService
     private readonly ITokenService _tokens;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly ILoginAttemptTracker _unknownIdentifiers;
-    private readonly ISecurityEventWriter _events;
+    private readonly IAuditWriter _events;
     private readonly SessionRevoker _revoker;
     private readonly AuthOptions _options;
 
@@ -30,7 +32,7 @@ public sealed class AuthService
         ITokenService tokens,
         IRefreshTokenService refreshTokens,
         ILoginAttemptTracker unknownIdentifiers,
-        ISecurityEventWriter events,
+        IAuditWriter events,
         SessionRevoker revoker,
         IOptions<AuthOptions> options)
     {
@@ -59,7 +61,7 @@ public sealed class AuthService
             // Same answers and the same hashing cost as for a real account, so nothing reveals whether it exists.
             AccountLockout.ThrowIfLocked(_unknownIdentifiers.TryRegisterAttempt(identifier.Key, now, out var lockedNow));
             _hasher.VerifyDummy(request.Password);
-            WriteFailure(null, null, identifier.Masked, lockedNow);
+            await WriteFailureAsync(null, null, identifier.Masked, lockedNow, cancellationToken);
             throw InvalidCredentials();
         }
 
@@ -81,12 +83,13 @@ public sealed class AuthService
 
         if (!verified)
         {
-            WriteFailure(user.Id, user.CompanyId, identifier.Masked, ownLock is not null);
+            await WriteFailureAsync(user.Id, user.CompanyId, identifier.Masked, ownLock is not null, cancellationToken);
             throw InvalidCredentials();
         }
 
-        // Only after the password was proven, so this answer cannot be used to find accounts.
-        if (user.Status != UserStatus.Active)
+        // Only after the password was proven, so these answers cannot be used to find accounts.
+        var inactive = user.Status != UserStatus.Active;
+        if (inactive || (user.CompanyId is { } company && await _db.IsCompanyBlockedAsync(company, cancellationToken)))
         {
             await _db.SaveUserAsync(
                 user,
@@ -96,7 +99,7 @@ public sealed class AuthService
                     u.ClearFailedLogins();
                 },
                 cancellationToken);
-            throw AccountInactive();
+            throw inactive ? AccountInactive() : CompanySuspended();
         }
 
         var refresh = _refreshTokens.Create();
@@ -153,10 +156,12 @@ public sealed class AuthService
                     }
                 },
                 cancellationToken);
+            await _events.WriteAsync(
+                new SecurityEvent(SecurityEvents.Login, user.Id, user.CompanyId) { SessionId = session.Id, MaskedIdentifier = identifier.Masked, Actor = user.RoleKind },
+                cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         });
 
-        _events.Write(SecurityEvents.Login, user.Id, user.CompanyId, session.Id, identifier.Masked);
         return await BuildResultAsync(user, session.Id, device.Platform, refresh.Value, session.RefreshExpiresAt!.Value, now, cancellationToken);
     }
 
@@ -207,6 +212,12 @@ public sealed class AuthService
             throw SessionExpired();
         }
 
+        if (user.CompanyId is { } companyId && await _db.IsCompanyBlockedAsync(companyId, cancellationToken))
+        {
+            await _revoker.RevokeAsync(s => s.Id == session.Id, UserSession.ReasonCompanySuspended, cancellationToken);
+            throw SessionExpired();
+        }
+
         // Rotation is one conditional update: of two requests with the same token only one can win.
         var next = _refreshTokens.Create();
         var rotated = await _db.UserSessions
@@ -244,8 +255,15 @@ public sealed class AuthService
             throw RefreshRace();
         }
 
-        await _revoker.RevokeAsync(s => s.Id == previous.Id, UserSession.ReasonRefreshReuse, cancellationToken);
-        _events.Write(SecurityEvents.RefreshReuse, previous.UserId, previous.CompanyId, previous.Id);
+        await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await _revoker.RevokeAsync(s => s.Id == previous.Id, UserSession.ReasonRefreshReuse, cancellationToken);
+            await _events.WriteAsync(new SecurityEvent(SecurityEvents.RefreshReuse, previous.UserId, previous.CompanyId) { SessionId = previous.Id }, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        // Again after the commit: a request during the transaction may have cached the old session state.
+        await _revoker.EvictAsync(s => s.Id == previous.Id, cancellationToken);
     }
 
     private async Task<User?> FindUserAsync(LoginIdentifier identifier, CancellationToken cancellationToken)
@@ -264,7 +282,7 @@ public sealed class AuthService
     {
         var isWeb = platform == DevicePlatform.Web;
         var access = _tokens.Create(user, sessionId, now);
-        var me = await BuildMeAsync(user, cancellationToken);
+        var me = await MeBuilder.BuildAsync(_db, user, cancellationToken);
         var response = new TokenResponseDto(access.Value, access.ExpiresAt, sessionId, _options.IdleTimeoutMinutes, me)
         {
             RefreshToken = isWeb ? null : refreshToken,
@@ -273,32 +291,12 @@ public sealed class AuthService
         return new AuthResult(response, refreshToken, refreshExpiresAt, isWeb);
     }
 
-    private async Task<MeDto> BuildMeAsync(User user, CancellationToken cancellationToken)
+    private async Task WriteFailureAsync(Guid? userId, Guid? companyId, string maskedIdentifier, bool lockedNow, CancellationToken cancellationToken)
     {
-        MeCompanyDto? company = null;
-        if (user.CompanyId is { } companyId)
-        {
-            var row = await _db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => new { c.Id, c.Name, c.Status }).FirstOrDefaultAsync(cancellationToken);
-            company = row is null ? null : new MeCompanyDto { Id = row.Id, Name = row.Name, Status = ToDto(row.Status) };
-        }
-
-        return new MeDto(user.Id, user.FullName, user.Email, user.RoleKind) { Mobile = user.Mobile, Company = company, Version = user.Version };
-    }
-
-    private static CompanyStatusDto ToDto(CompanyStatus status) => status switch
-    {
-        CompanyStatus.Trial => CompanyStatusDto.Trial,
-        CompanyStatus.Active => CompanyStatusDto.Active,
-        CompanyStatus.Suspended => CompanyStatusDto.Suspended,
-        _ => throw new ArgumentOutOfRangeException(nameof(status)),
-    };
-
-    private void WriteFailure(Guid? userId, Guid? companyId, string maskedIdentifier, bool lockedNow)
-    {
-        _events.Write(SecurityEvents.LoginFailed, userId, companyId, maskedIdentifier: maskedIdentifier);
+        await _events.WriteAsync(new SecurityEvent(SecurityEvents.LoginFailed, userId, companyId) { MaskedIdentifier = maskedIdentifier }, cancellationToken);
         if (lockedNow)
         {
-            _events.Write(SecurityEvents.Lockout, userId, companyId, maskedIdentifier: maskedIdentifier);
+            await _events.WriteAsync(new SecurityEvent(SecurityEvents.Lockout, userId, companyId) { MaskedIdentifier = maskedIdentifier }, cancellationToken);
         }
     }
 
@@ -307,6 +305,9 @@ public sealed class AuthService
 
     private static AccessRefusedException AccountInactive() =>
         new(AuthProblemCodes.AccountInactive, "This account is not active. Ask your administrator.");
+
+    private static AccessRefusedException CompanySuspended() =>
+        new(AuthProblemCodes.CompanySuspended, "The company account is suspended. Contact the platform administrator.");
 
     private static UnauthenticatedException RefreshTokenInvalid() =>
         new(AuthProblemCodes.RefreshTokenInvalid, "The refresh token is not valid. Sign in again.");

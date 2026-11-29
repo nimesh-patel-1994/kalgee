@@ -11,8 +11,8 @@ namespace Kalgee.Api.Authentication;
 public static class AuthenticationSetup
 {
     /// <summary>
-    /// Bearer authentication with the HS256 rules of <see cref="JwtTokenService"/> (SEC-BE-003), and a fallback policy that closes
-    /// every endpoint without an explicit one (SEC-BE-006; the permission policies arrive with BE-011).
+    /// Bearer authentication with the HS256 rules of <see cref="JwtTokenService"/> (SEC-BE-003).
+    /// The policies are in <c>AddKalgeeAuthorization</c>.
     /// </summary>
     public static IServiceCollection AddKalgeeAuthentication(this IServiceCollection services)
     {
@@ -26,8 +26,6 @@ public static class AuthenticationSetup
                 jwt.IncludeErrorDetails = false;
                 jwt.TokenValidationParameters = JwtTokenService.CreateValidationParameters(auth.Value, clock);
             });
-        services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         return services;
     }
 }

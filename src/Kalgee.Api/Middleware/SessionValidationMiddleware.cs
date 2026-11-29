@@ -29,12 +29,13 @@ public sealed class SessionValidationMiddleware
 
         if (context.User.Identity?.IsAuthenticated == true)
         {
+            var anonymous = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
             var valid = Guid.TryParse(context.User.FindFirst(JwtTokenService.SessionClaim)?.Value, out var sessionId)
                 && Guid.TryParse(context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)
-                && await sessions.ValidateAsync(sessionId, userId, context.RequestAborted);
+                && await sessions.ValidateAsync(sessionId, userId, recordActivity: !anonymous, context.RequestAborted);
             if (!valid)
             {
-                if (context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is null)
+                if (!anonymous)
                 {
                     throw new UnauthenticatedException(AuthProblemCodes.SessionExpired, "The session has ended. Sign in again.");
                 }
