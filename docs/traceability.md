@@ -156,15 +156,15 @@
 | REQ-146 | PH-2 | WB-2.2.1, WB-2.2.2, WB-2.2.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-147 | PH-6 | WB-6.2.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-DOC-001 | all | close-out of each phase | - | - | - | - | - | NEW 2026-11-14 10:20 |
-| REQ-NFR-001 | PH-1 | WB-1.1.1, WB-1.1.5 | TS-001, TS-007, TS-020 | BE-002, BE-003, BE-020, BE-035, BE-049, BE-063 | SEC-003, SEC-004 | - | - | NEW 2026-11-14 10:25 |
+| REQ-NFR-001 | PH-1 | WB-1.1.1, WB-1.1.5 | TS-001, TS-007, TS-020 | BE-002, BE-003, BE-020, BE-035, BE-049, BE-063 | SEC-003, SEC-004 | src/, apps/admin, tests/ | WB-1.1.5 part: docs/test-results/WB-1.1.5.md §1 | IN-PROGRESS 2026-11-29 08:50 |
 | REQ-NFR-002 | PH-1 | WB-1.1.2 | TS-002 | BE-007, BE-008; UI-004 | SEC-BE-001, SEC-BE-002, SEC-BE-003, SEC-BE-004, SEC-005 | src/, apps/admin | docs/test-results/WB-1.1.2.md §4 (SEC-005 completes later) | IN-PROGRESS 2026-11-29 01:50 |
 | REQ-NFR-003 | PH-5 | WB-5.3.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-NFR-004 | PH-1 | WB-1.1.1 | TS-001 | UI-001, UI-019 | - | - | - | NEW 2026-11-14 10:25 |
+| REQ-NFR-004 | PH-1 | WB-1.1.1 | TS-001 | UI-001, UI-019 | - | src/, apps/admin, tests/ | WB-1.1.5 part: docs/test-results/WB-1.1.5.md §1 | IN-PROGRESS 2026-11-29 08:50 |
 | REQ-NFR-005 | PH-1 | WB-1.1.3 | TS-004 | BE-002, BE-014; UI-013 | SEC-005, SEC-BE-009 | src/, apps/admin | WB-1.1.3 part: docs/test-results/WB-1.1.3.md §4 | IN-PROGRESS 2026-11-29 01:50 |
 | REQ-NFR-006 | PH-5 | WB-5.2.4, WB-5.3.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-NFR-007 | PH-2 | WB-2.2.2 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-NFR-008 | PH-1 | WB-1.3.1 | TS-012 | BE-032, BE-037; UI-034 | SEC-007, SEC-BE-012 | - | - | NEW 2026-11-14 10:25 |
-| REQ-NFR-009 | PH-1 | WB-1.1.1, WB-1.1.5 | TS-001, TS-002, TS-003, TS-007 | BE-004, BE-005, BE-008, BE-009, BE-020; UI-002 | SEC-BE-010 | - | - | NEW 2026-11-14 10:25 |
+| REQ-NFR-009 | PH-1 | WB-1.1.1, WB-1.1.5 | TS-001, TS-002, TS-003, TS-007 | BE-004, BE-005, BE-008, BE-009, BE-020; UI-002 | SEC-BE-010 | src/, apps/admin, tests/ | WB-1.1.5 part: docs/test-results/WB-1.1.5.md §1 | IN-PROGRESS 2026-11-29 08:50 |
 | REQ-NFR-010 | PH-5 | WB-5.3.2 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-NFR-011 | PH-1 | WB-1.1.1 | TS-001 | BE-001, BE-004, BE-006; UI-001 | SEC-001 | - | - | NEW 2026-11-14 10:25 |
 | REQ-NFR-012 | PH-6 | WB-6.1.1, WB-6.3.5 | - | - | - | - | - | NEW 2026-11-14 10:25 |

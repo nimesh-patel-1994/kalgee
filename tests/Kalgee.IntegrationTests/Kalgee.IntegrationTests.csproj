@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\src\Kalgee.Domain\Kalgee.Domain.csproj" />
     <ProjectReference Include="..\..\src\Kalgee.Infrastructure\Kalgee.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Kalgee.Migrations\Kalgee.Migrations.csproj" />
+    <ProjectReference Include="..\..\tools\DevSeed\DevSeed.csproj" />
   </ItemGroup>
 
 </Project>

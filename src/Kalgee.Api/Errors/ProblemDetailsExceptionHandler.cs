@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -9,6 +10,8 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
 
 namespace Kalgee.Api.Errors;
 
@@ -86,6 +89,13 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
             {
                 LogUnhandled(exception.GetType().FullName ?? "Exception", traceId);
             }
+
+            // EF's own error events are quiet for unique and foreign-key violations, so an untranslated one is named here.
+            // State and constraint are schema names; the message and detail can hold values and are left out.
+            if ((exception as DbException ?? exception.InnerException as DbException) is { SqlState: { } sqlState } database)
+            {
+                LogDatabaseFailure(sqlState, (database as PostgresException)?.ConstraintName ?? "none", traceId);
+            }
         }
 
         // The exception middleware clears the response headers; put back the ones the earlier middleware set.
@@ -153,6 +163,9 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception (traceId {TraceId})")]
     private partial void LogUnhandledDetailed(Exception exception, string traceId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled database failure: state {SqlState}, constraint {Constraint} (traceId {TraceId})")]
+    private partial void LogDatabaseFailure(string sqlState, string constraint, string traceId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The exception handler failed with {HandlerExceptionType} while handling {ExceptionType} (traceId {TraceId})")]
     private partial void LogHandlerFailed(string handlerExceptionType, string exceptionType, string traceId);

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { INVITE_TOKEN } from './mock-access.ts'
 import { mockApi, USER } from './mock-api.ts'
+import { noPageOverflow } from './overflow.ts'
 
 // Journey J-3 (UI-009..UI-014, WB-1.1.3 "role creation and restricted menu") against the production build with the mocked
 // API, and the accessibility scan (WCAG 2.2 A/AA) of the new screens. The real-backend run belongs to the integration batch.
@@ -14,8 +15,6 @@ async function expectNoViolations(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(tags).analyze()
   expect(results.violations, JSON.stringify(results.violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })))).toEqual([])
 }
-
-const noPageOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 async function signIn(page: Page, identifier: string, password: string) {
   await page.getByLabel('Email or mobile number').fill(identifier)

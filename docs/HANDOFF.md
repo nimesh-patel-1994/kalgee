@@ -4,6 +4,30 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-11-29 10:48: scanners and Firefox run
+- gitleaks clean, Semgrep no product finding, osv-scanner 1 medium in dev tooling, Firefox journeys pass with the axe scan off (axe crashes the page on some screens). Details: docs/test-results/WB-1.1.5.md.
+- Open: SEC-BE-009; unnamed ids in History; GitHub CI (needs push); developer: restart, demo acceptance, CHG-022 deviations; re-size proposal; MS-1.2 specs (G2). Nothing committed; base 36ee34b.
+
+## 2026-11-29 10:14: open points closed, MS-1.1 waits for the developer
+- BUG-002 to BUG-004 fixed and tested (CHG-023, docs/test-results/WB-1.1.5.md). Nothing committed; base 36ee34b.
+- Developer: stop.cmd then start.cmd (the running API is older than the BUG-002 fix), walk docs/demo/MS-1.1.md, accept; decide the three deviations in CHG-022.
+- Open: SEC-BE-009 restricted database role (due before the PH-1 gate, own reviewed change); Firefox and the three scanners (need downloads); GitHub CI (needs push); unnamed ids in History; re-size proposal; MS-1.2 specs (G2).
+
+## 2026-11-29 08:50: WB-1.1.5 DONE, MS-1.1 waits for the developer's demo
+- Completed: BE-020, UI-019, TS-007. Review PASS, tester PASS WITH OPEN ITEMS (docs/test-results/WB-1.1.5.md). Nothing committed; base 36ee34b.
+- Developer: run start.cmd, follow docs/demo/MS-1.1.md, then smoke.cmd; accept or ask for changes; decide the three deviations in CHG-022.
+- Open: BUG-002 (@idle fails), BUG-003 (sticky header), SEC-BE-009 (due before the PH-1 gate). Not run: Firefox, Edge on this batch, 30-minute login-as expiry, Semgrep, osv-scanner, gitleaks, GitHub CI.
+- Proposed, not applied: re-size the unstarted batches to about 8 points (rolling 8.3, planned 6). Next: G2 for the MS-1.2 specs, then /batch next (fresh session).
+- Usage at close: 7-day 37% (batch used 5 of 9).
+
+## 2026-11-29 06:20: WB-1.1.5 ACTIVE
+- Started on the developer instruction; the app was stopped. Budget: 7-day window 32% to 41%. Base commit 36ee34b.
+- Order: be-builder (BE-020), fe-builder (UI-019, smoke journey, demo script), review (max 3 rounds), test, close-out.
+
+## 2026-11-29 06:18: commit 36ee34b tested, WB-1.1.5 not yet started
+- Merged into main by the developer. All checks and live journeys passed (self-test report section 8).
+- Before WB-1.1.5: the developer runs stop.cmd (a running API locks the build output). Budget read: 9 weekly points, from 32%.
+
 ## 2026-11-29 05:40: self-test done, BUG-001 open
 - All automated checks and the live journeys ran on a throwaway stack (docs/test-results/self-test-2026-11-29.md). Smoke passed; start.cmd itself was not run, the developer database was not used.
 - BUG-001 fixed and checked in real Chrome (2026-11-29 05:52, CHG-018). Nothing committed.

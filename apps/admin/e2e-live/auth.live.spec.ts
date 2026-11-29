@@ -1,5 +1,7 @@
 // Journey J-2 and the WB-1.1.2 acceptance criteria against the real API, database and Mailpit.
 // Needs: LIVE_EMAIL, LIVE_MOBILE (10 digits), LIVE_PASSWORD of a throwaway account, LIVE_MAILPIT, LIVE_DB_CONTAINER.
+// The mobile number is stored on that account (as +91 and the 10 digits) before the tests: no screen sets it for a Super Admin.
+// Run this file against a database where that account is the first user (REQ-NFR-002 reads the first password hash).
 // Tags: @journey (idle timeout 30 min), @idle (API started with Auth__IdleTimeoutMinutes=2), @lockout (run last).
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -21,6 +23,12 @@ const phrase = () => `t-${randomBytes(18).toString('base64url')}`
 /** SQL on the throwaway database only. */
 const sql = (query: string) =>
   execFileSync('docker', ['exec', env('LIVE_DB_CONTAINER'), 'psql', '-U', 'kalgee', '-d', 'kalgee_dev', '-tAc', query], { encoding: 'utf8' }).trim()
+
+test.beforeAll(() => {
+  const mobile = env('LIVE_MOBILE')
+  expect(mobile, 'LIVE_MOBILE is 10 digits, without +91').toMatch(/^\d{10}$/)
+  sql(`update users set mobile = '+91${mobile}' where lower(email) = lower('${env('LIVE_EMAIL')}')`)
+})
 
 // Each context gets its own client address (the API trusts X-Forwarded-For from the loopback dev proxy), so the
 // per-address rate limits of one journey do not throttle the next.

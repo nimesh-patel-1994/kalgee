@@ -155,6 +155,9 @@ paths:
       tags: [Auth]
       operationId: logout
       summary: Log out the current session (device); removes its push token and clears the web cookie
+      description: >-
+        With a 'login as' token only that login-as session ends and the web cookie (the Super Admin's own) is left in place.
+        A refused logout or refresh (401) removes the cookie when the cookie's own session has already ended.
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-003]
       x-auth: authenticated

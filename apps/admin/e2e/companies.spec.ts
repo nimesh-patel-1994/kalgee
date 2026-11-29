@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { INVITE_TOKEN } from './mock-access.ts'
 import { mockApi } from './mock-api.ts'
 import { OWNER } from './mock-companies.ts'
+import { noPageOverflow } from './overflow.ts'
 
 // Journey J-4 (UI-015..UI-018, WB-1.1.4 "create company and its Admin, log in as the Admin") against the production build
 // with the mocked API, and the accessibility scan (WCAG 2.2 A/AA) of the new screens. The real-backend run belongs to the
@@ -16,8 +17,6 @@ async function expectNoViolations(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(tags).analyze()
   expect(results.violations, JSON.stringify(results.violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })))).toEqual([])
 }
-
-const noPageOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 async function signIn(page: Page, identifier: string, password: string) {
   await page.getByLabel('Email or mobile number').fill(identifier)
@@ -40,6 +39,27 @@ async function fillCompany(page: Page, gstin: string) {
   await page.getByLabel('Contact email').fill('office@sunrise.example.test')
   await page.getByLabel('Contact phone').fill('+91 79 4000 0000')
 }
+
+test('DES-040 / BUG-003: the table header stays in view while a long list scrolls', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/v1/platform/companies?*', async (route) => {
+    const row = { id: '0', name: 'Company', gstin: '27AAPFU0939F1ZV', pan: 'AAPFU0939F', stateCode: '27', stateName: 'Maharashtra', status: 'trial', adminName: null, hasAdmin: false, deleted: false, createdAt: '2026-11-10T04:15:00Z' }
+    const items = Array.from({ length: 25 }, (_, i) => ({ ...row, id: String(i), name: `Company ${i}` }))
+    await route.fulfill({ json: { page: 1, pageSize: 25, totalCount: 25, hasNextPage: false, items } })
+  })
+  await page.goto('/login')
+  await signIn(page, OWNER.email, OWNER.password)
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Companies' }).click()
+  const header = page.getByRole('columnheader', { name: 'Name' })
+  await expect(page.getByRole('link', { name: 'Company 24' })).toBeAttached()
+  const before = (await header.boundingBox())!.y
+
+  await page.getByRole('link', { name: 'Company 24' }).scrollIntoViewIfNeeded()
+
+  await expect(page.getByRole('link', { name: 'Company 0', exact: true })).not.toBeInViewport()
+  await expect(header).toBeInViewport()
+  expect(Math.abs((await header.boundingBox())!.y - before)).toBeLessThan(before)
+})
 
 test('J-4: create a company and its Admin, log in as the company, then log in as the Admin', async ({ page }) => {
   const api = await mockApi(page)

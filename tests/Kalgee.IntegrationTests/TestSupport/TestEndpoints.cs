@@ -94,6 +94,12 @@ public sealed class TestEndpoints : IEndpointMapper
         {
             throw new InvalidOperationException("secret-internal-detail postgres password=hunter2"); // secret-scan:ignore (fake value: the test proves it never reaches the response)
         }).AllowAnonymous();
+
+        app.MapGet("/v1/test-errors/database", () =>
+        {
+            throw new DbUpdateException("save failed", new Npgsql.PostgresException(
+                "violates foreign key constraint", "ERROR", "ERROR", Npgsql.PostgresErrorCodes.ForeignKeyViolation, constraintName: "fk_test_untranslated"));
+        }).AllowAnonymous();
     }
 }
 

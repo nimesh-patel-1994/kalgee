@@ -22,8 +22,12 @@ const entries: components['schemas']['AuditEntry'][] = [
     action: 'update',
     changes: {
       fullName: { old: 'Ravi', new: '<b>Ravi Kumar</b>' },
+      jobNote: { old: '2026-02-01T00:00:00Z', new: '2026-99-99T99:99:99Z' },
+      lockedAt: { old: null, new: '2026-99-99T99:99:99Z' },
       passwordHash: { old: '***', new: '***' },
       roleIds: { old: null, new: [salesRole.id] },
+      sessionId: { old: null, new: '01a22562-e6bb-7a03-9999-3815bd3586e0' },
+      passwordChangedAt: { old: null, new: '2026-11-29T03:39:22.4298697+00:00' },
     },
   },
   {
@@ -72,6 +76,13 @@ describe('UI-T-014: HistoryDrawer', () => {
     expect(update.querySelector('b')).toBeNull() // audit values are text (SEC-UI-002)
     expect(update).toHaveTextContent('Password hash:hidden →changed to hidden')
     expect(update).toHaveTextContent('Roles:empty →changed to Sales')
+    // BUG-004: no internal identifiers, no raw server timestamps.
+    expect(update).not.toHaveTextContent('Session id')
+    expect(update).toHaveTextContent(/Password changed at:empty →changed to 29 Nov 2026/)
+    expect(update).not.toHaveTextContent('2026-11-29T03:39')
+    // BUG-004: typed text that looks like a time stays as typed, and an impossible time does not break the drawer.
+    expect(update).toHaveTextContent('Job note:2026-02-01T00:00:00Z →changed to 2026-99-99T99:99:99Z')
+    expect(update).toHaveTextContent('Locked at:empty →changed to 2026-99-99T99:99:99Z')
     expect(create).toHaveTextContent('Createby System')
 
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument()

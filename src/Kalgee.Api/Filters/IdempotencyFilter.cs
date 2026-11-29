@@ -116,6 +116,9 @@ public static class IdempotencyFilterExtensions
     public static RouteHandlerBuilder WithIdempotency(this RouteHandlerBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        return builder.AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
+        return builder.WithMetadata(new IdempotencyKeyAccepted()).AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
     }
 }
+
+/// <summary>Endpoint metadata of a create that accepts <c>Idempotency-Key</c>; the mobile-readiness check reads it (TS-007).</summary>
+public sealed record IdempotencyKeyAccepted;

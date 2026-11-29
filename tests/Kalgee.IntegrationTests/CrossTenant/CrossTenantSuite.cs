@@ -1,0 +1,605 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+using Kalgee.Api.Authorization;
+using Kalgee.Domain.Access;
+using Kalgee.IntegrationTests.Companies;
+using Kalgee.IntegrationTests.TestSupport;
+
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
+
+namespace Kalgee.IntegrationTests.CrossTenant;
+
+/// <summary>
+/// BE-T-073 (TS-007 step 1, AC WB-1.1.5 #2): company A, signed in as its Admin and as a Super Admin 'logged in as' it, asks for the
+/// records of company B on every route that takes an id. Routes are read from the running API, so a new one is checked by itself and
+/// fails here until the suite knows which record of B its parameter names; only <see cref="CrossTenantExemptAttribute"/> leaves a
+/// route out. Ids in queries and bodies are read from the generated OpenAPI document and need a case in the same way. Every request
+/// is repeated by someone who may make it, which proves that the ids and bodies are real and the refusal is about the tenant.
+/// </summary>
+public sealed class CrossTenantSuite : CompanyTestBase
+{
+    /// <summary>The test-only tenant table; it has no endpoint of the product.</summary>
+    private const string TestTable = "widgets";
+
+    /// <summary>The record each route parameter names, keyed by the route up to that parameter.</summary>
+    private static readonly Dictionary<string, Func<Records, Guid>> RouteIds = new()
+    {
+        ["/v1/auth/sessions/{sessionId}"] = r => r.SessionId,
+        ["/v1/files/{fileId}"] = r => r.FileId,
+        ["/v1/platform/admin-roles/{roleId}"] = r => r.AdminRoleId,
+        ["/v1/platform/companies/{companyId}"] = r => r.CompanyId,
+        ["/v1/roles/{roleId}"] = r => r.RoleId,
+        ["/v1/staff/{userId}"] = r => r.StaffId,
+    };
+
+    /// <summary>A valid body for every id route that reads one, so that the refusal cannot be a validation error.</summary>
+    private static readonly Dictionary<string, Func<Records, object>> RouteBodies = new()
+    {
+        ["PATCH /v1/platform/companies/{companyId}"] = _ => new { version = 0, name = "Renamed Company" },
+        ["PATCH /v1/platform/companies/{companyId}/admin"] = _ => new { version = 0, fullName = "Renamed Admin" },
+        ["PATCH /v1/staff/{userId}"] = _ => new { version = 0, fullName = "Renamed Staff" },
+        ["POST /v1/platform/companies/{companyId}/admin"] = r => new { fullName = "Second Admin", email = NewEmail(), adminRoleId = r.AdminRoleId },
+        ["POST /v1/platform/companies/{companyId}/impersonation"] = _ => new { reason = "Support call about stock" },
+        ["POST /v1/platform/companies/{companyId}/status"] = _ => new { action = "suspend", reason = "Payment follow-up" },
+        ["POST /v1/staff/{userId}/activate"] = _ => new { version = 0 },
+        ["POST /v1/staff/{userId}/deactivate"] = _ => new { version = 0 },
+        ["PUT /v1/platform/admin-roles/{roleId}"] = _ => new { name = "Renamed admin role", permissions = EveryPermission(), version = 0 },
+        ["PUT /v1/roles/{roleId}"] = _ => new { name = "Renamed role", permissions = Permissions("staff:view"), version = 0 },
+    };
+
+    /// <summary>Every id a query or a body takes: what company A is answered when it sends the one of company B.</summary>
+    private static readonly Dictionary<string, ForeignId> ForeignIds = new()
+    {
+        // Filters: the id of another company matches nothing.
+        ["GET /v1/staff query:roleId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/staff?roleId={other.RoleId}"))),
+        ["GET /v1/audit-log query:entityId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/audit-log?entityId={other.RoleId}"))),
+        ["GET /v1/audit-log query:actorUserId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/audit-log?actorUserId={other.AdminId}"))),
+
+        // References: another company's record is "not found".
+        ["POST /v1/staff body:roleIds"] = new(HttpStatusCode.NotFound, (_, _, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/staff", new { fullName = "New Staff", email = NewEmail(), roleIds = new[] { other.RoleId } }))),
+        ["POST /v1/staff body:photoFileId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/staff", new { fullName = "New Staff", email = NewEmail(), roleIds = new[] { own.RoleId }, photoFileId = other.FileId }))),
+        ["PATCH /v1/staff/{userId} body:roleIds"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Patch, $"/v1/staff/{own.StaffId}", new { version = await VersionAsync(caller, $"/v1/staff/{own.StaffId}"), roleIds = new[] { other.RoleId } })),
+        ["PATCH /v1/staff/{userId} body:photoFileId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Patch, $"/v1/staff/{own.StaffId}", new { version = await VersionAsync(caller, $"/v1/staff/{own.StaffId}"), photoFileId = other.FileId })),
+        // The contract of PATCH /v1/me has no 404: a photo that is not one's own is a field error, the same as for an unknown id.
+        ["PATCH /v1/me body:photoFileId"] = new(HttpStatusCode.BadRequest, async (caller, _, other) =>
+            Send(HttpMethod.Patch, "/v1/me", new { version = await VersionAsync(caller, "/v1/me"), photoFileId = other.FileId }))
+        {
+            RefusedWhenActingAs = true,
+        },
+
+        // Platform routes: refused to every company user before the id is read.
+        ["POST /v1/platform/companies body:logoFileId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
+        {
+            var body = CompanyBody("Epsilon Works", "EPSIL0005E");
+            body["logoFileId"] = other.LogoFileId;
+            return Task.FromResult(Send(HttpMethod.Post, Platform, body));
+        }),
+        ["PATCH /v1/platform/companies/{companyId} body:logoFileId"] = new(HttpStatusCode.Forbidden, async (caller, own, other) =>
+            Send(HttpMethod.Patch, $"{Platform}/{own.CompanyId}", new { version = await VersionAsync(caller, $"{Platform}/{own.CompanyId}"), logoFileId = other.LogoFileId })),
+        ["POST /v1/platform/companies/{companyId}/admin body:adminRoleId"] = new(HttpStatusCode.Forbidden, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, $"{Platform}/{own.CompanyId}/admin", new { fullName = "Second Admin", email = NewEmail(), adminRoleId = other.AdminRoleId }))),
+        ["PATCH /v1/platform/companies/{companyId}/admin body:adminRoleId"] = new(HttpStatusCode.Forbidden, async (caller, own, other) =>
+            Send(HttpMethod.Patch, $"{Platform}/{own.CompanyId}/admin", new { version = await VersionAsync(caller, $"{Platform}/{own.CompanyId}/admin"), adminRoleId = other.AdminRoleId })),
+    };
+
+    /// <summary>Company lists and records without an id parameter: company B must see itself there, company A must not see B.</summary>
+    private static readonly HashSet<string> CompanyReads = ["/v1/audit-log", "/v1/auth/sessions", "/v1/me", "/v1/roles", "/v1/staff"];
+
+    /// <summary>Reads that hold no record of any company.</summary>
+    private static readonly HashSet<string> ReferenceReads = ["/health", "/v1/me/permissions", "/v1/modules", "/v1/reference/gst-states"];
+
+    public CrossTenantSuite(PostgresFixture postgres)
+        : base(postgres)
+    {
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-073")]
+    public async Task EveryRouteWithAnId_RefusesTheRecordsOfAnotherCompany()
+    {
+        var world = await SeedAsync();
+        var (cases, uncovered) = Plan(Routes());
+        Assert.True(uncovered.Count == 0, "Routes with a parameter that the cross-tenant suite does not cover:\n" + string.Join('\n', uncovered));
+        Assert.True(cases.Count >= 20, $"Only {cases.Count} routes with an id were found.");
+        // The exemptions are pinned: a new one needs this line changed, so it is seen in review.
+        Assert.All(
+            Routes().Where(r => r.Endpoint.Metadata.GetMetadata<CrossTenantExemptAttribute>() is not null),
+            r => Assert.StartsWith("/openapi/", r.Path, StringComparison.Ordinal));
+        var before = await RowsOfAsync(world.B);
+        var failures = new List<string>();
+
+        foreach (var route in cases)
+        {
+            foreach (var (name, caller, actingAs) in world.CallersOfA)
+            {
+                var expected = route.IsPlatform || (actingAs && route.RefusesImpersonation) ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
+                using var request = route.Request(world.B);
+                using var response = await caller.SendAsync(request);
+                if (response.StatusCode != expected)
+                {
+                    failures.Add($"{name}: {route.Key} answered {(int)response.StatusCode}, expected {(int)expected}. {await response.Content.ReadAsStringAsync()}");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join('\n', failures));
+        Assert.Equal(before, await RowsOfAsync(world.B));
+
+        // The control: the owner reaches the same record with the same request. Platform routes change company B for everyone, so
+        // they come last, and deletes after the other methods.
+        foreach (var route in cases.OrderBy(c => c.IsPlatform).ThenBy(c => c.Method == "DELETE").ThenBy(c => c.Method != "GET").ThenBy(c => c.Path, StringComparer.Ordinal))
+        {
+            using var request = route.Request(world.B);
+            using var response = await (route.IsPlatform ? world.Platform : world.AdminB).SendAsync(request);
+            Assert.True(
+                IsReached(response.StatusCode),
+                $"Control {route.Key} answered {(int)response.StatusCode}: the refusal above proves nothing. Register the id or a valid body. {await response.Content.ReadAsStringAsync()}");
+        }
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-073")]
+    public async Task EveryIdInAQueryOrBody_NeverReachesAnotherCompany()
+    {
+        var world = await SeedAsync();
+        var found = await QueryAndBodyIdsAsync();
+        Assert.True(found.Except(ForeignIds.Keys).ToList() is { Count: 0 }, "Query or body ids without a cross-tenant case: " + string.Join(", ", found.Except(ForeignIds.Keys)));
+        Assert.True(ForeignIds.Keys.Except(found).ToList() is { Count: 0 }, "Cases for ids the API no longer takes: " + string.Join(", ", ForeignIds.Keys.Except(found)));
+        var before = await RowsOfAsync(world.B);
+        var idsOfB = await IdsOfAsync(world.B);
+        var failures = new List<string>();
+
+        foreach (var (key, foreign) in ForeignIds)
+        {
+            foreach (var (name, caller, actingAs) in world.CallersOfA)
+            {
+                var expected = actingAs && foreign.RefusedWhenActingAs ? HttpStatusCode.Forbidden : foreign.Expected;
+                using var request = await foreign.Request(caller, world.A, world.B);
+                using var response = await caller.SendAsync(request);
+                var body = await response.Content.ReadAsStringAsync();
+                if (response.StatusCode != expected)
+                {
+                    failures.Add($"{name}: {key} answered {(int)response.StatusCode}, expected {(int)expected}. {body}");
+                }
+                else if (expected == HttpStatusCode.OK && JsonElement.Parse(body).GetProperty("totalCount").GetInt64() != 0)
+                {
+                    failures.Add($"{name}: {key} returned rows: {body}");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join('\n', failures));
+        Assert.Equal(before, await RowsOfAsync(world.B));
+        // Nothing of company A points at a record of company B.
+        var rowsOfA = await RowsOfAsync(world.A);
+        Assert.All(idsOfB, id => Assert.DoesNotContain(id.ToString(), rowsOfA, StringComparison.OrdinalIgnoreCase));
+
+        foreach (var (key, foreign) in ForeignIds)
+        {
+            var caller = foreign.Expected == HttpStatusCode.Forbidden ? world.Platform : world.AdminB;
+            using var request = await foreign.Request(caller, world.B, world.B);
+            using var response = await caller.SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.True(IsReached(response.StatusCode), $"Control {key} answered {(int)response.StatusCode}: {body}");
+            if (foreign.Expected == HttpStatusCode.OK)
+            {
+                Assert.True(JsonElement.Parse(body).GetProperty("totalCount").GetInt64() > 0, $"Control {key} found nothing, so the empty answer above proves nothing.");
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-073")]
+    public async Task ReadsWithoutAnId_NeverShowAnotherCompany()
+    {
+        var world = await SeedAsync();
+        var idsOfA = await IdsOfAsync(world.A);
+        var idsOfB = await IdsOfAsync(world.B);
+        var reads = Routes()
+            .Where(r => r.Method is "GET" or "ANY" && r.Endpoint.RoutePattern.Parameters.Count == 0)
+            .ToList();
+        var unknown = reads.Where(r => !IsPlatform(r.Endpoint) && !CompanyReads.Contains(r.Path) && !ReferenceReads.Contains(r.Path)).Select(r => r.Path).ToList();
+        Assert.True(unknown.Count == 0, "Say whether these reads hold company records: " + string.Join(", ", unknown));
+        Assert.Subset(reads.Select(r => r.Path).ToHashSet(), CompanyReads);
+
+        foreach (var (_, path, endpoint) in reads)
+        {
+            foreach (var (name, caller, actingAs) in world.CallersOfA)
+            {
+                var expected = IsPlatform(endpoint) || (actingAs && RefusesImpersonation(endpoint)) ? HttpStatusCode.Forbidden : HttpStatusCode.OK;
+                using var response = await caller.GetAsync($"{path}?pageSize=100");
+                var body = await response.Content.ReadAsStringAsync();
+                Assert.True(response.StatusCode == expected, $"{name}: GET {path} answered {(int)response.StatusCode}, expected {(int)expected}. {body}");
+                Assert.All(idsOfB, id => Assert.False(body.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase), $"{name}: GET {path} shows {id} of company B."));
+                if (expected == HttpStatusCode.OK && JsonElement.Parse(body).TryGetProperty("totalCount", out var total))
+                {
+                    // One page holds everything, so no row went unchecked.
+                    Assert.True(total.GetInt64() <= 100, $"GET {path} has more rows than one page.");
+                }
+            }
+
+            if (CompanyReads.Contains(path))
+            {
+                var own = await world.AdminB.GetStringAsync($"{path}?pageSize=100");
+                Assert.True(idsOfB.Any(id => own.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)), $"Control GET {path} shows nothing of company B.");
+                var mine = await world.AdminA.GetStringAsync($"{path}?pageSize=100");
+                Assert.True(idsOfA.Any(id => mine.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)), $"GET {path} shows nothing of company A.");
+            }
+        }
+    }
+
+    /// <summary>A new tenant table has to be given a record here, or the checks above would pass on empty answers.</summary>
+    [Fact]
+    [Trait("Scenario", "BE-T-073")]
+    public async Task Seed_HasARecordOfBothCompaniesInEveryTenantTable()
+    {
+        var world = await SeedAsync();
+        await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+        await connection.OpenAsync();
+        var tables = await TenantTablesAsync(connection);
+        Assert.Contains("users", tables);
+        foreach (var table in tables)
+        {
+            foreach (var company in new[] { world.A, world.B })
+            {
+                await using var command = new NpgsqlCommand($"SELECT count(*) FROM \"{table}\" WHERE company_id = @company", connection);
+                command.Parameters.AddWithValue("company", company.CompanyId);
+                Assert.True((long)(await command.ExecuteScalarAsync())! > 0, $"The seed has no row of company {company.CompanyId} in {table}.");
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-073")]
+    public void Plan_ReportsEveryIdRouteWithoutCoverage()
+    {
+        var (cases, uncovered) = Plan(ApiRoutes.Of(
+        [
+            Route("GET", "/v1/invoices/{invoiceId:guid}"),
+            Route("GET", "/v1/roles/{roleId:guid}/history/{entryId:guid}"),
+            Route(null, "/v1/staff/{userId:guid}/notes"),
+            Route("GET", "/v1/roles/{roleId:guid}/history"),
+            Route("GET", "/v1/themes/{name}", new CrossTenantExemptAttribute("A platform theme, no company data.")),
+        ]));
+
+        Assert.Equal(["GET /v1/roles/{roleId}/history"], cases.Select(c => c.Key));
+        Assert.Equal(3, uncovered.Count);
+        Assert.Contains(uncovered, u => u.StartsWith("GET /v1/invoices/{invoiceId}", StringComparison.Ordinal));
+        Assert.Contains(uncovered, u => u.StartsWith("GET /v1/roles/{roleId}/history/{entryId}", StringComparison.Ordinal));
+        Assert.Contains(uncovered, u => u.StartsWith("ANY /v1/staff/{userId}/notes", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-073")]
+    public void Exemption_NeedsAReason() => Assert.Throws<ArgumentException>(() => new CrossTenantExemptAttribute(" "));
+
+    private static (List<RouteCase> Cases, List<string> Uncovered) Plan(IEnumerable<(string Method, string Path, RouteEndpoint Endpoint)> routes)
+    {
+        var cases = new List<RouteCase>();
+        var uncovered = new List<string>();
+        foreach (var (method, path, endpoint) in routes)
+        {
+            if (endpoint.RoutePattern.Parameters.Count == 0 || endpoint.Metadata.GetMetadata<CrossTenantExemptAttribute>() is not null)
+            {
+                continue;
+            }
+
+            var unknown = endpoint.RoutePattern.Parameters
+                .Select(p => UpTo(path, p.Name))
+                .Where(prefix => !RouteIds.ContainsKey(prefix))
+                .ToList();
+            if (method == "ANY" || unknown.Count > 0)
+            {
+                uncovered.Add($"{method} {path}: add the method, the record behind each parameter to RouteIds ({string.Join(", ", unknown)}) or a reasoned [CrossTenantExempt].");
+                continue;
+            }
+
+            cases.Add(new RouteCase(method, path, IsPlatform(endpoint), RefusesImpersonation(endpoint)));
+        }
+
+        return (cases, uncovered);
+    }
+
+    private static string UpTo(string path, string parameter)
+    {
+        var token = "{" + parameter + "}";
+        return path[..(path.IndexOf(token, StringComparison.Ordinal) + token.Length)];
+    }
+
+    private static bool HasPolicy(Endpoint endpoint, string policy) =>
+        endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Policy == policy);
+
+    private static bool IsPlatform(Endpoint endpoint) => HasPolicy(endpoint, AuthorizationExtensions.SuperAdminPolicy);
+
+    private static bool RefusesImpersonation(Endpoint endpoint) => HasPolicy(endpoint, AuthorizationExtensions.NotImpersonatingPolicy);
+
+    /// <summary>Neither refused nor rejected: success, or a business answer such as a version conflict.</summary>
+    private static bool IsReached(HttpStatusCode status) =>
+        (int)status < 500 && status is not (HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            or HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.UnsupportedMediaType);
+
+    private static RouteEndpoint Route(string? method, string pattern, params object[] metadata)
+    {
+        object[] all = method is null ? metadata : [new HttpMethodMetadata([method]), .. metadata];
+        return new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse(pattern), 0, new EndpointMetadataCollection(all), pattern);
+    }
+
+    private static HttpRequestMessage Get(string url) => new(HttpMethod.Get, url);
+
+    private static HttpRequestMessage Send(HttpMethod method, string url, object body) => new(method, url) { Content = JsonContent.Create(body) };
+
+    private static string NewEmail() => $"cross.{Guid.NewGuid():N}@example.test";
+
+    private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
+
+    /// <summary>The current version of the record, or 0 when the caller may not read it (the request is then refused anyway).</summary>
+    private static async Task<long> VersionAsync(HttpClient caller, string url)
+    {
+        using var response = await caller.GetAsync(url);
+        return response.IsSuccessStatusCode ? (await ReadJsonAsync(response)).GetProperty("version").GetInt64() : 0;
+    }
+
+    private IEnumerable<(string Method, string Path, RouteEndpoint Endpoint)> Routes() =>
+        ApiRoutes.Of(Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints);
+
+    /// <summary>One record of everything a company owns, for both companies, made through the API.</summary>
+    private async Task<World> SeedAsync()
+    {
+        var platform = await AsAsync(SuperAdminId);
+        var a = await SeedCompanyAsync(platform, CompanyA, AshaId, "Alpha");
+        var b = await SeedCompanyAsync(platform, CompanyB, ChitraId, "Beta");
+        var (actingAsA, _) = await LoginAsAsync(platform, CompanyA);
+        return new World(a.Records, b.Records, platform, a.Admin, b.Admin, actingAsA);
+    }
+
+    private async Task<(Records Records, HttpClient Admin)> SeedCompanyAsync(HttpClient platform, Guid companyId, Guid adminId, string name)
+    {
+        var adminRole = await ExpectAsync(
+            platform.PostAsJsonAsync("/v1/platform/admin-roles", new { name = $"{name} admin access", permissions = EveryPermission() }),
+            HttpStatusCode.Created);
+        var adminRoleId = adminRole.GetProperty("id").GetGuid();
+        await ChangeUserAsync(adminId, u => u.AssignAdminRole(adminRoleId));
+
+        using var logoForm = Upload(Png(1024), "logo.png", "company-logo");
+        var logoId = (await ExpectAsync(platform.PostAsync("/v1/files", logoForm), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        var company = $"{Platform}/{companyId}";
+        await ExpectAsync(
+            platform.PatchAsJsonAsync(company, new { version = await VersionAsync(platform, company), logoFileId = logoId }), HttpStatusCode.OK);
+        // History rows; done before the company signs in, because a suspension ends every session.
+        await ExpectAsync(StatusAsync(platform, companyId, "suspend"), HttpStatusCode.OK);
+        await ExpectAsync(StatusAsync(platform, companyId, "reactivate"), HttpStatusCode.OK);
+
+        var admin = await AsAsync(adminId);
+        using var roleRequest = Send(HttpMethod.Post, "/v1/roles", new { name = $"{name} counter", permissions = Permissions("staff:view") });
+        roleRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var roleId = (await ExpectAsync(admin.SendAsync(roleRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        var fileId = await UploadAsync(admin);
+        await ExpectAsync(
+            admin.PatchAsJsonAsync("/v1/me", new { version = await VersionAsync(admin, "/v1/me"), photoFileId = fileId }), HttpStatusCode.OK);
+        var staff = await ExpectAsync(
+            admin.PostAsJsonAsync("/v1/staff", new { fullName = $"{name} Staff", email = NewEmail(), roleIds = new[] { roleId }, photoFileId = fileId }),
+            HttpStatusCode.Created);
+
+        // A second device of the Admin: its session is the one asked for, so that ending it leaves the first signed in.
+        using var other = await AsAsync(adminId);
+        var sessions = await ExpectAsync(other.GetAsync("/v1/auth/sessions"), HttpStatusCode.OK);
+        var sessionId = sessions.GetProperty("items").EnumerateArray().Single(s => s.GetProperty("current").GetBoolean()).GetProperty("id").GetGuid();
+
+        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId), admin);
+    }
+
+    private static async Task<List<string>> TenantTablesAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'company_id' AND table_name <> @test ORDER BY table_name",
+            connection);
+        command.Parameters.AddWithValue("test", TestTable);
+        var tables = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            tables.Add(reader.GetString(0));
+        }
+
+        return tables;
+    }
+
+    /// <summary>Every row of the company as text: the company itself, its tenant tables and its admin role.</summary>
+    private async Task<string> RowsOfAsync(Records company)
+    {
+        await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+        await connection.OpenAsync();
+        var queries = (await TenantTablesAsync(connection)).Select(t => (Table: t, Where: "company_id = @company"))
+            .Append(("companies", "id = @company"))
+            .Append(("admin_roles", "id = @adminRole"))
+            .Append(("admin_role_permissions", "admin_role_id = @adminRole"));
+        var rows = new System.Text.StringBuilder();
+        foreach (var (table, where) in queries)
+        {
+            await using var command = new NpgsqlCommand($"SELECT coalesce(string_agg(t::text, E'\\n' ORDER BY t::text), '') FROM \"{table}\" t WHERE {where}", connection);
+            command.Parameters.AddWithValue("company", company.CompanyId);
+            command.Parameters.AddWithValue("adminRole", company.AdminRoleId);
+            rows.Append(table).Append(": ").AppendLine((string)(await command.ExecuteScalarAsync())!);
+        }
+
+        return rows.ToString();
+    }
+
+    /// <summary>The company id and the id of every row the company owns.</summary>
+    private async Task<HashSet<Guid>> IdsOfAsync(Records company)
+    {
+        await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+        await connection.OpenAsync();
+        HashSet<Guid> ids = [company.CompanyId, company.AdminRoleId, company.LogoFileId];
+        var withId = new List<string>();
+        foreach (var table in await TenantTablesAsync(connection))
+        {
+            await using var column = new NpgsqlCommand(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = @table AND column_name = 'id' AND data_type = 'uuid'", connection);
+            column.Parameters.AddWithValue("table", table);
+            if ((long)(await column.ExecuteScalarAsync())! > 0)
+            {
+                withId.Add(table);
+            }
+        }
+
+        foreach (var table in withId)
+        {
+            await using var command = new NpgsqlCommand($"SELECT id FROM \"{table}\" WHERE company_id = @company", connection);
+            command.Parameters.AddWithValue("company", company.CompanyId);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                ids.Add(reader.GetGuid(0));
+            }
+        }
+
+        return ids;
+    }
+
+    /// <summary>
+    /// Every uuid a query string or a request body takes, as <c>METHOD path query:name</c> or <c>body:property</c>, read from the
+    /// OpenAPI document of the production composition.
+    /// </summary>
+    private static async Task<HashSet<string>> QueryAndBodyIdsAsync()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        var found = new HashSet<string>();
+        foreach (var path in document.GetProperty("paths").EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                var name = $"{operation.Name.ToUpperInvariant()} {path.Name}";
+                if (operation.Value.TryGetProperty("parameters", out var parameters))
+                {
+                    foreach (var parameter in parameters.EnumerateArray().Where(p => p.GetProperty("in").GetString() == "query"))
+                    {
+                        if (HasUuid(document, parameter.GetProperty("schema")))
+                        {
+                            found.Add($"{name} query:{parameter.GetProperty("name").GetString()}");
+                        }
+                    }
+                }
+
+                if (operation.Value.TryGetProperty("requestBody", out var body))
+                {
+                    foreach (var media in body.GetProperty("content").EnumerateObject())
+                    {
+                        foreach (var property in UuidProperties(document, media.Value.GetProperty("schema"), string.Empty))
+                        {
+                            found.Add($"{name} body:{property}");
+                        }
+                    }
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private static JsonElement Resolve(JsonElement document, JsonElement schema)
+    {
+        while (schema.TryGetProperty("$ref", out var reference))
+        {
+            schema = reference.GetString()!.TrimStart('#', '/').Split('/').Aggregate(document, (current, part) => current.GetProperty(part));
+        }
+
+        return schema;
+    }
+
+    /// <summary>The schema itself or what it is made of (array items, alternatives) is a uuid.</summary>
+    private static bool HasUuid(JsonElement document, JsonElement schema)
+    {
+        schema = Resolve(document, schema);
+        return (schema.TryGetProperty("format", out var format) && format.GetString() == "uuid")
+            || (schema.TryGetProperty("items", out var items) && HasUuid(document, items))
+            || Parts(schema).Any(part => HasUuid(document, part));
+    }
+
+    private static IEnumerable<string> UuidProperties(JsonElement document, JsonElement schema, string prefix)
+    {
+        schema = Resolve(document, schema);
+        if (schema.TryGetProperty("items", out var items))
+        {
+            foreach (var nested in UuidProperties(document, items, prefix))
+            {
+                yield return nested;
+            }
+        }
+
+        foreach (var nested in Parts(schema).SelectMany(part => UuidProperties(document, part, prefix)))
+        {
+            yield return nested;
+        }
+
+        if (!schema.TryGetProperty("properties", out var properties))
+        {
+            yield break;
+        }
+
+        foreach (var property in properties.EnumerateObject())
+        {
+            if (HasUuid(document, property.Value))
+            {
+                yield return prefix + property.Name;
+            }
+            else
+            {
+                foreach (var nested in UuidProperties(document, property.Value, prefix + property.Name + "."))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
+        new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
+
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId);
+
+    private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
+    {
+        public IEnumerable<(string Name, HttpClient Client, bool ActingAs)> CallersOfA =>
+            [("Admin of A", AdminA, false), ("Login as A", ActingAsA, true)];
+    }
+
+    private sealed record RouteCase(string Method, string Path, bool IsPlatform, bool RefusesImpersonation)
+    {
+        public string Key => $"{Method} {Path}";
+
+        /// <summary>The route with every parameter naming the company's record, and its body.</summary>
+        public HttpRequestMessage Request(Records company)
+        {
+            var url = System.Text.RegularExpressions.Regex.Replace(Path, @"\{\w+\}", match => RouteIds[UpTo(Path, match.Value[1..^1])](company).ToString());
+            var request = new HttpRequestMessage(new HttpMethod(Method), url);
+            if (RouteBodies.TryGetValue(Key, out var body))
+            {
+                request.Content = JsonContent.Create(body(company));
+            }
+
+            return request;
+        }
+    }
+
+    private sealed record ForeignId(HttpStatusCode Expected, Func<HttpClient, Records, Records, Task<HttpRequestMessage>> Request)
+    {
+        /// <summary>An own-account route: a 'login as' token is refused before the body is read.</summary>
+        public bool RefusedWhenActingAs { get; init; }
+    }
+}

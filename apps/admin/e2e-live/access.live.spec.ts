@@ -19,6 +19,7 @@ const RUN = randomBytes(3).toString('hex')
 const SYSTEM_ADMIN_ROLE = '01900000-0000-7000-8000-000000000001'
 const mail = (who: string) => `${who}-${RUN}@verify.example.test`
 const staffPhrase = `t-${randomBytes(18).toString('base64url')}`
+const letters = (count: number) => Array.from(randomBytes(count), (byte) => String.fromCharCode(65 + (byte % 26))).join('')
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWMrLAAAAABJRU5ErkJggg==', 'base64')
 
 const sql = (query: string) =>
@@ -168,7 +169,8 @@ test('setup: Super Admin defines a Company Admin role without export; two compan
 
   // Since the CompanyManagement migration a company needs GSTIN, PAN, state and contact details.
   const seed = (name: string, email: string, adminRole: string) => {
-    const gstin = completeGstin(`24ZZZZZ${String(parseInt(randomBytes(2).toString('hex'), 16) % 10000).padStart(4, '0')}Z1Z`)
+    // Random PAN letters: GSTIN and PAN are unique, and the database may be reused between runs.
+    const gstin = completeGstin(`24${letters(5)}${String(randomBytes(2).readUInt16BE() % 10000).padStart(4, '0')}Z1Z`)
     const company = sql(
       `insert into companies (id,name,status,gstin,pan,state_code,address_line1,city,pincode,contact_email,contact_phone,currency,timezone,fy_start_month,created_at,updated_at)
        values (gen_random_uuid(),'${name}','active','${gstin}','${gstin.slice(2, 12)}','24','1 Seed Road','Surat','395003','seed@verify.example.test','+91 261 400 0000','INR','Asia/Kolkata',4,now(),now()) returning id`,

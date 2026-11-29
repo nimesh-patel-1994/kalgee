@@ -195,7 +195,7 @@ public sealed class OpenApiContractTests
             ? content.EnumerateObject().First().Value.GetProperty("schema")
             : null;
 
-    private static JsonElement LoadContract()
+    internal static JsonElement LoadContract()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Kalgee.sln")))

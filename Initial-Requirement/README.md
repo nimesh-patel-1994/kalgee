@@ -33,6 +33,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 95 work batches (abou
 | WB-1.1.2 | 2026-11-28 | 6 | 6 | not measured |  | Spread over several sessions and usage resets (2026-11-15 to 2026-11-28), so usage could not be measured. Review 3 rounds, test 1 round. |
 | WB-1.1.3 | 2026-11-29 | 6 | 6 | 7 | 6.6 | |
 | WB-1.1.4 | 2026-11-29 | 6 | 6 | 5 | 8 | |
+| WB-1.1.5 | 2026-11-29 | 5 | 5 | 5 | 8.3 | Integration batch, no new features. Review 1 round, test 1 round. The 5 used by WB-1.1.4 was about 4 by the app reading. |
 
 ## Re-plans
 | Date | Why | What moved |

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { server } from './server'
 
@@ -14,6 +14,9 @@ if (typeof window !== 'undefined') {
   window.HTMLElement.prototype.hasPointerCapture ??= () => false
   window.HTMLElement.prototype.releasePointerCapture ??= () => {}
 }
+
+// UI-T-016: on a loaded machine a lazy page needs more than the 1 s default of `findBy*` and `waitFor`.
+configure({ asyncUtilTimeout: 5_000 })
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {

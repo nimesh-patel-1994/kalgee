@@ -31,6 +31,7 @@ builder.Services.AddSerilog((services, logger) => logger
     .MinimumLevel.Override("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", Serilog.Events.LogEventLevel.Fatal)
     .Enrich.FromLogContext()
     .Destructure.With<RedactionPolicy>()
+    .Filter.ByExcluding(ExpectedRefusalLogFilter.IsExpectedRefusal)
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
 
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -110,6 +111,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRateLimiter();
 app.UseMiddleware<RequestBufferingMiddleware>();
+app.UseMiddleware<EndedSessionCookieMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<SessionValidationMiddleware>();
 app.UseMiddleware<TenantResolutionMiddleware>();
@@ -117,7 +119,8 @@ app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi().AllowAnonymous();
+    app.MapOpenApi().AllowAnonymous()
+        .WithMetadata(new CrossTenantExemptAttribute("The OpenAPI document of the Development host: the parameter names a document, there is no tenant data."));
 }
 
 app.MapHealth();

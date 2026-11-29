@@ -22,8 +22,10 @@ using Kalgee.Infrastructure.Security;
 using Kalgee.Infrastructure.Seed;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Kalgee.Infrastructure;
 
@@ -147,6 +149,9 @@ public static class InfrastructureServiceCollectionExtensions
             ?? throw new InvalidOperationException("Connection string 'Default' is not configured (set ConnectionStrings__Default).");
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(MigrationsAssembly))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(sp.GetRequiredService<AuditColumnsInterceptor>(), sp.GetRequiredService<TenantGuardInterceptor>(), sp.GetRequiredService<AuditInterceptor>());
+            .AddInterceptors(sp.GetRequiredService<AuditColumnsInterceptor>(), sp.GetRequiredService<TenantGuardInterceptor>(), sp.GetRequiredService<AuditInterceptor>())
+            // The failed-command event carries no cause, and some failures are expected (a lost race on a unique index). A failure is
+            // still logged at Error by EF Core's save or query event, the exception handler or the background job that ran it.
+            .ConfigureWarnings(warnings => warnings.Log((RelationalEventId.CommandError, LogLevel.Debug)));
     }
 }

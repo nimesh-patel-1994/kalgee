@@ -122,6 +122,35 @@ public sealed class ImpersonationTests : CompanyTestBase
         await ExpectAsync(fresh.GetAsync(Platform), HttpStatusCode.OK);
     }
 
+    /// <summary>WB-1.1.4 finding F-1: the refresh cookie of the browser belongs to the Super Admin, not to the 'login as' session.</summary>
+    [Fact]
+    [Trait("Scenario", "BE-020")]
+    public async Task LogoutWithALoginAsToken_EndsOnlyThatSessionAndKeepsTheSuperAdminsCookie()
+    {
+        using var platform = await AsAsync(SuperAdminId);
+        var (client, token) = await LoginAsAsync(platform, CompanyA);
+        using var acting = client;
+
+        using (var response = await acting.PostAsync("/v1/auth/logout", null))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.False(response.Headers.Contains("Set-Cookie"));
+        }
+
+        await ExpectProblemAsync(acting.GetAsync("/v1/staff"), 401, "session-expired");
+        var session = await SessionRowAsync(Guid.Parse(new JsonWebToken(token.GetProperty("accessToken").GetString()).GetClaim("sid").Value));
+        Assert.Equal("impersonation-ended", session.RevokeReason);
+        var rows = await AuditRowsAsync();
+        var row = Assert.Single(rows, a => a.Action == "impersonation-end");
+        Assert.Equal((SuperAdminId, true, CompanyA), (row.ActorUserId!.Value, row.ViaImpersonation, row.CompanyId!.Value));
+        Assert.DoesNotContain(rows, a => a.Action == "logout");
+        await ExpectAsync(platform.GetAsync(Platform), HttpStatusCode.OK);
+
+        // The Super Admin's own sign-out still expires the cookie.
+        using var own = await platform.PostAsync("/v1/auth/logout", null);
+        Assert.Contains(own.Headers.GetValues("Set-Cookie"), c => c.StartsWith(CookieName + "=;", StringComparison.Ordinal));
+    }
+
     [Fact]
     [Trait("Scenario", "BE-T-070")]
     public async Task PlatformEndpoints_RefuseImpersonationTokensAndCompanyUsers()

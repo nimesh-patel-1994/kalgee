@@ -780,7 +780,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given the file is emailed on its own, when it is opened offline, then all text, styling and images display
 
 ## 4. Non-functional requirements
-- REQ-NFR-001 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 @WB-1.1.5 Tenant isolation: every company-owned record belongs to exactly one company and no user, API key or device of one company can read or change another company's data (the Super Admin's audited access excepted).
+- REQ-NFR-001 [IN-PROGRESS 2026-11-29 08:50] @PH-1 @WB-1.1.1 @WB-1.1.5 Tenant isolation: every company-owned record belongs to exactly one company and no user, API key or device of one company can read or change another company's data (the Super Admin's audited access excepted).
   - priority: Must · ref: §1, §7, §14.4
   - Acceptance criteria:
     - Given two companies' rows in a tenant table, when a query runs for company A, then no row of company B is returned (automated test).
@@ -794,7 +794,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §7, §14.4
   - Acceptance criteria:
     - Given the security audit report, when the release is prepared, then every confirmed finding is fixed or accepted by the developer.
-- REQ-NFR-004 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 Responsive UI: the Admin Panel and storefront work on desktop, tablet and mobile browsers, built on one design system with shared tokens (light theme first).
+- REQ-NFR-004 [IN-PROGRESS 2026-11-29 08:50] @PH-1 @WB-1.1.1 Responsive UI: the Admin Panel and storefront work on desktop, tablet and mobile browsers, built on one design system with shared tokens (light theme first).
   - priority: Must · ref: §7
   - Acceptance criteria:
     - Given the design tokens, when the shell is linted by Hallmark, then there is no Floor finding.
@@ -816,7 +816,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given stored keys, when the database is read directly, then no key is in clear text.
     - Given a staff member, when they open another staff member's salary or bank details, then access is denied.
-- REQ-NFR-009 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 @WB-1.1.5 Mobile-ready APIs from Phase 1: versioned routes with no breaking change without a new version and the published API description as the contract; every list paginated with bounded pages and field selection where useful; creates for invoices, goods receipts, expenses and adjustments idempotent with a client request key; server-stamped times; attachments with size limits; permissions enforced by the API exactly as for the web.
+- REQ-NFR-009 [IN-PROGRESS 2026-11-29 08:50] @PH-1 @WB-1.1.1 @WB-1.1.5 Mobile-ready APIs from Phase 1: versioned routes with no breaking change without a new version and the published API description as the contract; every list paginated with bounded pages and field selection where useful; creates for invoices, goods receipts, expenses and adjustments idempotent with a client request key; server-stamped times; attachments with size limits; permissions enforced by the API exactly as for the web.
   - priority: Must · ref: §14.4, §9 #45
   - Acceptance criteria:
     - Given any list endpoint, when it is called without paging parameters, then it returns a bounded first page with the paging fields (contract test).

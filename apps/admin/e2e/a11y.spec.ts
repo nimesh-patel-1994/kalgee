@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { mockApi } from './mock-api.ts'
+import { noPageOverflow } from './overflow.ts'
 
 // UI-001 / REQ-NFR-004: accessibility scan (WCAG 2.2 A/AA) of every shell state added in WB-1.1.1.
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -102,10 +103,39 @@ for (const width of [375, 1280]) {
     await page.goto('/profile/sessions')
     await expect(page.getByText('This device')).toBeVisible()
     await expectNoViolations(page)
-    const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-    expect(noOverflow).toBe(true)
+    expect(await noPageOverflow(page)).toBe(true)
     await page.getByRole('button', { name: 'Log out from all devices' }).click()
     await expect(page.getByRole('alertdialog')).toBeVisible()
+    await expectNoViolations(page)
+  })
+}
+
+// UI-T-020 (UI-019): the routes of MS-1.1 that no other scan visits. Covered elsewhere: dashboard, 404 and the account
+// and sign-in routes above; staff, roles, new role, profile and the admin role list and system role in access.spec.ts;
+// the company routes in companies.spec.ts.
+for (const width of [375, 1280]) {
+  test(`axe (UI-T-020): role detail and the 403 route have no violations at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/roles')
+    await page.getByRole('link', { name: 'Sales', exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: 'Staff: View' })).toBeVisible()
+    await expectNoViolations(page)
+    await page.goto('/403')
+    await expect(page.getByText("You don't have access to this page.")).toBeVisible()
+    await expectNoViolations(page)
+  })
+
+  test(`axe (UI-T-020): new and editable Company Admin role have no violations at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.unrouteAll()
+    await mockApi(page, { signedIn: true, role: 'super_admin' })
+    await page.goto('/platform/admin-roles/new')
+    await page.getByRole('button', { name: 'Save role' }).click()
+    await expect(page.getByText('Enter a name for the role.')).toBeVisible()
+    await expectNoViolations(page)
+    await page.goto('/platform/admin-roles')
+    await page.getByRole('link', { name: 'Company Admin without export', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Save role' })).toBeVisible()
     await expectNoViolations(page)
   })
 }

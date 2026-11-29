@@ -127,7 +127,9 @@ const asSuper = () => caller(env('LIVE_SUPER_EMAIL'), superPassword())
 
 const phraseTwo = `n-${randomBytes(18).toString('base64url')}`
 const digits = String(parseInt(randomBytes(2).toString('hex'), 16) % 10000).padStart(4, '0')
-const PAN = `QQQQQ${digits}Q`
+// Random letters as well: GSTIN and PAN are unique, and the database may be reused between runs.
+const tag = Array.from(randomBytes(4), (byte) => String.fromCharCode(65 + (byte % 26))).join('')
+const PAN = `Q${tag}${digits}Q`
 const GSTIN = completeGstin(`24${PAN}1Z`)
 const SAME_PAN_GSTIN = completeGstin(`27${PAN}1Z`)
 const BAD_CHECKSUM = GSTIN.slice(0, 14) + (GSTIN[14] === '0' ? '1' : '0')
@@ -237,7 +239,7 @@ test('REQ-006 AC-1 AC-2 / batch AC 1 / J-4: create a company; the same GSTIN or 
   expect(companies()).toBe(before)
 
   // Two concurrent creates with one GSTIN: one wins.
-  const twin = completeGstin(`24TTTTT${digits}T1Z`)
+  const twin = completeGstin(`24T${tag}${digits}T1Z`)
   const answers = await Promise.all(
     [0, 1].map((i) => superAdmin.api.post('/v1/platform/companies', { data: companyBody(`Twin ${i} ${RUN}`, twin), headers: key() })),
   )
@@ -482,7 +484,7 @@ test('REQ-006 AC-3, usage and soft delete: correction audited; a deleted company
   const usage = await ok(superAdmin.api.get(`/v1/platform/companies/${state.id}/usage`))
   expect(usage).toMatchObject({ users: 2, products: 0, storageBytes: 0 })
 
-  const fixed = completeGstin(`24RRRRR${digits}R1Z`)
+  const fixed = completeGstin(`24R${tag}${digits}R1Z`)
   await page.getByRole('link', { name: 'Edit', exact: true }).click()
   await expect(page.getByText('Corrections are recorded in the audit trail.').first()).toBeVisible()
   await page.getByLabel('GSTIN').fill(fixed)

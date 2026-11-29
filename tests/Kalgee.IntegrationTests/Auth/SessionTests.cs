@@ -73,6 +73,92 @@ public sealed class SessionTests : AuthTestBase
         Assert.Equal(UserSession.ReasonIdleTimeout, (await SessionRowAsync(session.SessionId)).RevokeReason);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Scenario", "BE-T-032")]
+    public async Task BUG002_LogoutAfterTheIdleTimeout_IsRefusedAndRemovesTheDeadCookie(bool accessTokenStillValid)
+    {
+        var session = await SignInAsync(EmailA);
+        Advance(TimeSpan.FromMinutes(31));
+        var bearer = accessTokenStillValid ? (await WithFreshAccessTokenAsync(session, AshaId)).AccessToken : session.AccessToken;
+
+        using var logout = await LogoutWithCookieAsync(bearer, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, logout.StatusCode);
+        Assert.StartsWith(CookieName + "=;", SetCookie(logout), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-032")]
+    public async Task BUG002_RefreshAfterTheIdleTimeout_RemovesTheDeadCookie()
+    {
+        var session = await SignInAsync(EmailA);
+        Advance(TimeSpan.FromMinutes(31));
+
+        using var refresh = await RefreshAsync(session);
+
+        await AssertProblemAsync(refresh, 401, "session-expired");
+        Assert.StartsWith(CookieName + "=;", SetCookie(refresh), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-032")]
+    public async Task BUG002_ARefusedCall_KeepsTheCookieOfALiveSessionAndAnUnknownCookie()
+    {
+        var session = await SignInAsync(EmailA);
+
+        using var badBearer = await LogoutWithCookieAsync("not-a-token", session.RefreshToken);
+        using var unknown = await RefreshWithCookieAsync("not-a-current-refresh-token");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, badBearer.StatusCode);
+        Assert.False(badBearer.Headers.Contains("Set-Cookie"));
+        Assert.Equal(HttpStatusCode.Unauthorized, unknown.StatusCode);
+        Assert.False(unknown.Headers.Contains("Set-Cookie"));
+        using var stillAlive = await RefreshAsync(session);
+        Assert.Equal(HttpStatusCode.OK, stillAlive.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-032")]
+    public async Task BUG002_RefreshOfASessionEndedFromAnotherDevice_RemovesTheDeadCookie()
+    {
+        var web = await SignInAsync(EmailA);
+        var phone = await SignInAsync(EmailA, mobile: true);
+        using var ended = await SendAsAsync(phone, HttpMethod.Post, "/v1/auth/logout-all");
+        Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
+
+        using var refresh = await RefreshAsync(web);
+
+        await AssertProblemAsync(refresh, 401, "session-expired");
+        Assert.StartsWith(CookieName + "=;", SetCookie(refresh), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(60)]
+    [Trait("Scenario", "BE-T-032")]
+    public async Task BUG002_ARotatedToken_NeverRemovesTheNewerCookie(int secondsAfterRotation)
+    {
+        var session = await SignInAsync(EmailA);
+        using var rotated = await RefreshAsync(session);
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        Advance(TimeSpan.FromSeconds(secondsAfterRotation));
+
+        using var replay = await RefreshAsync(session);
+
+        Assert.False(replay.IsSuccessStatusCode);
+        Assert.False(replay.Headers.Contains("Set-Cookie"));
+    }
+
+    private async Task<HttpResponseMessage> LogoutWithCookieAsync(string accessToken, string refreshToken)
+    {
+        using var client = Bearer(accessToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/logout");
+        request.Headers.Add("Cookie", $"{CookieName}={Uri.EscapeDataString(refreshToken)}");
+        return await client.SendAsync(request);
+    }
+
     [Fact]
     [Trait("Scenario", "BE-T-032")]
     public async Task Activity_WithinTheTimeout_KeepsTheSessionAliveAndIsWrittenAtMostOncePerMinute()

@@ -48,5 +48,9 @@
       "open_url": "http://localhost:5173/"
     }
   ],
-  "mobile": null
+  "mobile": null,
+  "smoke": {
+    "dir": "apps/admin",
+    "journey": "npx playwright test -c playwright.smoke.config.ts --grep @smoke"
+  }
 }

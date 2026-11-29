@@ -32,9 +32,11 @@ export function DataTable<T extends object>({ label, columns, rows, totalCount, 
 
   return (
     <div className="space-y-3">
-      <div className="[&_[data-slot=table-container]]:max-h-[70vh]">
+      {/* The scroll padding keeps a row focused by keyboard out from under the sticky header. */}
+      <div className="[&_[data-slot=table-container]]:max-h-[70vh] [&_[data-slot=table-container]]:scroll-pt-12">
         <Table aria-label={label} focusable={focusable}>
-          <TableHeader>
+          {/* BUG-003: the rows scroll inside the 70vh container, so the header sticks to the top of that container, not of the page. */}
+          <TableHeader className="sticky top-0 z-20 bg-background shadow-[0_1px_0_var(--color-border)]">
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
                 {group.headers.map((header, index) => {
@@ -46,7 +48,7 @@ export function DataTable<T extends object>({ label, columns, rows, totalCount, 
                     <TableHead
                       key={header.id}
                       aria-sort={canSort ? (sort ? (sort.desc ? 'descending' : 'ascending') : 'none') : undefined}
-                      className={index === 0 ? 'sticky top-0 left-0 z-20 bg-background' : 'sticky top-0 z-10 bg-background'}
+                      className={index === 0 ? 'sticky left-0 z-10 bg-background' : undefined}
                     >
                       {canSort ? (
                         <Button variant="ghost" size="sm" onClick={() => onSortingChange?.([{ id, desc: sort ? !sort.desc : false }])}>

@@ -121,7 +121,7 @@
 - Error handling and edge cases: impersonating a suspended or deleted company is allowed for support (read and fix) but shown in the banner; a Company Admin or staff calling these endpoints → 403.
 - Open risks: REQ-007 AC 2 (12 products) can only be verified from WB-1.4.1.
 
-### TS-007 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.5 Milestone integration: cross-tenant regression and mobile-readiness check
+### TS-007 [IMPLEMENTED 2026-11-29 08:50] @PH-1 @WB-1.1.5 Milestone integration: cross-tenant regression and mobile-readiness check
 - Implements: REQ-NFR-001, REQ-NFR-009 (and the MS-1.1 journey over REQ-001 to REQ-007)
 - Components touched: integration tests, Playwright journey, demo script `docs/demo/MS-1.1.md`
 - Technical flow:

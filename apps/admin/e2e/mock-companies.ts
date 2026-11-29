@@ -136,7 +136,9 @@ export function companyMock() {
     }
     if (sub === 'status') {
       const body = request.postDataJSON() as Schemas['CompanyStatusChange']
-      const toStatus = body.action === 'suspend' ? 'suspended' : 'active'
+      // Like the API, reactivating restores the status the company had before it was suspended (history is newest first).
+      const before = history.find((h) => h.companyId === id && h.toStatus === 'suspended')?.fromStatus
+      const toStatus = body.action === 'suspend' ? 'suspended' : (before ?? 'active')
       history.unshift({ id: uuid(9, history.length + 1), companyId: id, fromStatus: company.status, toStatus, reason: body.reason, changedByName: OWNER.fullName, changedAt: new Date().toISOString() })
       Object.assign(company, { status: toStatus, version: company.version + 1 })
       return reply(200, company)

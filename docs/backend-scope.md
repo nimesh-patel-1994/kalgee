@@ -86,7 +86,7 @@
   - Implements: REQ-085, TS-005
   - Files/modules expected: migration seed `gst_states`, `Api/Endpoints/ReferenceEndpoints.cs`.
   - Done when: list returns codes and names, used by the GSTIN validator (BE-T-072).
-- BE-020 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.5 Milestone integration: cross-tenant regression suite, mobile-readiness and backward-compatibility checks, demo seed
+- BE-020 [IMPLEMENTED 2026-11-29 08:50] @PH-1 @WB-1.1.5 Milestone integration: cross-tenant regression suite, mobile-readiness and backward-compatibility checks, demo seed
   - Implements: REQ-NFR-001, REQ-NFR-009, TS-007
   - Files/modules expected: `tests/Kalgee.IntegrationTests/CrossTenant/CrossTenantSuite.cs` (endpoint enumeration via `EndpointDataSource`; exclusions only with `[CrossTenantExempt("reason")]`), `tests/Kalgee.IntegrationTests/Contract/MobileReadinessTests.cs`, oasdiff step in CI against the contract approved at the last gate (`docs/api-contract.approved.yaml` is produced by the orchestrator at G2, not by the builder), `tools/DevSeed` (dev-only demo data, refuses to run outside Development).
   - Done when: AC WB-1.1.5 #2 (company-A token, company-B id → 404/403 on every endpoint) and #3 (mobile-readiness check passes for every endpoint built so far) pass (BE-T-073 to BE-T-075).

@@ -9,13 +9,22 @@ namespace Kalgee.IntegrationTests.TestSupport;
 public sealed class CollectingLogSink : ILogEventSink
 {
     private readonly ConcurrentQueue<string> _entries = new();
+    private readonly ConcurrentQueue<string> _errors = new();
 
     public IReadOnlyCollection<string> Entries => _entries;
+
+    /// <summary>The entries logged at Error or above.</summary>
+    public IReadOnlyCollection<string> Errors => _errors;
 
     public void Emit(LogEvent logEvent)
     {
         ArgumentNullException.ThrowIfNull(logEvent);
         var properties = string.Join(' ', logEvent.Properties.Select(p => p.Value.ToString()));
-        _entries.Enqueue($"{logEvent.RenderMessage(System.Globalization.CultureInfo.InvariantCulture)} {properties} {logEvent.Exception}");
+        var entry = $"{logEvent.RenderMessage(System.Globalization.CultureInfo.InvariantCulture)} {properties} {logEvent.Exception}";
+        _entries.Enqueue(entry);
+        if (logEvent.Level >= LogEventLevel.Error)
+        {
+            _errors.Enqueue(entry);
+        }
     }
 }

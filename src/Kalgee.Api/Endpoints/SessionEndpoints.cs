@@ -3,6 +3,8 @@ using Kalgee.Application.Auth;
 using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.Companies;
+using Kalgee.Infrastructure.Security;
 
 namespace Kalgee.Api.Endpoints;
 
@@ -14,10 +16,20 @@ public static class SessionEndpoints
         ArgumentNullException.ThrowIfNull(app);
         var auth = app.MapV1().MapGroup("/auth").WithTags("Auth").RequireAuthorization();
 
-        auth.MapPost("logout", async (SessionService service, HttpResponse response, CancellationToken cancellationToken) =>
+        auth.MapPost("logout", async (HttpContext http, SessionService service, ImpersonationService impersonation, CancellationToken cancellationToken) =>
             {
-                await service.LogoutAsync(cancellationToken);
-                RefreshCookie.Expire(response);
+                // A 'login as' token logs out only its own session: the refresh cookie of the browser is the Super Admin's
+                // own account, which that token cannot touch (the NotImpersonating rule).
+                if (http.User.HasClaim(c => c.Type == JwtTokenService.ImpersonationClaim))
+                {
+                    await impersonation.EndAsync(cancellationToken);
+                }
+                else
+                {
+                    await service.LogoutAsync(cancellationToken);
+                    RefreshCookie.Expire(http.Response);
+                }
+
                 return Results.NoContent();
             })
             .WithName("logout")

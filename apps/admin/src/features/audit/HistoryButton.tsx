@@ -13,6 +13,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { useRecordHistoryQuery, type AuditEntry } from './api'
 
 const MASK = '***'
+// BUG-004: internal identifiers tell the reader nothing, and server timestamps are shown like every other time.
+const HIDDEN_FIELDS = new Set(['sessionId'])
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
 const ACTOR_KINDS: Record<AuditEntry['actorRoleKind'], string> = {
   super_admin: 'Super Admin',
   company_admin: 'Company Admin',
@@ -36,6 +39,12 @@ function show(value: unknown, names: Map<string, string>): string {
   return names.get(String(value)) ?? String(value)
 }
 
+/** Only the server's own time fields (`passwordChangedAt`) are formatted: typed text stays exactly as it was typed. */
+function showField(field: string, value: unknown, names: Map<string, string>) {
+  const isTime = field.endsWith('At') && typeof value === 'string' && TIMESTAMP.test(value) && !Number.isNaN(Date.parse(value))
+  return isTime ? formatDateTime(value) : show(value, names)
+}
+
 function Entry({ entry, names }: { entry: AuditEntry; names: Map<string, string> }) {
   return (
     <li className="space-y-1 border-b pb-3 last:border-0">
@@ -49,12 +58,12 @@ function Entry({ entry, names }: { entry: AuditEntry; names: Map<string, string>
       </p>
       {entry.changes && (
         <dl className="space-y-1">
-          {Object.entries(entry.changes).map(([field, change]) => (
+          {Object.entries(entry.changes).filter(([field]) => !HIDDEN_FIELDS.has(field)).map(([field, change]) => (
             <div key={field} className="flex flex-wrap gap-x-2">
               <dt className="font-medium">{field === 'roleIds' ? 'Roles' : words(field)}:</dt>
               <dd className="break-all">
-                {show(change.old, names)} <span aria-hidden="true">→</span>
-                <span className="sr-only">changed to</span> {show(change.new, names)}
+                {showField(field, change.old, names)} <span aria-hidden="true">→</span>
+                <span className="sr-only">changed to</span> {showField(field, change.new, names)}
               </dd>
             </div>
           ))}

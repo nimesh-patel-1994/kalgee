@@ -137,7 +137,7 @@
   - Behaviour: "Log in as this company" on the detail page (reason required) → the app switches its API client to the impersonation token (kept in memory, separate from the Super Admin session) and navigates to the company dashboard; a non-dismissible banner on every page: "You are acting as <company> (Super Admin). Every change is recorded. [End]"; End or token expiry returns to the company detail with the Super Admin session.
   - States to handle: loading, error (403/404 alerts), success.
   - Done when: AC WB-1.1.4 #4 (audit names the Super Admin and the company) checked through UI-013 in J-4; UI-T-019 passes.
-- UI-019 [NEW 2026-11-14 11:00] @PH-1 @WB-1.1.5 MS-1.1 integration: milestone journey, Hallmark audit and accessibility pass of all MS-1.1 screens
+- UI-019 [IMPLEMENTED 2026-11-29 08:50] @PH-1 @WB-1.1.5 MS-1.1 integration: milestone journey, Hallmark audit and accessibility pass of all MS-1.1 screens
   - App: admin
   - Implements: REQ-NFR-004, REQ-001 to REQ-007, TS-007
   - Uses API: as UI-001 to UI-018

@@ -1,6 +1,6 @@
 # WB-1.1.5: Integration: foundation and access (milestone demo)
 
-**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 5 | **Status:** PLANNED | **Points planned:** 5 | **Budget:** 90% of the day
+**Milestone:** MS-1.1 (Foundation and access) | **Phase:** PH-1 | **Day:** 5 | **Status:** DONE 2026-11-29 08:50 | **Points planned:** 5 | **Budget:** 90% of the day
 
 ## Goal
 The whole milestone works as one journey, tenant isolation is proven, and the week's demo is ready. No new features.

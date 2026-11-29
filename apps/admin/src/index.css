@@ -3,6 +3,11 @@
  * axes: tinted paper/system sans/blue 500 · posture: dense · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P3 H3 E4 S3 R5 V3 · weakest: S, a generic admin shell; kept to token-only styling and one accent rather than adding decoration */
 /* Hallmark · waive 7b · on-primary, on-success, on-warning, on-danger and the primary foregrounds are #FFFFFF · label text on saturated fills needs maximum contrast; ratios in design-brief.md section 2 */
+/* Hallmark · waive 49b · the breadcrumb "Company Admin roles" and the link "Request a new link" are real phrases on two lines at most, only at 320 and 375px · the text of each label says which roles and which link is meant; a shorter label would not */
+/* Hallmark · dismissed 29 · the blur is on the dialog and sheet backdrop only, 10% black behind a modal; no content surface is glass */
+/* Hallmark · dismissed F18 · the data-slot attributes belong to the UI kit's buttons, labels and links, not to image slots */
+/* Hallmark · answered F25 · company, staff and role tables scroll sideways below 768px with the naming column pinned, as the UI scope asks */
+/* Hallmark · answered F1 · the apostrophe in "You don't have access to this page." is the agreed message text that tests and the demo script quote */
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -162,6 +167,11 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Hallmark gate 34: the page never scrolls sideways; wide tables scroll inside their own container. */
+  html,
+  body {
+    overflow-x: clip;
   }
 }
 

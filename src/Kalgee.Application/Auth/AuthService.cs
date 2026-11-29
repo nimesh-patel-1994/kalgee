@@ -236,6 +236,22 @@ public sealed class AuthService
         return await BuildResultAsync(user, session.Id, session.Platform, next.Value, expiresAt, now, cancellationToken);
     }
 
+    /// <summary>
+    /// True when the token is the current one of a session that is revoked, expired or idle: it can never be used again. False
+    /// for a rotated or unknown token, so that a newer cookie of the same browser is never taken for a dead one.
+    /// </summary>
+    public Task<bool> IsEndedSessionTokenAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(refreshToken);
+
+        var now = _clock.UtcNow;
+        var idleBefore = now - TimeSpan.FromMinutes(_options.IdleTimeoutMinutes);
+        var hash = _refreshTokens.Hash(refreshToken);
+        return _db.UserSessions.AsNoTracking().AnyAsync(
+            s => s.RefreshTokenHash == hash && (s.RevokedAt != null || s.RefreshExpiresAt <= now || s.LastActivityAt < idleBefore),
+            cancellationToken);
+    }
+
     /// <summary>The token is not current: a token that was rotated away is a race (within 10 s) or a reuse that ends the session.</summary>
     private async Task HandleRotatedTokenAsync(byte[] hash, DateTimeOffset now, CancellationToken cancellationToken)
     {

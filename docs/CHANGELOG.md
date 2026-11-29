@@ -201,3 +201,27 @@
 ## CHG-018 2026-11-29 05:52: BUG-001 fixed
 - BUG-001: NEW → IN-PROGRESS → IMPLEMENTED (size check before upload in PhotoField; regression test added).
 - Verified by the orchestrator as a quick one-layer fix: vitest 219, mocked Playwright 36, real Chrome profile and company logo; no separate reviewer or tester run.
+
+## CHG-019 2026-11-29 06:18: full test run on commit 36ee34b
+- All automated checks and live journeys passed; results in docs/test-results/self-test-2026-11-29.md section 8. No product code changed.
+
+## CHG-020 2026-11-29 06:23: WB-1.1.5 backend started
+- BE-020: NEW → IN-PROGRESS (builder started: cross-tenant suite, mobile-readiness test, oasdiff CI step, DevSeed, findings WB-1.1.4 F-1 and F-2).
+
+## CHG-021 2026-11-29 06:49: WB-1.1.5 admin integration started
+- UI-019: NEW → IN-PROGRESS (builder started: J-5 journey, UI-T-020, smoke sign-in, Hallmark audit, demo script, test weaknesses).
+
+## CHG-022 2026-11-29 08:50: WB-1.1.5 closed (integration and milestone demo)
+- BE-020, UI-019: IN-PROGRESS → IMPLEMENTED; TS-007: NEW → IMPLEMENTED (tester: PASS WITH OPEN ITEMS, docs/test-results/WB-1.1.5.md).
+- REQ-NFR-001, REQ-NFR-004, REQ-NFR-009: NEW → IN-PROGRESS (linked items of later batches, the storefront screens or SEC-BE-010 are still open).
+- Review round 1: PASS, no blocking finding. Applied before the test run, with no second review: untranslated database failures log state and constraint (with a test), cross-tenant exemption list pinned, SMOKE_BASE limited to localhost, mock reactivate restores the previous status.
+- BUG-002: NEW (refresh cookie stays after the inactivity sign-out; the @idle live journey fails). BUG-003: NEW (table header does not stick, DES-040).
+- Waiting for the developer at the milestone gate: PATCH /v1/me with another company's photo id answers 400, and list filters with another company's id answer 200 with no rows (the acceptance text says 404 or 403; nothing is leaked or written); startImpersonation takes no Idempotency-Key (it would mean storing a credential).
+
+## CHG-023 2026-11-29 10:14: open points of WB-1.1.5, after a browser walk of the running code
+- BUG-002, BUG-003: NEW → IN-PROGRESS → IMPLEMENTED. BUG-004: NEW → IN-PROGRESS → IMPLEMENTED (docs/bugs.md).
+- The smoke sign-in now fails without credentials (SMOKE_SKIP_SIGNIN=1 leaves it out on purpose). The logout description in api-contract.yaml covers login-as and ended sessions. The oasdiff image is pinned by digest.
+- Review PASS after one change (typed text shaped like a date crashed the History panel); independent check PASS for the three bugs. Not seen by a second review or the tester: the added test for a session ended from another device.
+
+## CHG-024 2026-11-29 10:48: security scanners and Firefox run
+- Results in docs/test-results/WB-1.1.5.md. No product code changed. Open: GHSA-g3hv-75wg-m249 in development tooling (accepted for now); the Firefox page crash during the accessibility scan.
