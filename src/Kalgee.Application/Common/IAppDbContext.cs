@@ -2,7 +2,9 @@ using Kalgee.Domain.Access;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.CompanySetup;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
 using Kalgee.Domain.Secrets;
@@ -87,6 +89,15 @@ public interface IAppDbContext
     /// <summary>Platform records, kept after the company's data is deleted.</summary>
     DbSet<OffboardingRequest> OffboardingRequests { get; }
 
+    DbSet<CompanySettings> CompanySettings { get; }
+
+    /// <summary>The switches and non-secret fields of the Master Configuration.</summary>
+    DbSet<MasterConfigurationEntry> MasterConfiguration { get; }
+
+    DbSet<Unit> Units { get; }
+
+    DbSet<UnitConversion> UnitConversions { get; }
+
     /// <summary>For dropping the pending changes of a write that lost a race, before it is run again.</summary>
     ChangeTracker ChangeTracker { get; }
 
@@ -101,6 +112,9 @@ public interface IAppDbContext
 
     /// <summary>Waits for the lock of the global category master and holds it until the current transaction ends.</summary>
     Task LockGlobalCategoriesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Waits for the lock of the company's unit conversions and holds it until the current transaction ends.</summary>
+    Task LockCompanyUnitsAsync(Guid companyId, CancellationToken cancellationToken);
 
     /// <summary>
     /// The next number of a series in a financial year. The series row stays locked until the current transaction ends, and a

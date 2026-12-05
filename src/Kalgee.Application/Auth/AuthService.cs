@@ -3,11 +3,11 @@ using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Companies;
+using Kalgee.Application.CompanySetup;
 using Kalgee.Application.Profile;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Kalgee.Application.Auth;
 
@@ -23,7 +23,7 @@ public sealed class AuthService
     private readonly ILoginAttemptTracker _unknownIdentifiers;
     private readonly IAuditWriter _events;
     private readonly SessionRevoker _revoker;
-    private readonly AuthOptions _options;
+    private readonly IIdleTimeoutResolver _idleTimeout;
 
     public AuthService(
         IAppDbContext db,
@@ -34,9 +34,8 @@ public sealed class AuthService
         ILoginAttemptTracker unknownIdentifiers,
         IAuditWriter events,
         SessionRevoker revoker,
-        IOptions<AuthOptions> options)
+        IIdleTimeoutResolver idleTimeout)
     {
-        ArgumentNullException.ThrowIfNull(options);
         _db = db;
         _clock = clock;
         _hasher = hasher;
@@ -45,7 +44,7 @@ public sealed class AuthService
         _unknownIdentifiers = unknownIdentifiers;
         _events = events;
         _revoker = revoker;
-        _options = options.Value;
+        _idleTimeout = idleTimeout;
     }
 
     public async Task<AuthResult> LoginAsync(LoginRequest request, ClientInfo client, CancellationToken cancellationToken)
@@ -198,7 +197,8 @@ public sealed class AuthService
             throw RefreshTokenInvalid();
         }
 
-        if (session.LastActivityAt + TimeSpan.FromMinutes(_options.IdleTimeoutMinutes) < now)
+        var idleMinutes = await _idleTimeout.GetMinutesAsync(session.CompanyId ?? session.ImpersonatedCompanyId, cancellationToken);
+        if (session.LastActivityAt + TimeSpan.FromMinutes(idleMinutes) < now)
         {
             await _revoker.RevokeAsync(s => s.Id == session.Id, UserSession.ReasonIdleTimeout, cancellationToken);
             throw SessionExpired();
@@ -240,16 +240,20 @@ public sealed class AuthService
     /// True when the token is the current one of a session that is revoked, expired or idle: it can never be used again. False
     /// for a rotated or unknown token, so that a newer cookie of the same browser is never taken for a dead one.
     /// </summary>
-    public Task<bool> IsEndedSessionTokenAsync(string refreshToken, CancellationToken cancellationToken)
+    public async Task<bool> IsEndedSessionTokenAsync(string refreshToken, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(refreshToken);
 
         var now = _clock.UtcNow;
-        var idleBefore = now - TimeSpan.FromMinutes(_options.IdleTimeoutMinutes);
         var hash = _refreshTokens.Hash(refreshToken);
-        return _db.UserSessions.AsNoTracking().AnyAsync(
-            s => s.RefreshTokenHash == hash && (s.RevokedAt != null || s.RefreshExpiresAt <= now || s.LastActivityAt < idleBefore),
-            cancellationToken);
+        var session = await _db.UserSessions.AsNoTracking().FirstOrDefaultAsync(s => s.RefreshTokenHash == hash, cancellationToken);
+        if (session is null)
+        {
+            return false;
+        }
+
+        var idleMinutes = await _idleTimeout.GetMinutesAsync(session.CompanyId ?? session.ImpersonatedCompanyId, cancellationToken);
+        return session.RevokedAt is not null || session.RefreshExpiresAt <= now || session.LastActivityAt + TimeSpan.FromMinutes(idleMinutes) < now;
     }
 
     /// <summary>The token is not current: a token that was rotated away is a race (within 10 s) or a reuse that ends the session.</summary>
@@ -299,7 +303,7 @@ public sealed class AuthService
         var isWeb = platform == DevicePlatform.Web;
         var access = _tokens.Create(user, sessionId, now);
         var me = await MeBuilder.BuildAsync(_db, user, cancellationToken);
-        var response = new TokenResponseDto(access.Value, access.ExpiresAt, sessionId, _options.IdleTimeoutMinutes, me)
+        var response = new TokenResponseDto(access.Value, access.ExpiresAt, sessionId, await _idleTimeout.GetMinutesAsync(user.CompanyId, cancellationToken), me)
         {
             RefreshToken = isWeb ? null : refreshToken,
             RefreshTokenExpiresAt = refreshExpiresAt,

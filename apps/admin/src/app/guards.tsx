@@ -87,6 +87,11 @@ export function CompanyAdminRoute({ children }: { children: ReactNode }) {
   return <RoleRoute allowed={(me) => me.roleKind === 'company_admin' && !me.impersonation}>{children}</RoleRoute>
 }
 
+/** The company's setup (UI-033, UI-034): its Admin, or the Super Admin while acting as the company. Use inside `ProtectedRoute`. */
+export function CompanySetupRoute({ children }: { children: ReactNode }) {
+  return <RoleRoute allowed={(me) => me.roleKind === 'company_admin' || Boolean(me.impersonation)}>{children}</RoleRoute>
+}
+
 /** Company pages: Company Admin and staff, or the Super Admin while acting as a company. Use inside `ProtectedRoute`. */
 export function CompanyRoute({ children }: { children: ReactNode }) {
   return <RoleRoute allowed={(me) => me.roleKind !== 'super_admin' || Boolean(me.impersonation)}>{children}</RoleRoute>

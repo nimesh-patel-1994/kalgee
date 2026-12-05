@@ -111,6 +111,21 @@ public sealed class OpenApiContractTests
         ("put", "/v1/platform/global-categories/{categoryId}"),
         ("delete", "/v1/platform/global-categories/{categoryId}"),
         ("get", "/v1/platform/audit-log"),
+        ("get", "/v1/company/profile"),
+        ("patch", "/v1/company/profile"),
+        ("get", "/v1/company/settings"),
+        ("patch", "/v1/company/settings"),
+        ("get", "/v1/units"),
+        ("post", "/v1/units"),
+        ("put", "/v1/units/{unitId}"),
+        ("delete", "/v1/units/{unitId}"),
+        ("get", "/v1/unit-conversions"),
+        ("post", "/v1/unit-conversions"),
+        ("delete", "/v1/unit-conversions/{conversionId}"),
+        ("get", "/v1/units/convert"),
+        ("get", "/v1/company/master-configuration"),
+        ("put", "/v1/company/master-configuration/{featureCode}"),
+        ("get", "/v1/company/subscription"),
     ];
 
     [Fact]
@@ -307,7 +322,8 @@ public sealed class OpenApiContractTests
 
             if (node.TryGetProperty("enum", out var values))
             {
-                into.Enum.AddRange(values.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!));
+                into.Enum.AddRange(values.EnumerateArray().Where(v => v.ValueKind != JsonValueKind.Null)
+                    .Select(v => v.ValueKind == JsonValueKind.String ? v.GetString()! : v.GetRawText()));
             }
 
             if (node.TryGetProperty("required", out var required) && required.ValueKind == JsonValueKind.Array)

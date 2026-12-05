@@ -1582,6 +1582,179 @@ namespace Kalgee.Migrations.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Kalgee.Domain.CompanySetup.CompanySettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("ApprovalValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("approval_value");
+
+                    b.Property<string>("BankAccountHolder")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("bank_account_holder");
+
+                    b.Property<string>("BankBranch")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_branch");
+
+                    b.Property<string>("BankIfsc")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("bank_ifsc");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.PrimitiveCollection<short[]>("ExpiryAlertDays")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("expiry_alert_days");
+
+                    b.Property<string>("FssaiLicenceNumber")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("fssai_licence_number");
+
+                    b.Property<short?>("IdleTimeoutMinutes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("idle_timeout_minutes");
+
+                    b.Property<string>("InvoicePrefix")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("invoice_prefix");
+
+                    b.Property<string>("InvoiceTemplate")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("invoice_template");
+
+                    b.Property<string>("RmcPriceBasis")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rmc_price_basis");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_settings");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_company_settings_company");
+
+                    b.ToTable("company_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_company_settings_alert_days", "cardinality(expiry_alert_days) between 1 and 3");
+
+                            t.HasCheckConstraint("ck_company_settings_approval", "approval_value >= 0");
+
+                            t.HasCheckConstraint("ck_company_settings_fssai", "fssai_licence_number ~ '^[0-9]{14}$'");
+
+                            t.HasCheckConstraint("ck_company_settings_idle", "idle_timeout_minutes between 5 and 240");
+
+                            t.HasCheckConstraint("ck_company_settings_ifsc", "bank_ifsc ~ '^[A-Z]{4}0[A-Z0-9]{6}$'");
+
+                            t.HasCheckConstraint("ck_company_settings_prefix", "invoice_prefix ~ '^[A-Z0-9]{1,5}$'");
+
+                            t.HasCheckConstraint("ck_company_settings_rmc", "rmc_price_basis in ('latest', 'average', 'batch_actual')");
+
+                            t.HasCheckConstraint("ck_company_settings_template", "invoice_template in ('standard', 'thermal')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.CompanySetup.MasterConfigurationEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("FeatureCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("feature_code");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("settings");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_master_configuration");
+
+                    b.HasIndex("CompanyId", "FeatureCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_master_configuration_company_feature");
+
+                    b.ToTable("master_configuration", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_master_configuration_feature", "feature_code in ('whatsapp', 'sms', 'email', 'store_razorpay', 'cod', 'custom_domain', 'ecommerce_settings', 'production_rmc', 'payroll', 'ca_monthly_pack', 'ca_include_salary')");
+                        });
+                });
+
             modelBuilder.Entity("Kalgee.Domain.Files.StoredFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1659,6 +1832,135 @@ namespace Kalgee.Migrations.Migrations
                             t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo')");
 
                             t.HasCheckConstraint("ck_files_size", "size_bytes > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Masters.Unit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<short>("Decimals")
+                        .HasColumnType("smallint")
+                        .HasColumnName("decimals");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_units");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_units_company_id");
+
+                    b.ToTable("units", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_units_decimals", "decimals between 0 and 3");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Masters.UnitConversion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("Factor")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("factor");
+
+                    b.Property<Guid>("FromUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_unit_id");
+
+                    b.Property<Guid>("ToUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_unit_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_unit_conversions");
+
+                    b.HasIndex("FromUnitId")
+                        .HasDatabaseName("ix_unit_conversions_from_unit_id");
+
+                    b.HasIndex("ToUnitId")
+                        .HasDatabaseName("ix_unit_conversions_to_unit_id");
+
+                    b.HasIndex("CompanyId", "FromUnitId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_unit_conversions_company_from");
+
+                    b.HasIndex("CompanyId", "ToUnitId")
+                        .HasDatabaseName("ix_unit_conversions_company_to");
+
+                    b.ToTable("unit_conversions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_unit_conversions_factor", "factor > 0 and factor <= 1000000");
+
+                            t.HasCheckConstraint("ck_unit_conversions_units", "from_unit_id <> to_unit_id");
                         });
                 });
 
@@ -3419,6 +3721,26 @@ namespace Kalgee.Migrations.Migrations
                         .HasConstraintName("fk_company_status_history_companies_company_id");
                 });
 
+            modelBuilder.Entity("Kalgee.Domain.CompanySetup.CompanySettings", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_settings_companies_company_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.CompanySetup.MasterConfigurationEntry", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_master_configuration_companies_company_id");
+                });
+
             modelBuilder.Entity("Kalgee.Domain.Files.StoredFile", b =>
                 {
                     b.HasOne("Kalgee.Domain.Companies.Company", null)
@@ -3426,6 +3748,40 @@ namespace Kalgee.Migrations.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_files_companies_company_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Masters.Unit", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_units_companies_company_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Masters.UnitConversion", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unit_conversions_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("FromUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unit_conversions_units_from_unit_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("ToUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unit_conversions_units_to_unit_id");
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Notifications.Notification", b =>

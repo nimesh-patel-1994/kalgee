@@ -1,0 +1,149 @@
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+
+using Kalgee.Application.Platform.Offboarding;
+using Kalgee.Application.Secrets;
+using Kalgee.Infrastructure.Jobs;
+using Kalgee.Infrastructure.Offboarding;
+using Kalgee.IntegrationTests.Companies;
+using Kalgee.IntegrationTests.TestSupport;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
+
+namespace Kalgee.IntegrationTests.CompanySetup;
+
+/// <summary>Offboarding covers the tables and secrets of the company setup (TS-012 step 11, BE-T-148). Test data only.</summary>
+[Trait("Batch", "WB-1.3.1")]
+[Trait("Scenario", "BE-T-148")]
+public sealed class CompanySetupOffboardingTests : CompanyTestBase
+{
+    private const string Requests = "/v1/platform/offboarding-requests";
+    private const string AccountNumber = "000987654321";
+    private const string ApiKey = "dummy-company-key-987"; // secret-scan:ignore (dummy)
+
+    /// <summary>Tables with a company that are left out of the export: the record of the offboarding itself.</summary>
+    private static readonly string[] LeftOut = ["offboarding_requests"];
+
+    private static readonly string[] NewTables = ["company_settings", "master_configuration", "units", "unit_conversions"];
+
+    private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    public CompanySetupOffboardingTests(PostgresFixture postgres)
+        : base(postgres)
+    {
+    }
+
+    protected override void Configure(ApiFactory factory)
+    {
+        base.Configure(factory);
+        factory.Settings["Secrets:MasterKey"] = _masterKey;
+    }
+
+    [Fact]
+    public async Task ExportHoldsTheSetupWithoutSecrets_AndThePurgeRemovesItWithTheSecrets_OfThatCompanyOnly()
+    {
+        await SeedAsync(await AsAsync(AshaId));
+        await SeedAsync(await AsAsync(ChitraId));
+        var platformScope = SecretScopes.Platform;
+        await InScopeAsync(async services =>
+        {
+            await services.GetRequiredService<ISecretStore>().SetAsync(platformScope, "smtp.password", "dummy-value-123", CancellationToken.None); // secret-scan:ignore (dummy)
+            await services.GetRequiredService<TestDbContext>().SaveChangesAsync();
+        });
+        var otherBefore = await RowsOfAsync(CompanyB);
+        var platform = await AsAsync(SuperAdminId);
+        var name = (await GetCompanyAsync(platform, CompanyA)).GetProperty("name").GetString();
+        var requestId = (await ExpectAsync(
+                platform.PostAsJsonAsync($"{Platform}/{CompanyA}/offboarding", new { confirmName = name, reason = "The customer is leaving", retentionDays = 30 }),
+                HttpStatusCode.Created))
+            .GetProperty("id").GetGuid();
+
+        await RunAsync(OffboardingExportJob.JobName);
+
+        var tenantTables = await ListAsync(
+            "select table_name::text from information_schema.columns where table_schema = 'public' and column_name = 'company_id' and table_name <> 'widgets'");
+        Assert.Empty(tenantTables.Except(CompanyExportReader.Tables.Select(t => t.Table)).Except(LeftOut));
+        using (var zip = new ZipArchive(new MemoryStream(await platform.GetByteArrayAsync($"{Requests}/{requestId}/export"))))
+        {
+            var csv = zip.Entries.Where(e => e.Name.EndsWith(".csv", StringComparison.Ordinal)).ToDictionary(e => e.Name, Read);
+            Assert.All(NewTables, table => Assert.Contains(CompanyA.ToString(), csv[table + ".csv"], StringComparison.Ordinal));
+            var all = string.Concat(csv.Values);
+            Assert.DoesNotContain(AccountNumber, all, StringComparison.Ordinal);
+            Assert.DoesNotContain(ApiKey, all, StringComparison.Ordinal);
+            Assert.DoesNotContain("secret_values.csv", csv.Keys);
+            Assert.DoesNotContain(CompanyB.ToString(), all, StringComparison.Ordinal);
+        }
+
+        Factory.Clock.UtcNow += TimeSpan.FromDays(31);
+        await RunAsync(OffboardingDeletionJob.JobName);
+
+        foreach (var table in NewTables)
+        {
+            Assert.Equal(["0"], await ListAsync($"select count(*)::text from {table} where company_id = '{CompanyA}'"));
+        }
+
+        Assert.Equal(["0"], await ListAsync($"select count(*)::text from secret_values where scope = '{SecretScopes.Company(CompanyA)}'"));
+        Assert.Equal(["1"], await ListAsync($"select count(*)::text from secret_values where scope = '{platformScope}'"));
+        Assert.Equal(otherBefore, await RowsOfAsync(CompanyB));
+    }
+
+    private static string Read(ZipArchiveEntry entry)
+    {
+        using var reader = new StreamReader(entry.Open());
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>A row in every new table and the secrets (bank number and a key), made through the API.</summary>
+    private static async Task SeedAsync(HttpClient admin)
+    {
+        await ExpectAsync(admin.PatchAsJsonAsync("/v1/company/settings", new { version = 0, bankAccountNumber = AccountNumber }), HttpStatusCode.OK);
+        await ExpectAsync(
+            admin.PutAsJsonAsync("/v1/company/master-configuration/whatsapp", new { enabled = true, version = 0, secrets = new[] { new { name = "apiKey", value = ApiKey } } }),
+            HttpStatusCode.OK);
+        var box = await CreateAsync(admin, "/v1/units", new { code = "box", name = "Box", decimals = 0 });
+        var pcs = await CreateAsync(admin, "/v1/units", new { code = "pcs", name = "Pieces", decimals = 0 });
+        await CreateAsync(admin, "/v1/unit-conversions", new { fromUnitId = box, toUnitId = pcs, factor = 12 });
+    }
+
+    private static async Task<Guid> CreateAsync(HttpClient client, string url, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return (await ExpectAsync(client.SendAsync(request), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+    }
+
+    private async Task RunAsync(string job) =>
+        Assert.True(await Factory.Services.GetRequiredService<JobRunner>().RunAsync(job, CancellationToken.None));
+
+    /// <summary>The rows of the company in the new tables and in its secret scope, as text.</summary>
+    private async Task<List<string>> RowsOfAsync(Guid companyId)
+    {
+        var rows = await ListAsync($"select t::text from secret_values t where scope = '{SecretScopes.Company(companyId)}' order by 1");
+        foreach (var table in NewTables)
+        {
+            rows.AddRange(await ListAsync($"select t::text from {table} t where company_id = '{companyId}' order by 1"));
+        }
+
+        Assert.NotEmpty(rows);
+        return rows;
+    }
+
+    private async Task<List<string>> ListAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(Factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var values = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            values.Add(reader.GetString(0));
+        }
+
+        return values;
+    }
+}

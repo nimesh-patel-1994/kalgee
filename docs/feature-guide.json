@@ -228,6 +228,71 @@
           "updated": "2026-11-30"
         }
       ]
+    },
+    {
+      "id": "company-setup",
+      "title": "Company setup",
+      "summary": "For the company administrator who sets up the company.",
+      "features": [
+        {
+          "req": "REQ-059",
+          "title": "Company settings",
+          "what": "The company administrator keeps the company profile and logo, bank details, invoice settings, alert settings and the sign-out time. Fixed stock rules are shown for information.",
+          "how": [
+            "Open Settings, then Company.",
+            "Choose a tab, change the details and press save."
+          ],
+          "notes": [
+            "The saved bank account number shows only its last 4 characters.",
+            "GSTIN, PAN, currency and timezone are changed by Kalagee support."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-05"
+        },
+        {
+          "req": "REQ-059",
+          "title": "Your plan and usage",
+          "what": "The company administrator sees the current plan, how much of each limit is used, the renewal date and the invoices.",
+          "how": [
+            "Open Settings, then Subscription."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-05"
+        },
+        {
+          "req": "REQ-060",
+          "title": "Switches and service keys",
+          "what": "The company administrator switches features on and off and saves the keys of outside services. A feature stays inactive until its details and keys are complete.",
+          "how": [
+            "Open Settings, then Master Configuration.",
+            "Press Configure to enter details and keys, then switch the feature on."
+          ],
+          "notes": [
+            "Saved keys show only their last 4 characters and can be replaced.",
+            "This stores the settings. Sending messages and taking store payments are not available yet.",
+            "Keys are checked for their format only, not with the provider."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-05"
+        },
+        {
+          "req": "REQ-020",
+          "title": "Units of measure",
+          "what": "Keep your units, such as box and pieces, with how they convert into each other, and check a conversion.",
+          "how": [
+            "Open Masters, then Units.",
+            "Add a unit, and give it a conversion if it relates to another unit."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-05"
+        }
+      ]
     }
   ],
   "whats_new": [

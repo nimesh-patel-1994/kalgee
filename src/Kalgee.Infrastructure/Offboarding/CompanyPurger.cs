@@ -1,4 +1,5 @@
 using Kalgee.Application.Platform.Offboarding;
+using Kalgee.Application.Secrets;
 
 using Microsoft.Extensions.Configuration;
 
@@ -22,6 +23,12 @@ public sealed class CompanyPurger : ICompanyPurger
         "delete from notification_preferences where company_id = @company",
         "delete from usage_counters where company_id = @company",
         "delete from idempotency_keys where company_id = @company",
+        "delete from unit_conversions where company_id = @company",
+        "delete from units where company_id = @company",
+        "delete from company_settings where company_id = @company",
+        "delete from master_configuration where company_id = @company",
+        // The company's secrets: the scope is built here from the company id; platform secrets have another scope.
+        "delete from secret_values where scope = @scope",
         "delete from user_roles where company_id = @company",
         "delete from role_permissions where company_id = @company",
         "delete from roles where company_id = @company",
@@ -149,6 +156,7 @@ public sealed class CompanyPurger : ICompanyPurger
             await using var command = Command(sql);
             command.Parameters.AddWithValue("company", companyId);
             command.Parameters.AddWithValue("now", now.ToUniversalTime());
+            command.Parameters.AddWithValue("scope", SecretScopes.Company(companyId));
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
     }

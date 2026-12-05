@@ -30,6 +30,11 @@ export const addDays = (isoDate: string, days: number) => new Date(Date.parse(is
 /** Rupees with lakh grouping, e.g. "₹1,23,456.00". */
 export const formatMoney = (value: number) => money.format(value)
 
+const quantity = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6 })
+
+/** A quantity or conversion factor, up to the 6 decimals of a factor, e.g. "1,000" or "0.001". */
+export const formatQuantity = (value: number) => quantity.format(value)
+
 /** en-IN digit grouping, e.g. "1,23,456". */
 export const formatNumber = (value: number) => number.format(value)
 

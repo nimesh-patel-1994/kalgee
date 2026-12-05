@@ -28,6 +28,9 @@ WB-1.3.1, WB-1.3.2.
 - Given seller in Gujarat (24) and buyer in Maharashtra (27), when tax is calculated, then IGST applies.
 - Given a file with one row naming an unknown unit, when it is previewed, then that row is marked with the error and the others are valid.
 - Given a confirmed import, when it is confirmed again, then nothing is imported twice.
+- Given suppliers in the company, when they are exported to Excel or CSV, then every supplier is in the file and no cell can run as a formula (REQ-022 AC 3).
+- Given a change of the default tax rate, when it is saved, then the old rate, the new rate, who and when are recorded and listed in the rate history (REQ-062 AC 3).
+- Note (OQ-21): AC #1 is proven in this batch by the `TaxDefaultPolicy` unit test (no products exist yet); the database update of products and "apply to selected" are wired and tested with products in WB-1.4.1 and re-run in WB-1.4.4.
 
 ## Tests
 - Place-of-supply tests
@@ -35,7 +38,10 @@ WB-1.3.1, WB-1.3.2.
 - Audit tests
 
 ## Done when (automated check)
-Defined with this batch's specs at the milestone's G2.
+Docker running. `dotnet test Kalgee.sln --filter "Batch=WB-1.3.3"` runs at least one test for each of BE-T-100, BE-T-101, BE-T-102, BE-T-103, BE-T-144, BE-T-145, BE-T-146, BE-T-147, BE-T-148 and BE-T-149 with 0 failed and 0 skipped; then, in `apps/admin`, `npm test -- --run` (UI-T-041, UI-T-042, UI-T-043, UI-T-072, UI-T-073) and `npm run e2e -- --grep @WB-1.3.3` pass with 0 failed; `npm run lint` and `npm run typecheck` pass; `dotnet list package --vulnerable --include-transitive` shows nothing high or critical for ClosedXML and CsvHelper and their licences are recorded in the builder report (OQ-34). A filter that matches no test counts as a failure. Acceptance criteria map: #1 BE-T-144 and UI-T-041; #2 BE-T-100; #3 BE-T-101 and UI-T-042; #4 BE-T-101 and UI-T-042; #5 BE-T-102 and UI-T-043; #6 BE-T-145 and UI-T-073.
+
+## Size note
+The detailed design is larger than the 7 planned points (import framework with background worker, four definitions, wizard, export, rate changes and place of supply). If the batch overruns, the export (BE-047, UI-042) is the first part to carry over to WB-1.3.4, with the developer's OK.
 
 ## Out of scope (moves to a later batch)
 - Product, stock, customer and sales imports (later batches reuse this)

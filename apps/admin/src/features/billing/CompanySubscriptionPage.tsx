@@ -1,4 +1,4 @@
-// UI-025: the company's subscription invoices with PDF download and "Pay now" through Razorpay Checkout.
+// UI-035: the current plan and its usage, above (UI-025) the company's subscription invoices with PDF download and "Pay now" through Razorpay Checkout.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { writeMessage } from '@/features/access/messages'
@@ -12,9 +12,10 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { FormError, FormNotice } from '@/shared/ui/form'
 import type { Invoice } from './api'
-import { useCreateOrderMutation, useDownloadMyInvoiceMutation, useMyInvoicesQuery, useReportedPayments } from './company-api'
+import { useCreateOrderMutation, useDownloadMyInvoiceMutation, useMyInvoicesQuery, useRefreshSubscriptionWhenPaid, useReportedPayments } from './company-api'
 import { INVOICE_STATUSES } from './labels'
 import { openCheckout } from './razorpay'
+import { SubscriptionSummary } from './SubscriptionSummary'
 
 /** How long, and how often, the invoice is read again after the checkout reports success. */
 const WAIT_MS = 60_000
@@ -44,6 +45,7 @@ export default function CompanySubscriptionPage() {
   const waiting = payment?.step === 'waiting'
   const watched = useMyInvoicesQuery(payment?.params ?? params, waiting ? { invoiceId: payment.invoice.id, everyMs: POLL_MS } : undefined)
   const paid = Boolean(payment && watched.data?.items.some((i) => i.id === payment.invoice.id && i.status === 'paid'))
+  useRefreshSubscriptionWhenPaid(paid)
   const order = useCreateOrderMutation()
   const [reported, report] = useReportedPayments()
   const { mutate: download } = useDownloadMyInvoiceMutation()
@@ -176,6 +178,8 @@ export default function CompanySubscriptionPage() {
     <>
       <PageHeader title="Subscription and invoices" crumbs={[{ label: 'Home', to: '/' }, { label: 'Subscription' }]} />
       <div className="space-y-4">
+        <SubscriptionSummary />
+        <h2 className="pt-4 text-lg font-semibold">Invoices</h2>
         {offline && <FormNotice>Online payment is not set up yet. Pay as agreed with the platform; the payment is then recorded for you.</FormNotice>}
         {status()}
         {content()}

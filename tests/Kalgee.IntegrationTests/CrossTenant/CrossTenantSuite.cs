@@ -47,6 +47,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/platform/subscription-invoices/{invoiceId}"] = r => r.InvoiceId,
         ["/v1/roles/{roleId}"] = r => r.RoleId,
         ["/v1/staff/{userId}"] = r => r.StaffId,
+        ["/v1/unit-conversions/{conversionId}"] = r => r.ConversionId,
+        ["/v1/units/{unitId}"] = r => r.UnitId,
     };
 
     /// <summary>A valid body for every id route that reads one, so that the refusal cannot be a validation error.</summary>
@@ -70,6 +72,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/platform/global-categories/{categoryId}"] = r => new { name = $"Renamed {r.CategoryId:N}", profileCode = "other", version = 0 },
         ["PUT /v1/platform/admin-roles/{roleId}"] = _ => new { name = "Renamed admin role", permissions = EveryPermission(), version = 0 },
         ["PUT /v1/roles/{roleId}"] = _ => new { name = "Renamed role", permissions = Permissions("staff:view"), version = 0 },
+        ["PUT /v1/units/{unitId}"] = _ => new { code = "ren", name = "Renamed unit", decimals = 0, version = 0 },
     };
 
     /// <summary>Every id a query or a body takes: what company A is answered when it sends the one of company B.</summary>
@@ -117,6 +120,18 @@ public sealed class CrossTenantSuite : CompanyTestBase
             RefusedWhenActingAs = true,
         },
 
+        ["GET /v1/units/convert query:fromUnitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Get($"/v1/units/convert?quantity=1&fromUnitId={other.UnitId}&toUnitId={own.BaseUnitId}"))),
+        ["GET /v1/units/convert query:toUnitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Get($"/v1/units/convert?quantity=1&fromUnitId={own.UnitId}&toUnitId={other.BaseUnitId}"))),
+        ["POST /v1/unit-conversions body:fromUnitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/unit-conversions", new { fromUnitId = other.UnitId, toUnitId = own.BaseUnitId, factor = 2 }))),
+        ["POST /v1/unit-conversions body:toUnitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/unit-conversions", new { fromUnitId = own.UnitId, toUnitId = other.BaseUnitId, factor = 2 }))),
+        // The contract of the profile has no 404: a logo that is not the company's own is a field error.
+        ["PATCH /v1/company/profile body:logoFileId"] = new(HttpStatusCode.BadRequest, async (caller, _, other) =>
+            Send(HttpMethod.Patch, "/v1/company/profile", new { version = await VersionAsync(caller, "/v1/company/profile"), logoFileId = other.LogoFileId })),
+
         // Platform routes: refused to every company user before the id is read.
         ["POST /v1/platform/companies body:logoFileId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
         {
@@ -136,11 +151,20 @@ public sealed class CrossTenantSuite : CompanyTestBase
 
     /// <summary>Company lists and records without an id parameter: company B must see itself there, company A must not see B.</summary>
     private static readonly HashSet<string> CompanyReads =
-        ["/v1/audit-log", "/v1/auth/sessions", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications", "/v1/roles", "/v1/staff"];
+    [
+        "/v1/audit-log", "/v1/auth/sessions", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
+        "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units",
+    ];
 
-    /// <summary>Reads that hold no record of any company.</summary>
+    /// <summary>Reads without a route parameter that need ids in the query; the cases of <see cref="ForeignIds"/> cover them.</summary>
+    private static readonly HashSet<string> QueryOnlyReads = ["/v1/units/convert"];
+
+    /// <summary>
+    /// Reads that hold no id of any company (the company settings and the Master Configuration have none; BE-T-135, BE-T-136 and
+    /// BE-T-138 check their isolation).
+    /// </summary>
     private static readonly HashSet<string> ReferenceReads =
-        ["/health", "/v1/announcements/active", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states"];
+        ["/health", "/v1/announcements/active", "/v1/company/master-configuration", "/v1/company/settings", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states"];
 
     public CrossTenantSuite(PostgresFixture postgres)
         : base(postgres)
@@ -157,7 +181,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         Assert.True(cases.Count >= 20, $"Only {cases.Count} routes with an id were found.");
         // The exemptions are pinned: a new one needs this list changed, so it is seen in review.
         Assert.Equal(
-            ["/v1/announcements/{announcementId}/dismiss", "/v1/platform/reports/{report}"],
+            ["/v1/announcements/{announcementId}/dismiss", "/v1/company/master-configuration/{featureCode}", "/v1/platform/reports/{report}"],
             Routes().Where(r => r.Endpoint.Metadata.GetMetadata<CrossTenantExemptAttribute>() is not null)
                 .Select(r => r.Path)
                 .Where(path => !path.StartsWith("/openapi/", StringComparison.Ordinal))
@@ -253,7 +277,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         var idsOfA = await IdsOfAsync(world.A);
         var idsOfB = await IdsOfAsync(world.B);
         var reads = Routes()
-            .Where(r => r.Method is "GET" or "ANY" && r.Endpoint.RoutePattern.Parameters.Count == 0)
+            .Where(r => r.Method is "GET" or "ANY" && r.Endpoint.RoutePattern.Parameters.Count == 0 && !QueryOnlyReads.Contains(r.Path))
             .ToList();
         var unknown = reads.Where(r => !IsPlatform(r.Endpoint) && !CompanyReads.Contains(r.Path) && !ReferenceReads.Contains(r.Path)).Select(r => r.Path).ToList();
         Assert.True(unknown.Count == 0, "Say whether these reads hold company records: " + string.Join(", ", unknown));
@@ -394,7 +418,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         name,
         planType = "inventory",
         version,
-        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "products" } } },
+        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "products", "units" } } },
     };
 
     private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
@@ -518,6 +542,17 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await db.SaveChangesAsync();
         }
 
+        await ExpectAsync(
+            admin.PatchAsJsonAsync("/v1/company/settings", new { version = 0, invoicePrefix = "CT" }), HttpStatusCode.OK);
+        await ExpectAsync(
+            admin.PutAsJsonAsync("/v1/company/master-configuration/payroll", new { enabled = true, version = 0 }), HttpStatusCode.OK);
+        var boxId = await CreateUnitAsync(admin, "box");
+        var baseUnitId = await CreateUnitAsync(admin, "pcs");
+        var unitId = await CreateUnitAsync(admin, "kg");
+        using var conversionRequest = Send(HttpMethod.Post, "/v1/unit-conversions", new { fromUnitId = boxId, toUnitId = baseUnitId, factor = 12 });
+        conversionRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var conversionId = (await ExpectAsync(admin.SendAsync(conversionRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
         // Platform records: no company owns them.
         var announcementId = (await ExpectAsync(
                 platform.PostAsJsonAsync("/v1/platform/announcements", new { kind = "maintenance", title = $"{name} notice", body = "Dummy text.", startsAt = "2026-01-05T00:00:00Z" }),
@@ -543,7 +578,14 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await db.SaveChangesAsync();
         }
 
-        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id), admin);
+        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId), admin);
+    }
+
+    private static async Task<Guid> CreateUnitAsync(HttpClient admin, string code)
+    {
+        using var request = Send(HttpMethod.Post, "/v1/units", new { code, name = code, decimals = 0 });
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return (await ExpectAsync(admin.SendAsync(request), HttpStatusCode.Created)).GetProperty("id").GetGuid();
     }
 
     private static async Task<List<string>> TenantTablesAsync(NpgsqlConnection connection)
@@ -716,7 +758,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
         new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
 
-    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId);
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId, Guid UnitId, Guid BaseUnitId, Guid ConversionId);
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
     {

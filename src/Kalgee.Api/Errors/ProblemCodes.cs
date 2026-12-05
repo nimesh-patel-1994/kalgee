@@ -1,6 +1,8 @@
 using Kalgee.Application.Auth;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Companies;
+using Kalgee.Application.CompanySetup;
+using Kalgee.Application.Masters;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Subscriptions;
 
@@ -53,6 +55,13 @@ public static class ProblemCodes
     public const string CategoryNameTaken = CategoryProblemCodes.CategoryNameTaken;
     public const string InvalidParent = CategoryProblemCodes.InvalidParent;
     public const string CategoryInUse = CategoryProblemCodes.CategoryInUse;
+    public const string FeatureManagedElsewhere = CompanySetupProblemCodes.FeatureManagedElsewhere;
+    public const string EcommerceNotInPlan = CompanySetupProblemCodes.EcommerceNotInPlan;
+    public const string UnitCodeTaken = UnitProblemCodes.UnitCodeTaken;
+    public const string UnitInUse = UnitProblemCodes.UnitInUse;
+    public const string ConversionExists = UnitProblemCodes.ConversionExists;
+    public const string InvalidConversion = UnitProblemCodes.InvalidConversion;
+    public const string NoConversion = UnitProblemCodes.NoConversion;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

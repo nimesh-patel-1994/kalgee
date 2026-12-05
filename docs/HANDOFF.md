@@ -4,6 +4,38 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-05 21:29: F1 fixed (CHG-074)
+- Message now "Details and keys needed"; smoke passed on the developer's running app earlier (21:2x). Committed on the developer's request (base 2a0d181), not pushed. Next: developer pushes and checks GitHub CI, tries the screens, WB-1.3.2 in a fresh session.
+
+## 2026-12-05 20:31: WB-1.3.1 DONE (CHG-073)
+- Tester PASS with finding F1 (WhatsApp on an empty company says "Details needed", not keys needed): developer decision. Nothing committed; base 2a0d181.
+- Developer: stop.cmd then start.cmd (two new migrations), smoke.cmd, manual checks in docs/test-results/WB-1.3.1.md; commit when asked (after run/secret-scan.ps1); on approval docs/api-contract.approved.yaml is already the current contract.
+- Next: WB-1.3.2 in a fresh session (/batch next).
+
+## 2026-12-05 19:31: WB-1.3.1 all items built; review round 1
+- Backend unit 2 (CHG-070) and admin screens (CHG-071) built. Builder results: Batch=WB-1.3.1 41/41, admin 360 unit, 85 mocked browser. Full backend suite not run since unit 2.
+- In progress: backend+security review and admin review. Then fixes, tester (Done-when check, full suites), close-out. 7-day window 38% (budget stop 46.5%).
+
+## 2026-12-05 18:13: WB-1.3.1 unit 1 built; paused for the 5-hour window (92%, resets 19:10)
+- Built, NOT reviewed (CHG-069): BE-036, BE-041, IN-PROGRESS. Builder report: Release build and format clean, unit 190/190, architecture 9/9, integration 477/479 (2 Npgsql timeouts in OffboardingLoginAsTests passed 4/4 on rerun), filter Batch=WB-1.3.1 15/15.
+- Next at 19:14 (one-time resume scheduled): unit 2 (BE-037, BE-038), fe-builder, review, test with the Done-when check, close-out. 7-day window 36% (budget stop 46.5%).
+- For unit 2: master_configuration is not in migration Ms13CompanySetup; add a second migration (regenerate the first only if no database has applied it). Add the table to CompanyExportReader, CompanyPurger, SchemaSql grants, the cross-tenant seed, CompanySetupOffboardingTests.NewTables and the contract test ImplementedOperations. Reuse SecretScopes.Company, SecretMaskDto.Of, SecurityEvents.SecretSaved, PartialUpdate; secret-used event missing. ISecretStore calls pass the scope inline (architecture test). New login-as routes go in PermissionTests.CompanySetupRoutes.
+- For review to confirm: new RequireCompanySetup policy admits login-as on profile and settings (TS-012 step 9); contract followed over scope text (stale version 409, idle 401 session-expired, approvalValue max 99999999).
+
+## 2026-12-05 17:22: WB-1.3.1 ACTIVE
+- Developer: start now; if the 5-hour limit hits, continue after the reset (19:10 IST). Project share raised to 75. Budget: 7-day window 33% to 46.5%; 5-hour 73% at start. Base commit 2a0d181; the MS-1.3 documents are uncommitted.
+- Order: be-builder unit 1 (BE-041 units, BE-036 settings), unit 2 (BE-037, BE-038); fe-builder (UI-033, 034, 035, 038); review (max 3 rounds); test with the Done-when check; close-out.
+- Kalgee.Api is running from the developer's session: build and test with -c Release.
+- In progress: unit 1.
+
+## 2026-12-05 17:17: G2 approved for MS-1.3, WB-1.3.1 not started (CHG-068)
+- Approved contract replaced. Next: /batch next for WB-1.3.1 in a fresh session, after a higher project share (/batch share N) or the weekly reset (2026-12-07 10:30 IST). Nothing committed; base 2a0d181.
+
+## 2026-12-05 17:05: MS-1.3 specs wait for G2 (CHG-067)
+- Developer: review and approve; answer or accept OQ-21 to OQ-37 (tech-spec 5.1), above all OQ-21 to OQ-24 (contradictions). On approval copy docs/api-contract.yaml over docs/api-contract.approved.yaml before committing.
+- Then /batch next for WB-1.3.1. The budget script reports this project's weekly share used (54 points counted against 50%); the live meter showed weekly 29%, 5-hour 40% (resets 2026-12-07 10:30 and 2026-12-05 19:10 IST). Starting before the reset needs a higher share.
+- WB-1.3.3 looks larger than 7 points (export is the first carry-over candidate). Nothing committed; base 2a0d181.
+
 ## 2026-12-05 15:58: WB-1.3.0 DONE (CHG-063)
 - Tester PASS. Nothing committed; base b6f10f6. Open: BUG-008; developer to look at both themes via start.cmd; commit when asked (after run/secret-scan.ps1).
 - Next: WB-1.3.1 (company settings), best in a fresh session.

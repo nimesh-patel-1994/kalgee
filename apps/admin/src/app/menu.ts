@@ -1,7 +1,7 @@
-import { Activity, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, PackageMinus, ReceiptText, Settings, ShieldCheck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, PackageMinus, ReceiptText, Ruler, Settings, SlidersHorizontal, Store, ShieldCheck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { Access } from '@/features/access/permissions'
 
-export type MenuGroup = 'Workspace' | 'Platform' | 'Your account'
+export type MenuGroup = 'Workspace' | 'Masters' | 'Team' | 'Settings' | 'Platform' | 'Your account'
 
 export interface MenuItem {
   /** The heading the entry sits under; entries of a group follow each other. */
@@ -18,9 +18,12 @@ export interface MenuItem {
 // Menu entries are added by the feature that owns the route, with the same rule as the route guard (UI-009).
 export const menuItems: MenuItem[] = [
   { group: 'Workspace', to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { group: 'Workspace', to: '/staff', label: 'Staff', icon: Users, access: { module: 'staff', action: 'view' } },
-  { group: 'Workspace', to: '/roles', label: 'Roles', icon: ShieldCheck, access: { module: 'roles', action: 'view' } },
-  { group: 'Workspace', to: '/settings/subscription', label: 'Subscription', icon: Wallet, access: 'company-admin' },
+  { group: 'Masters', to: '/masters/units', label: 'Units', icon: Ruler, access: { module: 'units', action: 'view' } },
+  { group: 'Team', to: '/staff', label: 'Staff', icon: Users, access: { module: 'staff', action: 'view' } },
+  { group: 'Team', to: '/roles', label: 'Roles', icon: ShieldCheck, access: { module: 'roles', action: 'view' } },
+  { group: 'Settings', to: '/settings/company', label: 'Company', icon: Store, access: 'company-setup' },
+  { group: 'Settings', to: '/settings/master-configuration', label: 'Master Configuration', icon: SlidersHorizontal, access: 'company-setup' },
+  { group: 'Settings', to: '/settings/subscription', label: 'Subscription', icon: Wallet, access: 'company-admin' },
   { group: 'Platform', to: '/platform/dashboard', label: 'Platform dashboard', icon: ChartColumn, access: 'super-admin' },
   { group: 'Platform', to: '/platform/companies', label: 'Companies', icon: Building2, access: 'super-admin' },
   { group: 'Platform', to: '/platform/plans', label: 'Plans', icon: CreditCard, access: 'super-admin' },

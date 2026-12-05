@@ -42,18 +42,23 @@ public sealed class PlanLimitService : ILimitService
     public Task<int?> GetApiRequestsPerMinuteAsync(CancellationToken cancellationToken)
     {
         var companyId = _tenant.CompanyId ?? throw new ForbiddenException();
-        return Latest(companyId).Select(s => s.ApiRequestsPerMinute).FirstOrDefaultAsync(cancellationToken);
+        return LatestOf(_db, companyId).Select(s => s.ApiRequestsPerMinute).FirstOrDefaultAsync(cancellationToken);
     }
 
-    private IQueryable<Subscription> Latest(Guid companyId) => _db.Subscriptions.AsNoTracking()
+    /// <summary>The subscriptions of the company in the tenant context, the latest first.</summary>
+    internal static IQueryable<Subscription> LatestOf(IAppDbContext db, Guid companyId) => db.Subscriptions.AsNoTracking()
         .Where(s => s.CompanyId == companyId)
         .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id);
+
+    /// <summary>The staff that count against the limit: the invited and active ones of the company in the tenant context.</summary>
+    internal static Task<int> StaffInUseAsync(IAppDbContext db, CancellationToken cancellationToken) => db.Users.CountAsync(
+        u => u.RoleKind == RoleKind.Staff && (u.Status == UserStatus.Invited || u.Status == UserStatus.Active), cancellationToken);
 
     public async Task EnsureCanCreateStaffAsync(CancellationToken cancellationToken)
     {
         var companyId = _tenant.CompanyId ?? throw new ForbiddenException();
         await _db.LockCompanyLimitsAsync(companyId, cancellationToken);
-        var max = await Latest(companyId)
+        var max = await LatestOf(_db, companyId)
             .Select(s => s.MaxStaff)
             .FirstOrDefaultAsync(cancellationToken);
         if (max is not { } limit)
@@ -61,8 +66,7 @@ public sealed class PlanLimitService : ILimitService
             return;
         }
 
-        var used = await _db.Users.CountAsync(
-            u => u.RoleKind == RoleKind.Staff && (u.Status == UserStatus.Invited || u.Status == UserStatus.Active), cancellationToken);
+        var used = await StaffInUseAsync(_db, cancellationToken);
         if (used >= limit)
         {
             throw new BusinessRuleException(PlanLimitReached, $"The plan allows {limit} staff users and {used} are in use. {StaffUpgradeHint}")

@@ -54,6 +54,8 @@ export const handlers = [
   http.get('*/v1/me/notification-preferences', () => HttpResponse.json({ preferences: [] })),
   http.get('*/v1/announcements/active', () => HttpResponse.json({ page: 1, pageSize: 100, totalCount: 0, hasNextPage: false, items: [] })),
   http.get('*/v1/platform/offboarding-requests', () => HttpResponse.json({ page: 1, pageSize: 100, totalCount: 0, hasNextPage: false, items: [] })),
+  // UI-035: no plan unless a test says otherwise.
+  http.get('*/v1/company/subscription', () => HttpResponse.json({ subscription: null, renewalDate: null, usage: { staff: { used: 1 }, products: { used: 0 }, ordersThisMonth: { used: 0 }, storageBytes: 0 } })),
   // No refresh cookie unless a test says otherwise.
   http.post('*/v1/auth/refresh', () => problem(401, 'refresh-token-invalid', 'Sign in again')),
   http.post('*/v1/auth/logout', () => new HttpResponse(null, { status: 204 })),

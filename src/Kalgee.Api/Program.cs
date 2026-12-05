@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 using Kalgee.Api.Authentication;
@@ -12,6 +13,8 @@ using Kalgee.Api.RateLimiting;
 using Kalgee.Api.Startup;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.CompanySetup;
+using Kalgee.Domain.CompanySetup;
 using Kalgee.Infrastructure;
 using Kalgee.Infrastructure.Logging;
 
@@ -64,6 +67,17 @@ builder.Services.AddOpenApi(options =>
         if ((Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type).IsEnum)
         {
             schema.Type = JsonSchemaType.String;
+        }
+
+        return Task.CompletedTask;
+    });
+    // The stock rules are fixed: the contract gives each flag the one value it can have.
+    options.AddSchemaTransformer((schema, context, _) =>
+    {
+        if (context.JsonTypeInfo.Type == typeof(StockRulesDto))
+        {
+            ((OpenApiSchema)schema.Properties!["fefo"]).Enum = [JsonValue.Create(StockRules.Fefo)];
+            ((OpenApiSchema)schema.Properties!["negativeStockAllowed"]).Enum = [JsonValue.Create(StockRules.NegativeStockAllowed)];
         }
 
         return Task.CompletedTask;
@@ -134,6 +148,8 @@ app.MapSessions();
 app.MapDevices();
 app.MapMe();
 app.MapRoles();
+app.MapMasters();
+app.MapCompanySetup();
 app.MapStaff();
 app.MapAudit();
 app.MapFiles();

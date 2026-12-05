@@ -5,12 +5,12 @@ using Kalgee.Application.Auth.Dtos;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.CompanySetup;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Platform;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Kalgee.Application.Auth;
 
@@ -23,18 +23,17 @@ public sealed class SessionService
     private readonly ISessionCache _cache;
     private readonly SessionRevoker _revoker;
     private readonly IAuditWriter _events;
-    private readonly AuthOptions _options;
+    private readonly IIdleTimeoutResolver _idleTimeout;
 
-    public SessionService(IAppDbContext db, IClock clock, ICurrentUser currentUser, ISessionCache cache, SessionRevoker revoker, IAuditWriter events, IOptions<AuthOptions> options)
+    public SessionService(IAppDbContext db, IClock clock, ICurrentUser currentUser, ISessionCache cache, SessionRevoker revoker, IAuditWriter events, IIdleTimeoutResolver idleTimeout)
     {
-        ArgumentNullException.ThrowIfNull(options);
         _db = db;
         _clock = clock;
         _currentUser = currentUser;
         _cache = cache;
         _revoker = revoker;
         _events = events;
-        _options = options.Value;
+        _idleTimeout = idleTimeout;
     }
 
     /// <summary>
@@ -62,7 +61,8 @@ public sealed class SessionService
                         || _db.Companies.Any(c => c.Id == s.CompanyId && (c.Status == CompanyStatus.Suspended || c.DeletedAt != null))
                         || _db.Companies.Any(c => c.Id == s.ImpersonatedCompanyId && c.DeletedAt != null)
                         || _db.OffboardingRequests.Any(o => o.CompanyId == s.ImpersonatedCompanyId
-                            && o.Status != OffboardingStatus.Deleted && o.Status != OffboardingStatus.Cancelled)))
+                            && o.Status != OffboardingStatus.Deleted && o.Status != OffboardingStatus.Cancelled),
+                    s.CompanyId ?? s.ImpersonatedCompanyId))
                 .FirstOrDefaultAsync(cancellationToken);
             if (snapshot is null)
             {
@@ -77,7 +77,7 @@ public sealed class SessionService
             return false;
         }
 
-        if (snapshot.LastActivityAt + TimeSpan.FromMinutes(_options.IdleTimeoutMinutes) < now)
+        if (snapshot.LastActivityAt + TimeSpan.FromMinutes(await _idleTimeout.GetMinutesAsync(snapshot.CompanyId, cancellationToken)) < now)
         {
             await _revoker.RevokeAsync(s => s.Id == sessionId, UserSession.ReasonIdleTimeout, cancellationToken);
             return false;

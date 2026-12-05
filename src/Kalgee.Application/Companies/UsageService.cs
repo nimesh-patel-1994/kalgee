@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Kalgee.Application.Companies;
 
 /// <summary>The usage overview of a company (TS-006 step 4), counted live, with the maximums of its latest subscription (TS-009 step 4).</summary>
-[AllowCrossTenantQuery("Platform service for the Super Admin: counts the users and file sizes of one named company.")]
+[AllowCrossTenantQuery("Counts the users and file sizes of one named company: for the Super Admin, and for a company about itself.")]
 public sealed class UsageService
 {
     private readonly IAppDbContext _db;

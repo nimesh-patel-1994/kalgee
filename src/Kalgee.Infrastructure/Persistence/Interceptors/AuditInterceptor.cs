@@ -2,11 +2,13 @@ using System.Reflection;
 using System.Text.Json;
 
 using Kalgee.Application.Common;
+using Kalgee.Application.Secrets;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Common;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Users;
 
@@ -238,6 +240,7 @@ public sealed class AuditInterceptor : SaveChangesInterceptor
         Subscription subscription => subscription.CompanyId,
         SubscriptionInvoice invoice => invoice.CompanyId,
         SubscriptionPayment payment => payment.CompanyId,
+        SecretValue secret => SecretScopes.CompanyOf(secret.Scope),
         _ => null,
     };
 

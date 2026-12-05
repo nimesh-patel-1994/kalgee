@@ -3,7 +3,7 @@
 > What the backend builder must deliver. Stack comes from `SystemDesign.md` header; coding
 > standards come from the stack profile skill it names. Owned by the `backend-scope` skill.
 > Header: `backend: dotnet`, `database: postgresql`, profiles `stack-dotnet`, `stack-postgresql`. Scope: PH-1 only.
-> MS-1.1 items are complete; MS-1.2 items are complete (G2 approved 2026-11-29); MS-1.3 and MS-1.4 items are one line each (`@WB-` tag) and are detailed at that milestone's G2.
+> MS-1.1 items are complete; MS-1.2 items are complete (G2 approved 2026-11-29); MS-1.3 items are complete (G2 approved 2026-12-05); MS-1.4 items are one line each (`@WB-` tag) and are detailed at that milestone's G2.
 > Cloud is not decided (SD-010), so local-development infrastructure (docker-compose dev database, mail catcher, CI) is part of this scope (BE-006).
 
 ## 1. Scope items
@@ -170,22 +170,82 @@ Test classes carry the trait `Batch=WB-1.2.x` next to `Scenario=BE-T-...`; each 
   - Files/modules expected: `AuditQueryService` label resolution, contract addition `AuditEntry.labels`.
   - Done when: BE-T-134 passes.
 
-### MS-1.3 Company setup and master data (item level)
-- BE-036 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company profile and settings for the Company Admin (`company_settings`; GSTIN/PAN read-only; stock rules read-only; idle-timeout override) — REQ-059, REQ-006, TS-012
-- BE-037 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Master Configuration with toggles, key fields, provider validation hooks (stubs), active rule, masked reads and access log (`master_configuration`) — REQ-060, REQ-NFR-008, TS-012
-- BE-038 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company subscription view (plan, usage vs limits, renewal date, invoices) — REQ-059, TS-012
-- BE-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories and sub-categories (own + global read-only, compliance profile) (`categories`) — REQ-020, TS-013
-- BE-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands (`brands`) — REQ-020, TS-013
-- BE-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Units and conversions with the conversion service (`units`, `unit_conversions`) — REQ-020, TS-013
-- BE-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers with GSTIN validation and state code (`suppliers`) — REQ-020, REQ-085, TS-013
-- BE-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Country-aware tax master with India GST seed (`tax_systems`, `tax_rates`, `hsn_codes`) — REQ-021, TS-014
-- BE-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Company tax defaults, tax types and `TaxCalculator` (inclusive/exclusive) — REQ-062, TS-014
-- BE-066 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Tax default change: propagation to products on the default, apply-to-selected, `tax_rate_changes` audit — REQ-062, TS-014
-- BE-045 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Place-of-supply service (CGST+SGST vs IGST from state codes) — REQ-085, TS-014
-- BE-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import framework: template, upload, background validation, preview, row fix, re-validate, idempotent confirm, audit (`import_jobs`, `import_rows`) — REQ-022, TS-015
-- BE-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export framework (xlsx/csv, formula-safe) — REQ-022, TS-015
-- BE-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import/export definitions for categories, brands, units and suppliers — REQ-022, TS-015
-- BE-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Milestone integration: company setup from zero incl. imports, MS-1.1/1.2 regression, cross-tenant re-run — REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, TS-020
+### MS-1.3 Company setup and master data (full detail, G2 approved 2026-12-05)
+Test classes carry the trait `Batch=WB-1.3.x` next to `Scenario=BE-T-...`; each batch's "Done when" runs that filter. Every item: routes under `/v1`, DTOs only, validators per request, problem codes added to `ProblemCodes`, new tenant tables in the offboarding export allow-list, purge list and purge grants (BE-REV-026), queries as named in tech spec 3.6. Security: see `security.md` (SEC-BE-012, SEC-BE-014, SEC-BE-017, SEC-BE-018).
+
+- BE-036 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Company profile and settings for the Company Admin (`company_settings`; GSTIN/PAN read-only; stock rules read-only; idle-timeout override; bank account number encrypted; company logo upload)
+  - Implements: REQ-059, REQ-006, REQ-003, REQ-NFR-008, TS-012 (steps 1 to 5, 11)
+  - Operations: getCompanyProfile, updateCompanyProfile, getCompanySettings, updateCompanySettings; delta to uploadFile and getFile (company logo, TS-012 step 2).
+  - Files/modules expected: `Domain/CompanySetup/CompanySettings.cs`, `StockRules.cs`; `Application/CompanySetup/CompanyProfileService.cs`, `CompanySettingsService.cs`, DTOs and validators, `IIdleTimeoutResolver` (+ cached implementation); `Application/Secrets/SecretScopes.cs`; `Application/Files/FileService.cs` (company-logo for `company_admin`, Super Admin reads company logos); `AuthService` and `SessionService` use the resolver; `Api/Endpoints/CompanySetupEndpoints.cs` (`RequireCompanySetup`: Company Admin or 'login as', TS-012 step 9; staff refused); EF configuration; migration `Ms13CompanySetup` (part); `CompanyExportReader` and `CompanyPurger` lists.
+  - Done when: BE-T-091, BE-T-135, BE-T-136 and BE-T-148 (company tables of this batch) pass.
+- BE-037 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Master Configuration with toggles, key fields, key format validators (no outbound calls), active rule, masked reads and key access events (`master_configuration`)
+  - Implements: REQ-060, REQ-NFR-008, TS-012 (steps 6 to 9, 11)
+  - Operations: getMasterConfiguration, updateMasterConfigurationFeature.
+  - Files/modules expected: `Domain/CompanySetup/FeatureCatalogue.cs`, `FeatureState.cs` (pure evaluation), `MasterConfigurationEntry.cs`; `Application/CompanySetup/MasterConfigurationService.cs`, `IFeatureGate` (+ implementation for later phases), `IFeatureKeyValidator` per feature (format checks only); security events `secret-saved` and `secret-used` through `IAuditWriter`; endpoints; migration `Ms13CompanySetup` (part, with `grant select, delete on secret_values to kalgee_purge`); purge of company-scope secrets in `CompanyPurger`.
+  - Done when: BE-T-092, BE-T-137, BE-T-138 and BE-T-148 (company-scope secrets purged) pass.
+- BE-038 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Company subscription view (plan, usage vs limits, renewal date); invoices stay on the existing `listMySubscriptionInvoices`
+  - Implements: REQ-059, REQ-010, TS-012 (step 10)
+  - Operations: getMySubscription.
+  - Files/modules expected: `Application/CompanySetup/MySubscriptionService.cs` (reuses the latest-subscription query and the staff count of `PlanLimitService`, extracted to one shared method rather than copied), DTO, endpoint.
+  - Done when: BE-T-093 passes.
+- BE-041 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Units and conversions with the conversion service (`units`, `unit_conversions`)
+  - Implements: REQ-020, TS-013 (steps 1 to 3)
+  - Operations: listUnits, createUnit, updateUnit, deleteUnit, listUnitConversions, createUnitConversion, deleteUnitConversion, convertUnits.
+  - Files/modules expected: `Domain/Masters/Unit.cs`, `UnitConversion.cs`, `UnitConverter.cs` (pure); `Application/Masters/UnitService.cs`, DTOs, validators; `Api/Endpoints/MasterEndpoints.cs` (units part); migration `Ms13CompanySetup` (part).
+  - Done when: BE-T-096 and BE-T-139 pass.
+- BE-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories and sub-categories (own + global read-only, compliance profile) (`categories`); compliance profiles for company users; global-category delete refused while used
+  - Implements: REQ-020, REQ-015, TS-013 (steps 4 to 9)
+  - Operations: listCategories, createCategory, updateCategory, deleteCategory, listReferenceComplianceProfiles; delta to deleteGlobalCategory (foreign-key violation → 422 `category-in-use`).
+  - Files/modules expected: `Domain/Masters/Category.cs`; `Application/Masters/CategoryService.cs` (TS-013.Q1 union query), `ReferenceDataService` (profiles), `GlobalCategoryService.DeleteAsync` (FK mapping); endpoints; migration `Ms13CatalogueAndTax` (part).
+  - Done when: BE-T-094 and BE-T-140 pass.
+- BE-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands (`brands`)
+  - Implements: REQ-020, TS-013 (step 10)
+  - Operations: listBrands, createBrand, updateBrand, deleteBrand.
+  - Files/modules expected: `Domain/Masters/Brand.cs`, `Application/Masters/BrandService.cs`, endpoints, migration (part).
+  - Done when: BE-T-095 passes.
+- BE-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers with GSTIN validation and state code (`suppliers`)
+  - Implements: REQ-020, REQ-085, TS-013 (step 11)
+  - Operations: listSuppliers, createSupplier, getSupplier, updateSupplier.
+  - Files/modules expected: `Domain/Masters/Supplier.cs` (uses `Gstin`), `Application/Masters/SupplierService.cs`, validators, endpoints, migration (part).
+  - Done when: BE-T-097 and BE-T-141 pass.
+- BE-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Country-aware tax master with India GST seed (`tax_systems`, `tax_rates`, `hsn_codes`)
+  - Implements: REQ-021, REQ-084 (search aid), TS-014 (steps 1, 2)
+  - Operations: listTaxSystems, listTaxRates, listHsnCodes.
+  - Files/modules expected: `Domain/Tax/TaxSystem.cs`, `TaxRate.cs`, `HsnCode.cs`; `Application/Tax/TaxMasterService.cs`; `Api/Endpoints/TaxEndpoints.cs`; migrations `Ms13CatalogueAndTax` (tables, read-only grants) and `Ms13TaxSeed` (IN-GST, rates of OQ-31, `Seed/hsn-in.csv` with original short descriptions).
+  - Done when: BE-T-098 passes.
+- BE-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Company tax defaults, tax types and `TaxCalculator` (inclusive/exclusive)
+  - Implements: REQ-062, TS-014 (steps 3, 4)
+  - Operations: getCompanyTaxDefaults, updateCompanyTaxDefaults (without the rate change record, which BE-066 adds).
+  - Files/modules expected: `Domain/Tax/TaxCalculator.cs`, `TaxType.cs`, `SupplyType.cs`, `GstSplit.cs`; `Application/Tax/CompanyTaxDefaultsService.cs`; endpoints; migration (part).
+  - Done when: BE-T-099, BE-T-142 and BE-T-143 pass; `TaxCalculator` has 100% branch coverage.
+- BE-066 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Tax default change: rule for products on the default, `tax_rate_changes` record and history; apply-to-selected and the database propagation are wired with products in WB-1.4.1 (OQ-21)
+  - Implements: REQ-062, TS-014 (steps 5 to 7)
+  - Operations: updateCompanyTaxDefaults (adds the record and the port call), listTaxRateChanges; applyTaxDefaultToProducts stays unmapped until WB-1.4.1.
+  - Files/modules expected: `Domain/Tax/TaxDefaultPolicy.cs`, `TaxRateChange.cs`; `Application/Tax/TaxRateChangeService.cs`, port `IProductTaxRates` with `NoProductTaxRates`; endpoint; migration `Ms13ImportExport` (part: `tax_rate_changes`, append-only revoke, purge grant).
+  - Done when: BE-T-144 and BE-T-145 pass.
+- BE-045 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Place-of-supply service (CGST+SGST vs IGST from state codes)
+  - Implements: REQ-085, REQ-062, TS-014 (step 8)
+  - Operations: calculatePlaceOfSupply.
+  - Files/modules expected: `Domain/Tax/PlaceOfSupply.cs`; `Application/Tax/PlaceOfSupplyService.cs` (uses `Gstin`, `gst_states`, `TaxCalculator`, company tax defaults); endpoint.
+  - Done when: BE-T-100 passes.
+- BE-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import framework: template, upload, background validation, preview, row fix, re-validate, idempotent confirm, audit, cleanup (`import_jobs`, `import_rows`)
+  - Implements: REQ-022, TS-015 (steps 1 to 7, 9)
+  - Operations: downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport.
+  - Files/modules expected: `Application/Imports/ImportService.cs`, `IImportDefinition.cs`, `ImportDefinitionRegistry.cs`, `IImportQueue.cs`, `ImportCleanupJob.cs`, `ISpreadsheetReader`/`ISpreadsheetWriter`; `Infrastructure/Spreadsheets/*` (ClosedXML, CsvHelper, zip limits; packages added to `Directory.Packages.props` with the licence check of OQ-34); `Infrastructure/Imports/ImportWorker.cs` (hosted service, restart recovery, advisory lock); `Api/Endpoints/ImportExportEndpoints.cs` (5 MB request limit on upload, dynamic `<entity>:create` check); test inline queue; migration `Ms13ImportExport` (part).
+  - Done when: BE-T-101, BE-T-146, BE-T-147 and BE-T-149 pass.
+- BE-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export framework (xlsx/csv, formula-safe, audited)
+  - Implements: REQ-022, TS-015 (step 8)
+  - Operations: exportEntity.
+  - Files/modules expected: `Application/Imports/ExportService.cs` (reuses `SafeCsv`, moved to `Application/Common/SafeCsv.cs` so offboarding and export share it), writer in Infrastructure, endpoint (`<entity>:export`), `data-export` security event.
+  - Done when: BE-T-102 passes.
+- BE-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import/export definitions for categories, brands, units and suppliers
+  - Implements: REQ-022, REQ-020, REQ-085, TS-015 (step 1 table)
+  - Files/modules expected: `Application/Masters/Imports/CategoryImportDefinition.cs`, `BrandImportDefinition.cs`, `UnitImportDefinition.cs` (`unknown-unit`), `SupplierImportDefinition.cs`; each calls the rules of its master service (no second copy, BE-REV-027).
+  - Done when: BE-T-103 passes (and BE-T-101 for units).
+- BE-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Milestone integration: company setup from zero incl. imports, MS-1.1/1.2 regression, cross-tenant re-run
+  - Implements: REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, REQ-085, REQ-NFR-001, REQ-NFR-009, TS-020 (WB-1.3.4 detail)
+  - Files/modules expected: `tests/Kalgee.IntegrationTests/Journeys/CompanySetupJourneyTests.cs`, `docs/demo/MS-1.3.md`, `docs/demo/data/MS-1.3/*.csv` (original dummy data); fixes found by the regression.
+  - Done when: BE-T-104 passes and the whole suite passes, including BE-T-073 to BE-T-075 over the new routes.
 
 ### MS-1.4 Products and the stock engine (item level; the engine design is fixed in TS-017)
 - BE-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product master with prices, tax pre-fill, HSN, compliance by profile, images (resize), attachments limits (`products`, `product_images`, `product_compliance`); creates the `stock_items` row — REQ-023, REQ-083, REQ-084, REQ-126, TS-016
@@ -244,6 +304,9 @@ Request lifecycle (TS-001 step 2): forwarded headers → Serilog request log →
 - BE-REV-022 Platform endpoints refuse impersonation tokens; impersonated changes are attributed to the Super Admin (SEC-008).
 - BE-REV-023 From MS-1.2: webhooks verify signatures on the raw body and deduplicate events; secrets go only through the secret store (AES-256-GCM, masked, access logged); imports enforce size/row/zip limits and exports neutralise formulas; outbound calls only through named `HttpClient`s with fixed provider hosts (SEC-BE-011, SEC-BE-012, SEC-BE-014, SEC-015).
 - BE-REV-024 Jobs, webhook and export code that crosses tenants is on the reasoned `AllowCrossTenantQuery` list; limit checks run inside the creating transaction under the company lock; only the retention job reads the purge connection (SEC-BE-015, SEC-BE-016).
+- BE-REV-025 From MS-1.3: a company secret scope comes only from `SecretScopes.Company(requestContext.CompanyId)`, never from a route or body value; secret values never appear in a DTO, log, audit detail or export; a key is replaced or cleared, never read back (SEC-BE-012, SEC-BE-017).
+- BE-REV-026 Every new tenant table is in the `CompanyExportReader` allow-list (or listed as excluded with a reason), in the `CompanyPurger` delete list and in the purge-role grant of its migration; BE-T-148 fails otherwise.
+- BE-REV-027 Imports and exports go only through registered definitions; a definition calls its master service rules (validation, uniqueness, permissions) and never writes tables directly; untrusted cell text is never evaluated, logged in full or used in a file path (SEC-BE-014, SEC-BE-018).
 - Security items: see `security.md` sections "Cross-cutting", "Backend" and "Platform and abuse controls".
 
 ## 5. Unit test scenarios
@@ -341,20 +404,35 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-088 | Platform audit (int.) | Super Admin actions in a company, filter by company | each listed with time and user (AC REQ-004 #2) | BE-033 |
 | BE-T-089 | Offboarding (int., fake clock) | export finishes; retention date not reached / reached | download available; no deletion / deletion (AC WB-1.2.3 #4) | BE-034 |
 | BE-T-090 | Journey (int.) | trial → active → expiring → expired → suspended; payment renews | as described in WB-1.2.4 | BE-035 |
-| BE-T-091 | CompanyProfile (int.) | Company Admin PATCH with gstin field; stock rules update | GSTIN ignored/refused; FEFO and no-negative unchanged (AC REQ-059 #1) | BE-036 |
-| BE-T-092 | MasterConfiguration (int.) | WhatsApp on without keys; reload after keys; staff opens it | inactive with message (AC WB-1.3.1 #1); last 4 only (#2); 403 (AC REQ-060 #3) | BE-037 |
-| BE-T-093 | Subscription view (int.) | 5-staff plan with 3 staff | 3 of 5 and renewal date (AC REQ-059 #2) | BE-038 |
-| BE-T-094 | Categories (int.) | list with global Food + own; edit global | both listed; 403/422 (AC WB-1.3.2 #1) | BE-039 |
-| BE-T-095 | Brands (int.) | duplicate brand name in one company / in two companies | 409 / allowed | BE-040 |
-| BE-T-096 | UnitConversion (unit) | 1 box = 12 pcs, convert 2 boxes | 24 pcs (AC WB-1.3.1 #3) | BE-041 |
-| BE-T-097 | Suppliers (int.) | supplier with valid / invalid GSTIN | state code derived / 400 | BE-042 |
-| BE-T-098 | Tax master (int.) | new company opens tax settings; add a second system | GST rates, HSN, INR (AC REQ-021 #1); GST rows unchanged (#2) | BE-043 |
-| BE-T-099 | TaxDefaults (int.) | default 6+6, one product 2.5+2.5, default → 9+9; tax-inclusive 112 at 12% | only default products change (AC WB-1.3.3 #1); taxable 100 + tax 12; change audited | BE-044, BE-066 |
-| BE-T-100 | PlaceOfSupply (unit) | seller 24, buyer 27; both 24 | IGST (AC WB-1.3.3 #2); CGST+SGST | BE-045 |
-| BE-T-101 | Import (int.) | file with one unknown-unit row; confirm twice | that row invalid, others valid (AC WB-1.3.3 #3); nothing imported twice (#2) | BE-046 |
-| BE-T-102 | Export (int.) | export suppliers; cell "=1+1" | all suppliers in xlsx/csv (AC REQ-022 #3); cell prefixed | BE-047 |
-| BE-T-103 | Import definitions (int.) | import each of categories, brands, units, suppliers | rows upserted by natural key, audited | BE-048 |
-| BE-T-104 | Journey (int.) | company set up from zero incl. imports | WB-1.3.4 demo steps pass | BE-049 |
+| BE-T-091 | CompanyProfile (int.) | Company Admin PATCH with `gstin`/`pan`/`stockRules` fields; GET settings | GSTIN and PAN unchanged (not in the update schema, so ignored); FEFO and no-negative shown and unchanged (AC REQ-059 #1); `version` mismatch 409 `conflict-version` | BE-036 |
+| BE-T-092 | MasterConfiguration (int.) | WhatsApp on without keys; save keys and reload; staff with every permission opens it | `active=false`, `inactiveReason=keys-needed`, message (AC WB-1.3.1 #1); only `last4` returned (#2); 403 (AC REQ-060 #3) | BE-037 |
+| BE-T-093 | Subscription view (int.) | 5-staff plan with 3 staff users (2 active, 1 invited) and 1 deactivated; renewal | `staff 3 of 5` (invited and active count, as the limit), renewal date = end + 1 (AC REQ-059 #2, OQ-37); staff user 403 | BE-038 |
+| BE-T-094 | Categories (int.) | list with global Food + own; update/delete the global one as Company Admin | both listed with `global=true` on Food; 422 `global-category-read-only` both times (AC WB-1.3.2 #1) | BE-039 |
+| BE-T-095 | Brands (int.) | duplicate brand name (case-insensitive) in one company / in two companies; delete | 409 `brand-name-taken` / allowed; deleted and audited | BE-040 |
+| BE-T-096 | UnitConverter (unit) | 1 box = 12 pcs, convert 2 boxes; pcs → box; box → kg | 24 pcs (AC WB-1.3.1 #3); 0.1667 inverse at 4 decimals; `no-conversion` | BE-041 |
+| BE-T-097 | Suppliers (int.) | supplier with valid / invalid-checksum GSTIN; state differs from GSTIN | state code derived from GSTIN / 400 `invalid-gstin` (AC REQ-020 supplier); 400 state mismatch | BE-042 |
+| BE-T-098 | Tax master (int.) | new company reads tax systems, rates, HSN search; a second system row added in a test migration | IN-GST with OQ-31 rates, HSN found by code and words, INR (AC REQ-021 #1); GST rows and existing defaults unchanged (#2) | BE-043 |
+| BE-T-099 | TaxCalculator (unit) | tax-inclusive 112 at 12% intra-state; exclusive 100 at 12% | taxable 100.00, CGST 6.00, SGST 6.00 (AC REQ-062 #2); same split from 100 exclusive | BE-044 |
+| BE-T-100 | PlaceOfSupply (unit + int.) | seller 24, buyer 27; both 24; buyer without GSTIN in 27; 24 → 97 (other territory) | IGST (AC WB-1.3.3 #2); CGST+SGST; IGST from given state; IGST | BE-045 |
+| BE-T-101 | Import (int.) | units file with one unknown `convertsTo` row; confirm twice with the same and with another key | that row `invalid` with `unknown-unit`, others `valid` (AC WB-1.3.3 #3); nothing imported twice (#4), 200 with the same job | BE-046, BE-048 |
+| BE-T-102 | Export (int.) | export suppliers as xlsx and csv; cell "=1+1"; 50,001 rows; staff without `suppliers:export` | all suppliers with template columns (AC REQ-022 #3); `'=1+1`; 422 `export-too-large`; 403; `data-export` event | BE-047 |
+| BE-T-103 | Import definitions (int.) | import each of categories, brands, units, suppliers incl. one existing natural key | rows created or updated by natural key, audited with the job id; master rules (duplicate GSTIN, global parent) applied | BE-048 |
+| BE-T-104 | Journey (int.) | company set up from zero incl. imports (TS-020 WB-1.3.4 steps) | each step passes; cross-tenant suite over the new routes passes | BE-049 |
+| BE-T-135 | CompanySettings (int.) | defaults on first read; save prefix, sizes, reminders, threshold, valuation; idle override 10 min then a request after 11 idle minutes | OQ-36 defaults; saved and audited; session ends 401 `session-expired` (REQ-006 AC) | BE-036 |
+| BE-T-136 | Bank number (int.) | save bank account number; read settings; read `secret_values` row; save without the field | stored encrypted under `company:<id>` / `bank.accountNumber`; only `last4`; ciphertext only; previous value kept | BE-036 |
+| BE-T-137 | FeatureState (unit) | each feature: off; on without keys; on with keys and fields; not in plan; managed elsewhere | inactive reasons `switched-off`, `keys-needed`, `fields-needed`, `not-in-plan`, `not-set` and `active` exactly per TS-012 table | BE-037 |
+| BE-T-138 | Feature secrets (int.) | company A saves key, company B reads its configuration; key read by `IFeatureGate`; impersonated save; secret store not configured; key fails format check | B sees none; `secret-used` event without the value; `secret-saved` attributed to the Super Admin; 422 `secret-store-not-configured`; 400 and nothing stored | BE-037 |
+| BE-T-139 | Units (int.) | create box/pcs; conversion to a non-base; second conversion for one unit; delete a used unit; convert endpoint | 422 `invalid-conversion`; 409 `conversion-exists`; 409 `unit-in-use`; 24 via the API | BE-041 |
+| BE-T-140 | Categories (int.) | own sub-category under global Food; own name equal to a global name; third level; delete own with children; Super Admin deletes used global; compliance profiles as staff | created with `globalParentId`; 409 `category-name-taken`; 422 `invalid-parent`; 409 `category-in-use`; 422 `category-in-use`; list returned | BE-039 |
+| BE-T-141 | Suppliers (int.) | duplicate name; duplicate GSTIN; no GSTIN; paging and `active` filter; tenant B reads A's supplier | 409 `supplier-name-taken`; 409 `supplier-gstin-taken`; created; filtered; 404 | BE-042 |
+| BE-T-142 | TaxCalculator (unit) | inclusive and exclusive for each OQ-31 rate; paise rounding; IGST; exempt and nil types | totals add up to the paise; IGST equals the CGST+SGST sum; zero tax lines | BE-044 |
+| BE-T-143 | TaxDefaults (int.) | first read; 12% split 6/6/12; split not matching the master; rate not in master; staff save; reopen | `not-set`; saved and audited (AC REQ-062 #1); 422 `invalid-tax-split`; 422 `rate-not-in-tax-master`; 403; same values (AC WB-1.3.2 #2) | BE-044 |
+| BE-T-144 | TaxDefaultPolicy (unit) | default 6+6, product A on default, product B 2.5+2.5 own; default → 9+9 | only A selected (AC WB-1.3.3 #1, AC REQ-062 #4 at policy level; database run in WB-1.4.1/WB-1.4.4) | BE-066 |
+| BE-T-145 | Rate changes (int.) | change default 12% → 18%; list history; update or delete a `tax_rate_changes` row as the app role | one row with old, new, who and when (AC REQ-062 #3); listed newest first; refused | BE-066 |
+| BE-T-146 | Spreadsheet limits (unit) | file 5 MB + 1; 5,001 rows; zip bomb (ratio over 100:1); renamed binary; missing required column; formula cell; 1,001-character cell; csv with BOM; empty file | 413; 422 `import-too-many-rows`; 422 `file-unreadable`; 415; 422 `template-mismatch`; row error `formula-not-allowed`; row error; read; 422 `import-empty` | BE-046 |
+| BE-T-147 | Import lifecycle (int.) | upload → validating → preview; fix a row; revalidate; confirm; worker restart mid-validation; tenant B reads A's job; staff without `<entity>:create` | statuses in order; row valid after fix; confirm skips invalid rows (OQ-32), a row made invalid by data changed since preview sends the job back with `rows-changed` and nothing imported; job resumes; 404; 403 | BE-046 |
+| BE-T-148 | Offboarding coverage (int.) | company with rows in every new MS-1.3 table and a company secret; export then purge | each table in the export or on the excluded list; no secret or bank number exported; rows and company-scope secrets gone; other company untouched (extended each batch) | BE-036, BE-037, BE-049 |
+| BE-T-149 | Import cleanup (int.) | jobs 29 and 31 days old; two runner instances | only the 31-day job and its rows removed; one run | BE-046 |
 | BE-T-105 | Product validation (unit + int.) | MRP 100 selling 105; HSN 3 digits; Food product without FSSAI fields; Other category | refused; refused; refused; no compliance required (AC WB-1.4.1, REQ-083) | BE-050 |
 | BE-T-106 | Stock schema (int.) | direct SQL sets `qty_on_hand = -1`; UPDATE on `stock_movements` | CHECK violation; trigger exception | BE-051 |
 | BE-T-107 | FefoAllocator (unit) | batches 10 Jan and 20 Jan, allocate 5; null expiry; ties; pinned batch; shortfall | 10 Jan first (AC WB-1.4.2 #1); nulls last; by received_at; pinned only; `Shortfall(available)` | BE-052 |

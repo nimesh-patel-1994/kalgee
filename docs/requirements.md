@@ -122,7 +122,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given sales bills totalling 1,000 today, when the Company Admin opens the dashboard, then today's sales show 1,000.
     - Given an exhibition dated next week, when the dashboard loads, then it is listed under upcoming exhibitions.
     - Given the trend chart, when the user switches between daily, weekly and monthly, then the chart regroups the same sales.
-- REQ-020 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 @WB-1.3.2 Each company maintains its catalogue masters: categories and sub-categories (its own plus the global ones, each with a compliance profile), brands, units of measure with conversions (kg/g, litre/ml, pcs/box), and suppliers with contact, payment terms and GSTIN.
+- REQ-020 [IN-PROGRESS 2026-12-05 20:31] @PH-1 @WB-1.3.1 @WB-1.3.2 Each company maintains its catalogue masters: categories and sub-categories (its own plus the global ones, each with a compliance profile), brands, units of measure with conversions (kg/g, litre/ml, pcs/box), and suppliers with contact, payment terms and GSTIN.
   - priority: Must · ref: §4.2, §9 #19
   - Acceptance criteria:
     - Given a global Food category, when a company lists categories, then it sees the global ones and its own, and cannot edit the global ones.
@@ -318,12 +318,12 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Won't now · ref: §4.15, §13
   - Acceptance criteria:
     - Given a closed day, when a bill for that day is edited, then it is refused.
-- REQ-059 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 The Company Admin maintains company settings: profile, logo, tax details, bank details, invoice template and numbering settings, alert thresholds and notification preferences, RMC price basis (latest, average, batch actual) and the fixed stock rules (FEFO, no negative stock) shown read-only; a subscription view shows current plan, usage vs limits, renewal date and invoices.
+- REQ-059 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 The Company Admin maintains company settings: profile, logo, tax details, bank details, invoice template and numbering settings, alert thresholds and notification preferences, RMC price basis (latest, average, batch actual) and the fixed stock rules (FEFO, no negative stock) shown read-only; a subscription view shows current plan, usage vs limits, renewal date and invoices.
   - priority: Must · ref: §4.16
   - Acceptance criteria:
     - Given the stock rules section, when the Admin opens it, then FEFO and 'no negative stock' are shown and cannot be changed.
     - Given a plan with a 5-staff limit and 3 staff, when the subscription view opens, then it shows 3 of 5 used and the renewal date.
-- REQ-060 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 A Master Configuration table (Company Admin only) has an on/off toggle and key fields for: WhatsApp, SMS and email channels; store Razorpay keys and Cash on Delivery; custom domain; Production/RMC module; default company tax rates; CA contact details (name, firm, mobile, one or more emails with optional CC) with the monthly CA sending on/off; include staff salary in the CA pack; Payroll module; eCommerce website settings. Keys are stored encrypted, shown masked, their access is logged, and a feature stays inactive until valid keys are saved.
+- REQ-060 [IMPLEMENTED 2026-12-05 21:29] @PH-1 @WB-1.3.1 A Master Configuration table (Company Admin only) has an on/off toggle and key fields for: WhatsApp, SMS and email channels; store Razorpay keys and Cash on Delivery; custom domain; Production/RMC module; default company tax rates; CA contact details (name, firm, mobile, one or more emails with optional CC) with the monthly CA sending on/off; include staff salary in the CA pack; Payroll module; eCommerce website settings. Keys are stored encrypted, shown masked, their access is logged, and a feature stays inactive until valid keys are saved.
   - priority: Must · ref: §4.16, §4.17, §7.1, §9 #3, #17
   - Acceptance criteria:
     - Given WhatsApp switched on without keys, when the Admin saves, then it stays inactive and says keys are needed.
@@ -825,7 +825,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §4.21, §4.10, §14.5, §12
   - Acceptance criteria:
     - Given the invoice layout and numbering approach, when WB-2.2.2 closes, then the CA's confirmation is recorded.
-- REQ-NFR-008 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.1 Sensitive data protection (DPDP, Release 1): API keys, bank details and salary data are encrypted at rest, shown masked, and accessible only to permitted roles; staff personal data is treated as personal data with restricted access.
+- REQ-NFR-008 [IN-PROGRESS 2026-12-05 20:31] @PH-1 @WB-1.3.1 Sensitive data protection (DPDP, Release 1): API keys, bank details and salary data are encrypted at rest, shown masked, and accessible only to permitted roles; staff personal data is treated as personal data with restricted access.
   - priority: Must · ref: §7.1, §4.16, §4.19
   - Acceptance criteria:
     - Given stored keys, when the database is read directly, then no key is in clear text.

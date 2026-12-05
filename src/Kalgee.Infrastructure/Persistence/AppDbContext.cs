@@ -4,7 +4,9 @@ using Kalgee.Domain.Access;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.CompanySetup;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
 using Kalgee.Domain.Secrets;
@@ -43,6 +45,9 @@ public class AppDbContext : DbContext, IAppDbContext
 
     public Task LockGlobalCategoriesAsync(CancellationToken cancellationToken) =>
         LockAsync("global-categories", cancellationToken);
+
+    public Task LockCompanyUnitsAsync(Guid companyId, CancellationToken cancellationToken) =>
+        LockAsync($"company-units:{companyId}", cancellationToken);
 
     public async Task<int> NextDocumentNumberAsync(string scope, string financialYear, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -99,6 +104,14 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
 
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
+
+    public DbSet<MasterConfigurationEntry> MasterConfiguration => Set<MasterConfigurationEntry>();
+
+    public DbSet<Unit> Units => Set<Unit>();
+
+    public DbSet<UnitConversion> UnitConversions => Set<UnitConversion>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 

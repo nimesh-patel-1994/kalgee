@@ -6,7 +6,7 @@ import RouteError from '@/features/shell/RouteError'
 import ForbiddenPage from '@/features/shell/ForbiddenPage'
 import NotFoundPage from '@/features/shell/NotFoundPage'
 import { AppShell } from './AppShell'
-import { CompanyAdminRoute, OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } from './guards'
+import { CompanyAdminRoute, CompanySetupRoute, OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } from './guards'
 import {
   AdminRoleFormPage,
   ActivityPage,
@@ -22,6 +22,9 @@ import {
   CompaniesPage,
   CompanyDetailPage,
   CompanyFormPage,
+  CompanySettingsPage,
+  MasterConfigurationPage,
+  UnitsPage,
   DashboardPage,
   ForgotPasswordPage,
   LoginPage,
@@ -41,6 +44,7 @@ const permitted = (path: string, module: string, action: Action, page: ReactNode
   element: <PermissionRoute access={{ module, action }}>{page}</PermissionRoute>,
 })
 const ownAccount = (path: string, page: ReactNode): RouteObject => ({ path, element: <OwnAccountRoute>{page}</OwnAccountRoute> })
+const companySetup = (path: string, page: ReactNode): RouteObject => ({ path, element: <CompanySetupRoute>{page}</CompanySetupRoute> })
 const platform = (path: string, page: ReactNode): RouteObject => ({ path, element: <SuperAdminRoute>{page}</SuperAdminRoute> })
 
 export const routes: RouteObject[] = [
@@ -86,6 +90,9 @@ export const routes: RouteObject[] = [
           platform('platform/activity', <ActivityPage />),
           platform('platform/offboarding', <OffboardingPage />),
           { path: 'settings/subscription', element: <CompanyAdminRoute><CompanySubscriptionPage /></CompanyAdminRoute> },
+          companySetup('settings/company', <CompanySettingsPage />),
+          companySetup('settings/master-configuration', <MasterConfigurationPage />),
+          permitted('masters/units', 'units', 'view', <UnitsPage />),
           { path: '403', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

@@ -23,6 +23,7 @@ public static class ModuleCatalogue
     public const string Staff = "staff";
     public const string Roles = "roles";
     public const string Audit = "audit";
+    public const string Units = "units";
 
     /// <summary>
     /// Enabled whatever the plan says (TS-009 step 2); <c>dashboard</c> and <c>settings</c> are too, but have no permissions.

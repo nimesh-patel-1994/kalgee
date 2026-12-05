@@ -94,7 +94,7 @@ public static class SchemaSql
 
     /// <summary>
     /// Secrets are replaced, never removed, by the application role; the record of webhook events, which stops a replay, is only
-    /// added to. Neither table holds a company, so the purge role gets nothing.
+    /// added to. Neither table has a company column; the purge role gets the company secrets by <see cref="CompanySetupGrants"/>.
     /// </summary>
     public const string OnlinePaymentGrants = """
         revoke delete, truncate on secret_values from kalgee_app;
@@ -154,6 +154,31 @@ public static class SchemaSql
         end
         $$;
         """;
+
+    /// <summary>Unit codes are unique in a company without regard to case (expression index).</summary>
+    public const string UnitCodeIndex = "create unique index ux_units_company_code on units (company_id, lower(code));";
+
+    /// <summary>
+    /// The purge role may read and delete the tenant tables of the company setup, and the secrets, of which it removes those in the
+    /// scope of the company (TS-012 step 11).
+    /// </summary>
+    public const string CompanySetupGrants = "grant select, delete on company_settings, units, unit_conversions, secret_values to kalgee_purge;";
+
+    /// <summary>The column defaults of tech spec 3.6, for writers other than the application, which always sends every column.</summary>
+    public const string CompanySettingsDefaults = """
+        alter table company_settings alter column invoice_template set default 'standard',
+            alter column invoice_prefix set default 'INV', alter column expiry_alert_days set default array[30, 15, 7]::smallint[],
+            alter column approval_value set default 5000, alter column rmc_price_basis set default 'average';
+        """;
+
+    /// <summary>The column defaults of the Master Configuration, and the purge role's rights on it.</summary>
+    public const string MasterConfigurationSchema = """
+        alter table master_configuration alter column enabled set default false, alter column settings set default jsonb_build_object();
+        grant select, delete on master_configuration to kalgee_purge;
+        """;
+
+    /// <summary>Takes back the purge role's rights on the secrets; those on the dropped tables go with the tables.</summary>
+    public const string RevokeCompanySecretPurge = "revoke select, delete on secret_values from kalgee_purge;";
 
     public const string RevokeLeastPrivilege = """
         alter default privileges in schema public revoke select, insert, update, delete on tables from kalgee_app;

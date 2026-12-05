@@ -37,6 +37,9 @@ import '@/features/categories/CategoriesPage'
 import '@/features/settings/PlatformSettingsPage'
 import '@/features/activity/ActivityPage'
 import '@/features/offboarding/OffboardingPage'
+import '@/features/company-settings/CompanySettingsPage'
+import '@/features/company-settings/MasterConfigurationPage'
+import '@/features/masters/UnitsPage'
 
 /** `signedIn: true` starts with a session in memory; `false` lets the silent refresh decide (MSW default: no cookie). */
 export function renderApp(path = '/', { signedIn = true }: { signedIn?: boolean } = {}) {

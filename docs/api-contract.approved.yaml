@@ -6,8 +6,8 @@ info:
     Contract-first: the admin app, the storefront (PH-4) and the ERP Mobile App (PH-6) build against this file.
     Status per operation in `x-status`; requirements in `x-implements`; authorisation in `x-permission`
     (`<module>:<action>`) or `x-auth` (`anonymous`, `authenticated`, `company-admin`, `super-admin`,
-    `impersonation`). Operations with `x-detail: outline` (MS-1.3 and MS-1.4) fix method, path and purpose now;
-    their schemas are written at that milestone's G2.
+    `impersonation`). Operations with `x-detail: outline` (MS-1.4) fix method, path and purpose now;
+    their schemas are written at that milestone's G2. MS-1.3 operations are detailed (G2 of 2026-12-05).
     Conventions (TS-001): all business routes under /v1; camelCase JSON; RFC 7807 problem details with
     `type: urn:kalgee:problem:<code>`; lists are paged (page, pageSize <= 100); creates accept `Idempotency-Key`;
     edits send `version` (409 on mismatch); times are server-stamped UTC (date-time), dates are `date`.
@@ -33,10 +33,10 @@ tags:
   - name: Notifications
   - name: Subscription billing
   - name: Platform administration
-  - name: Company settings (outline)
-  - name: Masters (outline)
-  - name: Tax (outline)
-  - name: Import and export (outline)
+  - name: Company settings
+  - name: Masters
+  - name: Tax
+  - name: Import and export
   - name: Products (outline)
   - name: Stock (outline)
   - name: Alerts (outline)
@@ -2327,440 +2327,1141 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
-  # ================================================================== MS-1.3 (outline)
+  # ================================================================== MS-1.3 (detailed at G2, TS-012 to TS-015)
   /v1/company/profile:
     get:
-      tags: [Company settings (outline)]
+      tags: [Company settings]
       operationId: getCompanyProfile
-      summary: Own company profile (GSTIN and PAN read-only)
+      summary: 'Own company profile; GSTIN, PAN, state, currency, timezone and financial year are read-only here'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-059, REQ-006]
-      x-auth: company-admin
-      x-detail: outline (WB-1.3.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
+      responses:
+        "200":
+          description: 'Profile'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyProfile' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     patch:
-      tags: [Company settings (outline)]
+      tags: [Company settings]
       operationId: updateCompanyProfile
-      summary: Edit own profile, logo, bank details (no GSTIN/PAN fields)
+      summary: 'Edit name, logo, address and contacts; fields that are not sent stay unchanged'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-059]
-      x-auth: company-admin
-      x-detail: outline (WB-1.3.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyProfileUpdate' }
+      responses:
+        "200":
+          description: 'Profile'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyProfile' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/company/settings:
     get:
-      tags: [Company settings (outline)]
+      tags: [Company settings]
       operationId: getCompanySettings
-      summary: Invoice template and numbering, alert thresholds, approval value, idle timeout, RMC basis, stock rules (read-only)
+      summary: 'Tax details, bank details (account number masked), invoice template and numbering, alerts, approval value, idle timeout, RMC basis, stock rules (read-only)'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-059]
-      x-auth: company-admin
-      x-detail: outline (WB-1.3.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      x-implements: [REQ-059, REQ-003, REQ-NFR-008]
+      x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
+      responses:
+        "200":
+          description: 'Settings; defaults while nothing is saved (version 0)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanySettings' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     patch:
-      tags: [Company settings (outline)]
+      tags: [Company settings]
       operationId: updateCompanySettings
-      summary: Edit company settings (FEFO and no-negative-stock cannot be changed)
+      summary: 'Save the fields that are sent; FEFO and no-negative-stock cannot be changed'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-059]
-      x-auth: company-admin
-      x-detail: outline (WB-1.3.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      x-implements: [REQ-059, REQ-003, REQ-NFR-008]
+      x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanySettingsUpdate' }
+      responses:
+        "200":
+          description: 'Settings'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanySettings' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`secret-store-not-configured` (bank account number sent while no master key is set)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/company/master-configuration:
     get:
-      tags: [Company settings (outline)]
+      tags: [Company settings]
       operationId: getMasterConfiguration
-      summary: Master Configuration table (toggles, active state, masked keys)
+      summary: 'Every feature with its switch, active state and reason, fields and masked keys'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-060, REQ-NFR-008]
-      x-auth: company-admin
-      x-detail: outline (WB-1.3.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
+      responses:
+        "200":
+          description: 'Features in a fixed order'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MasterConfiguration' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/company/master-configuration/{featureCode}:
     put:
-      tags: [Company settings (outline)]
+      tags: [Company settings]
       operationId: updateMasterConfigurationFeature
-      summary: Toggle a feature and save its fields and keys (stays inactive until valid keys exist)
+      summary: 'Switch a feature on or off and save its fields and keys; switched on without valid keys it is saved but stays inactive'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-060, REQ-NFR-008]
-      x-auth: company-admin
-      x-detail: outline (WB-1.3.1)
+      x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
       parameters:
-        - { name: featureCode, in: path, required: true, schema: { type: string, maxLength: 40 } }
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+        - { $ref: '#/components/parameters/FeatureCode' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MasterConfigurationFeatureUpdate' }
+      responses:
+        "200":
+          description: 'The feature as saved, with `active` and `inactiveReason` (for example `keys-needed`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MasterConfigurationFeature' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`feature-managed-elsewhere` (default_tax), `ecommerce-not-in-plan`, `secret-store-not-configured`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/company/subscription:
     get:
-      tags: [Company settings (outline)]
+      tags: [Company settings]
       operationId: getMySubscription
-      summary: Current plan, usage vs limits, renewal date
+      summary: 'Current plan, usage against the plan limits and renewal date; invoices are listMySubscriptionInvoices'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-059, REQ-010]
       x-auth: company-admin
-      x-detail: outline (WB-1.3.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      responses:
+        "200":
+          description: 'Subscription (empty when none was assigned) and usage'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MySubscription' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+  /v1/reference/compliance-profiles:
+    get:
+      tags: [Reference]
+      operationId: listReferenceComplianceProfiles
+      summary: 'Compliance profiles with their fields, for company category and product forms (listComplianceProfiles is Super Admin only)'
+      x-status: NEW 2026-12-05 17:03
+      x-implements: [REQ-020, REQ-083]
+      x-auth: authenticated
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Profiles'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageComplianceProfile' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
   /v1/categories:
     get:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: listCategories
-      summary: Company and global categories (global flagged read-only), search and paging
+      summary: 'Own and global categories together; global rows are flagged and read-only'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: categories:view
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: scope, in: query, schema: { type: string, enum: [all, own, global], default: all } }
+        - { name: parentId, in: query, description: 'Sub-categories of this category (own or global)', schema: { type: string, format: uuid } }
+        - { name: topLevelOnly, in: query, description: 'Only categories without a parent (parent pickers)', schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: 'Categories sorted by name'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageCategory' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: createCategory
-      summary: Create a company category or sub-category with a compliance profile
+      summary: 'Create an own category, or a sub-category under an own or a global top-level category'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: categories:create
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`category-name-taken` (also when a global category has the name at the same level), `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`invalid-parent`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/categories/{categoryId}:
     put:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: updateCategory
-      summary: Edit an own category (global ones refused)
+      summary: 'Edit an own category; a global category id answers 422 `global-category-read-only`'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: categories:edit
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/CategoryId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CategoryId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryUpdate' }
+      responses:
+        "200":
+          description: 'Category'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `category-name-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`global-category-read-only`, `invalid-parent`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     delete:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: deleteCategory
-      summary: Delete an unused own category
+      summary: 'Delete an own category without sub-categories (and, from WB-1.4.1, without products)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: categories:delete
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/CategoryId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/CategoryId' }
+      responses:
+        "204":
+          description: 'Deleted'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`category-in-use`, `global-category-read-only`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/brands:
     get:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: listBrands
-      summary: Brands (search, paging)
+      summary: 'Brands sorted by name'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: brands:view
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+      responses:
+        "200":
+          description: 'Brands'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageBrand' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: createBrand
-      summary: Create a brand
+      summary: 'Create a brand'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: brands:create
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Brand' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`brand-name-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/brands/{brandId}:
     put:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: updateBrand
-      summary: Edit a brand
+      summary: 'Rename a brand'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: brands:edit
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/BrandId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/BrandId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandUpdate' }
+      responses:
+        "200":
+          description: 'Brand'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Brand' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `brand-name-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     delete:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: deleteBrand
-      summary: Delete an unused brand
+      summary: 'Delete a brand (from WB-1.4.1 refused while products use it)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: brands:delete
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/BrandId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/BrandId' }
+      responses:
+        "204":
+          description: 'Deleted'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`brand-in-use` (from WB-1.4.1)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/units:
     get:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: listUnits
-      summary: Units of measure (paging)
+      summary: 'Units of measure sorted by code, each with its conversion to a base unit if any'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:view
-      x-detail: outline (WB-1.3.1)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+      responses:
+        "200":
+          description: 'Units'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageUnit' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: createUnit
-      summary: Create a unit
+      summary: 'Create a unit'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:create
-      x-detail: outline (WB-1.3.1)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnitWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unit' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`unit-code-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/units/{unitId}:
     put:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: updateUnit
-      summary: Edit a unit
+      summary: 'Edit code, name and allowed decimals of a unit'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:edit
-      x-detail: outline (WB-1.3.1)
-      parameters: [ { $ref: '#/components/parameters/UnitId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/UnitId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnitUpdate' }
+      responses:
+        "200":
+          description: 'Unit'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unit' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `unit-code-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    delete:
+      tags: [Masters]
+      operationId: deleteUnit
+      summary: 'Delete a unit that no conversion (and, from WB-1.4.1, no item) uses'
+      x-status: NEW 2026-12-05 17:03
+      x-implements: [REQ-020]
+      x-permission: units:delete
+      parameters:
+        - { $ref: '#/components/parameters/UnitId' }
+      responses:
+        "204":
+          description: 'Deleted'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`unit-in-use`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/unit-conversions:
     get:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: listUnitConversions
-      summary: Unit conversions (paging)
+      summary: 'Conversions sorted by the from-unit code'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:view
-      x-detail: outline (WB-1.3.1)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Conversions'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageUnitConversion' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: createUnitConversion
-      summary: Define a conversion (for example 1 box = 12 pcs)
+      summary: 'Define 1 <from> = factor <to> (for example 1 box = 12 pcs); one conversion per from-unit, to a unit that has none of its own'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:create
-      x-detail: outline (WB-1.3.1)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnitConversionWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnitConversion' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conversion-exists` (the from-unit already converts), `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`invalid-conversion` (same unit, the to-unit converts itself, or the from-unit is a base of another conversion), `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/unit-conversions/{conversionId}:
+    delete:
+      tags: [Masters]
+      operationId: deleteUnitConversion
+      summary: 'Delete a conversion (to correct it, delete and create again)'
+      x-status: NEW 2026-12-05 17:03
+      x-implements: [REQ-020]
+      x-permission: units:delete
+      parameters:
+        - { $ref: '#/components/parameters/ConversionId' }
+      responses:
+        "204":
+          description: 'Deleted'
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/units/convert:
     get:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: convertUnits
-      summary: Convert a quantity between units
+      summary: 'Convert a quantity: same unit, direct, inverse, or through a shared base unit'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: units:view
-      x-detail: outline (WB-1.3.1)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { name: quantity, in: query, required: true, schema: { type: number, format: double, minimum: 0, maximum: 1000000000000 } }
+        - { name: fromUnitId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: toUnitId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: 'Result rounded to the to-unit''s allowed decimals'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnitConversionResult' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`no-conversion`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/suppliers:
     get:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: listSuppliers
-      summary: Suppliers (search, paging)
+      summary: 'Suppliers sorted by name; `q` matches name or GSTIN'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: suppliers:view
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: 'Suppliers'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageSupplier' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: createSupplier
-      summary: Create a supplier (GSTIN format-checked, state code derived)
+      summary: 'Create a supplier; GSTIN optional (format, state code and checksum checked), state derived from it'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020, REQ-085]
       x-permission: suppliers:create
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`supplier-name-taken`, `supplier-gstin-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/suppliers/{supplierId}:
     get:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: getSupplier
-      summary: One supplier
+      summary: 'One supplier'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020]
       x-permission: suppliers:view
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/SupplierId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/SupplierId' }
+      responses:
+        "200":
+          description: 'Supplier'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
     put:
-      tags: [Masters (outline)]
+      tags: [Masters]
       operationId: updateSupplier
-      summary: Edit a supplier
+      summary: 'Edit a supplier, including active or inactive (suppliers are not deleted)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-020, REQ-085]
       x-permission: suppliers:edit
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/SupplierId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/SupplierId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierUpdate' }
+      responses:
+        "200":
+          description: 'Supplier'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `supplier-name-taken`, `supplier-gstin-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/tax/systems:
     get:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: listTaxSystems
-      summary: Tax systems (India GST now)
+      summary: 'Tax systems (India GST with INR now); a second system is added beside it'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-021]
       x-permission: tax:view
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200":
+          description: 'Systems'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageTaxSystem' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/tax/rates:
     get:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: listTaxRates
-      summary: Tax rates of a system
+      summary: 'Rates of a system with their components, lowest first'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-021]
       x-permission: tax:view
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: systemCode, in: query, description: 'Default IN-GST', schema: { type: string, maxLength: 20 } }
+      responses:
+        "200":
+          description: 'Rates'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageTaxRate' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/tax/hsn-codes:
     get:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: listHsnCodes
-      summary: HSN code search
+      summary: 'HSN search: digits match the code prefix, words match the description'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-021, REQ-084]
       x-permission: tax:view
-      x-detail: outline (WB-1.3.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: systemCode, in: query, description: 'Default IN-GST', schema: { type: string, maxLength: 20 } }
+      responses:
+        "200":
+          description: 'HSN codes sorted by code'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageHsnCode' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/company/tax-defaults:
     get:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: getCompanyTaxDefaults
-      summary: Default CGST/SGST/IGST and tax-inclusive setting
+      summary: 'Default CGST, SGST and IGST and the tax-inclusive price setting; `configured` false until first saved'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-062]
+      x-implements: [REQ-062, REQ-021]
       x-auth: company-admin
-      x-detail: outline (WB-1.3.2)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      responses:
+        "200":
+          description: 'Defaults'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyTaxDefaults' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     put:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: updateCompanyTaxDefaults
-      summary: Change the default (updates only products on the default; audited)
+      summary: 'Set or change the default; a rate change is recorded (tax_rate_changes) and, from WB-1.4.1, reaches only products on the default'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-062]
       x-auth: company-admin
-      x-detail: outline (WB-1.3.2)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyTaxDefaultsUpdate' }
+      responses:
+        "200":
+          description: 'Saved defaults with the number of products that followed'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyTaxDefaultsSaved' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "409":
+          description: '`conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`rate-not-in-tax-master` (IGST is not a rate of the system), `invalid-tax-split` (CGST must equal SGST and IGST their sum)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/company/tax-defaults/apply-to-products:
     post:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: applyTaxDefaultToProducts
-      summary: Apply the current default to selected products (audited)
+      summary: 'Put selected products back on the current default (audited); mapped when products exist (WB-1.4.1, OQ-21)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-062]
       x-auth: company-admin
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyTaxDefaultRequest' }
+      responses:
+        "200":
+          description: 'Products updated'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplyTaxDefaultResult' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`tax-defaults-not-set`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/tax/rate-changes:
     get:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: listTaxRateChanges
-      summary: Audit of tax rate changes (who, when, old and new)
+      summary: 'Tax rate changes, newest first: who, when, old and new rates, products affected'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-062]
       x-permission: tax:view
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: scope, in: query, schema: { type: string, enum: [default, product] } }
+      responses:
+        "200":
+          description: 'Changes'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageTaxRateChange' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/tax/place-of-supply:
     post:
-      tags: [Tax (outline)]
+      tags: [Tax]
       operationId: calculatePlaceOfSupply
-      summary: Seller/buyer state (or GSTINs) -> CGST+SGST or IGST
+      summary: 'Seller and buyer state (from GSTINs or state codes) decide CGST + SGST or IGST; with an amount and rate it also splits the tax'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-085, REQ-062]
       x-auth: authenticated
-      x-detail: outline (WB-1.3.3)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceOfSupplyRequest' }
+      responses:
+        "200":
+          description: 'Decision and, when an amount was sent, the amounts'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceOfSupplyResult' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
   /v1/imports/{entity}/template:
     get:
-      tags: [Import and export (outline)]
+      tags: [Import and export]
       operationId: downloadImportTemplate
-      summary: Template file for an entity (categories, brands, units, suppliers; products from WB-1.4.4)
+      summary: 'Empty template (header row, an Example and an Instructions sheet in xlsx); products answer 404 until WB-1.4.1 adds their definition'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-022]
-      x-permission: <entity>:create
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/ImportEntity' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/imports/{entity}:
-    post:
-      tags: [Import and export (outline)]
-      operationId: uploadImport
-      summary: Upload a file and start validation (returns the job)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-022]
-      x-permission: <entity>:create
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/ImportEntity' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/import-jobs/{jobId}:
-    get:
-      tags: [Import and export (outline)]
-      operationId: getImportJob
-      summary: Import job status and counts
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-022]
-      x-auth: authenticated (owner or same entity permission)
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/JobId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/import-jobs/{jobId}/rows:
-    get:
-      tags: [Import and export (outline)]
-      operationId: listImportRows
-      summary: Preview rows with row-level errors (filter valid/invalid)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-022]
-      x-auth: authenticated (owner or same entity permission)
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/JobId' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/import-jobs/{jobId}/rows/{rowId}:
-    patch:
-      tags: [Import and export (outline)]
-      operationId: fixImportRow
-      summary: Fix a row's values (re-validated)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-022]
-      x-auth: authenticated (owner)
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/JobId' }, { $ref: '#/components/parameters/RowId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/import-jobs/{jobId}/revalidate:
-    post:
-      tags: [Import and export (outline)]
-      operationId: revalidateImport
-      summary: Re-validate all rows
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-022]
-      x-auth: authenticated (owner)
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/JobId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/import-jobs/{jobId}/confirm:
-    post:
-      tags: [Import and export (outline)]
-      operationId: confirmImport
-      summary: Import the valid rows (once only; audited)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-022]
-      x-auth: authenticated (owner)
-      x-detail: outline (WB-1.3.3)
-      parameters: [ { $ref: '#/components/parameters/JobId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/exports/{entity}:
-    get:
-      tags: [Import and export (outline)]
-      operationId: exportEntity
-      summary: Export a filtered list as xlsx or csv (formula-safe)
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-022]
-      x-permission: <entity>:export
-      x-detail: outline (WB-1.3.3)
+      x-permission: '<entity>:create'
       parameters:
         - { $ref: '#/components/parameters/ImportEntity' }
-        - { name: format, in: query, schema: { type: string, enum: [xlsx, csv], default: xlsx } }
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+        - { $ref: '#/components/parameters/FileFormat' }
+      responses:
+        "200":
+          description: 'Template file (Content-Disposition attachment)'
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            text/csv:
+              schema: { type: string, format: binary }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/imports/{entity}:
+    post:
+      tags: [Import and export]
+      operationId: uploadImport
+      summary: 'Upload xlsx or csv (at most 5 MB and 5,000 rows); the rows are stored and validated in the background'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-022]
+      x-permission: '<entity>:create'
+      parameters:
+        - { $ref: '#/components/parameters/ImportEntity' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: 'Job in status `validating`; poll getImportJob'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportJob' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "413":
+          description: '`payload-too-large` with `maxBytes`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "415":
+          description: '`unsupported-media-type` with `allowedTypes` (xlsx or UTF-8 csv, checked by content)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`template-mismatch` (with `missingColumns`, `unknownColumns`), `import-empty`, `import-too-many-rows` (with `maxRows`), `file-unreadable`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/import-jobs/{jobId}:
+    get:
+      tags: [Import and export]
+      operationId: getImportJob
+      summary: 'Job status, columns and counts'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-022]
+      x-permission: '<job entity>:create'
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+      responses:
+        "200":
+          description: 'Job'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportJob' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/import-jobs/{jobId}/rows:
+    get:
+      tags: [Import and export]
+      operationId: listImportRows
+      summary: 'Preview rows in file order with their errors; filter by status'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-022]
+      x-permission: '<job entity>:create'
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ImportRowStatus' } }
+      responses:
+        "200":
+          description: 'Rows'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageImportRow' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/import-jobs/{jobId}/rows/{rowId}:
+    patch:
+      tags: [Import and export]
+      operationId: fixImportRow
+      summary: 'Replace values of one row; the row is validated again at once (job must be `previewed`)'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-022]
+      x-permission: '<job entity>:create'
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+        - { $ref: '#/components/parameters/RowId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRowFix' }
+      responses:
+        "200":
+          description: 'Row with its new status and errors'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportRow' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `import-not-editable` (job not in `previewed`)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/import-jobs/{jobId}/revalidate:
+    post:
+      tags: [Import and export]
+      operationId: revalidateImport
+      summary: 'Validate every row again against the current data (background); job must be `previewed`'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-022]
+      x-permission: '<job entity>:create'
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+      responses:
+        "202":
+          description: 'Job in status `validating`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportJob' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`import-not-editable`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/import-jobs/{jobId}/confirm:
+    post:
+      tags: [Import and export]
+      operationId: confirmImport
+      summary: 'Import the valid rows once (background, one transaction, audited); a job already confirming or completed is returned unchanged'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-022]
+      x-permission: '<job entity>:create (and :edit when a row updates an existing record)'
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionOnly' }
+      responses:
+        "200":
+          description: 'Already confirming or completed: nothing is imported again'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportJob' }
+        "202":
+          description: 'Job in status `confirming`; poll getImportJob'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportJob' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`import-not-ready` (validating or failed), `import-has-no-valid-rows`, `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/exports/{entity}:
+    get:
+      tags: [Import and export]
+      operationId: exportEntity
+      summary: 'All own records matching `q` as xlsx or csv, in the template columns (formula-safe; audited); global categories are not exported'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-022]
+      x-permission: '<entity>:export'
+      parameters:
+        - { $ref: '#/components/parameters/ImportEntity' }
+        - { $ref: '#/components/parameters/FileFormat' }
+        - { $ref: '#/components/parameters/Q' }
+      responses:
+        "200":
+          description: 'File (Content-Disposition attachment, `<entity>-<yyyyMMdd>.<format>`)'
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            text/csv:
+              schema: { type: string, format: binary }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`export-too-large` (more than 50,000 rows)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   # ================================================================== MS-1.4 (outline)
   /v1/products:
@@ -3233,6 +3934,16 @@ components:
       in: path
       required: true
       schema: { type: string, enum: [categories, brands, units, suppliers, products] }
+    ConversionId: { name: conversionId, in: path, required: true, schema: { type: string, format: uuid } }
+    FeatureCode:
+      name: featureCode
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/FeatureCode' }
+    FileFormat:
+      name: format
+      in: query
+      schema: { type: string, enum: [xlsx, csv], default: xlsx }
 
   responses:
     ValidationProblem:
@@ -3649,6 +4360,10 @@ components:
             properties:
               old: {}
               new: {}
+        labels:
+          type: object
+          description: 'Id to name for the records this entry refers to (companyId and the id fields in changes); an id the caller may not see or that no longer exists has no label and is shown as "Unknown"'
+          additionalProperties: { type: string }
 
     PageAuditEntry:
       allOf:
@@ -3853,6 +4568,9 @@ components:
         products: { type: integer, description: 0 until WB-1.4.1 }
         ordersThisMonth: { type: integer, description: 0 until orders exist (PH-2/PH-4) }
         storageBytes: { type: integer, format: int64 }
+        maxStaff: { type: integer, nullable: true, description: 'Plan maximum of invited and active staff; empty means unlimited' }
+        maxProducts: { type: integer, nullable: true, description: 'Plan maximum; empty means unlimited' }
+        maxOrdersPerMonth: { type: integer, nullable: true, description: 'Plan maximum; empty means unlimited' }
 
     GstState:
       type: object
@@ -4096,7 +4814,7 @@ components:
         status: { type: string, enum: [created, paid, failed, excess] }
         amount: { type: number, format: double, minimum: 0 }
         reference: { type: string, nullable: true }
-        paidAt: { type: string, format: date-time, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'For a manual payment, the entered paidOn date at 00:00 UTC.' }
 
     PageSubscriptionPayment:
       allOf:
@@ -4378,3 +5096,675 @@ components:
       type: object
       description: Razorpay event body; the signature covers the raw bytes
       additionalProperties: true
+
+    # ---------------------------------------------------------------- MS-1.3 schemas (TS-012 to TS-015)
+    CompanyProfile:
+      type: object
+      required: [id, name, gstin, pan, stateCode, stateName, address, contactEmail, contactPhone, currency, timezone, fyStartMonth, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        logoFileId: { type: string, format: uuid, nullable: true }
+        gstin: { type: string, readOnly: true }
+        pan: { type: string, readOnly: true }
+        stateCode: { type: string, readOnly: true }
+        stateName: { type: string, readOnly: true }
+        address: { $ref: '#/components/schemas/Address' }
+        contactEmail: { type: string }
+        contactPhone: { type: string }
+        currency: { type: string, readOnly: true }
+        timezone: { type: string, readOnly: true }
+        fyStartMonth: { type: integer, readOnly: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    CompanyProfileUpdate:
+      type: object
+      description: 'GSTIN, PAN, currency, timezone and financial year are not part of this schema; they are changed by the Super Admin (updateCompany)'
+      required: [version]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        logoFileId: { type: string, format: uuid, nullable: true, description: 'A company-logo file uploaded by this company (uploadFile), or null to remove the logo' }
+        address: { $ref: '#/components/schemas/Address' }
+        contactEmail: { type: string, format: email, maxLength: 254 }
+        contactPhone: { type: string, maxLength: 16 }
+        version: { $ref: '#/components/schemas/Version' }
+
+    SecretMask:
+      type: object
+      required: [configured]
+      properties:
+        configured: { type: boolean }
+        last4: { type: string, nullable: true, description: 'Last four characters; null when not saved or too short to show any' }
+
+    CompanyBank:
+      type: object
+      required: [accountNumber]
+      properties:
+        bankName: { type: string, maxLength: 100, nullable: true }
+        branch: { type: string, maxLength: 100, nullable: true }
+        ifsc: { type: string, pattern: '^[A-Z]{4}0[A-Z0-9]{6}$', nullable: true }
+        accountHolder: { type: string, maxLength: 120, nullable: true }
+        accountNumber: { $ref: '#/components/schemas/SecretMask' }
+
+    StockRules:
+      type: object
+      description: 'Fixed for every company (REQ-059); shown, never changed'
+      required: [fefo, negativeStockAllowed]
+      properties:
+        fefo: { type: boolean, enum: [true] }
+        negativeStockAllowed: { type: boolean, enum: [false] }
+
+    CompanySettings:
+      type: object
+      required: [bank, invoiceTemplate, invoicePrefix, invoiceNumberExample, expiryAlertDays, approvalValue, effectiveIdleTimeoutMinutes, rmcPriceBasis, stockRules, version]
+      properties:
+        fssaiLicenceNumber: { type: string, pattern: '^[0-9]{14}$', nullable: true }
+        bank: { $ref: '#/components/schemas/CompanyBank' }
+        invoiceTemplate: { type: string, enum: [standard, thermal], description: 'standard = A4; thermal = 80 mm receipt (rendering arrives with sales bills, PH-2)' }
+        invoicePrefix: { type: string, pattern: '^[A-Z0-9]{1,5}$' }
+        invoiceNumberExample: { type: string, readOnly: true, example: 'INV/2627/00001', description: '<prefix>/<financial year>/<5 digits>, at most 16 characters' }
+        expiryAlertDays:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items: { type: integer, minimum: 1, maximum: 365 }
+        approvalValue: { type: number, format: double, minimum: 0, maximum: 99999999, description: 'Stock adjustments above this value need approval (TS-017)' }
+        idleTimeoutMinutes: { type: integer, minimum: 5, maximum: 240, nullable: true, description: 'Empty means the platform default' }
+        effectiveIdleTimeoutMinutes: { type: integer, readOnly: true }
+        rmcPriceBasis: { type: string, enum: [latest, average, batch_actual] }
+        stockRules: { $ref: '#/components/schemas/StockRules' }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    CompanySettingsUpdate:
+      type: object
+      description: 'Only the fields that are sent change; `stockRules` and read-only fields are not accepted'
+      required: [version]
+      properties:
+        fssaiLicenceNumber: { type: string, pattern: '^[0-9]{14}$', nullable: true }
+        bankName: { type: string, maxLength: 100, nullable: true }
+        branch: { type: string, maxLength: 100, nullable: true }
+        ifsc: { type: string, pattern: '^[A-Z]{4}0[A-Z0-9]{6}$', nullable: true }
+        accountHolder: { type: string, maxLength: 120, nullable: true }
+        bankAccountNumber: { type: string, pattern: '^[0-9]{9,18}$', writeOnly: true, description: 'Encrypted in the secret store; never returned' }
+        invoiceTemplate: { type: string, enum: [standard, thermal] }
+        invoicePrefix: { type: string, pattern: '^[A-Z0-9]{1,5}$' }
+        expiryAlertDays:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items: { type: integer, minimum: 1, maximum: 365 }
+        approvalValue: { type: number, format: double, minimum: 0, maximum: 99999999 }
+        idleTimeoutMinutes: { type: integer, minimum: 5, maximum: 240, nullable: true }
+        rmcPriceBasis: { type: string, enum: [latest, average, batch_actual] }
+        version: { $ref: '#/components/schemas/Version' }
+
+    FeatureCode:
+      type: string
+      enum: [whatsapp, sms, email, store_razorpay, cod, custom_domain, production_rmc, default_tax, ca_monthly_pack, ca_include_salary, payroll, ecommerce_settings]
+
+    FeatureSecretName:
+      type: string
+      enum: [apiKey, password, keyId, keySecret, webhookSecret]
+
+    FeatureSecretState:
+      type: object
+      required: [name, configured, required]
+      properties:
+        name: { $ref: '#/components/schemas/FeatureSecretName' }
+        configured: { type: boolean }
+        last4: { type: string, nullable: true }
+        required: { type: boolean }
+
+    FeatureSecretWrite:
+      type: object
+      required: [name, value]
+      properties:
+        name: { $ref: '#/components/schemas/FeatureSecretName' }
+        value: { type: string, minLength: 4, maxLength: 500, writeOnly: true }
+
+    CaEmail:
+      type: object
+      required: [address]
+      properties:
+        address: { type: string, format: email, maxLength: 254 }
+        cc: { type: boolean, default: false }
+
+    MasterConfigurationSettings:
+      type: object
+      description: 'Non-secret fields. Which ones a feature accepts and requires is fixed per feature (TS-012); a field the feature does not take is refused with 400.'
+      properties:
+        provider: { type: string, maxLength: 50, nullable: true, description: 'whatsapp, sms, email' }
+        senderId: { type: string, maxLength: 50, nullable: true, description: 'sms sender id, or whatsapp phone number id' }
+        host: { type: string, maxLength: 200, nullable: true, description: 'email (SMTP host)' }
+        port: { type: integer, minimum: 1, maximum: 65535, nullable: true, description: 'email' }
+        fromAddress: { type: string, format: email, maxLength: 254, nullable: true, description: 'email' }
+        username: { type: string, maxLength: 200, nullable: true, description: 'email' }
+        domain: { type: string, maxLength: 253, nullable: true, description: 'custom_domain; host name only, stored and never fetched' }
+        caName: { type: string, maxLength: 120, nullable: true }
+        firmName: { type: string, maxLength: 200, nullable: true }
+        caMobile: { type: string, maxLength: 16, nullable: true }
+        caEmails: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/CaEmail' } }
+        cgstRate: { type: number, format: double, nullable: true, readOnly: true, description: 'default_tax only, from getCompanyTaxDefaults' }
+        sgstRate: { type: number, format: double, nullable: true, readOnly: true }
+        igstRate: { type: number, format: double, nullable: true, readOnly: true }
+
+    MasterConfigurationFeature:
+      type: object
+      required: [code, group, name, enabled, active, editable, settings, secrets, version]
+      properties:
+        code: { $ref: '#/components/schemas/FeatureCode' }
+        group: { type: string, enum: [messaging, payments, website, modules, tax, ca] }
+        name: { type: string }
+        enabled: { type: boolean, description: 'The switch' }
+        active: { type: boolean, description: 'Switched on and everything it needs is saved and valid' }
+        inactiveReason:
+          type: string
+          nullable: true
+          enum: [switched-off, keys-needed, fields-needed, not-in-plan, not-set]
+          description: 'Why the feature is inactive; null when active'
+        missing: { type: array, items: { type: string }, description: 'Names of missing fields or keys' }
+        editable: { type: boolean, description: 'False for default_tax, which is set on the tax settings page' }
+        settings: { $ref: '#/components/schemas/MasterConfigurationSettings' }
+        secrets: { type: array, items: { $ref: '#/components/schemas/FeatureSecretState' } }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    MasterConfiguration:
+      type: object
+      required: [features, secretStoreConfigured, ecommerceInPlan]
+      properties:
+        features: { type: array, items: { $ref: '#/components/schemas/MasterConfigurationFeature' } }
+        secretStoreConfigured: { type: boolean, description: 'False: keys cannot be saved (platform master key missing)' }
+        ecommerceInPlan: { type: boolean }
+
+    MasterConfigurationFeatureUpdate:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: { type: boolean }
+        settings: { $ref: '#/components/schemas/MasterConfigurationSettings' }
+        secrets: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/FeatureSecretWrite' }, description: 'Only the keys to add or replace; keys cannot be removed (switch the feature off instead)' }
+        version: { $ref: '#/components/schemas/Version' }
+
+    UsageMeter:
+      type: object
+      required: [used]
+      properties:
+        used: { type: integer, minimum: 0 }
+        max: { type: integer, nullable: true, description: 'Empty means unlimited' }
+
+    MySubscription:
+      type: object
+      required: [usage]
+      properties:
+        subscription: { nullable: true, allOf: [ { $ref: '#/components/schemas/Subscription' } ] }
+        renewalDate: { type: string, format: date, nullable: true, description: 'Day after the end date; null unless the status is trial, active or grace, when it is cancelled at the end, or there is no subscription' }
+        usage:
+          type: object
+          required: [staff, products, ordersThisMonth, storageBytes]
+          properties:
+            staff: { $ref: '#/components/schemas/UsageMeter' }
+            products: { $ref: '#/components/schemas/UsageMeter' }
+            ordersThisMonth: { $ref: '#/components/schemas/UsageMeter' }
+            storageBytes: { type: integer, format: int64 }
+
+    ComplianceProfileCode: { type: string, enum: [food, packaged, other] }
+
+    CategoryWrite:
+      type: object
+      required: [name, profileCode]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        parentId: { type: string, format: uuid, nullable: true, description: 'An own or a global top-level category' }
+        profileCode: { $ref: '#/components/schemas/ComplianceProfileCode' }
+
+    CategoryUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CategoryWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    Category:
+      type: object
+      required: [id, name, isGlobal, profileCode]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        parentId: { type: string, format: uuid, nullable: true }
+        parentName: { type: string, nullable: true }
+        isGlobal: { type: boolean, description: 'Shared by the Super Admin; read-only for the company' }
+        profileCode: { $ref: '#/components/schemas/ComplianceProfileCode' }
+        version: { type: integer, format: int64, nullable: true, description: 'Null for global categories' }
+
+    PageCategory:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Category' } }
+
+    BrandWrite:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+
+    BrandUpdate:
+      allOf:
+        - $ref: '#/components/schemas/BrandWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    Brand:
+      type: object
+      required: [id, name, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        version: { $ref: '#/components/schemas/Version' }
+
+    PageBrand:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Brand' } }
+
+    UnitWrite:
+      type: object
+      required: [code, name, decimals]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9._-]{1,10}$', example: box }
+        name: { type: string, minLength: 1, maxLength: 50, example: Box }
+        decimals: { type: integer, minimum: 0, maximum: 3, description: 'Decimals allowed in quantities of this unit (pcs 0, kg 3)' }
+
+    UnitUpdate:
+      allOf:
+        - $ref: '#/components/schemas/UnitWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    Unit:
+      allOf:
+        - $ref: '#/components/schemas/UnitWrite'
+        - type: object
+          required: [id, version]
+          properties:
+            id: { type: string, format: uuid }
+            conversion:
+              nullable: true
+              type: object
+              required: [id, toUnitId, toUnitCode, factor]
+              properties:
+                id: { type: string, format: uuid }
+                toUnitId: { type: string, format: uuid }
+                toUnitCode: { type: string }
+                factor: { type: number, format: double }
+            version: { $ref: '#/components/schemas/Version' }
+
+    PageUnit:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Unit' } }
+
+    UnitConversionWrite:
+      type: object
+      required: [fromUnitId, toUnitId, factor]
+      properties:
+        fromUnitId: { type: string, format: uuid }
+        toUnitId: { type: string, format: uuid }
+        factor: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 1000000, description: '1 from-unit = factor to-units; at most 6 decimals' }
+
+    UnitConversion:
+      type: object
+      required: [id, fromUnitId, fromUnitCode, toUnitId, toUnitCode, factor]
+      properties:
+        id: { type: string, format: uuid }
+        fromUnitId: { type: string, format: uuid }
+        fromUnitCode: { type: string }
+        toUnitId: { type: string, format: uuid }
+        toUnitCode: { type: string }
+        factor: { type: number, format: double }
+
+    PageUnitConversion:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/UnitConversion' } }
+
+    UnitConversionResult:
+      type: object
+      required: [quantity, fromUnitCode, toUnitCode, result, rounded, path]
+      properties:
+        quantity: { type: number, format: double }
+        fromUnitCode: { type: string }
+        toUnitCode: { type: string }
+        result: { type: number, format: double }
+        rounded: { type: boolean, description: 'True when the result was rounded to the to-unit''s decimals' }
+        path: { type: string, enum: [same, direct, inverse, via-base] }
+
+    SupplierAddress:
+      type: object
+      properties:
+        line1: { type: string, maxLength: 200, nullable: true }
+        line2: { type: string, maxLength: 200, nullable: true }
+        city: { type: string, maxLength: 100, nullable: true }
+        pincode: { type: string, pattern: '^[1-9][0-9]{5}$', nullable: true }
+
+    SupplierWrite:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        contactPerson: { type: string, maxLength: 120, nullable: true }
+        phone: { type: string, maxLength: 16, nullable: true }
+        email: { type: string, format: email, maxLength: 254, nullable: true }
+        address: { $ref: '#/components/schemas/SupplierAddress' }
+        gstin: { type: string, minLength: 15, maxLength: 15, nullable: true, description: 'Upper-cased; format, state code and checksum validated' }
+        stateCode: { type: string, pattern: '^[0-9]{2}$', nullable: true, description: 'Required without GSTIN; with a GSTIN it is derived and a different value is refused' }
+        paymentTermsDays: { type: integer, minimum: 0, maximum: 365, default: 0 }
+        active: { type: boolean, default: true }
+
+    SupplierUpdate:
+      allOf:
+        - $ref: '#/components/schemas/SupplierWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    Supplier:
+      allOf:
+        - $ref: '#/components/schemas/SupplierWrite'
+        - type: object
+          required: [id, stateCode, stateName, version]
+          properties:
+            id: { type: string, format: uuid }
+            stateName: { type: string }
+            pan: { type: string, nullable: true, description: 'From the GSTIN' }
+            createdAt: { type: string, format: date-time }
+            version: { $ref: '#/components/schemas/Version' }
+
+    PageSupplier:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Supplier' } }
+
+    TaxSystem:
+      type: object
+      required: [id, code, name, countryCode, currency]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: IN-GST }
+        name: { type: string }
+        countryCode: { type: string, example: IN }
+        currency: { type: string, example: INR }
+
+    PageTaxSystem:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/TaxSystem' } }
+
+    TaxComponent:
+      type: object
+      required: [code, ratePercent, appliesTo]
+      properties:
+        code: { type: string, example: CGST }
+        ratePercent: { type: number, format: double }
+        appliesTo: { type: string, enum: [intra-state, inter-state] }
+
+    TaxRate:
+      type: object
+      required: [id, systemCode, code, name, ratePercent, components]
+      properties:
+        id: { type: string, format: uuid }
+        systemCode: { type: string }
+        code: { type: string, example: GST12 }
+        name: { type: string, example: 'GST 12%' }
+        ratePercent: { type: number, format: double }
+        components: { type: array, items: { $ref: '#/components/schemas/TaxComponent' } }
+
+    PageTaxRate:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/TaxRate' } }
+
+    HsnCode:
+      type: object
+      required: [code, description]
+      properties:
+        code: { type: string, pattern: '^[0-9]{4,8}$' }
+        description: { type: string }
+
+    PageHsnCode:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/HsnCode' } }
+
+    TaxType:
+      type: string
+      enum: [taxable, nil-rated, exempt, zero-rated]
+      description: 'Per product (WB-1.4.1); anything but taxable carries no tax'
+
+    GstRates:
+      type: object
+      required: [cgstRate, sgstRate, igstRate]
+      properties:
+        cgstRate: { type: number, format: double, minimum: 0, maximum: 50 }
+        sgstRate: { type: number, format: double, minimum: 0, maximum: 50 }
+        igstRate: { type: number, format: double, minimum: 0, maximum: 100 }
+
+    CompanyTaxDefaults:
+      type: object
+      required: [configured, taxSystemCode, currency, pricesIncludeTax, version]
+      properties:
+        configured: { type: boolean }
+        taxSystemCode: { type: string, example: IN-GST }
+        currency: { type: string, example: INR }
+        cgstRate: { type: number, format: double, nullable: true }
+        sgstRate: { type: number, format: double, nullable: true }
+        igstRate: { type: number, format: double, nullable: true }
+        pricesIncludeTax: { type: boolean }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    CompanyTaxDefaultsUpdate:
+      allOf:
+        - $ref: '#/components/schemas/GstRates'
+        - type: object
+          required: [pricesIncludeTax, version]
+          properties:
+            pricesIncludeTax: { type: boolean }
+            version: { $ref: '#/components/schemas/Version' }
+
+    CompanyTaxDefaultsSaved:
+      allOf:
+        - $ref: '#/components/schemas/CompanyTaxDefaults'
+        - type: object
+          required: [productsUpdated]
+          properties:
+            productsUpdated: { type: integer, minimum: 0, description: 'Products on the default that followed the change (0 until WB-1.4.1)' }
+
+    ApplyTaxDefaultRequest:
+      type: object
+      required: [productIds]
+      properties:
+        productIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+
+    ApplyTaxDefaultResult:
+      type: object
+      required: [productsUpdated]
+      properties:
+        productsUpdated: { type: integer, minimum: 0 }
+
+    TaxRateChange:
+      type: object
+      required: [id, scope, source, newRates, productsAffected, changedAt]
+      properties:
+        id: { type: string, format: uuid }
+        scope: { type: string, enum: [default, product] }
+        productId: { type: string, format: uuid, nullable: true }
+        productName: { type: string, nullable: true }
+        source: { type: string, enum: [manual, apply-default, import] }
+        oldRates: { nullable: true, allOf: [ { $ref: '#/components/schemas/GstRates' } ] }
+        newRates: { $ref: '#/components/schemas/GstRates' }
+        productsAffected: { type: integer, minimum: 0 }
+        changedById: { type: string, format: uuid, nullable: true }
+        changedByName: { type: string, nullable: true }
+        viaImpersonation: { type: boolean }
+        changedAt: { type: string, format: date-time }
+
+    PageTaxRateChange:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/TaxRateChange' } }
+
+    PlaceOfSupplyRequest:
+      type: object
+      description: 'Buyer: `buyerGstin` or `buyerStateCode` (one is required; the GSTIN wins and a different state code is refused). Seller: the own company unless `sellerStateCode` is sent.'
+      properties:
+        buyerGstin: { type: string, minLength: 15, maxLength: 15, nullable: true }
+        buyerStateCode: { type: string, pattern: '^[0-9]{2}$', nullable: true }
+        sellerStateCode: { type: string, pattern: '^[0-9]{2}$', nullable: true }
+        amount: { type: number, format: double, minimum: 0, maximum: 10000000000000, nullable: true }
+        ratePercent: { type: number, format: double, minimum: 0, maximum: 100, nullable: true }
+        pricesIncludeTax: { type: boolean, nullable: true, description: 'Default: the company setting' }
+        taxType: { $ref: '#/components/schemas/TaxType' }
+
+    PlaceOfSupplyResult:
+      type: object
+      required: [sellerStateCode, buyerStateCode, placeOfSupply, supplyType, components]
+      properties:
+        sellerStateCode: { type: string }
+        buyerStateCode: { type: string }
+        placeOfSupply: { type: string, description: 'State code of the buyer' }
+        supplyType: { type: string, enum: [intra-state, inter-state] }
+        taxableValue: { type: number, format: double, nullable: true }
+        components:
+          type: array
+          items:
+            type: object
+            required: [code, ratePercent]
+            properties:
+              code: { type: string, enum: [CGST, SGST, IGST] }
+              ratePercent: { type: number, format: double }
+              amount: { type: number, format: double, nullable: true }
+        totalTax: { type: number, format: double, nullable: true }
+        total: { type: number, format: double, nullable: true }
+
+    ImportColumn:
+      type: object
+      required: [key, header, required]
+      properties:
+        key: { type: string }
+        header: { type: string }
+        required: { type: boolean }
+        description: { type: string }
+
+    ImportJob:
+      type: object
+      required: [id, entity, status, format, fileName, totalRows, validRows, invalidRows, importedRows, createdCount, updatedCount, unchangedCount, columns, createdAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        entity: { type: string, enum: [categories, brands, units, suppliers, products] }
+        status: { type: string, enum: [validating, previewed, confirming, completed, failed] }
+        format: { type: string, enum: [xlsx, csv] }
+        fileName: { type: string }
+        totalRows: { type: integer }
+        validRows: { type: integer }
+        invalidRows: { type: integer }
+        importedRows: { type: integer }
+        createdCount: { type: integer }
+        updatedCount: { type: integer }
+        unchangedCount: { type: integer }
+        columns: { type: array, items: { $ref: '#/components/schemas/ImportColumn' } }
+        duplicateOfJobId: { type: string, format: uuid, nullable: true, description: 'An earlier completed job of the same entity had the same file' }
+        errorCode: { type: string, nullable: true, description: 'Why a job failed, or why a confirm went back to preview (`rows-changed`)' }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: string, nullable: true }
+        confirmedAt: { type: string, format: date-time, nullable: true }
+        confirmedByName: { type: string, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    ImportRowStatus:
+      type: string
+      enum: [pending, valid, invalid, imported, skipped]
+
+    ImportRowError:
+      type: object
+      required: [code, message]
+      properties:
+        column: { type: string, nullable: true, description: 'Column key; null for a row-level error' }
+        code: { type: string, example: unknown-unit }
+        message: { type: string }
+
+    ImportRow:
+      type: object
+      required: [id, rowNumber, status, values, errors, version]
+      properties:
+        id: { type: string, format: uuid }
+        rowNumber: { type: integer, description: 'Line in the file (header is line 1)' }
+        status: { $ref: '#/components/schemas/ImportRowStatus' }
+        action: { type: string, enum: [create, update, unchanged], nullable: true }
+        values:
+          type: object
+          description: 'Column key -> text as read from the file'
+          additionalProperties: { type: string, nullable: true }
+        errors: { type: array, items: { $ref: '#/components/schemas/ImportRowError' } }
+        version: { $ref: '#/components/schemas/Version' }
+
+    PageImportRow:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ImportRow' } }
+
+    ImportRowFix:
+      type: object
+      required: [values, version]
+      properties:
+        values:
+          type: object
+          maxProperties: 30
+          description: 'Column keys of the job; each value at most 1,000 characters'
+          additionalProperties: { type: string, maxLength: 1000, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }

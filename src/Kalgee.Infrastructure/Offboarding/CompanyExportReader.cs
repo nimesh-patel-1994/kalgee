@@ -36,6 +36,11 @@ public sealed class CompanyExportReader : ICompanyExportReader
         ("usage_counters", "company_id", "id,company_id,metric,period,value,updated_at"),
         ("notifications", "company_id", "id,company_id,user_id,type,title,body,link,read_at,created_at"),
         ("notification_preferences", "company_id", "id,company_id,user_id,type,email_enabled,updated_at"),
+        // The bank account number and the company's keys are secrets and are never exported.
+        ("company_settings", "company_id", "id,company_id,fssai_licence_number,bank_name,bank_branch,bank_ifsc,bank_account_holder,invoice_template,invoice_prefix,expiry_alert_days,approval_value,idle_timeout_minutes,rmc_price_basis,created_at,updated_at"),
+        ("master_configuration", "company_id", "id,company_id,feature_code,enabled,settings,created_at,updated_at"),
+        ("units", "company_id", "id,company_id,code,name,decimals,created_at,updated_at"),
+        ("unit_conversions", "company_id", "id,company_id,from_unit_id,to_unit_id,factor,created_at,updated_at"),
     ];
 
     private readonly AppDbContext _db;

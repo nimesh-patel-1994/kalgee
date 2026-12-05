@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 using Kalgee.Application.Auth;
+using Kalgee.Application.CompanySetup;
 using Kalgee.Domain.Users;
 
 using Microsoft.Extensions.Caching.Memory;
@@ -72,4 +73,25 @@ public sealed class MemorySessionCache : ISessionCache
     public void Evict(Guid sessionId) => _cache.Remove(CacheKey(sessionId));
 
     private static string CacheKey(Guid sessionId) => "session:" + sessionId.ToString("N");
+}
+
+/// <summary>The company idle timeouts for 60 s (TS-012 step 5).</summary>
+public sealed class MemoryIdleTimeoutCache : IIdleTimeoutCache
+{
+    private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
+
+    private readonly IMemoryCache _cache;
+
+    public MemoryIdleTimeoutCache(IMemoryCache cache)
+    {
+        _cache = cache;
+    }
+
+    public bool TryGet(Guid companyId, out int? minutes) => _cache.TryGetValue(CacheKey(companyId), out minutes);
+
+    public void Store(Guid companyId, int? minutes) => _cache.Set(CacheKey(companyId), minutes, Lifetime);
+
+    public void Evict(Guid companyId) => _cache.Remove(CacheKey(companyId));
+
+    private static string CacheKey(Guid companyId) => $"idle-timeout:{companyId}";
 }

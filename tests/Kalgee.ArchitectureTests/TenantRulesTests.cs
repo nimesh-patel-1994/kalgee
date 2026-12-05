@@ -27,6 +27,22 @@ public partial class TenantRulesTests
         Assert.Equal(["Bad.cs"], FindViolations([bad, good]));
     }
 
+    /// <summary>The company secrets share the platform table, so every call names its scope through the helper (BE-REV-025).</summary>
+    [Fact]
+    [Trait("Scenario", "BE-REV-025")]
+    public void SecretStore_IsCalledWithAScopeOfSecretScopesOrThePlatform()
+    {
+        var calls = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src"), "*.cs", SearchOption.AllDirectories)
+            .SelectMany(p => SecretCall().Matches(File.ReadAllText(p)).Select(m => (Path: p, Scope: m.Groups["scope"].Value)))
+            .ToList();
+
+        Assert.NotEmpty(calls);
+        Assert.DoesNotContain(calls, c => !c.Scope.StartsWith("SecretScopes.", StringComparison.Ordinal) && c.Scope != "SecretValue.PlatformScope");
+    }
+
+    [GeneratedRegex(@"(?:[sS]ecrets|ISecretStore>\(\))\s*\.\s*(?:SetAsync|ListAsync|ReadAsync)\(\s*(?<scope>[^,)]*\)?)")]
+    private static partial Regex SecretCall();
+
     private static List<string> FindViolations(IEnumerable<(string Path, string Text)> sources) =>
         sources.Where(s => IgnoreCall().IsMatch(s.Text) && !s.Text.Contains("[AllowCrossTenantQuery(", StringComparison.Ordinal))
             .Select(s => s.Path)

@@ -8,9 +8,11 @@ using Kalgee.Application.Billing;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Idempotency;
 using Kalgee.Application.Companies;
+using Kalgee.Application.CompanySetup;
 using Kalgee.Application.Devices;
 using Kalgee.Application.Files;
 using Kalgee.Application.Limits;
+using Kalgee.Application.Masters;
 using Kalgee.Application.Notifications;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Platform.Offboarding;
@@ -20,6 +22,7 @@ using Kalgee.Application.Secrets;
 using Kalgee.Application.Staff;
 using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Users;
+using Kalgee.Domain.CompanySetup;
 using Kalgee.Infrastructure.Email;
 using Kalgee.Infrastructure.Files;
 using Kalgee.Infrastructure.Idempotency;
@@ -67,6 +70,7 @@ public static class InfrastructureServiceCollectionExtensions
         AddAuth(services, configuration);
         AddAccess(services, configuration);
         AddCompanies(services);
+        AddCompanySetup(services);
         AddSubscriptions(services);
         AddNotifications(services);
         AddBilling(services, configuration);
@@ -93,6 +97,33 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<CompanyAdminCreateRequest>, CompanyAdminCreateRequestValidator>();
         services.AddScoped<IValidator<CompanyAdminUpdateRequest>, CompanyAdminUpdateRequestValidator>();
         services.AddScoped<IValidator<ImpersonationStartRequest>, ImpersonationStartRequestValidator>();
+    }
+
+    /// <summary>Company settings and the catalogue masters (TS-012, TS-013).</summary>
+    private static void AddCompanySetup(IServiceCollection services)
+    {
+        services.AddScoped<CompanyProfileService>();
+        services.AddScoped<CompanySettingsService>();
+        services.AddSingleton<IIdleTimeoutCache, MemoryIdleTimeoutCache>();
+        services.AddScoped<IIdleTimeoutResolver, IdleTimeoutResolver>();
+        services.AddScoped<UnitService>();
+        services.AddScoped<MasterConfigurationService>();
+        services.AddScoped<IFeatureGate, FeatureGate>();
+        services.AddScoped<MySubscriptionService>();
+        foreach (var feature in new[] { FeatureCode.Whatsapp, FeatureCode.Sms, FeatureCode.Email })
+        {
+            services.AddSingleton<IFeatureKeyValidator>(new FeatureKeyValidator(feature));
+        }
+
+        services.AddSingleton<IFeatureKeyValidator, StoreRazorpayKeyValidator>();
+
+        services.AddScoped<IValidator<CompanyProfileUpdateRequest>, CompanyProfileUpdateRequestValidator>();
+        services.AddScoped<IValidator<CompanySettingsUpdateRequest>, CompanySettingsUpdateRequestValidator>();
+        services.AddScoped<IValidator<MasterConfigurationFeatureUpdateRequest>, MasterConfigurationFeatureUpdateRequestValidator>();
+
+        services.AddScoped<IValidator<UnitWriteRequest>, UnitWriteRequestValidator>();
+        services.AddScoped<IValidator<UnitUpdateRequest>, UnitUpdateRequestValidator>();
+        services.AddScoped<IValidator<UnitConversionWriteRequest>, UnitConversionWriteRequestValidator>();
     }
 
     /// <summary>Notifications, email preferences and the reminder job (TS-009).</summary>

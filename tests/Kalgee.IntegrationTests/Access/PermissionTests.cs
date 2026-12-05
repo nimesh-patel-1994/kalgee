@@ -18,6 +18,10 @@ namespace Kalgee.IntegrationTests.Access;
 
 public sealed class PermissionTests : AccessTestBase
 {
+    /// <summary>The company-admin routes that a 'login as' token may use too (TS-012 step 9).</summary>
+    private static readonly string[] CompanySetupRoutes =
+        ["/v1/company/profile", "/v1/company/settings", "/v1/company/master-configuration", "/v1/company/master-configuration/{featureCode}"];
+
     public PermissionTests(PostgresFixture postgres)
         : base(postgres)
     {
@@ -113,7 +117,7 @@ public sealed class PermissionTests : AccessTestBase
             Assert.True(anonymous == declared.Auth is "anonymous" or "webhook-signature", $"{name}: anonymous access differs from the contract.");
             if (declared.Permission is null)
             {
-                string[] expected = declared.Auth switch { "super-admin" => ["SuperAdmin"], "impersonation" => ["Impersonation"], "company-admin" => ["CompanyAdmin"], _ => [] };
+                string[] expected = declared.Auth switch { "super-admin" => ["SuperAdmin"], "impersonation" => ["Impersonation"], "company-admin" => [CompanySetupRoutes.Any(r => name.EndsWith(" " + r, StringComparison.Ordinal)) ? "CompanySetup" : "CompanyAdmin"], _ => [] };
                 Assert.True(expected.SequenceEqual(policies), $"{name}: policies [{string.Join(", ", policies)}] do not match x-auth {declared.Auth}.");
                 continue;
             }

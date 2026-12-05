@@ -118,10 +118,12 @@ public sealed class DatabaseRoleTests
 
         // Every table with a company_id, and no other: a migration that adds a tenant table has to grant it. Invoices and payments
         // are kept (TS-011 step 8), so they are read only.
+        // secret_values holds the company secrets by scope instead of a company_id.
         var expected = await ScalarAsync(owner, """
             select string_agg(table_name || ':' || right_name, ',' order by table_name, right_name)
             from information_schema.columns, unnest(array['DELETE', 'SELECT']) as right_name
-            where table_schema = 'public' and (column_name = 'company_id' or (table_name = 'companies' and column_name = 'id' and right_name = 'SELECT'))
+            where table_schema = 'public' and (column_name = 'company_id' or (table_name = 'companies' and column_name = 'id' and right_name = 'SELECT')
+                or (table_name = 'secret_values' and column_name = 'scope'))
               and not (right_name = 'DELETE' and table_name in ('subscription_invoices', 'subscription_payments', 'offboarding_requests'))
             """);
         var granted = await ScalarAsync(owner, """

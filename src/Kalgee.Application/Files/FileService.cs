@@ -95,7 +95,7 @@ public sealed class FileService
             throw new ValidationFailedException("purpose", "purpose must be avatar or company-logo.");
         }
 
-        if (purpose == StoredFile.PurposeCompanyLogo && _currentUser.RoleKind != RoleKind.SuperAdmin)
+        if (purpose == StoredFile.PurposeCompanyLogo && _currentUser.RoleKind is not (RoleKind.SuperAdmin or RoleKind.CompanyAdmin))
         {
             throw new ForbiddenException();
         }
@@ -139,7 +139,7 @@ public sealed class FileService
 
     /// <summary>
     /// A company user reads the files of the own company and the platform file that is the company's logo; the Super Admin without
-    /// a company reads platform files. Anything else is "not found".
+    /// a company reads platform files and the logo of any company. Anything else is "not found".
     /// </summary>
     public async Task<FileContent> OpenAsync(Guid fileId, CancellationToken cancellationToken)
     {
@@ -149,9 +149,11 @@ public sealed class FileService
             throw new NotFoundException();
         }
 
+        var platform = companyId is null;
         var file = await _db.Files.IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(
                 f => f.Id == fileId && (f.CompanyId == companyId
+                    || (platform && f.Purpose == StoredFile.PurposeCompanyLogo)
                     || (f.CompanyId == null && f.Purpose == StoredFile.PurposeCompanyLogo && _db.Companies.Any(c => c.Id == companyId && c.LogoFileId == f.Id))),
                 cancellationToken)
             ?? throw new NotFoundException();

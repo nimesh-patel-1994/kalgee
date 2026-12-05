@@ -6,6 +6,7 @@ import { accessMock, INVITE_TOKEN, type StaffAccount } from './mock-access.ts'
 import { billingMock } from './mock-billing.ts'
 import { COMPANY_TOKEN, companyMock, OWNER } from './mock-companies.ts'
 import { platformMock } from './mock-platform.ts'
+import { setupMock } from './mock-setup.ts'
 
 // Contract guard for the mock: these bodies are typed by the types generated from docs/api-contract.yaml (the API is
 // compared with the same file by BE-T-012), so `npm run typecheck` fails when the mock drifts from the contract.
@@ -67,6 +68,7 @@ export async function mockApi(
 ): Promise<MockApi> {
   const access = accessMock()
   const platform = platformMock()
+  const setup = setupMock()
   const companies = companyMock({ offboardingOpen: platform.openFor })
   const billing = billingMock({ companyFacts: companies.billingFacts, offboardingOpen: platform.openFor, onPaid: companies.paid })
   if (companyInvoice && me.company) billing.seedCompanyInvoice(me.company.id ?? '', me.company.name ?? '')
@@ -190,6 +192,8 @@ export async function mockApi(
     }
     const isSuperAdmin = !staffUser && !companyAdmin && role === 'super_admin'
     const isCompanyAdmin = !staffUser && (Boolean(companyAdmin) || role === 'company_admin')
+    const units = impersonation !== null || access.permissionsOf(staffUser ?? role).permissions.some((p) => p.module === 'units')
+    if (await setup.handle(route, { company: isCompanyAdmin || impersonation !== null, grants: units })) return
     if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null, companyAdmin: isCompanyAdmin })) return
     if (await platform.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null }, companies)) return
     if (planExpiredAtStaffLimit && key === 'POST /v1/staff') {

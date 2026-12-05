@@ -53,7 +53,7 @@ public interface ILoginAttemptTracker
     int TryRegisterAttempt(string identifierKey, DateTimeOffset now, out bool lockedNow);
 }
 
-public sealed record SessionSnapshot(Guid UserId, DateTimeOffset LastActivityAt, DateTimeOffset? RefreshExpiresAt, bool Revoked);
+public sealed record SessionSnapshot(Guid UserId, DateTimeOffset LastActivityAt, DateTimeOffset? RefreshExpiresAt, bool Revoked, Guid? CompanyId = null);
 
 /// <summary>Short-lived cache of session state for the per-request check (15 s, evicted on revocation).</summary>
 public interface ISessionCache

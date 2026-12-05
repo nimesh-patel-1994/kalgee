@@ -2,6 +2,52 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-074 — 2026-12-05 21:29 — Inactive feature message also says keys are needed (finding F1 of WB-1.3.1)
+- Developer decision. Admin app only: when a feature is inactive for missing details and a required key is also missing, the badge and messages say "Details and keys needed". No API or contract change. New UI-T-035 case; lint, typecheck, 366 unit, build, 85 mocked browser tests pass. REQ-060: IN-PROGRESS → IMPLEMENTED (the default tax rates shown in the table arrive with WB-1.3.2, shortcut(BE-037)).
+
+## CHG-073 — 2026-12-05 20:31 — WB-1.3.1 DONE: company settings, Master Configuration, subscription view, units
+- BE-036, BE-037, BE-038, BE-041, UI-033, UI-034, UI-035, UI-038, TS-012, SEC-BE-012, SEC-BE-017, REQ-059: IMPLEMENTED. REQ-020, REQ-060, REQ-NFR-008, TS-013: IN-PROGRESS (other batches; REQ-060 also waits for the F1 decision).
+- Tester PASS (docs/test-results/WB-1.3.1.md): Done-when check passed (Release); full backend 700/705, the 5 failures passed on rerun (Npgsql timeouts; MilestoneJourney judged the same, cause not established); admin 365 unit, 85 mocked browser; live walk on a throwaway stack.
+- Open F1: on a company with nothing saved, switching WhatsApp on says "Details needed" rather than that keys are needed (follows TS-012 step 7). Developer to decide.
+- Minor: contract FeatureSecretWrite.value minLength 4, server requires 8. Text clarified: TS-012 step 9, renewalDate description. Client guide updated.
+
+## CHG-072 — 2026-12-05 19:39 — WB-1.3.1 backend review fix round 1
+- A company secret (scope company:<id>) is now audited under its company, so it is in the company's trail, export and purge (BE-T-136 extended).
+- getMySubscription: renewalDate only for a trial, active or grace subscription that is not cancelled at the end (OQ-37); expired and cancelled ones show none. Test added (BE-T-093).
+- Documents aligned with the built and approved behaviour: BE-036 and SEC-BE-017 name RequireCompanySetup (Company Admin or 'login as'); comment on x-auth of the six company setup operations in both contract files (no schema change); BE-T-091 says 409 conflict-version, BE-T-135 401 session-expired.
+- Known shortcuts of the batch: shortcut(BE-036) the invoice number example uses the platform calendar and an April financial year; shortcut(BE-037) the default company tax is always "not set" until the tax defaults arrive (WB-1.3.2).
+- Review minors accepted, not fixed: getMySubscription runs extra subscription queries; ix_units_company_id duplicates the leading column of ux_units_company_code.
+
+## CHG-071 — 2026-12-05 19:31 — WB-1.3.1 admin screens
+- UI-033, UI-034, UI-035, UI-038: NEW → IN-PROGRESS (company settings tabs, Master Configuration and key sheet, plan and usage summary, units and conversions).
+- New shared Switch, secret field, save-problem and unsaved-changes guard; API types regenerated. Builder: lint, typecheck, 360 unit tests, build, 85 mocked browser tests pass. Not run against the live API.
+- A password field label tripped the secret scan; marked secret-scan:ignore.
+
+## CHG-070 — 2026-12-05 19:24 — WB-1.3.1 backend unit 2: Master Configuration and the company subscription view
+- BE-037: NEW → IN-PROGRESS (Master Configuration, company keys, active rule, key access events, IFeatureGate)
+- BE-038: NEW → IN-PROGRESS (company subscription view: plan, usage against limits, renewal date)
+- REQ-060 traceability row: NEW → IN-PROGRESS
+- Built: migration Ms13MasterConfiguration (a second WB-1.3.1 migration; table, index, defaults, purge grant); getMasterConfiguration, updateMasterConfigurationFeature, getMySubscription; security event secret-used; master_configuration in the offboarding export and purge.
+- Choices where the spec is silent or differs: Master Configuration admits a 'login as' token (TS-012 step 9, as for settings); getMySubscription refuses it, like the subscription invoices on the same page; settings sent in a save replace the saved ones, left out they stay; a company that never had a subscription counts as having eCommerce (as for modules).
+- Tests (Release): Batch=WB-1.3.1 41 passed, 0 failed, 0 skipped; focused run with cross-tenant, architecture, contract, permission, database-role, migration and plan-limit tests: unit 28, architecture 9, integration 73 passed. Build -warnaserror and dotnet format clean. run/secret-scan.ps1 reports one possible secret in apps/admin/src/features/company-settings/features.ts (admin work running in parallel, not changed here).
+- Known shortcuts: shortcut(BE-037) the default company tax is always "not set" and shows no rates until company_tax_defaults arrives (WB-1.3.2).
+
+## CHG-069 — 2026-12-05 17:23 — WB-1.3.1 backend unit 1: units and company settings
+- BE-041: NEW → IN-PROGRESS (units, conversions, conversion service)
+- BE-036: NEW → IN-PROGRESS (company profile and settings, idle-timeout override, logo upload)
+- Built: migration Ms13CompanySetup (company_settings, units, unit_conversions); routes for profile, settings, units, conversions and convert. Pulled forward from BE-037 because the bank number needs it: purge of company-scope secrets and the purge grant on secret_values.
+- Differences from the spec text: profile and settings routes admit a 'login as' token (TS-012 step 9) through a new CompanySetup policy; stale version is 409 and an idle session is 401 session-expired, as in the contract (BE-T-091 says 412, BE-T-135 says session-idle); approvalValue maximum is the contract's 99999999 (TS-012 says 99,999,999.99).
+- Known shortcuts: shortcut(BE-036) the invoice number example uses the platform calendar and an April financial year.
+
+## CHG-068 — 2026-12-05 17:17 — G2 approved for MS-1.3 with the default answers
+- The developer approved the MS-1.3 specs (CHG-067) with the defaults of OQ-21 to OQ-37. docs/api-contract.yaml copied over docs/api-contract.approved.yaml. OQ-31 (tax rates, HSN list) and OQ-35 still need the CA before PH-2 bills; OQ-34 licences are verified when the packages are added.
+- WB-1.3.1 not started: the project's weekly usage share is used. No product code.
+
+## CHG-067 — 2026-12-05 17:05 — MS-1.3 detailed specs written, waiting for G2
+- Documents only (spec-writer agent). TS-012 to TS-015 and TS-020 (WB-1.3.4) in full, tables and indexes (tech-spec 3.6), OQ-21 to OQ-37; api-contract MS-1.3 operations detailed, 3 added (listReferenceComplianceProfiles, deleteUnit, deleteUnitConversion); BE-036 to BE-049, BE-066, UI-033 to UI-043, UI-058, SEC-BE-012/014/017/018, SEC-UI-008, SEC-015; "Done when" and acceptance map in Batch-1 to Batch-4. Tags unchanged (items stay NEW).
+- Checked: the contract parses (openapi-typescript). oasdiff against the approved contract reports 23 errors, all on operations that were outline-only there; on approval docs/api-contract.yaml replaces docs/api-contract.approved.yaml. Not reviewed line by line.
+- Not approved. No product code. WB-1.3.1 stays PLANNED.
+
 ## CHG-066 — 2026-12-05 16:23 — Inter font in the admin app
 - Developer request. Added @fontsource-variable/inter 5.3.0 (OFL-1.1), served from the app itself; tabular digits. DES-020 changed and implemented.
 

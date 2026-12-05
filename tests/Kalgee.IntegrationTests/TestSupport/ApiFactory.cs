@@ -89,7 +89,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .Append(SchemaSql.NotificationGrants).Append(SchemaSql.BillingGrants).Append(SchemaSql.PaymentGrants)
             .Append(SchemaSql.OnlinePaymentGrants).Append(SchemaSql.GlobalCategoryNameIndex)
             .Append(SchemaSql.PlatformAdministrationGrants)
-            .Append(SchemaSql.AuditPurgeDelete).Append(SchemaSql.OffboardingGrants))
+            .Append(SchemaSql.AuditPurgeDelete).Append(SchemaSql.OffboardingGrants)
+            .Append(SchemaSql.UnitCodeIndex).Append(SchemaSql.CompanySetupGrants)
+            .Append(SchemaSql.CompanySettingsDefaults).Append(SchemaSql.MasterConfigurationSchema))
         {
             await owner.Database.ExecuteSqlRawAsync(sql);
         }

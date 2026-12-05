@@ -1232,14 +1232,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Own company profile (GSTIN and PAN read-only) */
+        /** Own company profile; GSTIN, PAN, state, currency, timezone and financial year are read-only here */
         get: operations["getCompanyProfile"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit own profile, logo, bank details (no GSTIN/PAN fields) */
+        /** Edit name, logo, address and contacts; fields that are not sent stay unchanged */
         patch: operations["updateCompanyProfile"];
         trace?: never;
     };
@@ -1250,14 +1250,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Invoice template and numbering, alert thresholds, approval value, idle timeout, RMC basis, stock rules (read-only) */
+        /** Tax details, bank details (account number masked), invoice template and numbering, alerts, approval value, idle timeout, RMC basis, stock rules (read-only) */
         get: operations["getCompanySettings"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit company settings (FEFO and no-negative-stock cannot be changed) */
+        /** Save the fields that are sent; FEFO and no-negative-stock cannot be changed */
         patch: operations["updateCompanySettings"];
         trace?: never;
     };
@@ -1268,7 +1268,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Master Configuration table (toggles, active state, masked keys) */
+        /** Every feature with its switch, active state and reason, fields and masked keys */
         get: operations["getMasterConfiguration"];
         put?: never;
         post?: never;
@@ -1286,7 +1286,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Toggle a feature and save its fields and keys (stays inactive until valid keys exist) */
+        /** Switch a feature on or off and save its fields and keys; switched on without valid keys it is saved but stays inactive */
         put: operations["updateMasterConfigurationFeature"];
         post?: never;
         delete?: never;
@@ -1302,8 +1302,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current plan, usage vs limits, renewal date */
+        /** Current plan, usage against the plan limits and renewal date; invoices are listMySubscriptionInvoices */
         get: operations["getMySubscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reference/compliance-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compliance profiles with their fields, for company category and product forms (listComplianceProfiles is Super Admin only) */
+        get: operations["listReferenceComplianceProfiles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1319,10 +1336,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Company and global categories (global flagged read-only), search and paging */
+        /** Own and global categories together; global rows are flagged and read-only */
         get: operations["listCategories"];
         put?: never;
-        /** Create a company category or sub-category with a compliance profile */
+        /** Create an own category, or a sub-category under an own or a global top-level category */
         post: operations["createCategory"];
         delete?: never;
         options?: never;
@@ -1338,10 +1355,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Edit an own category (global ones refused) */
+        /** Edit an own category; a global category id answers 422 `global-category-read-only` */
         put: operations["updateCategory"];
         post?: never;
-        /** Delete an unused own category */
+        /** Delete an own category without sub-categories (and, from WB-1.4.1, without products) */
         delete: operations["deleteCategory"];
         options?: never;
         head?: never;
@@ -1355,7 +1372,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Brands (search, paging) */
+        /** Brands sorted by name */
         get: operations["listBrands"];
         put?: never;
         /** Create a brand */
@@ -1374,10 +1391,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Edit a brand */
+        /** Rename a brand */
         put: operations["updateBrand"];
         post?: never;
-        /** Delete an unused brand */
+        /** Delete a brand (from WB-1.4.1 refused while products use it) */
         delete: operations["deleteBrand"];
         options?: never;
         head?: never;
@@ -1391,7 +1408,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Units of measure (paging) */
+        /** Units of measure sorted by code, each with its conversion to a base unit if any */
         get: operations["listUnits"];
         put?: never;
         /** Create a unit */
@@ -1410,10 +1427,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Edit a unit */
+        /** Edit code, name and allowed decimals of a unit */
         put: operations["updateUnit"];
         post?: never;
-        delete?: never;
+        /** Delete a unit that no conversion (and, from WB-1.4.1, no item) uses */
+        delete: operations["deleteUnit"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1426,12 +1444,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Unit conversions (paging) */
+        /** Conversions sorted by the from-unit code */
         get: operations["listUnitConversions"];
         put?: never;
-        /** Define a conversion (for example 1 box = 12 pcs) */
+        /** Define 1 <from> = factor <to> (for example 1 box = 12 pcs); one conversion per from-unit, to a unit that has none of its own */
         post: operations["createUnitConversion"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/unit-conversions/{conversionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a conversion (to correct it, delete and create again) */
+        delete: operations["deleteUnitConversion"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1444,7 +1479,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Convert a quantity between units */
+        /** Convert a quantity: same unit, direct, inverse, or through a shared base unit */
         get: operations["convertUnits"];
         put?: never;
         post?: never;
@@ -1461,10 +1496,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Suppliers (search, paging) */
+        /** Suppliers sorted by name; `q` matches name or GSTIN */
         get: operations["listSuppliers"];
         put?: never;
-        /** Create a supplier (GSTIN format-checked, state code derived) */
+        /** Create a supplier; GSTIN optional (format, state code and checksum checked), state derived from it */
         post: operations["createSupplier"];
         delete?: never;
         options?: never;
@@ -1481,7 +1516,7 @@ export interface paths {
         };
         /** One supplier */
         get: operations["getSupplier"];
-        /** Edit a supplier */
+        /** Edit a supplier, including active or inactive (suppliers are not deleted) */
         put: operations["updateSupplier"];
         post?: never;
         delete?: never;
@@ -1497,7 +1532,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tax systems (India GST now) */
+        /** Tax systems (India GST with INR now); a second system is added beside it */
         get: operations["listTaxSystems"];
         put?: never;
         post?: never;
@@ -1514,7 +1549,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tax rates of a system */
+        /** Rates of a system with their components, lowest first */
         get: operations["listTaxRates"];
         put?: never;
         post?: never;
@@ -1531,7 +1566,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HSN code search */
+        /** HSN search: digits match the code prefix, words match the description */
         get: operations["listHsnCodes"];
         put?: never;
         post?: never;
@@ -1548,9 +1583,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Default CGST/SGST/IGST and tax-inclusive setting */
+        /** Default CGST, SGST and IGST and the tax-inclusive price setting; `configured` false until first saved */
         get: operations["getCompanyTaxDefaults"];
-        /** Change the default (updates only products on the default; audited) */
+        /** Set or change the default; a rate change is recorded (tax_rate_changes) and, from WB-1.4.1, reaches only products on the default */
         put: operations["updateCompanyTaxDefaults"];
         post?: never;
         delete?: never;
@@ -1568,7 +1603,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply the current default to selected products (audited) */
+        /** Put selected products back on the current default (audited); mapped when products exist (WB-1.4.1, OQ-21) */
         post: operations["applyTaxDefaultToProducts"];
         delete?: never;
         options?: never;
@@ -1583,7 +1618,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Audit of tax rate changes (who, when, old and new) */
+        /** Tax rate changes, newest first: who, when, old and new rates, products affected */
         get: operations["listTaxRateChanges"];
         put?: never;
         post?: never;
@@ -1602,7 +1637,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Seller/buyer state (or GSTINs) -> CGST+SGST or IGST */
+        /** Seller and buyer state (from GSTINs or state codes) decide CGST + SGST or IGST; with an amount and rate it also splits the tax */
         post: operations["calculatePlaceOfSupply"];
         delete?: never;
         options?: never;
@@ -1617,7 +1652,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Template file for an entity (categories, brands, units, suppliers; products from WB-1.4.4) */
+        /** Empty template (header row, an Example and an Instructions sheet in xlsx); products answer 404 until WB-1.4.1 adds their definition */
         get: operations["downloadImportTemplate"];
         put?: never;
         post?: never;
@@ -1636,7 +1671,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload a file and start validation (returns the job) */
+        /** Upload xlsx or csv (at most 5 MB and 5,000 rows); the rows are stored and validated in the background */
         post: operations["uploadImport"];
         delete?: never;
         options?: never;
@@ -1651,7 +1686,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Import job status and counts */
+        /** Job status, columns and counts */
         get: operations["getImportJob"];
         put?: never;
         post?: never;
@@ -1668,7 +1703,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Preview rows with row-level errors (filter valid/invalid) */
+        /** Preview rows in file order with their errors; filter by status */
         get: operations["listImportRows"];
         put?: never;
         post?: never;
@@ -1691,7 +1726,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Fix a row's values (re-validated) */
+        /** Replace values of one row; the row is validated again at once (job must be `previewed`) */
         patch: operations["fixImportRow"];
         trace?: never;
     };
@@ -1704,7 +1739,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Re-validate all rows */
+        /** Validate every row again against the current data (background); job must be `previewed` */
         post: operations["revalidateImport"];
         delete?: never;
         options?: never;
@@ -1721,7 +1756,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import the valid rows (once only; audited) */
+        /** Import the valid rows once (background, one transaction, audited); a job already confirming or completed is returned unchanged */
         post: operations["confirmImport"];
         delete?: never;
         options?: never;
@@ -1736,7 +1771,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export a filtered list as xlsx or csv (formula-safe) */
+        /** All own records matching `q` as xlsx or csv, in the template columns (formula-safe; audited); global categories are not exported */
         get: operations["exportEntity"];
         put?: never;
         post?: never;
@@ -3099,6 +3134,590 @@ export interface components {
         RazorpayEvent: {
             [key: string]: unknown;
         };
+        CompanyProfile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            logoFileId?: string | null;
+            readonly gstin: string;
+            readonly pan: string;
+            readonly stateCode: string;
+            readonly stateName: string;
+            address: components["schemas"]["Address"];
+            contactEmail: string;
+            contactPhone: string;
+            readonly currency: string;
+            readonly timezone: string;
+            readonly fyStartMonth: number;
+            version: components["schemas"]["Version"];
+        };
+        /** @description GSTIN, PAN, currency, timezone and financial year are not part of this schema; they are changed by the Super Admin (updateCompany) */
+        CompanyProfileUpdate: {
+            name?: string;
+            /**
+             * Format: uuid
+             * @description A company-logo file uploaded by this company (uploadFile), or null to remove the logo
+             */
+            logoFileId?: string | null;
+            address?: components["schemas"]["Address"];
+            /** Format: email */
+            contactEmail?: string;
+            contactPhone?: string;
+            version: components["schemas"]["Version"];
+        };
+        SecretMask: {
+            configured: boolean;
+            /** @description Last four characters; null when not saved or too short to show any */
+            last4?: string | null;
+        };
+        CompanyBank: {
+            bankName?: string | null;
+            branch?: string | null;
+            ifsc?: string | null;
+            accountHolder?: string | null;
+            accountNumber: components["schemas"]["SecretMask"];
+        };
+        /** @description Fixed for every company (REQ-059); shown, never changed */
+        StockRules: {
+            /** @enum {boolean} */
+            fefo: true;
+            /** @enum {boolean} */
+            negativeStockAllowed: false;
+        };
+        CompanySettings: {
+            fssaiLicenceNumber?: string | null;
+            bank: components["schemas"]["CompanyBank"];
+            /**
+             * @description standard = A4; thermal = 80 mm receipt (rendering arrives with sales bills, PH-2)
+             * @enum {string}
+             */
+            invoiceTemplate: "standard" | "thermal";
+            invoicePrefix: string;
+            /**
+             * @description <prefix>/<financial year>/<5 digits>, at most 16 characters
+             * @example INV/2627/00001
+             */
+            readonly invoiceNumberExample: string;
+            expiryAlertDays: number[];
+            /**
+             * Format: double
+             * @description Stock adjustments above this value need approval (TS-017)
+             */
+            approvalValue: number;
+            /** @description Empty means the platform default */
+            idleTimeoutMinutes?: number | null;
+            readonly effectiveIdleTimeoutMinutes: number;
+            /** @enum {string} */
+            rmcPriceBasis: "latest" | "average" | "batch_actual";
+            stockRules: components["schemas"]["StockRules"];
+            /** Format: date-time */
+            updatedAt?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        /** @description Only the fields that are sent change; `stockRules` and read-only fields are not accepted */
+        CompanySettingsUpdate: {
+            fssaiLicenceNumber?: string | null;
+            bankName?: string | null;
+            branch?: string | null;
+            ifsc?: string | null;
+            accountHolder?: string | null;
+            /** @description Encrypted in the secret store; never returned */
+            bankAccountNumber?: string;
+            /** @enum {string} */
+            invoiceTemplate?: "standard" | "thermal";
+            invoicePrefix?: string;
+            expiryAlertDays?: number[];
+            /** Format: double */
+            approvalValue?: number;
+            idleTimeoutMinutes?: number | null;
+            /** @enum {string} */
+            rmcPriceBasis?: "latest" | "average" | "batch_actual";
+            version: components["schemas"]["Version"];
+        };
+        /** @enum {string} */
+        FeatureCode: "whatsapp" | "sms" | "email" | "store_razorpay" | "cod" | "custom_domain" | "production_rmc" | "default_tax" | "ca_monthly_pack" | "ca_include_salary" | "payroll" | "ecommerce_settings";
+        /** @enum {string} */
+        FeatureSecretName: "apiKey" | "password" | "keyId" | "keySecret" | "webhookSecret";
+        FeatureSecretState: {
+            name: components["schemas"]["FeatureSecretName"];
+            configured: boolean;
+            last4?: string | null;
+            required: boolean;
+        };
+        FeatureSecretWrite: {
+            name: components["schemas"]["FeatureSecretName"];
+            value: string;
+        };
+        CaEmail: {
+            /** Format: email */
+            address: string;
+            /** @default false */
+            cc: boolean;
+        };
+        /** @description Non-secret fields. Which ones a feature accepts and requires is fixed per feature (TS-012); a field the feature does not take is refused with 400. */
+        MasterConfigurationSettings: {
+            /** @description whatsapp, sms, email */
+            provider?: string | null;
+            /** @description sms sender id, or whatsapp phone number id */
+            senderId?: string | null;
+            /** @description email (SMTP host) */
+            host?: string | null;
+            /** @description email */
+            port?: number | null;
+            /**
+             * Format: email
+             * @description email
+             */
+            fromAddress?: string | null;
+            /** @description email */
+            username?: string | null;
+            /** @description custom_domain; host name only, stored and never fetched */
+            domain?: string | null;
+            caName?: string | null;
+            firmName?: string | null;
+            caMobile?: string | null;
+            caEmails?: components["schemas"]["CaEmail"][];
+            /**
+             * Format: double
+             * @description default_tax only, from getCompanyTaxDefaults
+             */
+            readonly cgstRate?: number | null;
+            /** Format: double */
+            readonly sgstRate?: number | null;
+            /** Format: double */
+            readonly igstRate?: number | null;
+        };
+        MasterConfigurationFeature: {
+            code: components["schemas"]["FeatureCode"];
+            /** @enum {string} */
+            group: "messaging" | "payments" | "website" | "modules" | "tax" | "ca";
+            name: string;
+            /** @description The switch */
+            enabled: boolean;
+            /** @description Switched on and everything it needs is saved and valid */
+            active: boolean;
+            /**
+             * @description Why the feature is inactive; null when active
+             * @enum {string|null}
+             */
+            inactiveReason?: "switched-off" | "keys-needed" | "fields-needed" | "not-in-plan" | "not-set" | null;
+            /** @description Names of missing fields or keys */
+            missing?: string[];
+            /** @description False for default_tax, which is set on the tax settings page */
+            editable: boolean;
+            settings: components["schemas"]["MasterConfigurationSettings"];
+            secrets: components["schemas"]["FeatureSecretState"][];
+            /** Format: date-time */
+            updatedAt?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        MasterConfiguration: {
+            features: components["schemas"]["MasterConfigurationFeature"][];
+            /** @description False: keys cannot be saved (platform master key missing) */
+            secretStoreConfigured: boolean;
+            ecommerceInPlan: boolean;
+        };
+        MasterConfigurationFeatureUpdate: {
+            enabled: boolean;
+            settings?: components["schemas"]["MasterConfigurationSettings"];
+            /** @description Only the keys to add or replace; keys cannot be removed (switch the feature off instead) */
+            secrets?: components["schemas"]["FeatureSecretWrite"][];
+            version: components["schemas"]["Version"];
+        };
+        UsageMeter: {
+            used: number;
+            /** @description Empty means unlimited */
+            max?: number | null;
+        };
+        MySubscription: {
+            subscription?: components["schemas"]["Subscription"] | null;
+            /**
+             * Format: date
+             * @description Day after the end date; null when it is cancelled at the end, paused or there is no subscription
+             */
+            renewalDate?: string | null;
+            usage: {
+                staff: components["schemas"]["UsageMeter"];
+                products: components["schemas"]["UsageMeter"];
+                ordersThisMonth: components["schemas"]["UsageMeter"];
+                /** Format: int64 */
+                storageBytes: number;
+            };
+        };
+        /** @enum {string} */
+        ComplianceProfileCode: "food" | "packaged" | "other";
+        CategoryWrite: {
+            name: string;
+            /**
+             * Format: uuid
+             * @description An own or a global top-level category
+             */
+            parentId?: string | null;
+            profileCode: components["schemas"]["ComplianceProfileCode"];
+        };
+        CategoryUpdate: components["schemas"]["CategoryWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        Category: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            parentId?: string | null;
+            parentName?: string | null;
+            /** @description Shared by the Super Admin; read-only for the company */
+            isGlobal: boolean;
+            profileCode: components["schemas"]["ComplianceProfileCode"];
+            /**
+             * Format: int64
+             * @description Null for global categories
+             */
+            version?: number | null;
+        };
+        PageCategory: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Category"][];
+        };
+        BrandWrite: {
+            name: string;
+        };
+        BrandUpdate: components["schemas"]["BrandWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        Brand: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            version: components["schemas"]["Version"];
+        };
+        PageBrand: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Brand"][];
+        };
+        UnitWrite: {
+            /** @example box */
+            code: string;
+            /** @example Box */
+            name: string;
+            /** @description Decimals allowed in quantities of this unit (pcs 0, kg 3) */
+            decimals: number;
+        };
+        UnitUpdate: components["schemas"]["UnitWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        Unit: components["schemas"]["UnitWrite"] & {
+            /** Format: uuid */
+            id: string;
+            conversion?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                toUnitId: string;
+                toUnitCode: string;
+                /** Format: double */
+                factor: number;
+            } | null;
+            version: components["schemas"]["Version"];
+        };
+        PageUnit: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Unit"][];
+        };
+        UnitConversionWrite: {
+            /** Format: uuid */
+            fromUnitId: string;
+            /** Format: uuid */
+            toUnitId: string;
+            /**
+             * Format: double
+             * @description 1 from-unit = factor to-units; at most 6 decimals
+             */
+            factor: number;
+        };
+        UnitConversion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromUnitId: string;
+            fromUnitCode: string;
+            /** Format: uuid */
+            toUnitId: string;
+            toUnitCode: string;
+            /** Format: double */
+            factor: number;
+        };
+        PageUnitConversion: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["UnitConversion"][];
+        };
+        UnitConversionResult: {
+            /** Format: double */
+            quantity: number;
+            fromUnitCode: string;
+            toUnitCode: string;
+            /** Format: double */
+            result: number;
+            /** @description True when the result was rounded to the to-unit's decimals */
+            rounded: boolean;
+            /** @enum {string} */
+            path: "same" | "direct" | "inverse" | "via-base";
+        };
+        SupplierAddress: {
+            line1?: string | null;
+            line2?: string | null;
+            city?: string | null;
+            pincode?: string | null;
+        };
+        SupplierWrite: {
+            name: string;
+            contactPerson?: string | null;
+            phone?: string | null;
+            /** Format: email */
+            email?: string | null;
+            address?: components["schemas"]["SupplierAddress"];
+            /** @description Upper-cased; format, state code and checksum validated */
+            gstin?: string | null;
+            /** @description Required without GSTIN; with a GSTIN it is derived and a different value is refused */
+            stateCode?: string | null;
+            /** @default 0 */
+            paymentTermsDays: number;
+            /** @default true */
+            active: boolean;
+        };
+        SupplierUpdate: components["schemas"]["SupplierWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        Supplier: components["schemas"]["SupplierWrite"] & {
+            /** Format: uuid */
+            id: string;
+            stateName: string;
+            /** @description From the GSTIN */
+            pan?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            version: components["schemas"]["Version"];
+        };
+        PageSupplier: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Supplier"][];
+        };
+        TaxSystem: {
+            /** Format: uuid */
+            id: string;
+            /** @example IN-GST */
+            code: string;
+            name: string;
+            /** @example IN */
+            countryCode: string;
+            /** @example INR */
+            currency: string;
+        };
+        PageTaxSystem: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["TaxSystem"][];
+        };
+        TaxComponent: {
+            /** @example CGST */
+            code: string;
+            /** Format: double */
+            ratePercent: number;
+            /** @enum {string} */
+            appliesTo: "intra-state" | "inter-state";
+        };
+        TaxRate: {
+            /** Format: uuid */
+            id: string;
+            systemCode: string;
+            /** @example GST12 */
+            code: string;
+            /** @example GST 12% */
+            name: string;
+            /** Format: double */
+            ratePercent: number;
+            components: components["schemas"]["TaxComponent"][];
+        };
+        PageTaxRate: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["TaxRate"][];
+        };
+        HsnCode: {
+            code: string;
+            description: string;
+        };
+        PageHsnCode: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["HsnCode"][];
+        };
+        /**
+         * @description Per product (WB-1.4.1); anything but taxable carries no tax
+         * @enum {string}
+         */
+        TaxType: "taxable" | "nil-rated" | "exempt" | "zero-rated";
+        GstRates: {
+            /** Format: double */
+            cgstRate: number;
+            /** Format: double */
+            sgstRate: number;
+            /** Format: double */
+            igstRate: number;
+        };
+        CompanyTaxDefaults: {
+            configured: boolean;
+            /** @example IN-GST */
+            taxSystemCode: string;
+            /** @example INR */
+            currency: string;
+            /** Format: double */
+            cgstRate?: number | null;
+            /** Format: double */
+            sgstRate?: number | null;
+            /** Format: double */
+            igstRate?: number | null;
+            pricesIncludeTax: boolean;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        CompanyTaxDefaultsUpdate: components["schemas"]["GstRates"] & {
+            pricesIncludeTax: boolean;
+            version: components["schemas"]["Version"];
+        };
+        CompanyTaxDefaultsSaved: components["schemas"]["CompanyTaxDefaults"] & {
+            /** @description Products on the default that followed the change (0 until WB-1.4.1) */
+            productsUpdated: number;
+        };
+        ApplyTaxDefaultRequest: {
+            productIds: string[];
+        };
+        ApplyTaxDefaultResult: {
+            productsUpdated: number;
+        };
+        TaxRateChange: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "default" | "product";
+            /** Format: uuid */
+            productId?: string | null;
+            productName?: string | null;
+            /** @enum {string} */
+            source: "manual" | "apply-default" | "import";
+            oldRates?: components["schemas"]["GstRates"] | null;
+            newRates: components["schemas"]["GstRates"];
+            productsAffected: number;
+            /** Format: uuid */
+            changedById?: string | null;
+            changedByName?: string | null;
+            viaImpersonation?: boolean;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        PageTaxRateChange: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["TaxRateChange"][];
+        };
+        /** @description Buyer: `buyerGstin` or `buyerStateCode` (one is required; the GSTIN wins and a different state code is refused). Seller: the own company unless `sellerStateCode` is sent. */
+        PlaceOfSupplyRequest: {
+            buyerGstin?: string | null;
+            buyerStateCode?: string | null;
+            sellerStateCode?: string | null;
+            /** Format: double */
+            amount?: number | null;
+            /** Format: double */
+            ratePercent?: number | null;
+            /** @description Default: the company setting */
+            pricesIncludeTax?: boolean | null;
+            taxType?: components["schemas"]["TaxType"];
+        };
+        PlaceOfSupplyResult: {
+            sellerStateCode: string;
+            buyerStateCode: string;
+            /** @description State code of the buyer */
+            placeOfSupply: string;
+            /** @enum {string} */
+            supplyType: "intra-state" | "inter-state";
+            /** Format: double */
+            taxableValue?: number | null;
+            components: {
+                /** @enum {string} */
+                code: "CGST" | "SGST" | "IGST";
+                /** Format: double */
+                ratePercent: number;
+                /** Format: double */
+                amount?: number | null;
+            }[];
+            /** Format: double */
+            totalTax?: number | null;
+            /** Format: double */
+            total?: number | null;
+        };
+        ImportColumn: {
+            key: string;
+            header: string;
+            required: boolean;
+            description?: string;
+        };
+        ImportJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entity: "categories" | "brands" | "units" | "suppliers" | "products";
+            /** @enum {string} */
+            status: "validating" | "previewed" | "confirming" | "completed" | "failed";
+            /** @enum {string} */
+            format: "xlsx" | "csv";
+            fileName: string;
+            totalRows: number;
+            validRows: number;
+            invalidRows: number;
+            importedRows: number;
+            createdCount: number;
+            updatedCount: number;
+            unchangedCount: number;
+            columns: components["schemas"]["ImportColumn"][];
+            /**
+             * Format: uuid
+             * @description An earlier completed job of the same entity had the same file
+             */
+            duplicateOfJobId?: string | null;
+            /** @description Why a job failed, or why a confirm went back to preview (`rows-changed`) */
+            errorCode?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName?: string | null;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            confirmedByName?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        /** @enum {string} */
+        ImportRowStatus: "pending" | "valid" | "invalid" | "imported" | "skipped";
+        ImportRowError: {
+            /** @description Column key; null for a row-level error */
+            column?: string | null;
+            /** @example unknown-unit */
+            code: string;
+            message: string;
+        };
+        ImportRow: {
+            /** Format: uuid */
+            id: string;
+            /** @description Line in the file (header is line 1) */
+            rowNumber: number;
+            status: components["schemas"]["ImportRowStatus"];
+            /** @enum {string|null} */
+            action?: "create" | "update" | "unchanged" | null;
+            /** @description Column key -> text as read from the file */
+            values: {
+                [key: string]: string | null;
+            };
+            errors: components["schemas"]["ImportRowError"][];
+            version: components["schemas"]["Version"];
+        };
+        PageImportRow: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ImportRow"][];
+        };
+        ImportRowFix: {
+            /** @description Column keys of the job; each value at most 1,000 characters */
+            values: {
+                [key: string]: string | null;
+            };
+            version: components["schemas"]["Version"];
+        };
     };
     responses: {
         /** @description `validation-failed` with field errors */
@@ -3206,6 +3825,9 @@ export interface components {
         LabelId: string;
         AlertId: string;
         ImportEntity: "categories" | "brands" | "units" | "suppliers" | "products";
+        ConversionId: string;
+        FeatureCode: components["schemas"]["FeatureCode"];
+        FileFormat: "xlsx" | "csv";
     };
     requestBodies: never;
     headers: never;
@@ -6253,7 +6875,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyProfile"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     updateCompanyProfile: {
@@ -6263,9 +6895,33 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyProfileUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyProfile"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getCompanySettings: {
@@ -6277,7 +6933,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Settings; defaults while nothing is saved (version 0) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySettings"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     updateCompanySettings: {
@@ -6287,9 +6953,42 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanySettingsUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySettings"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `secret-store-not-configured` (bank account number sent while no master key is set) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getMasterConfiguration: {
@@ -6301,7 +7000,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Features in a fixed order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterConfiguration"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     updateMasterConfigurationFeature: {
@@ -6309,13 +7018,46 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                featureCode: string;
+                featureCode: components["parameters"]["FeatureCode"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MasterConfigurationFeatureUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description The feature as saved, with `active` and `inactiveReason` (for example `keys-needed`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterConfigurationFeature"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `feature-managed-elsewhere` (default_tax), `ecommerce-not-in-plan`, `secret-store-not-configured` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getMySubscription: {
@@ -6327,7 +7069,43 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Subscription (empty when none was assigned) and usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySubscription"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    listReferenceComplianceProfiles: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageComplianceProfile"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
         };
     };
     listCategories: {
@@ -6338,6 +7116,11 @@ export interface operations {
                 pageSize?: components["parameters"]["PageSize"];
                 /** @description Case-insensitive search text */
                 q?: components["parameters"]["Q"];
+                scope?: "all" | "own" | "global";
+                /** @description Sub-categories of this category (own or global) */
+                parentId?: string;
+                /** @description Only categories without a parent (parent pickers) */
+                topLevelOnly?: boolean;
             };
             header?: never;
             path?: never;
@@ -6345,7 +7128,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Categories sorted by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCategory"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createCategory: {
@@ -6358,9 +7152,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `category-name-taken` (also when a global category has the name at the same level), `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid-parent`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateCategory: {
@@ -6372,9 +7200,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Category */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `category-name-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `global-category-read-only`, `invalid-parent` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteCategory: {
@@ -6388,7 +7250,25 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `category-in-use`, `global-category-read-only` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listBrands: {
@@ -6406,7 +7286,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Brands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageBrand"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createBrand: {
@@ -6419,9 +7310,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `brand-name-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateBrand: {
@@ -6433,9 +7358,34 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Brand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `brand-name-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteBrand: {
@@ -6449,7 +7399,25 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `brand-in-use` (from WB-1.4.1) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listUnits: {
@@ -6458,6 +7426,8 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
             };
             header?: never;
             path?: never;
@@ -6465,7 +7435,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Units */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageUnit"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createUnit: {
@@ -6478,9 +7459,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `unit-code-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateUnit: {
@@ -6492,9 +7507,66 @@ export interface operations {
             };
             cookie?: never;
         };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitUpdate"];
+            };
+        };
+        responses: {
+            /** @description Unit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `unit-code-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `unit-in-use` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listUnitConversions: {
@@ -6510,7 +7582,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Conversions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageUnitConversion"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createUnitConversion: {
@@ -6523,21 +7606,104 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitConversionWrite"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conversion-exists` (the from-unit already converts), `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid-conversion` (same unit, the to-unit converts itself, or the from-unit is a base of another conversion), `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteUnitConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversionId: components["parameters"]["ConversionId"];
+            };
+            cookie?: never;
+        };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     convertUnits: {
         parameters: {
-            query?: never;
+            query: {
+                quantity: number;
+                fromUnitId: string;
+                toUnitId: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Result rounded to the to-unit's allowed decimals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversionResult"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `no-conversion` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listSuppliers: {
@@ -6548,6 +7714,7 @@ export interface operations {
                 pageSize?: components["parameters"]["PageSize"];
                 /** @description Case-insensitive search text */
                 q?: components["parameters"]["Q"];
+                active?: boolean;
             };
             header?: never;
             path?: never;
@@ -6555,7 +7722,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Suppliers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSupplier"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createSupplier: {
@@ -6568,9 +7746,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `supplier-name-taken`, `supplier-gstin-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getSupplier: {
@@ -6584,7 +7796,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Supplier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     updateSupplier: {
@@ -6596,9 +7819,34 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Supplier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `supplier-name-taken`, `supplier-gstin-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listTaxSystems: {
@@ -6614,7 +7862,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Systems */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTaxSystem"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     listTaxRates: {
@@ -6623,6 +7882,8 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                /** @description Default IN-GST */
+                systemCode?: string;
             };
             header?: never;
             path?: never;
@@ -6630,7 +7891,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Rates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTaxRate"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listHsnCodes: {
@@ -6641,6 +7914,8 @@ export interface operations {
                 pageSize?: components["parameters"]["PageSize"];
                 /** @description Case-insensitive search text */
                 q?: components["parameters"]["Q"];
+                /** @description Default IN-GST */
+                systemCode?: string;
             };
             header?: never;
             path?: never;
@@ -6648,7 +7923,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description HSN codes sorted by code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageHsnCode"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     getCompanyTaxDefaults: {
@@ -6660,7 +7947,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTaxDefaults"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     updateCompanyTaxDefaults: {
@@ -6670,9 +7967,42 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyTaxDefaultsUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Saved defaults with the number of products that followed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTaxDefaultsSaved"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate-not-in-tax-master` (IGST is not a rate of the system), `invalid-tax-split` (CGST must equal SGST and IGST their sum) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     applyTaxDefaultToProducts: {
@@ -6685,9 +8015,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyTaxDefaultRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Products updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyTaxDefaultResult"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `tax-defaults-not-set`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listTaxRateChanges: {
@@ -6700,6 +8064,7 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description Exclusive end (default now) */
                 to?: components["parameters"]["To"];
+                scope?: "default" | "product";
             };
             header?: never;
             path?: never;
@@ -6707,7 +8072,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTaxRateChange"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     calculatePlaceOfSupply: {
@@ -6717,14 +8093,30 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOfSupplyRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Decision and, when an amount was sent, the amounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOfSupplyResult"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
         };
     };
     downloadImportTemplate: {
         parameters: {
-            query?: never;
+            query?: {
+                format?: components["parameters"]["FileFormat"];
+            };
             header?: never;
             path: {
                 entity: components["parameters"]["ImportEntity"];
@@ -6733,7 +8125,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Template file (Content-Disposition attachment) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     uploadImport: {
@@ -6748,9 +8152,65 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Job in status `validating`; poll getImportJob */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `payload-too-large` with `maxBytes` */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported-media-type` with `allowedTypes` (xlsx or UTF-8 csv, checked by content) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `template-mismatch` (with `missingColumns`, `unknownColumns`), `import-empty`, `import-too-many-rows` (with `maxRows`), `file-unreadable`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getImportJob: {
@@ -6764,7 +8224,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listImportRows: {
@@ -6773,6 +8244,7 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                status?: components["schemas"]["ImportRowStatus"];
             };
             header?: never;
             path: {
@@ -6782,7 +8254,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageImportRow"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     fixImportRow: {
@@ -6795,9 +8279,34 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowFix"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Row with its new status and errors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRow"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `import-not-editable` (job not in `previewed`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     revalidateImport: {
@@ -6811,30 +8320,94 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Job in status `validating` */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `import-not-editable` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     confirmImport: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Client-generated UUID; a retry with the same key and body replays the first result (kept 7 days) */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
             };
             path: {
                 jobId: components["parameters"]["JobId"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionOnly"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Already confirming or completed: nothing is imported again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Job in status `confirming`; poll getImportJob */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `import-not-ready` (validating or failed), `import-has-no-valid-rows`, `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     exportEntity: {
         parameters: {
             query?: {
-                format?: "xlsx" | "csv";
+                format?: components["parameters"]["FileFormat"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
             };
             header?: never;
             path: {
@@ -6844,7 +8417,28 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description File (Content-Disposition attachment, `<entity>-<yyyyMMdd>.<format>`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `export-too-large` (more than 50,000 rows) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listProducts: {

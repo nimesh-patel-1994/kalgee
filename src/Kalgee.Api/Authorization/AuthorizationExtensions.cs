@@ -15,6 +15,7 @@ public static class AuthorizationExtensions
 {
     public const string SuperAdminPolicy = "SuperAdmin";
     public const string CompanyAdminPolicy = "CompanyAdmin";
+    public const string CompanySetupPolicy = "CompanySetup";
     public const string ImpersonationPolicy = "Impersonation";
     public const string NotImpersonatingPolicy = "NotImpersonating";
 
@@ -37,6 +38,11 @@ public static class AuthorizationExtensions
             .AddPolicy(NotImpersonatingPolicy, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => !context.User.HasClaim(c => c.Type == JwtTokenService.ImpersonationClaim)))
+            // The Company Admin, or the Super Admin logged in as the company (TS-012 step 9). Never staff.
+            .AddPolicy(CompanySetupPolicy, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.HasClaim(c => c.Type == JwtTokenService.ImpersonationClaim)
+                    || context.User.HasClaim(JwtTokenService.RoleKindClaim, JwtTokenService.ToClaim(RoleKind.CompanyAdmin))))
             .AddPolicy(CompanyAdminPolicy, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireClaim(JwtTokenService.RoleKindClaim, JwtTokenService.ToClaim(RoleKind.CompanyAdmin)));
@@ -64,7 +70,12 @@ public static class AuthorizationExtensions
         where TBuilder : IEndpointConventionBuilder =>
         builder.RequireAuthorization(NotImpersonatingPolicy);
 
-    /// <summary>For the Company-Admin-only areas (company settings, approvals), which arrive from WB-1.3.1.</summary>
+    /// <summary>For the company setup (TS-012): the Company Admin, also through a 'login as' token; staff are refused.</summary>
+    public static TBuilder RequireCompanySetup<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.RequireAuthorization(CompanySetupPolicy);
+
+    /// <summary>For the Company Admin alone, never through a 'login as' token (the company's subscription billing, approvals).</summary>
     public static TBuilder RequireCompanyAdmin<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
         builder.RequireAuthorization(CompanyAdminPolicy);

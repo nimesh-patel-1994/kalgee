@@ -98,13 +98,20 @@ public sealed class ProfileAndFileTests : AccessTestBase
 
     [Fact]
     [Trait("Scenario", "BE-T-055")]
-    public async Task CompanyLogo_IsForTheSuperAdminOnly()
+    public async Task CompanyLogo_IsForTheSuperAdminAndTheCompanyAdmin()
     {
         using var admin = await AsAsync(AshaId);
+        using var staff = await AsAsync(BharatId);
         using var platform = await AsAsync(SuperAdminId);
         using (var form = Upload(Png(100), purpose: "company-logo"))
         {
-            await ExpectProblemAsync(admin.PostAsync("/v1/files", form), 403, "forbidden");
+            await ExpectProblemAsync(staff.PostAsync("/v1/files", form), 403, "forbidden");
+        }
+
+        // The Company Admin uploads the company's own logo (WB-1.3.1, TS-012 step 2).
+        using (var form = Upload(Png(100), purpose: "company-logo"))
+        {
+            await ExpectAsync(admin.PostAsync("/v1/files", form), HttpStatusCode.Created);
         }
 
         using var logo = Upload(Png(100), purpose: "company-logo");
@@ -114,7 +121,7 @@ public sealed class ProfileAndFileTests : AccessTestBase
             Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         }
 
-        // Platform files are not readable by company users until companies carry their logo (WB-1.1.4).
+        // A platform file is readable by a company only while it is that company's logo (WB-1.1.4).
         await ExpectProblemAsync(admin.GetAsync($"/v1/files/{created.GetProperty("id").GetGuid()}"), 404, "not-found");
     }
 

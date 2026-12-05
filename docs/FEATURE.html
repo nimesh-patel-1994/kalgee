@@ -33,12 +33,13 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <a href="#companies" data-page="companies">Companies</a>
 <a href="#subscriptions" data-page="subscriptions">Subscriptions</a>
 <a href="#platform" data-page="platform">Running the platform</a>
+<a href="#company-setup" data-page="company-setup">Company setup</a>
 <a href="#whats-new" data-page="whats-new">What's new</a>
 <a href="#coming-next" data-page="coming-next">Coming next</a>
 </nav><main id="main">
 <section class="page" id="overview" data-page="overview"><h2>Overview</h2>
 <p>Kalagee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.</p>
-<p class="summary">11 features across 5 area(s). Use the menu or the search box to find what you need.</p></section>
+<p class="summary">15 features across 6 area(s). Use the menu or the search box to find what you need.</p></section>
 <section class="page" id="sign-in" data-page="sign-in"><h2>Signing in</h2>
 <p class="summary">Getting into the admin panel and keeping your account safe.</p>
 <article class="feature" id="sign-in-sign-in-and-recover-your-password" data-req="REQ-002"><h3>Sign in and recover your password<span class="tag">PH-1</span></h3><p class="what">You sign in with your email address or mobile number and your password, and can set a new password if you forget it.</p>
@@ -170,6 +171,41 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <li>The company is suspended while the request is open.</li>
 <li>Billing records are kept after deletion.</li>
 </ul>
+</article>
+</section>
+<section class="page" id="company-setup" data-page="company-setup"><h2>Company setup</h2>
+<p class="summary">For the company administrator who sets up the company.</p>
+<article class="feature" id="company-setup-company-settings" data-req="REQ-059"><h3>Company settings<span class="tag">PH-1</span></h3><p class="what">The company administrator keeps the company profile and logo, bank details, invoice settings, alert settings and the sign-out time. Fixed stock rules are shown for information.</p>
+<h4>How to use it</h4><ol>
+<li>Open Settings, then Company.</li>
+<li>Choose a tab, change the details and press save.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>The saved bank account number shows only its last 4 characters.</li>
+<li>GSTIN, PAN, currency and timezone are changed by Kalagee support.</li>
+</ul>
+</article>
+<article class="feature" id="company-setup-your-plan-and-usage" data-req="REQ-059"><h3>Your plan and usage<span class="tag">PH-1</span></h3><p class="what">The company administrator sees the current plan, how much of each limit is used, the renewal date and the invoices.</p>
+<h4>How to use it</h4><ol>
+<li>Open Settings, then Subscription.</li>
+</ol>
+</article>
+<article class="feature" id="company-setup-switches-and-service-keys" data-req="REQ-060"><h3>Switches and service keys<span class="tag">PH-1</span></h3><p class="what">The company administrator switches features on and off and saves the keys of outside services. A feature stays inactive until its details and keys are complete.</p>
+<h4>How to use it</h4><ol>
+<li>Open Settings, then Master Configuration.</li>
+<li>Press Configure to enter details and keys, then switch the feature on.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>Saved keys show only their last 4 characters and can be replaced.</li>
+<li>This stores the settings. Sending messages and taking store payments are not available yet.</li>
+<li>Keys are checked for their format only, not with the provider.</li>
+</ul>
+</article>
+<article class="feature" id="company-setup-units-of-measure" data-req="REQ-020"><h3>Units of measure<span class="tag">PH-1</span></h3><p class="what">Keep your units, such as box and pieces, with how they convert into each other, and check a conversion.</p>
+<h4>How to use it</h4><ol>
+<li>Open Masters, then Units.</li>
+<li>Add a unit, and give it a conversion if it relates to another unit.</li>
+</ol>
 </article>
 </section>
 <section class="page" id="whats-new" data-page="whats-new"><h2>What's new</h2><ul>

@@ -6,6 +6,7 @@ import { resetSession } from '@/api/session'
 import { page } from '@/test/access-fixtures'
 import { invoice } from '@/test/billing-fixtures'
 import { superAdminMe } from '@/test/company-fixtures'
+import { mySubscription } from '@/test/company-setup-fixtures'
 import { problem } from '@/test/handlers'
 import { setViewport } from '@/test/matchMedia'
 import { renderApp } from '@/test/render'
@@ -32,8 +33,9 @@ function fakeCheckout() {
 }
 
 function serve(order?: () => Response) {
-  const state = { invoices: [invoice] as Invoice[], keys: [] as (string | null)[] }
+  const state = { invoices: [invoice] as Invoice[], keys: [] as (string | null)[], planReads: 0 }
   server.use(
+    http.get('*/v1/company/subscription', () => (state.planReads++, HttpResponse.json(mySubscription))),
     http.get('*/v1/company/subscription/invoices', () => HttpResponse.json(page(state.invoices))),
     http.post('*/v1/company/subscription/invoices/:id/razorpay-order', ({ request }) => {
       state.keys.push(request.headers.get('Idempotency-Key'))
@@ -69,10 +71,13 @@ describe('UI-T-026: pay now', () => {
 
     act(() => opened[0].handler())
     expect(await screen.findByText(/Waiting for confirmation/)).toBeInTheDocument()
+    expect(state.planReads).toBe(1)
     // The webhook arrives: the next read shows it.
     state.invoices = [{ ...invoice, status: 'paid', paidAt: '2026-11-29T06:00:00Z' }]
     expect(await screen.findByText(/Payment received/, {}, { timeout: 8_000 })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pay now/ })).not.toBeInTheDocument()
+    // UI-035: the plan above is read again.
+    await waitFor(() => expect(state.planReads).toBe(2))
   }, 15_000)
 
   it('UI-T-026: after 60 seconds without confirmation it stops waiting and does not offer a second payment', async () => {

@@ -9,7 +9,7 @@ namespace Kalgee.Infrastructure.Logging;
 
 /// <summary>
 /// Serilog destructuring policy: when an object is logged with <c>{@Obj}</c>, properties named like password, token,
-/// secret, key, otp, authorization or cookie are replaced by <c>***</c> (SD-110, SEC-006).
+/// secret, key, otp, authorization, cookie or account number are replaced by <c>***</c> (SD-110, SEC-006).
 /// </summary>
 public sealed partial class RedactionPolicy : IDestructuringPolicy
 {
@@ -40,6 +40,6 @@ public sealed partial class RedactionPolicy : IDestructuringPolicy
         return true;
     }
 
-    [GeneratedRegex("password|token|secret|key|otp|authorization|cookie", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("password|token|secret|key|otp|authorization|cookie|accountnumber", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SensitiveName();
 }

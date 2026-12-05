@@ -39,6 +39,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 93 work batches (abou
 | WB-1.2.3 | 2026-11-30 | 8 | 8 | 14 | 8.5 | |
 | WB-1.2.4 | 2026-11-30 | 6 | 6 | 4 | 6.9 | |
 | WB-1.3.0 | 2026-12-05 | 7 | 7 | about 2 | 6.9 (unchanged) | Weekly reading 25 to 27; too small to recalibrate from. Review 1 round plus 5 minor fixes, test 1 round. |
+| WB-1.3.1 | 2026-12-05 | 7 | 7 | 8 | 6 | |
 
 ## Re-plans
 | Date | Why | What moved |

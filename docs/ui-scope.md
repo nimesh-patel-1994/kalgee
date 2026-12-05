@@ -3,7 +3,7 @@
 > What the frontend builder must deliver. Stack comes from `SystemDesign.md` header.
 > Owned by the `ui-scope` skill.
 > Header `frontend`: `react` for `apps/admin` (role admin) and `apps/storefront` (role storefront). **PH-1 touches only `apps/admin`**; the storefront section starts in PH-4 (UI-first, WB-4.2.1, OQ-1 in SystemDesign). Profile: `stack-react`. Decisions: SD-108 (shadcn/ui on Tailwind with design tokens, Hallmark lint), SD-109 (TanStack Query, React Hook Form + Zod, React Router, TanStack Table).
-> MS-1.1 items are complete; MS-1.2 items are complete (G2 approved 2026-11-29); MS-1.3 and MS-1.4 items are one line each (`@WB-` tag), detailed at that milestone's G2. Every item lists the operationIds it uses from `api-contract.yaml`; no other calls are allowed.
+> MS-1.1 items are complete; MS-1.2 items are complete (G2 approved 2026-11-29); MS-1.3 items are complete (G2 approved 2026-12-05); MS-1.4 items are one line each (`@WB-` tag), detailed at that milestone's G2. Every item lists the operationIds it uses from `api-contract.yaml`; no other calls are allowed.
 > Default states for every screen item unless stated: **loading** (skeleton rows/fields, no layout shift), **empty** (plain sentence + primary action if permitted), **error** (problem `title`/`detail` in an inline alert with Retry; field errors from `errors`), **success** (toast for writes, data otherwise), **permission denied** (403 page for routes; controls hidden when the action is missing).
 
 ## App: admin (`apps/admin`)
@@ -226,20 +226,69 @@ Every item: App admin; states loading, empty, error, success and permission deni
 - UI-063 [IMPLEMENTED 2026-12-05 15:58] @PH-1 @WB-1.3.0 Both-theme check: existing unit and browser suites green, axe on the main screens in light and dark at 375 and 1280 px — REQ-148, REQ-149
   - Done when: UI-T-066 passes.
 
-### MS-1.3 Company setup and master data (item level)
-- UI-033 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company settings tabs (profile, bank, invoice template and numbering, alerts and notifications, stock rules read-only, RMC basis) — REQ-059, TS-012; getCompanyProfile, updateCompanyProfile, getCompanySettings, updateCompanySettings, uploadFile
-- UI-034 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Master Configuration table (toggle, active state, key fields masked to last 4, "keys needed" message; Company Admin only) — REQ-060, REQ-NFR-008, TS-012; getMasterConfiguration, updateMasterConfigurationFeature
-- UI-035 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company subscription page (plan, usage vs limits, renewal date, invoices) — REQ-059, TS-012; getMySubscription, listMySubscriptionInvoices
-- UI-036 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories (own editable, global read-only badge, compliance profile) — REQ-020, TS-013; listCategories, createCategory, updateCategory, deleteCategory, listComplianceProfiles
-- UI-037 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands — REQ-020, TS-013; listBrands, createBrand, updateBrand, deleteBrand
-- UI-038 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Units and conversions (with a conversion check) — REQ-020, TS-013; listUnits, createUnit, updateUnit, listUnitConversions, createUnitConversion, convertUnits
-- UI-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers (GSTIN check, state derived, payment terms) — REQ-020, REQ-085, TS-013; listSuppliers, createSupplier, getSupplier, updateSupplier
-- UI-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Tax settings page — REQ-021, REQ-062, TS-014; listTaxSystems, listTaxRates, listHsnCodes, getCompanyTaxDefaults, updateCompanyTaxDefaults
+### MS-1.3 Company setup and master data (full detail, G2 approved 2026-12-05)
+Every item: app admin; new screens use theme roles and `src/shared/ui` (DES-014) and required-field marks through `FormField required` (DES-013, TS-024); loading, empty, error (problem `detail`, Retry) and 403 states; `version` sent on every update and 412 shown as "Changed by someone else, reload"; forms `mode: 'onTouched'` with Zod schemas mirroring the contract; MSW handlers and fixtures with original dummy data. Mocked browser tests carry the tag `@WB-1.3.x`. New shared component: `src/shared/ui/switch.tsx` (shadcn Switch on the existing `radix-ui` package, no new dependency).
 
-- UI-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import wizard (template, upload, preview grid with row errors, fix, re-validate, confirm) — REQ-022, TS-015; downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport
-- UI-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export buttons on master lists (xlsx/csv, needs `export`) — REQ-022, TS-015; exportEntity
-- UI-058 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Default change dialog with 'apply to selected' and tax rate change history — REQ-062, TS-014; applyTaxDefaultToProducts, listTaxRateChanges
-- UI-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 MS-1.3 integration: journey J-7, Hallmark and axe pass — REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, TS-020
+- UI-033 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Company settings tabs (profile, bank, invoice template and numbering, alerts and notifications, stock rules read-only, RMC basis)
+  - Implements: REQ-059, REQ-006, REQ-003, TS-012
+  - Uses API: getCompanyProfile, updateCompanyProfile, getCompanySettings, updateCompanySettings, uploadFile (`purpose=company-logo`), getFile
+  - Behaviour: route `/settings/company`, Company Admin only; tabs Profile, Bank, Invoices, Alerts, Stock rules, Session, synced to `?tab=`. Profile: name (required), logo upload with preview and Remove, address, contact email and phone; GSTIN, PAN, currency, timezone and financial year shown as read-only text with "Changed by Kalagee support" (no input). Bank: bank name, branch, IFSC (format check `^[A-Z]{4}0[A-Z0-9]{6}$`), account holder; account number empty with "Saved, ends in 1234" and Replace (same pattern as UI-029), field cleared after save. Invoices: prefix, next-number preview, template size (standard / thermal). Alerts: expiry alert days (list editor, default 30/15/7, 1 to 3 different values of 1 to 365), approval value (a stock adjustment above it needs approval), no low-stock toggle; a link to the user's own notification preferences (OQ-36). Stock rules: FEFO and "No negative stock" as read-only rows with a short reason. Session: idle timeout override in minutes (empty = platform default, 5 to 240); the client timer already follows `idleTimeoutMinutes` of the token response, so the new value applies from the next token refresh. RMC basis: select (`latest` / `average` / `batch_actual`), shown with the note "Used from Phase 4". Each tab saves its own section; unsaved changes prompt before tab change or leaving.
+  - Done when: UI-T-034 and UI-T-067 pass.
+- UI-034 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Master Configuration table (toggle, active state, key fields masked to last 4, "keys needed" message; Company Admin only) (CHG-074: when details and a required key are both missing, the message is "Details and keys needed".)
+  - Implements: REQ-060, REQ-NFR-008, TS-012
+  - Uses API: getMasterConfiguration, updateMasterConfigurationFeature
+  - Behaviour: route `/settings/master-configuration`, Company Admin only (staff see the 403 page, menu entry hidden). Table: feature, Switch (on/off), status badge (Active / Inactive with the `inactiveReason` text, e.g. "Keys needed"), Configure. Configure opens a sheet with the feature's fields and secret inputs (`type=password`, `autocomplete=off`, empty with "Saved, ends in 1234" and Replace; no Clear, keys are replace-only, OQ-26); values are dropped from form state after the request and never stored in the query cache. `editable=false` rows (default_tax) show "Managed in Tax settings" with a link; `not-in-plan` rows show "Not in your plan" with the switch disabled while off; a feature already on can still be switched off (TS-012 step 8: switching off is always allowed); `secretStoreConfigured=false` shows a notice and disables secret inputs. The badge updates from the response, not optimistically.
+  - Done when: UI-T-035 and UI-T-068 pass.
+- UI-035 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Company subscription page (plan, usage vs limits, renewal date, invoices) — extends UI-025 on the same route
+  - Implements: REQ-059, REQ-010, TS-012
+  - Uses API: getMySubscription, listMySubscriptionInvoices (existing)
+  - Behaviour: route `/settings/subscription`; summary card above the existing invoice table: plan name, status badge, period, renewal date, and one meter per limit ("Staff 3 of 5", warning role at 80% or more, "Unlimited" when no limit); a missing subscription shows the empty state.
+  - Done when: UI-T-036 passes.
+- UI-038 [IMPLEMENTED 2026-12-05 20:31] @PH-1 @WB-1.3.1 Units and conversions (with a conversion check)
+  - Implements: REQ-020, TS-013
+  - Uses API: listUnits, createUnit, updateUnit, deleteUnit, listUnitConversions, createUnitConversion, deleteUnitConversion, convertUnits
+  - Behaviour: route `/masters/units`, permission `units:view` (create/edit/delete per action). Table of units (code, name, decimals, "1 box = 12 pcs" when it has a conversion); dialog form with code (required), name (required), decimals (0 to 3) and optional "Converts to" (base unit select listing only units without their own conversion, factor > 0). Delete with confirmation; 422 `unit-in-use` shown as a message. "Check a conversion" panel: quantity, from, to, result text (e.g. "2 box = 24 pcs") or "No conversion between these units".
+  - Done when: UI-T-039 passes.
+- UI-036 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories (own editable, global read-only badge, compliance profile)
+  - Implements: REQ-020, REQ-015, TS-013
+  - Uses API: listCategories, createCategory, updateCategory, deleteCategory, listReferenceComplianceProfiles (replaces the Super Admin-only listComplianceProfiles for company users)
+  - Behaviour: route `/masters/categories`, permission `categories:view`. Tree table (parent rows with indented children), filter Own / Global / All. Global rows show a "Global" badge and no edit or delete actions. Dialog form: name (required), parent (optional; top-level own and global categories), compliance profile (required for top-level, inherited and shown read-only for a child). Errors `category-name-taken` on the name field; `category-in-use` and `invalid-parent` as form messages.
+  - Done when: UI-T-037 and UI-T-069 pass.
+- UI-037 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands
+  - Implements: REQ-020, TS-013
+  - Uses API: listBrands, createBrand, updateBrand, deleteBrand
+  - Behaviour: route `/masters/brands`, permission `brands:view`; table with search; dialog with name (required) and active; delete with confirmation; `brand-name-taken` on the name field, `brand-in-use` as a message.
+  - Done when: UI-T-038 passes.
+- UI-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers (GSTIN check, state derived, payment terms)
+  - Implements: REQ-020, REQ-085, TS-013
+  - Uses API: listSuppliers, createSupplier, getSupplier, updateSupplier, listGstStates (existing)
+  - Behaviour: routes `/masters/suppliers`, `/masters/suppliers/new`, `/masters/suppliers/:supplierId`; permission `suppliers:view`. List with search, Active filter, paging. Form: name (required), GSTIN (optional, checked with `lib/gstin.ts` on blur), state (required; filled and locked from a valid GSTIN), contact person, phone, email, address, payment terms in days (0 to 365), active. Invalid GSTIN blocks the submit with a field error; `supplier-gstin-taken` and `supplier-name-taken` on their fields. No delete (OQ-30); "Inactive" instead.
+  - Done when: UI-T-040 and UI-T-070 pass.
+- UI-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Tax settings page
+  - Implements: REQ-021, REQ-062, TS-014
+  - Uses API: listTaxSystems, listTaxRates, listHsnCodes, getCompanyTaxDefaults, updateCompanyTaxDefaults
+  - Behaviour: route `/settings/tax`; view for `tax:view`, save for the Company Admin only (others read-only). Shows the tax system (India GST, INR). Form: tax type (required; regular, composition, exempt, nil), default rate (required, select from listTaxRates) which fills CGST / SGST / IGST read-only (12% → 6 / 6 / 12), "Prices include tax" switch. Empty state "Tax defaults not set" with the form. HSN lookup panel: search by code or words, paged results (code, short description, usual rate). A worked example line under the form ("Price 112 incl. tax → taxable 100.00 + CGST 6.00 + SGST 6.00") computed on the client for display only.
+  - Done when: UI-T-071 passes.
+- UI-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import wizard (template, upload, preview grid with row errors, fix, re-validate, confirm)
+  - Implements: REQ-022, TS-015
+  - Uses API: downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport
+  - Behaviour: "Import" button on each master list (shown with `<entity>:create`) opens `/imports/new?entity=`; steps 1 Template (download xlsx or csv), 2 Upload (one file, `.xlsx`/`.csv`, 5 MB checked before sending; 413/415/422 messages shown), then `/imports/:jobId`: status polled every 2 s while `validating` or `confirming` (stops on leave or a final status). Preview: counts (valid / invalid), filter All / Invalid, paged grid with the job's columns, row number and error list; cell text rendered as plain text. Fix: row dialog with the columns as text inputs, saved with fixImportRow; "Re-validate" after fixes. Confirm: dialog "Import N valid rows; M invalid rows are skipped", sends one `Idempotency-Key` generated when the dialog opens and reused on retry; button disabled while pending and after success; result shows created and updated counts with a link back to the list. `import-not-editable` and `rows-changed` reload the job.
+  - Done when: UI-T-042 and UI-T-072 pass.
+- UI-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export buttons on master lists (xlsx/csv, needs `export`)
+  - Implements: REQ-022, TS-015
+  - Uses API: exportEntity
+  - Behaviour: "Export" menu (Excel, CSV) on categories, brands, units and suppliers, shown with `<entity>:export`; applies the list's current search; downloads through `lib/download.ts` (blob, file name from the server); `export-too-large` shown as a message.
+  - Done when: UI-T-043 passes.
+- UI-058 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Default change dialog and tax rate change history; the 'apply to selected' product picker is added in WB-1.4.1 with products (OQ-21)
+  - Implements: REQ-062, TS-014
+  - Uses API: updateCompanyTaxDefaults, listTaxRateChanges; applyTaxDefaultToProducts from WB-1.4.1
+  - Behaviour: on `/settings/tax`, saving a changed default rate opens a confirmation showing old → new rate and "Products on the default rate follow it; products with their own rate keep it"; after saving shows `productsUpdated`. "Rate history" tab: paged table (date, who, old, new, scope, products affected), newest first.
+  - Done when: UI-T-041 and UI-T-073 pass.
+- UI-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 MS-1.3 integration: journey J-7, Hallmark and axe pass
+  - Implements: REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, REQ-085, TS-020
+  - Uses API: those above
+  - Behaviour: menu groups added (see section 2); J-7 as described in section 6.
+  - Done when: UI-T-044 passes; axe has no serious or critical finding on the MS-1.3 screens in light and dark at 375 and 1280 px; Hallmark has no Floor finding.
 
 ### MS-1.4 Products and the stock engine (item level)
 - UI-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product list (search, category filter, visible-on-website badge) — REQ-023, TS-016; listProducts
@@ -277,10 +326,16 @@ Every item: App admin; states loading, empty, error, success and permission deni
 | Plans, Billing, Platform dashboard | `/platform/plans`, `/platform/billing`, `/platform/dashboard` | Super Admin | UI-020, UI-024, UI-026 |
 | Announcements, Global categories, Settings, Activity, Offboarding | `/platform/announcements`, `/platform/categories`, `/platform/settings`, `/platform/activity`, `/platform/offboarding` | Super Admin | UI-027 to UI-031 |
 | Subscription and invoices | `/settings/subscription` | Company Admin | UI-025, extended by UI-035 |
-| MS-1.2 to MS-1.4 screens | `/platform/plans`, `/platform/billing`, `/platform/dashboard`, `/platform/announcements`, `/platform/categories`, `/platform/settings`, `/platform/activity`, `/platform/offboarding`, `/settings/*`, `/settings/master-configuration`, `/settings/subscription`, `/masters/{categories,brands,units,suppliers}`, `/settings/tax`, `/imports/:jobId`, `/products`, `/products/:productId`, `/stock`, `/stock/:stockItemId`, `/stock/opening`, `/stock/adjustments`, `/approvals`, `/raw-materials`, `/packing-items`, `/labels`, `/stock/wastage`, `/alerts`, `/stock/valuation` | per module permission; settings, Master Configuration, approvals, subscription: Company Admin only | fixed at each milestone's G2 |
+| Company settings | `/settings/company?tab=` | Company Admin | UI-033 |
+| Master Configuration | `/settings/master-configuration` | Company Admin | UI-034 |
+| Tax settings | `/settings/tax?tab=` | `tax:view` (save: Company Admin) | UI-040, UI-058 |
+| Categories, Brands, Units | `/masters/categories`, `/masters/brands`, `/masters/units` | `<entity>:view` (per action) | UI-036, UI-037, UI-038 |
+| Suppliers | `/masters/suppliers`, `/masters/suppliers/new`, `/masters/suppliers/:supplierId` | `suppliers:view` (per action) | UI-039 |
+| Import wizard | `/imports/new?entity=`, `/imports/:jobId` | `<entity>:create` | UI-041 |
+| MS-1.4 screens | `/products`, `/products/:productId`, `/stock`, `/stock/:stockItemId`, `/stock/opening`, `/stock/adjustments`, `/approvals`, `/raw-materials`, `/packing-items`, `/labels`, `/stock/wastage`, `/alerts`, `/stock/valuation` | per module permission; settings, Master Configuration, approvals, subscription: Company Admin only | fixed at each milestone's G2 |
 
 
-Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, Labels, Masters, Staff, Roles, Settings (Company Admin). Super Admin: Platform dashboard, Companies, Plans, Billing, Global categories, Announcements, Company Admin roles, Activity log, Settings.
+Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, Labels, Masters (Categories, Brands, Units, Suppliers; each by its `view` permission), Staff, Roles, Settings (Company, Master Configuration, Subscription: Company Admin; Tax: `tax:view`). Super Admin: Platform dashboard, Companies, Plans, Billing, Global categories, Announcements, Company Admin roles, Activity log, Settings.
 
 ## 3. Design system and UX rules
 - Tokens: DES-010 (Slate teal), DES-011 (no accent), DES-012 (light and dark), DES-013 (required fields), DES-014 (new screens use theme roles and shared components), DES-020 (Inter, bundled), DES-021 (type scale), spacing `--space-1..8` (4 px steps), radii `--radius-1..3`; never hard-coded values (UI-REV-002). The wordmark "Kalgee" stands in for the logo (DES-002).
@@ -319,6 +374,8 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 - UI-REV-016 The production build works under the CSP of SEC-UI-004: no inline scripts, no `eval`, third-party scripts only from the allow-listed origins (SEC-UI-004).
 - UI-REV-017 New or changed components use semantic theme roles and `src/shared/ui`, and are readable in light and dark (DES-014).
 - UI-REV-018 Every required field passes `required` to its label; optional and not-applicable fields do not (DES-013).
+- UI-REV-019 From MS-1.3: secret inputs (feature keys, bank account number) are write-only: `type=password`, `autocomplete=off`, never pre-filled, cleared from form state after the request, never written to the query cache, logs or the URL (SEC-UI-008).
+- UI-REV-020 Text from imported files and exports (cells, row errors, file names) is rendered as text; downloads go through `lib/download.ts` (blob URL revoked after use); polling stops on unmount and on a final status (SEC-UI-002, SEC-UI-008).
 - Security items: see `security.md` section "Frontend".
 
 ## 6. Unit and component test scenarios
@@ -357,17 +414,24 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 | UI-T-031 | ActivityLog | filter by company | only that company's Super Admin actions (AC REQ-004 #2) | UI-030 |
 | UI-T-032 | Offboarding | export finished, retention in future | download enabled, deletion date shown (AC WB-1.2.3 #4) | UI-031 |
 | UI-T-033 | Journey J-6 | subscription lifecycle | passes | UI-032 |
-| UI-T-034 | SettingsTabs | stock rules section | FEFO and no-negative shown read-only (AC REQ-059 #1) | UI-033 |
-| UI-T-035 | MasterConfiguration | WhatsApp on without keys; staff user | "keys needed", inactive (AC WB-1.3.1 #1); 403 page (AC REQ-060 #3) | UI-034 |
-| UI-T-036 | SubscriptionPage | 3 of 5 staff | "3 of 5" and renewal date (AC REQ-059 #2) | UI-035 |
-| UI-T-037 | Categories | global row | read-only badge, no edit (AC WB-1.3.2 #1) | UI-036 |
-| UI-T-038 | Brands | duplicate name 409 | field error | UI-037 |
-| UI-T-039 | Units | 1 box = 12 pcs, convert 2 | 24 pcs shown (AC WB-1.3.1 #3) | UI-038 |
-| UI-T-040 | SupplierForm | invalid GSTIN | field error, nothing sent (AC REQ-085 #1) | UI-039 |
-| UI-T-041 | TaxDefaultDialog | change default with 'apply to selected' | selected products listed; payload correct (AC WB-1.3.3 #1) | UI-058 |
-| UI-T-042 | ImportWizard | preview with one invalid row; confirm | invalid row marked, others valid (AC WB-1.3.3 #3); confirm disabled after success | UI-041 |
-| UI-T-043 | ExportButton | without `export` permission | hidden | UI-042 |
+| UI-T-034 | SettingsTabs | stock rules tab; staff user opens `/settings/company` | FEFO and no-negative shown read-only, no input (AC REQ-059 #1); 403 page | UI-033 |
+| UI-T-035 | MasterConfiguration | WhatsApp on without keys (MSW `keys-needed`); staff user | "Keys needed" badge, inactive (AC WB-1.3.1 #1); 403 page and no menu entry (AC REQ-060 #3) | UI-034 |
+| UI-T-036 | SubscriptionPage | 3 of 5 staff; no limit; no subscription | "Staff 3 of 5" and renewal date (AC REQ-059 #2); "Unlimited"; empty state | UI-035 |
+| UI-T-037 | Categories | global row | "Global" badge, no edit or delete action (AC WB-1.3.2 #1) | UI-036 |
+| UI-T-038 | Brands | duplicate name 409 `brand-name-taken`; delete | field error; confirmation then row removed | UI-037 |
+| UI-T-039 | Units | 1 box = 12 pcs, check 2 box → pcs; MSW 422 `unit-in-use` | "2 box = 24 pcs" (AC WB-1.3.1 #3); message, row kept | UI-038 |
+| UI-T-040 | SupplierForm | invalid GSTIN | field error on blur, nothing sent (AC REQ-085 #1) | UI-039 |
+| UI-T-041 | TaxDefaultDialog | change default 12% → 18% | confirmation shows old → new and the notice; payload has the new rate and `version`; `productsUpdated` shown (AC WB-1.3.3 #1 at UI level; picker tested in WB-1.4.1) | UI-058 |
+| UI-T-042 | ImportWizard | preview with one invalid row; confirm; confirm clicked twice | invalid row marked with its error, others valid (AC WB-1.3.3 #3); one request with one `Idempotency-Key`, button disabled after success (#4) | UI-041 |
+| UI-T-043 | ExportButton | without / with `suppliers:export`; MSW `export-too-large` | hidden; blob download with the server file name; message | UI-042 |
 | UI-T-044 | Journey J-7 | company setup from zero | passes | UI-043 |
+| UI-T-067 | SettingsTabs | GSTIN and PAN; saved bank number; replace it; IFSC "ABCD1234567"; logo upload | read-only text; "Saved, ends in 4321", empty input; field cleared after save; field error; preview shown | UI-033 |
+| UI-T-068 | MasterConfiguration sheet | save keys; reopen sheet; `not-in-plan` row; `editable=false` row; `secretStoreConfigured=false` | inputs empty, last 4 shown, nothing secret in the query cache; "Not in your plan", switch disabled while off, one already on can be switched off; link to Tax settings; secret inputs disabled with notice | UI-034 |
+| UI-T-069 | CategoryForm | parent = global Food; child row; MSW 409 `category-name-taken`; MSW `category-in-use` on delete | allowed; compliance profile shown read-only (inherited); field error; message | UI-036 |
+| UI-T-070 | SupplierForm | valid GSTIN 24…; clear GSTIN; MSW 409 `supplier-gstin-taken` | state set to Gujarat and locked; state editable; field error on GSTIN | UI-039 |
+| UI-T-071 | TaxSettings | pick 12%; save; reopen; staff with `tax:view` | 6 / 6 / 12 filled (AC REQ-062 #1); same values after reopen (AC WB-1.3.2 #2); read-only form | UI-040 |
+| UI-T-072 | ImportWizard flow | status `validating` → `preview` (fake timers); fix a row; re-validate; MSW 422 `template-mismatch`; leave page | polling stops at preview; row valid; job reloaded; message on upload; no request after unmount | UI-041 |
+| UI-T-073 | RateHistory | two changes; empty | newest first with who and when (AC REQ-062 #3); empty state | UI-058 |
 | UI-T-045 | ProductList | hidden product | badge "Hidden on website" | UI-044 |
 | UI-T-046 | ProductForm | Food category; MRP 100 selling 105; HSN 123 | FSSAI fields required (AC WB-1.4.1 #1); errors (AC #2, #3) | UI-045 |
 | UI-T-047 | OpeningStockForm | finished good vs raw material | batch fields vs lot fields | UI-046 |
@@ -397,7 +461,7 @@ E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links)
 - J-3 (WB-1.1.3) Company Admin creates a role "Viewer" with `staff:view`, creates a staff user, staff sets password from the invite, signs in and sees only permitted menu items without create/edit controls; Company Admin deactivates the staff user → sign-in refused.
 - J-4 (WB-1.1.4) Super Admin creates a company (invalid GSTIN refused, valid accepted, duplicate refused), creates its Company Admin, Admin sets password and signs in; Super Admin logs in as the company, edits a staff record, history shows the Super Admin and the company.
 - J-5 (WB-1.1.5) MS-1.1 milestone journey: Super Admin creates company → Company Admin signs in → creates a staff role and user → staff sees only the permitted menu; plus axe and Hallmark audit.
-- J-6 (WB-1.2.4) Super Admin creates a plan with 5 staff and assigns it; invoice issued and paid; the 6th staff user is refused; with the clock moved the company goes to grace (banner, reminder) and then suspended (sign-in refused); a recorded payment reactivates it. J-7 (WB-1.3.4) Company setup from zero including imports. J-8 (WB-1.4.4) Product → opening stock → adjustment with approval → valuation → alerts.
+- J-6 (WB-1.2.4) Super Admin creates a plan with 5 staff and assigns it; invoice issued and paid; the 6th staff user is refused; with the clock moved the company goes to grace (banner, reminder) and then suspended (sign-in refused); a recorded payment reactivates it. J-7 (WB-1.3.4) Company setup from zero including imports: the Super Admin creates a company with GSTIN 24… and a 5-staff plan; the Company Admin signs in, fills profile, bank (number then shown as last 4 only) and invoice settings; sees stock rules read-only; switches WhatsApp on without keys (inactive, "Keys needed"), adds keys (active, last 4); opens the subscription page ("Staff 1 of 5"); sets tax defaults 12% (6 / 6 / 12) and reopens them; imports units (one unknown-unit row fixed, re-validated, confirmed twice with one result), categories under global Food, brands and suppliers from `docs/demo/data/MS-1.3/`; checks 2 box = 24 pcs; changes the default to 18% and sees it in the rate history; exports suppliers; a staff user is refused Master Configuration. Mocked version tagged `@WB-1.3.4`; live run on a throwaway database. J-8 (WB-1.4.4) Product → opening stock → adjustment with approval → valuation → alerts.
 
 ## App: storefront (`apps/storefront`)
 Not in PH-1 (no `@PH-1` requirement uses it). Its scope is written at the start of PH-4 (UI-first, WB-4.2.1).
