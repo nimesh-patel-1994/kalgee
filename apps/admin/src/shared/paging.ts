@@ -6,6 +6,16 @@ export const MAX_PAGE_SIZE = 100
 export const PAGE_SIZES = [25, 50, 100]
 export const FIRST_PAGE = { pageIndex: 0, pageSize: 25 }
 
+/** Every page of a list whose screen needs the whole of it (a tree, or a lookup by another field). */
+export async function fetchAllPages<T>(fetchPage: (params: { page: number; pageSize: number }) => Promise<{ items: T[]; hasNextPage: boolean }>) {
+  const items: T[] = []
+  for (let page = 1; ; page++) {
+    const result = await fetchPage({ page, pageSize: MAX_PAGE_SIZE })
+    items.push(...result.items)
+    if (!result.hasNextPage) return items
+  }
+}
+
 export function toPageParams(pagination: PaginationState, sorting: SortingState = []) {
   const first = sorting[0]
   return {

@@ -11,7 +11,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Kalgee.Api.RateLimiting;
 
 /// <summary>
-/// The limits of the anonymous authentication endpoints (SEC-BE-002, SEC-013): 429 with <c>Retry-After</c>.
+/// The per-IP limits of the anonymous endpoints, authentication and the payment webhook (SEC-BE-002, SEC-BE-011, SEC-013): 429
+/// with <c>Retry-After</c>.
 /// shortcut(BE-008): the counters are in the memory of this instance; move to a shared store when the API runs on more than one
 /// instance (SD-010).
 /// </summary>
@@ -21,6 +22,7 @@ public static class AuthRateLimits
     public const string Refresh = "refresh";
     public const string Forgot = "forgot";
     public const string Reset = "reset";
+    public const string RazorpayWebhook = "razorpay-webhook";
 
     public static IServiceCollection AddAuthRateLimits(this IServiceCollection services)
     {
@@ -39,6 +41,8 @@ public static class AuthRateLimits
             AddPerIp(options, Refresh, 30, TimeSpan.FromMinutes(1));
             AddPerIp(options, Forgot, 10, TimeSpan.FromHours(1));
             AddPerIp(options, Reset, 10, TimeSpan.FromHours(1));
+            // Generous: the gateway sends from few addresses and repeats what was refused.
+            AddPerIp(options, RazorpayWebhook, 120, TimeSpan.FromMinutes(1));
         });
     }
 

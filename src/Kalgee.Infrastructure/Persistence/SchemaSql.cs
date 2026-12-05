@@ -7,8 +7,8 @@ namespace Kalgee.Infrastructure.Persistence;
 public static class SchemaSql
 {
     /// <summary>
-    /// <c>audit_log</c> is append-only: UPDATE, DELETE and TRUNCATE always raise, with no session bypass. The retention purge of
-    /// WB-1.2.4 must run under a separate database role.
+    /// <c>audit_log</c> is append-only: UPDATE, DELETE and TRUNCATE raise, with no session bypass.
+    /// <see cref="AuditPurgeDelete"/> later lets the purge role, and only it, delete.
     /// </summary>
     public const string AuditAppendOnly = """
         create or replace function kalgee_audit_log_append_only() returns trigger language plpgsql as $$
@@ -86,6 +86,73 @@ public static class SchemaSql
     public const string PaymentGrants = """
         revoke delete, truncate on subscription_payments from kalgee_app;
         grant select on subscription_payments to kalgee_purge;
+        """;
+
+    /// <summary>The order of the payment history (expression index): an unpaid online order sorts by when it was made.</summary>
+    public const string PaymentHistoryIndex =
+        "create index ix_subscription_payments_company_history on subscription_payments (company_id, (coalesce(paid_at, created_at)) desc, created_at desc, id desc);";
+
+    /// <summary>
+    /// Secrets are replaced, never removed, by the application role; the record of webhook events, which stops a replay, is only
+    /// added to. Neither table holds a company, so the purge role gets nothing.
+    /// </summary>
+    public const string OnlinePaymentGrants = """
+        revoke delete, truncate on secret_values from kalgee_app;
+        revoke update, delete, truncate on webhook_events from kalgee_app;
+        """;
+
+    /// <summary>
+    /// Global category names are unique under their parent without regard to case, the top level included (expression index). Not
+    /// part of <see cref="Create"/>, for the reason of <see cref="PlanNameIndex"/>.
+    /// </summary>
+    public const string GlobalCategoryNameIndex =
+        "create unique index ux_global_categories_parent_name on global_categories (parent_id, lower(name)) nulls not distinct;";
+
+    /// <summary>
+    /// The application role never removes an announcement, only adds dismissals and only reads the compliance profiles. None of
+    /// these tables holds a company, so the purge role gets nothing; the dismissals of a user go with the user.
+    /// </summary>
+    public const string PlatformAdministrationGrants = """
+        revoke delete, truncate on announcements from kalgee_app;
+        revoke update, delete, truncate on announcement_dismissals from kalgee_app;
+        revoke insert, update, delete, truncate on compliance_profiles from kalgee_app;
+        """;
+
+    /// <summary>
+    /// Offboarding (TS-011 step 8): the one exception to the append-only audit trail is a DELETE by the purge role. UPDATE and
+    /// TRUNCATE still raise for everyone, and DELETE for every other role, the owner included.
+    /// </summary>
+    public const string AuditPurgeDelete = """
+        create or replace function kalgee_audit_log_append_only() returns trigger language plpgsql as $$
+        begin
+            if tg_op = 'DELETE' and current_user = 'kalgee_purge' then
+                return old;
+            end if;
+            raise exception 'audit_log is append-only';
+        end
+        $$;
+        """;
+
+    /// <summary>
+    /// Offboarding requests are a record the application role never removes. The purge role empties the bare company row and marks
+    /// the request deleted in the same transaction; it may change nothing else.
+    /// </summary>
+    public const string OffboardingGrants = """
+        revoke delete, truncate on offboarding_requests from kalgee_app;
+        grant select on companies, offboarding_requests to kalgee_purge;
+        grant update (address_line1, address_line2, city, pincode, contact_email, contact_phone, logo_file_id, deleted_at, purged_at,
+            updated_at) on companies to kalgee_purge;
+        grant update (status, deleted_at, updated_at, export_file_key, pending_file_keys) on offboarding_requests to kalgee_purge;
+        """;
+
+    /// <summary>Takes back <see cref="AuditPurgeDelete"/> and the purge role's rights on companies.</summary>
+    public const string RevokeOffboarding = """
+        revoke select, update on companies from kalgee_purge;
+        create or replace function kalgee_audit_log_append_only() returns trigger language plpgsql as $$
+        begin
+            raise exception 'audit_log is append-only';
+        end
+        $$;
         """;
 
     public const string RevokeLeastPrivilege = """

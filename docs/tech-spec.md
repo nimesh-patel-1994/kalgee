@@ -118,7 +118,7 @@
   3. `POST /v1/platform/impersonation/end` (impersonation token) revokes that session; audit `impersonation-end`. Expiry ends it as well; the UI returns to the Super Admin's own session.
   4. `GET /v1/platform/companies/{id}/usage`: `users` (count of non-deleted users of the company, live query), `products` and `ordersThisMonth` (0 until the modules exist; switched to `usage_counters` in WB-1.2.2), `storageBytes` (sum of `files.size_bytes`).
 - Data model changes: `user_sessions.impersonated_company_id` (TS-002).
-- Error handling and edge cases: impersonating a suspended or deleted company is allowed for support (read and fix) but shown in the banner; a Company Admin or staff calling these endpoints → 403.
+- Error handling and edge cases: impersonating a suspended company is allowed for support (read and fix) but shown in the banner; a deleted company is refused (404), as is one with an open offboarding request (422 `offboarding-open`), and starting an offboarding ends the company's open login-as sessions; a Company Admin or staff calling these endpoints → 403.
 - Open risks: REQ-007 AC 2 (12 products) can only be verified from WB-1.4.1.
 
 ### TS-007 [IMPLEMENTED 2026-11-29 08:50] @PH-1 @WB-1.1.5 Milestone integration: cross-tenant regression and mobile-readiness check
@@ -196,7 +196,7 @@ Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults a
 - Error handling and edge cases: paying a paid invoice → 422 `invoice-not-payable`; wrong amount → 422 `amount-mismatch`; invoice cancellation and credit notes are not in this milestone (**OQ-17**).
 - Open risks: tax treatment and invoice wording are not confirmed by a CA.
 
-### TS-022 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Razorpay payments for subscriptions
+### TS-022 [IMPLEMENTED 2026-11-30 09:39] @PH-1 @WB-1.2.3 Razorpay payments for subscriptions
 - Implements: REQ-011 (online payment)
 - Components touched: `Application/Billing` (`IPaymentGateway`, `RazorpayWebhookService`), `Infrastructure/Razorpay`, secret store (TS-011), Company Admin billing screen
 - Technical flow:
@@ -207,9 +207,9 @@ Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults a
   5. **Suspended companies** cannot sign in, so they cannot pay online; the Super Admin records their payment (**OQ-18**).
 - Data model changes: `webhook_events`; Razorpay columns of `subscription_payments`.
 - Error handling and edge cases: gateway error or timeout → 502 `payment-gateway-error`, nothing marked; processing failure → 500 so Razorpay sends the event again (the event row commits with the effect).
-- Open risks: the real test-mode checkout and a delivered webhook need the developer's test keys and a public URL; automation signs its own events with a test secret and uses a fake gateway (manual check BE-M-001).
+- Open risks: automation signs its own events with a test secret and uses a fake gateway. A real test-mode checkout and delivered webhook passed on 2026-12-05 (BE-M-001, developer, local development server); a failed test-mode payment and its `payment.failed` webhook passed the same day.
 
-### TS-011 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform administration
+### TS-011 [IMPLEMENTED 2026-11-30 09:39] @PH-1 @WB-1.2.3 Platform administration
 - Implements: REQ-004 (Super Admin activity log), REQ-013, REQ-014, REQ-015, REQ-016, REQ-017
 - Components touched: `Application/Platform`, `Application/Secrets`, jobs, admin screens
 - Technical flow:
@@ -220,12 +220,12 @@ Assumptions marked **(OQ-n)** are listed in section 5.1 and had their defaults a
   5. **Announcements:** kind `announcement` | `maintenance`, title, plain-text body, start and end. Every signed-in company user sees active ones not yet dismissed; dismissal is per user (REQ-014).
   6. **Compliance profiles** are seeded: `food` (FSSAI: veg or non-veg, ingredients, nutrition per 100 g/ml, allergens, storage), `packaged` (Legal Metrology: manufacturer or packer, generic name, net quantity, consumer care, country of origin), `other` (none). **Global categories:** name, optional parent (two levels), profile; unique name under a parent; delete refused with children (and, from WB-1.3.2, when used).
   7. **Activity log:** `audit_log` rows with `actor_role_kind = super_admin`, filtered by company, actor and date range.
-  8. **Offboarding:** start needs the company name typed exactly and a reason; the company is suspended (source `offboarding`), sessions revoked, `retention_until` = today + retention days (default 90, minimum 30, **OQ-19**). Status `requested` → `exporting` → `exported` | `export-failed` → `deleted`, or `cancelled`. **Export job:** zip with one CSV per tenant table plus the company row, users and audit trail, and the uploaded files; password hashes, token hashes and secrets are never included; CSV cells are formula-safe. Download is Super Admin only and audited. **Cancel** is possible until deletion. **Deletion job:** only for `exported` requests with today > `retention_until`; one transaction through the purge role (the audit trigger allows `DELETE` for `kalgee_purge` only), files removed after commit, retried safely. Kept: the offboarding record, platform audit entries, subscription invoices and payments, and a bare company row (name, GSTIN, `purged_at`) that they refer to; the GSTIN and PAN unique indexes then ignore purged rows (**OQ-20**).
+  8. **Offboarding:** start needs the company name typed exactly and a reason; the company is suspended (source `offboarding`), sessions revoked, `retention_until` = today + retention days (default 90, minimum 30, **OQ-19**). While a request is open the renewal invoice, reminder and expiry jobs leave the company out; after a cancel the next expiry run catches up. Status `requested` → `exporting` → `exported` | `export-failed` → `deleted`, or `cancelled`. **Export job:** zip with one CSV per tenant table plus the company row, users and audit trail, and the uploaded files; password hashes, token hashes and secrets are never included; CSV cells are formula-safe. Download is Super Admin only and audited. **Cancel** is possible until deletion. **Deletion job:** only for `exported` requests with today > `retention_until`; one transaction through the purge role (the audit trigger allows `DELETE` for `kalgee_purge` only), files removed after commit, retried safely. Kept: the offboarding record, platform audit entries, subscription invoices and payments, and a bare company row (name, GSTIN, `purged_at`) that they refer to; the GSTIN and PAN unique indexes then ignore purged rows (**OQ-20**).
 - Data model changes: section 3.5.
 - Error handling and edge cases: a second open request → 409 `offboarding-open`; download before `exported` → 422 `export-not-ready`; a failed export blocks deletion and can be restarted by cancelling and starting again.
 - Open risks: legal retention periods are not confirmed; large exports run in the API process.
 
-### TS-023 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 History panel names (rest of BUG-004)
+### TS-023 [IMPLEMENTED 2026-11-30 09:39] @PH-1 @WB-1.2.4 History panel names (rest of BUG-004)
 - Implements: REQ-004, REQ-NFR-005
 - Technical flow: `listAuditLog` and `listPlatformAuditLog` add `labels` (id → name) per entry for referenced ids (`companyId`, `adminRoleId`, photo and logo file ids, role ids, user ids), resolved in one batch per page inside the caller's tenant scope; an id the caller may not see or that no longer exists gets no label and is shown as "Unknown". The panel shows the label instead of the id.
 - Data model changes: none.
@@ -321,7 +321,7 @@ Holdings query (`TS-017.Q1`): `SELECT … FROM stock_batches|inventory_lots WHER
 - Implements: REQ-027, REQ-028, REQ-029, REQ-037, REQ-084
 - Outline: `alert_rules` (company, kind low_stock|expiry, thresholds: per item min stock on `stock_items`, expiry days default 30/15/7 in company settings), `alerts` (company, kind, stock item, holding, threshold, raised_at, acknowledged_at, resolved_at) with a partial unique index so the daily job raises one open alert per item/holding/threshold ("appears once", REQ-027 AC 1 and 2) and notifies via TS-009. Valuation query: Σ holding qty × unit cost and × selling price (batch selling price for finished goods; OQ-T9 for other types), REQ-028. Barcodes: Code 128 and QR rendered server-side (PNG/SVG) and a label-sheet PDF (`count` labels) (REQ-029); library at G2 (ZXing.Net + the TS-010 PDF library candidates). Product import = TS-015 definition for products (HSN required, tax rates, REQ-084 AC 2). Indexes: `ux_alerts_open (company_id, kind, stock_item_id, holding_id, threshold) WHERE resolved_at IS NULL` (NULLS NOT DISTINCT), `ix_alerts_company_raised`, `ix_stock_batches_company_expiry (company_id, expiry_date) WHERE qty_on_hand > 0`, `ix_inventory_lots_company_expiry` (same shape), `ix_stock_items_company_below_min (company_id) WHERE on_hand_qty < min_stock_qty` (partial index serving the low-stock scan of the daily job).
 
-### TS-020 [NEW 2026-11-14 11:00] @PH-1 @WB-1.2.4 @WB-1.3.4 @WB-1.4.4 Milestone integration and phase gate
+### TS-020 [IN-PROGRESS 2026-11-30 09:39] @PH-1 @WB-1.2.4 @WB-1.3.4 @WB-1.4.4 Milestone integration and phase gate
 - Implements: REQ-NFR-001, REQ-NFR-009 (regression), journeys over the milestone REQs
 - Outline: each integration batch re-runs the cross-tenant suite and the mobile-readiness and backward-compatibility checks of TS-007 over all endpoints built so far, adds its milestone journey (subscription lifecycle with a fake clock; company setup from zero including imports; product → opening stock → adjustment with approval → valuation → alerts), writes `docs/demo/MS-1.x.md` / `docs/demo/PH-1.md`, and WB-1.4.4 runs the `/security-audit` scanners. WB-1.4.4 also re-runs REQ-001 AC 1 on the real Products module and REQ-007 AC 2 with real product counts.
 

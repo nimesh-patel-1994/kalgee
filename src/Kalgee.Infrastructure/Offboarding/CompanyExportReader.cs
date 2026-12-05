@@ -1,0 +1,100 @@
+using System.Data;
+
+using Kalgee.Application.Platform.Offboarding;
+using Kalgee.Infrastructure.Persistence;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+using Npgsql;
+
+namespace Kalgee.Infrastructure.Offboarding;
+
+/// <summary>The allow-list of the export and its reader. Every query names the one company.</summary>
+public sealed class CompanyExportReader : ICompanyExportReader
+{
+    /// <summary>
+    /// Table, the column that names the company, and the exported columns. A new tenant table, or column, is added here or to the
+    /// list of what is left out, which the integration tests check.
+    /// </summary>
+    public static IReadOnlyList<(string Table, string Key, string Columns)> Tables { get; } =
+    [
+        ("companies", "id", "id,name,gstin,pan,state_code,address_line1,address_line2,city,pincode,contact_email,contact_phone,currency,timezone,fy_start_month,status,logo_file_id,created_at,updated_at,deleted_at"),
+        ("users", "company_id", "id,company_id,role_kind,full_name,email,mobile,status,admin_role_id,photo_file_id,last_login_at,password_changed_at,created_at,updated_at"),
+        ("user_sessions", "company_id", "id,company_id,user_id,device_name,platform,app_version,user_agent,ip_address,last_activity_at,revoked_at,revoke_reason,created_at"),
+        ("roles", "company_id", "id,company_id,name,description,created_at,updated_at"),
+        ("role_permissions", "company_id", "company_id,role_id,module_code,action,created_at"),
+        ("user_roles", "company_id", "company_id,user_id,role_id,created_at"),
+        ("company_status_history", "company_id", "id,company_id,from_status,to_status,source,reason,changed_by,changed_at"),
+        ("audit_log", "company_id", "id,company_id,occurred_at,actor_user_id,actor_role_kind,via_impersonation,entity_type,entity_id,action,changes,ip,trace_id"),
+        ("files", "company_id", "id,company_id,purpose,content_type,size_bytes,original_name,created_at,created_by"),
+        ("idempotency_keys", "company_id", "id,company_id,user_id,method,route,status,response_status,resource_id,created_at,expires_at"),
+        ("subscriptions", "company_id", "id,company_id,plan_id,cycle,status,start_date,end_date,paused_on,cancel_at_end,price,grace_days,max_staff,max_products,max_orders_per_month,api_requests_per_minute,ecommerce,modules,created_at,updated_at"),
+        ("subscription_events", "company_id", "id,company_id,subscription_id,action,from_status,to_status,details,reason,actor_user_id,occurred_at"),
+        ("subscription_invoices", "company_id", "id,company_id,subscription_id,number,financial_year,issue_date,period_start,period_end,supplier,recipient,place_of_supply,sac,tax_rate,taxable_value,cgst,sgst,igst,total,status,paid_at,created_at"),
+        ("subscription_payments", "company_id", "id,company_id,invoice_id,method,manual_method,status,amount,reference,razorpay_order_id,razorpay_payment_id,paid_at,created_at"),
+        ("usage_counters", "company_id", "id,company_id,metric,period,value,updated_at"),
+        ("notifications", "company_id", "id,company_id,user_id,type,title,body,link,read_at,created_at"),
+        ("notification_preferences", "company_id", "id,company_id,user_id,type,email_enabled,updated_at"),
+    ];
+
+    private readonly AppDbContext _db;
+
+    public CompanyExportReader(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<CompanyExportData> ReadAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        // One snapshot for all tables.
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var connection = (NpgsqlConnection)_db.Database.GetDbConnection();
+        var npgsql = (NpgsqlTransaction)transaction.GetDbTransaction();
+
+        var tables = new List<ExportTable>();
+        foreach (var (table, key, columns) in Tables)
+        {
+            var names = columns.Split(',');
+            // The platform staff's address is not the company's data (SEC-BE-015).
+            var select = string.Join(", ", names.Select(n => table == "audit_log" && n == "ip"
+                ? "case when actor_role_kind = 'super_admin' then null else ip::text end"
+                : $"\"{n}\"::text"));
+            var rows = await QueryAsync($"select {select} from {table} where {key} = @company order by 1, 2", names.Length);
+            tables.Add(new ExportTable(table, names, rows));
+        }
+
+        // The company's own files, and its logo, which is a platform file.
+        var files = await QueryAsync(
+            """
+            select id::text, content_type, storage_key from files
+            where company_id = @company or id = (select logo_file_id from companies where id = @company)
+            """,
+            3);
+        await transaction.CommitAsync(cancellationToken);
+        return new CompanyExportData(tables, [.. files.Select(f => new ExportFile(Guid.Parse(f[0]!), f[1]!, f[2]!))]);
+
+        async Task<List<IReadOnlyList<string?>>> QueryAsync(string sql, int width)
+        {
+            // The table and column names are the constants above; the company id is a parameter.
+#pragma warning disable CA2100
+            await using var command = new NpgsqlCommand(sql, connection, npgsql);
+#pragma warning restore CA2100
+            command.Parameters.AddWithValue("company", companyId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var rows = new List<IReadOnlyList<string?>>();
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var row = new string?[width];
+                for (var i = 0; i < width; i++)
+                {
+                    row[i] = await reader.IsDBNullAsync(i, cancellationToken) ? null : reader.GetString(i);
+                }
+
+                rows.Add(row);
+            }
+
+            return rows;
+        }
+    }
+}

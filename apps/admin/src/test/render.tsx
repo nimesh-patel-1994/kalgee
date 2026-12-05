@@ -30,6 +30,13 @@ import '@/features/staff/StaffFormPage'
 import '@/features/staff/StaffListPage'
 import '@/features/subscriptions/PlanFormPage'
 import '@/features/subscriptions/PlansPage'
+import '@/features/billing/CompanySubscriptionPage'
+import '@/features/platform-dashboard/PlatformDashboardPage'
+import '@/features/announcements/AnnouncementsPage'
+import '@/features/categories/CategoriesPage'
+import '@/features/settings/PlatformSettingsPage'
+import '@/features/activity/ActivityPage'
+import '@/features/offboarding/OffboardingPage'
 
 /** `signedIn: true` starts with a session in memory; `false` lets the silent refresh decide (MSW default: no cookie). */
 export function renderApp(path = '/', { signedIn = true }: { signedIn?: boolean } = {}) {

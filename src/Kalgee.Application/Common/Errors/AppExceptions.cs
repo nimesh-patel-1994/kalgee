@@ -126,6 +126,15 @@ public sealed class TooManyRequestsException : AppException
     public int RetryAfterSeconds { get; }
 }
 
+/// <summary>The payment gateway failed or did not answer: 502 <c>payment-gateway-error</c>; nothing was stored.</summary>
+public sealed class PaymentGatewayException : AppException
+{
+    public PaymentGatewayException(string message)
+        : base("payment-gateway-error", message)
+    {
+    }
+}
+
 /// <summary>An upload over the size limit: 413 with the limit in <c>maxBytes</c>.</summary>
 public sealed class PayloadTooLargeException : AppException
 {

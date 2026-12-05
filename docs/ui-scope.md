@@ -171,46 +171,46 @@ Every item: App admin; states loading, empty, error, success and permission deni
   - Uses API: getPlatformSettings, updatePlatformSettings, listSubscriptionInvoices, issueSubscriptionInvoice, getSubscriptionInvoice, downloadSubscriptionInvoicePdf, recordManualPayment, listCompanyPayments
   - Behaviour: billing settings form (billing section only in this batch) with "complete these first" when missing; invoice list with company and status filters; issue dialog; payment dialog pre-filled with the amount due; paid badge; payment history on company detail.
   - Done when: UI-T-025 and UI-T-058 pass.
-- UI-025 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Company Admin invoices and "Pay now"
+- UI-025 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Company Admin invoices and "Pay now"
   - Implements: REQ-011, TS-022
   - Uses API: listMySubscriptionInvoices, downloadMySubscriptionInvoicePdf, createSubscriptionRazorpayOrder
   - Behaviour: page `/settings/subscription` (Company Admin) with invoices and download; "Pay now" loads Razorpay Checkout only on click; success shows "Waiting for confirmation" and refetches until paid or 60 s; closed or failed checkout allows retry; button hidden when online payment is not configured (422).
   - Done when: UI-T-026 and UI-T-059 pass.
-- UI-026 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform dashboard and reports
+- UI-026 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Platform dashboard and reports
   - Implements: REQ-013, TS-011
   - Uses API: getPlatformDashboard, getPlatformReport
   - Behaviour: count tiles, revenue by plan, signups, expiring-soon list linking to companies; three reports with a date range, as tables.
   - Done when: UI-T-027 passes.
-- UI-027 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Announcement management and display until dismissed
+- UI-027 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Announcement management and display until dismissed
   - Implements: REQ-014, TS-011
   - Uses API: listAnnouncements, createAnnouncement, updateAnnouncement, listActiveAnnouncements, dismissAnnouncement
   - Behaviour: Super Admin list and form with start and end; company users see banners (maintenance first) with Dismiss; text rendered as text.
   - Done when: UI-T-028 passes.
-- UI-028 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Global categories with compliance profile
+- UI-028 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Global categories with compliance profile
   - Implements: REQ-015, TS-011
   - Uses API: listGlobalCategories, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, listComplianceProfiles
   - Behaviour: two-level list; form with parent and profile; profile fields shown read-only; delete refused message.
   - Done when: UI-T-029 passes.
-- UI-029 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform settings with write-only secrets
+- UI-029 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Platform settings with write-only secrets
   - Implements: REQ-016, TS-011
   - Uses API: getPlatformSettings, updatePlatformSettings
   - Behaviour: one tab per section; secret fields empty with "Saved, ends in 1234" and Replace; secret values cleared from form state after saving.
   - Done when: UI-T-030 passes.
-- UI-030 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Super Admin activity log
+- UI-030 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Super Admin activity log
   - Implements: REQ-004, REQ-007, TS-011
   - Uses API: listPlatformAuditLog, listCompanies
   - Behaviour: filters company, actor and date range; same entry rendering as the History panel.
   - Done when: UI-T-031 passes.
-- UI-031 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Company offboarding
+- UI-031 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Company offboarding
   - Implements: REQ-017, TS-011
   - Uses API: startOffboarding, listOffboardingRequests, downloadOffboardingExport, cancelOffboarding
   - Behaviour: start dialog needs the typed company name and reason; list with status and deletion date; download when exported; cancel with confirmation until deleted.
   - Done when: UI-T-032 passes.
-- UI-032 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 MS-1.2 integration: journey J-6, Hallmark and axe pass of the new screens
+- UI-032 [IMPLEMENTED 2026-11-30 09:39] @PH-1 @WB-1.2.4 MS-1.2 integration: journey J-6, Hallmark and axe pass of the new screens
   - Implements: REQ-008 to REQ-017, TS-020
   - Uses API: those above
   - Done when: UI-T-033 passes, axe has no serious or critical finding and Hallmark no Floor finding.
-- UI-057 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 History panel shows names for referenced ids (rest of BUG-004)
+- UI-057 [IMPLEMENTED 2026-11-30 09:39] @PH-1 @WB-1.2.4 History panel shows names for referenced ids (rest of BUG-004)
   - Implements: REQ-004, REQ-NFR-005, TS-023
   - Uses API: listAuditLog, listPlatformAuditLog
   - Behaviour: label in place of the id; "Unknown" when there is none.

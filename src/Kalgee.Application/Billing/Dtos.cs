@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Kalgee.Domain.Billing;
@@ -44,6 +45,12 @@ public enum SecretName
 
     [JsonStringEnumMemberName("razorpayWebhookSecret")]
     RazorpayWebhookSecret,
+}
+
+/// <summary>The spelling of a secret in the contract and the secret store.</summary>
+public static class SecretNames
+{
+    public static string Of(SecretName name) => JsonNamingPolicy.CamelCase.ConvertName(name.ToString());
 }
 
 /// <summary>Write only; the value never appears in text made from this record.</summary>
@@ -94,7 +101,7 @@ public sealed record PlatformSettingsDto(IReadOnlyList<SecretStateDto> Secrets, 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? RetentionDays { get; init; }
 
-    /// <summary>Set once the bank verification key can be stored (BE-032).</summary>
+    /// <summary>True when a bank verification provider and its key are saved.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? BankVerificationConfigured { get; init; }
 }
@@ -168,6 +175,9 @@ public sealed record SubscriptionPaymentDto(Guid Id, Guid InvoiceId, string Invo
         };
     }
 }
+
+/// <summary>What the browser checkout needs; the amount is the server's.</summary>
+public sealed record RazorpayOrderDto(string OrderId, string KeyId, long AmountPaise, string Currency, string InvoiceNumber);
 
 /// <summary>A rendered invoice file.</summary>
 #pragma warning disable CA1819 // the bytes of a rendered file

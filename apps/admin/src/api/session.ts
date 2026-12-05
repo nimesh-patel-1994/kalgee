@@ -12,8 +12,6 @@ export interface Impersonation {
   companyId: string
   companyName: string
   expiresAt: string
-  /** Known from the page that started it; `/v1/me` does not carry it. */
-  companyDeleted: boolean
 }
 /** Why the session ended: `expired` = idle timeout or refresh refused, `signed-out` = the user chose to. */
 export type SessionEndReason = 'expired' | 'signed-out'
@@ -61,10 +59,10 @@ export function startSession(token: TokenResponse) {
   })
 }
 
-export function startImpersonationSession({ accessToken: token, companyId, companyName, expiresAt }: ImpersonationToken, companyDeleted = false) {
+export function startImpersonationSession({ accessToken: token, companyId, companyName, expiresAt }: ImpersonationToken) {
   if (state.status !== 'authenticated') return
   impersonationToken = token
-  setState({ ...state, impersonation: { companyId, companyName, expiresAt, companyDeleted } })
+  setState({ ...state, impersonation: { companyId, companyName, expiresAt } })
 }
 
 /** Back to the own session (End, expiry or a refused company token). */

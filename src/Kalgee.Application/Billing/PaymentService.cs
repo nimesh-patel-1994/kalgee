@@ -74,10 +74,10 @@ public sealed class PaymentService
     }
 
     /// <summary>
-    /// The one "invoice paid" transaction, also for the Razorpay webhook (BE-065): the payment and the invoice become paid, the
+    /// The one "invoice paid" transaction, also for the Razorpay webhook: the payment and the invoice become paid, the
     /// subscription runs to the end of the invoiced period when that is later, the company follows it (a manual suspension stays)
     /// and its Admin is notified, all together. Everything pending in the context is saved with it. A request that loses the race
-    /// for the same invoice is refused and stores nothing.
+    /// for the same invoice is refused and stores nothing. The caller must not hold a transaction: this one opens its own.
     /// </summary>
     /// <param name="invoice">Tracked and not yet paid.</param>
     /// <param name="payment">Tracked, new or existing, with its <c>PaidAt</c>.</param>
@@ -128,7 +128,7 @@ public sealed class PaymentService
         await _notifications.SendEmailsAsync(emails, cancellationToken);
     }
 
-    /// <summary>The payments of a company, newest first (index <c>ix_subscription_payments_company_paid</c>).</summary>
+    /// <summary>The payments of a company, newest first (index <c>ix_subscription_payments_company_history</c>).</summary>
     public async Task<PageResult<SubscriptionPaymentDto>> ListAsync(Guid companyId, int? page, int? pageSize, CancellationToken cancellationToken)
     {
         var request = PageRequest.Create(page, pageSize);
@@ -140,7 +140,8 @@ public sealed class PaymentService
 
         var payments = _db.SubscriptionPayments.IgnoreQueryFilters().AsNoTracking().Where(p => p.CompanyId == companyId);
         var total = await payments.LongCountAsync(cancellationToken);
-        var rows = await payments.OrderByDescending(p => p.PaidAt).ThenByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+        // An online order that is open or failed has no payment time: it sorts by when it was made.
+        var rows = await payments.OrderByDescending(p => p.PaidAt ?? p.CreatedAt).ThenByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
             .Skip(request.Skip).Take(request.PageSize)
             .ToListAsync(cancellationToken);
         var invoiceIds = rows.Select(p => p.InvoiceId).Distinct().ToList();

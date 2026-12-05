@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { writeMessage } from '@/features/access/messages'
 import { useCreateSubmit } from '@/features/access/use-create-submit'
 import { problemOf } from '@/features/auth/messages'
+import { isOpen, useCompanyOffboardingQuery } from '@/features/offboarding/api'
 import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { FormNotice } from '@/shared/ui/form'
@@ -44,6 +45,7 @@ function EditCompany({ companyId }: { companyId: string }) {
   // The form is built once from a fresh record, so its version is the one the user is looking at.
   const company = useCompanyQuery(companyId, { refetchOnMount: 'always' })
   const update = useUpdateCompanyMutation(companyId)
+  const offboarding = useCompanyOffboardingQuery(companyId)
   const [formKey, setFormKey] = useState(0)
   const detail = `/platform/companies/${companyId}`
   const title = company.data ? `Edit ${company.data.name}` : 'Edit company'
@@ -56,6 +58,9 @@ function EditCompany({ companyId }: { companyId: string }) {
       return <LoadingRows label="Loading company" />
     }
     if (company.data.deleted) return <FormNotice>This company is deleted and cannot be changed.</FormNotice>
+    if (offboarding.data?.some(isOpen)) {
+      return <FormNotice>This company is being offboarded and cannot be changed. Cancel the request on the Offboarding screen first.</FormNotice>
+    }
     return (
       <CompanyForm
         key={formKey}

@@ -36,7 +36,7 @@
     "mode":  "one-per-day",
     "calibration":  {
                         "points_per_batch_estimate":  6,
-                        "points_per_batch":  9,
+                        "points_per_batch":  6.9,
                         "usage_per_point":  null,
                         "recalibrate_after_batches":  3,
                         "history":  [
@@ -99,6 +99,26 @@
                                             "used":  7,
                                             "budget":  9,
                                             "points_per_full_budget":  10.3
+                                        },
+                                        {
+                                            "batch":  "WB-1.2.3",
+                                            "date":  "2026-11-30",
+                                            "window":  "seven_day",
+                                            "points_planned":  8,
+                                            "points_done":  8,
+                                            "used":  14,
+                                            "budget":  9,
+                                            "points_per_full_budget":  5.1
+                                        },
+                                        {
+                                            "batch":  "WB-1.2.4",
+                                            "date":  "2026-11-30",
+                                            "window":  "seven_day",
+                                            "points_planned":  6,
+                                            "points_done":  6,
+                                            "used":  4,
+                                            "budget":  2,
+                                            "points_per_full_budget":  3
                                         }
                                     ]
                     }

@@ -142,7 +142,10 @@ app.MapCompanies();
 app.MapPlans();
 app.MapSubscriptions();
 app.MapPlatformBilling();
+app.MapPlatformAdministration();
+app.MapAnnouncements();
 app.MapCompanyBilling();
+app.MapWebhooks();
 app.MapReference();
 app.MapNotifications();
 foreach (var mapper in app.Services.GetServices<IEndpointMapper>())

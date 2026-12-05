@@ -29,7 +29,8 @@ public sealed class InvoiceApiTests : BillingTestBase
         var platform = await AsAsync(SuperAdminId);
         await SubscribeAsync(platform, CompanyA);
         var empty = await ExpectAsync(platform.GetAsync(Settings), HttpStatusCode.OK);
-        Assert.Equal((0, 0), (empty.GetProperty("version").GetInt64(), empty.GetProperty("secrets").GetArrayLength()));
+        Assert.Equal(0, empty.GetProperty("version").GetInt64());
+        Assert.All(empty.GetProperty("secrets").EnumerateArray(), s => Assert.False(s.GetProperty("configured").GetBoolean()));
         Assert.False(empty.TryGetProperty("billing", out _));
 
         await ExpectProblemAsync(IssueAsync(platform, CompanyA, FirstDay), 422, "billing-settings-missing");
@@ -43,7 +44,7 @@ public sealed class InvoiceApiTests : BillingTestBase
             platform.PutAsJsonAsync(Settings, new { version = 0, secrets = new[] { new { name = "smtpPassword", value = "dummy-value" } } }),
             422,
             "secret-store-not-configured");
-        await ExpectProblemAsync(platform.PutAsJsonAsync(Settings, new { version = 0, retentionDays = 90 }), 400, "validation-failed");
+        await ExpectProblemAsync(platform.PutAsJsonAsync(Settings, new { version = 0, retentionDays = 29 }), 400, "validation-failed");
         Assert.DoesNotContain(Factory.Logs.Entries, e => e.Contains("dummy-value", StringComparison.Ordinal));
 
         var saved = await SaveBillingAsync(platform);

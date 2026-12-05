@@ -1,6 +1,7 @@
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.Companies;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Subscriptions;
@@ -81,6 +82,7 @@ public sealed class InvoiceService
         var company = await _db.Companies.AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == request.CompanyId && c.DeletedAt == null, cancellationToken)
             ?? throw new NotFoundException();
+        await _db.EnsureNotOffboardingAsync(company.Id, cancellationToken);
         var billing = await _settings.FindBillingAsync(cancellationToken)
             ?? throw new BusinessRuleException(BillingProblemCodes.BillingSettingsMissing, "Complete the billing settings before issuing invoices.");
         var subscription = await _db.Subscriptions.IgnoreQueryFilters().AsNoTracking()

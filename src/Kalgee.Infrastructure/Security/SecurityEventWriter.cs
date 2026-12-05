@@ -43,7 +43,7 @@ public sealed partial class SecurityEventWriter : IAuditWriter
             _request,
             _clock.UtcNow,
             companyId,
-            "user",
+            securityEvent.EntityType,
             securityEvent.UserId,
             securityEvent.Name,
             details.Count == 0 ? null : JsonSerializer.Serialize(details),

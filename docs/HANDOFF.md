@@ -4,6 +4,88 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-05 14:35: test connection pooling in; full integration run still not reliably green (CHG-058)
+- Stopped after the allowed fix rounds. Open: intermittent 15 s connection timeouts to the test container on this computer (cause unknown); compare with GitHub CI after the push. Nothing committed; base fa1115e.
+
+## 2026-12-05 14:16: Slate theme + required-field marks, Stage 1 (waiting for G1)
+- Developer picked design C (Slate) from docs/design/ui-preview.html (CHG-058) and asked for a red asterisk and highlight on required fields. No code or specs changed yet; MS-1.2 work still uncommitted.
+
+## 2026-12-05 13:20: full integration run 464/472; failures pass on rerun (CHG-057)
+- No single full run has passed since CHG-052. Suspect local port or database connection pressure in the test setup; not established. Nothing committed; base fa1115e.
+
+## 2026-12-05 12:55: payment checks complete (CHG-054 to CHG-056)
+- Successful and failed Razorpay test payments and Checkout on a production build passed; retention confirmed. Tunnel and preview server stopped. Nothing committed; base fa1115e.
+- Open: CA check of the invoice PDF; integration tests in one single run; commit, push, GitHub CI; disable the Razorpay webhook; then G2 for MS-1.3.
+
+## 2026-12-05 12:50: failed Razorpay payment verified (CHG-055)
+- Tunnel stopped. Open: developer to confirm the payment window on the production build (localhost:4173, SEC-UI-004 headers) showed no Content Security Policy error.
+
+## 2026-12-05 12:45: retention confirmed; failed-payment and production-build checks running (CHG-054)
+- Developer confirmed what offboarding deletion keeps. Waiting for the developer to run a failed Razorpay test payment on a production build served at localhost:4173 with the SEC-UI-004 headers; a temporary tunnel is open and must be stopped afterwards.
+
+## 2026-12-05 12:36: MS-1.2 accepted by the developer (CHG-053)
+- MS-1.2 DONE; BE-M-001 passed; REQ-011 IMPLEMENTED. Nothing committed or pushed; base fa1115e.
+- Developer: commit (when asked, after run/secret-scan.ps1) and push, then check GitHub CI; CA check of the invoice PDF; disable the Razorpay webhook that points to the stopped tunnel.
+- Next: G2 for the MS-1.3 specs in a fresh session. Open items: see CHG-053.
+
+## 2026-12-03 20:23: BUG-007 and offboarding expiry fixed (CHG-052)
+- All tests pass, the 472 integration tests only group by group (two single runs hit database timeouts on this computer). Nothing committed; base fa1115e. MS-1.2 still waits for the developer's test (docs/demo/MS-1.2.md).
+
+## 2026-11-30 09:40: WB-1.2.3 and WB-1.2.4 DONE; MS-1.2 waits for the developer's test
+- Both batches built, reviewed (one round each, fixes not re-reviewed) and tested: docs/test-results/WB-1.2.3.md, WB-1.2.4.md. Last full run 661/661 on the second attempt (first: one load timeout); after it one test-helper change, 89 subscription tests pass. Admin 322 unit, 59 mocked browser; live journeys and smoke on a throwaway stack. Nothing committed or pushed; base fa1115e.
+- Developer: follow docs/demo/MS-1.2.md (read section 1 first: local database must be recreated, Secrets:MasterKey), BE-M-001, CA check of the invoice PDF, then accept MS-1.2; commit and push (CI not run for this work).
+- To confirm: purge keeps billing and Super Admin audit entries (CHG-045); retention in Asia/Kolkata and other assumptions in the test reports. Open: BUG-007; some 422s missing from the contract; SEC-UI-004 lacks the Razorpay frame address; expiry job still acts on a company being offboarded.
+- Re-size proposal, NOT applied: rolling 6.9 points per batch (weekly measure spread over a reset, rough). Remaining batches 5 to 9 points; only WB-1.4.1 (8) and WB-1.4.3 (9) are well above it: decide at the MS-1.4 G2.
+- Weekly share: this project went past its 50% share on the developer instruction (weekly 82% at close, stop line 95% never reached).
+
+## 2026-11-30 08:36: WB-1.2.4 review fix running; demo script drafted
+- docs/demo/MS-1.2.md drafted from code and the live J-6 spec; not yet walked through (tester to verify).
+- Review: major soft-delete / login-as hole being fixed. Open observation: at 375 px the success toast covers "Add staff member" for about 4 s.
+- Next: final tester (full suites, live J-6, smoke, demo walk-through), close-out, re-size proposal, FEATURE.html.
+
+## 2026-11-30 08:13: WB-1.2.4 backend built
+- BE-067, BE-035 built (CHG-048): dotnet 658/658, journey found no product defect. Not reviewed. To check: soft delete does not end an open login-as session.
+- Usage 5-hour 71% (resets 09:20), weekly 79% (resets 10:30). Next: UI-057, UI-032, review, full test, demo script.
+
+## 2026-11-30 07:47: WB-1.2.3 DONE; WB-1.2.4 ACTIVE
+- WB-1.2.3 closed (CHG-047), tester PASS (MANUAL PENDING: BE-M-001), docs/test-results/WB-1.2.3.md. Nothing committed; base fa1115e.
+- Calibration: 8 points for 14 weekly points; rolling 8.5.
+- WB-1.2.4 started on the developer instruction although the project's 50% weekly share has only 2 points left (stop line 95% still applies; delivery.json share unchanged). Order: be-builder (BE-067, BE-035), fe-builder (UI-057, UI-032), review, full test with live J-6 and smoke, demo script, close-out, re-size proposal (not applied).
+
+## 2026-11-30 07:12: WB-1.2.3 review fixes done; tester running
+- Backend fix CHG-045 (dotnet 650/650), admin fix CHG-046 (319 unit, 57 e2e). Next: tester, close-out, then WB-1.2.4.
+
+## 2026-11-30 05:16: WB-1.2.3 all items built; review round 1
+- UI-025..031 built (CHG-044): 310 unit, 57 e2e. Backend review: changes requested, fixes in progress (offboarding invoices, purge keeps billing and Super Admin audit rows = developer to confirm). Admin review starting.
+- Usage 5-hour 35% (resets 09:20), weekly 75% (resets 10:30).
+
+## 2026-11-30 04:41: WB-1.2.3 backend complete
+- BE-034 built (CHG-043); builder: dotnet 634/634, format and secret scan clean. All backend items built, not reviewed.
+- For the review fix round: renewal invoices still issued during offboarding; manual payment on a purged company's invoice not blocked.
+- Usage 5-hour 8%, weekly 71%. Next: UI-025..031, then review, test, close-out; then WB-1.2.4.
+
+## 2026-11-30 04:20: BE-034 builder resumed after a stall
+- It stopped about 23:22 (no progress for 600 s). Offboarding code, migration and tests are partly written; not yet verified. Usage 5-hour 0% (reset), weekly 70% (resets 10:30).
+
+## 2026-11-29 23:09: WB-1.2.3 unit 2 done
+- BE-029, BE-030, BE-031, BE-033 built (CHG-042); builder: dotnet 627/627, batch filter 64/64, build and format clean. Not reviewed. Open at close-out: traceability rows; REQ-083 fields not in compliance profiles (decide before WB-1.4.1).
+- Usage 5-hour 72% (resets 01:10), weekly 68%. Next: unit 3 (BE-034).
+
+## 2026-11-29 22:18: WB-1.2.3 unit 1 done
+- BE-032 and BE-065 built (CHG-041); builder: dotnet 595/595, batch filter 38/38, build and format clean. Not reviewed yet. Tags IN-PROGRESS.
+- Developer: set Secrets:MasterKey (user secret) before saving provider keys. BE-M-001 not run.
+- Usage 5-hour 60% (resets 01:10), weekly 67%. Next: unit 2 (BE-029, BE-030, BE-031, BE-033).
+
+## 2026-11-29: developer instruction, unattended run (WB-1.2.3 and WB-1.2.4)
+- Developer, in chat: complete batch 4 in this session too, with complete testing and a demo script; if the usage limit is reached, continue after the reset; complete MS-1.2 with all batches, accurately tested. The developer is away and cannot approve or answer.
+- Applied as: run WB-1.2.3 then WB-1.2.4; the per-batch budget and the one-per-day mode do not stop the run today; the 95% stop line stays (pause there and continue after the reset). delivery.json unchanged.
+- MS-1.2 is NOT marked complete and the next milestone does not start: the developer tests first. Nothing is committed or pushed. Open product decisions stay open and are listed.
+
+## 2026-11-29 21:47: WB-1.2.3 ACTIVE
+- Started with /batch next. Budget: 7-day window 64% to 73% (5-hour 43% at start). Base commit fa1115e.
+- Order, with a usage check before each unit: (1) BE-032, BE-065; (2) BE-029, BE-030, BE-031, BE-033; (3) BE-034; (4) UI-025..031; review (security SEC-BE-011, 012, 015); test; close-out.
+- BE-M-001 (real Razorpay test-mode checkout) needs the developer's keys and a public tunnel; automation uses a fake gateway.
+
 ## 2026-11-29 21:43: WB-1.2.2 DONE
 - Completed: CHG-035, BE-022, BE-024..028, UI-022..024. One review fix round each; tester PASS WITH OPEN ITEMS (docs/test-results/WB-1.2.2.md): dotnet 554/554, admin 291 unit, 53 mock e2e. Nothing committed; base 065cd3f.
 - Developer: stop.cmd then start.cmd (new migrations), smoke.cmd; try plan limit, notifications, billing settings, invoice, manual payment; get the CA to check the invoice PDF; commit and push, then check the GitHub run.

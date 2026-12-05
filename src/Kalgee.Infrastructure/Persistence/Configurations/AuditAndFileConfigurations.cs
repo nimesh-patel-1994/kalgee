@@ -26,6 +26,7 @@ internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.HasIndex(a => new { a.CompanyId, a.OccurredAt, a.Id }).IsDescending(false, true, true).HasDatabaseName("ix_audit_log_company_occurred");
         builder.HasIndex(a => new { a.CompanyId, a.EntityType, a.EntityId, a.OccurredAt }).IsDescending(false, false, false, true).HasDatabaseName("ix_audit_log_company_entity");
         builder.HasIndex(a => new { a.ActorUserId, a.OccurredAt }).IsDescending(false, true).HasDatabaseName("ix_audit_log_actor_occurred");
+        builder.HasIndex(a => new { a.ActorRoleKind, a.OccurredAt, a.Id }).IsDescending(false, true, true).HasDatabaseName("ix_audit_log_actor_kind_occurred");
     }
 }
 

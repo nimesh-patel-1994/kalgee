@@ -3,11 +3,13 @@
 import { useMyPermissionsQuery, type MyPermissions } from './api'
 import type { Action } from './grants'
 
-export type Access = { module: string; action: Action } | 'super-admin'
+export type Access = { module: string; action: Action } | 'super-admin' | 'company-admin'
 
 export function isAllowed(mine: MyPermissions, access: Access) {
   // Platform pages: the Super Admin, and not while acting as a company.
   if (access === 'super-admin') return mine.roleKind === 'super_admin' && !mine.impersonating
+  // The company's own billing (UI-025). The API admits no 'login as' token there.
+  if (access === 'company-admin') return mine.roleKind === 'company_admin' && !mine.impersonating
   return mine.permissions.some((p) => p.module === access.module && p.actions.includes(access.action))
 }
 

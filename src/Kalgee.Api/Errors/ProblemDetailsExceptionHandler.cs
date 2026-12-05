@@ -77,7 +77,8 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
     private async ValueTask<bool> WriteAsync(HttpContext httpContext, Exception exception)
     {
         var problem = Map(exception);
-        if (problem.Status >= 500)
+        // A gateway failure is expected and logged by the gateway client.
+        if (problem.Status >= 500 && exception is not PaymentGatewayException)
         {
             // Exception messages can hold secrets (connection strings, values): outside Development only type and traceId are logged.
             var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
@@ -133,6 +134,7 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
         BusinessRuleException e => (e.Extensions ?? new Dictionary<string, object>()).Aggregate(
             Build(422, e.Code, "Business rule refused", e.Message, e.Errors),
             (problem, extension) => With(problem, extension.Key, extension.Value)),
+        PaymentGatewayException e => Build(502, e.Code, "Payment gateway error", e.Message),
         PayloadTooLargeException e => With(Build(413, e.Code, "Payload too large", e.Message), "maxBytes", e.MaxBytes),
         UnsupportedFileTypeException e => Build(415, e.Code, "Unsupported media type", e.Message),
         DbUpdateConcurrencyException => Build(409, ProblemCodes.ConflictVersion, "Conflict", "The record was changed by someone else. Reload and try again."),

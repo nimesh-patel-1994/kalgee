@@ -427,11 +427,11 @@ describe('UI-T-018: company detail', () => {
     expect(screen.getByText('Orders this month')).toBeInTheDocument()
   })
 
-  it('UI-T-018: a deleted company offers only login-as, and no change', async () => {
+  it('UI-T-018: a deleted company offers no login-as and no change', async () => {
     stored = { ...company, deleted: true }
     renderApp(detail)
-    expect(await screen.findByRole('button', { name: 'Log in as this company' })).toBeInTheDocument()
-    for (const name of ['Suspend', 'Delete']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Offboard' })).toBeInTheDocument()
+    for (const name of ['Log in as this company', 'Suspend', 'Delete']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Company Admin' }))
     expect(await screen.findByText('This company has no Company Admin yet.')).toBeInTheDocument()

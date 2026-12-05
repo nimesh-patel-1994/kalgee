@@ -12,8 +12,11 @@ using Kalgee.Application.Devices;
 using Kalgee.Application.Files;
 using Kalgee.Application.Limits;
 using Kalgee.Application.Notifications;
+using Kalgee.Application.Platform;
+using Kalgee.Application.Platform.Offboarding;
 using Kalgee.Application.Profile;
 using Kalgee.Application.Reference;
+using Kalgee.Application.Secrets;
 using Kalgee.Application.Staff;
 using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Users;
@@ -21,9 +24,11 @@ using Kalgee.Infrastructure.Email;
 using Kalgee.Infrastructure.Files;
 using Kalgee.Infrastructure.Idempotency;
 using Kalgee.Infrastructure.Jobs;
+using Kalgee.Infrastructure.Offboarding;
 using Kalgee.Infrastructure.Pdf;
 using Kalgee.Infrastructure.Persistence;
 using Kalgee.Infrastructure.Persistence.Interceptors;
+using Kalgee.Infrastructure.Razorpay;
 using Kalgee.Infrastructure.Security;
 using Kalgee.Infrastructure.Seed;
 using Kalgee.Infrastructure.Usage;
@@ -64,7 +69,8 @@ public static class InfrastructureServiceCollectionExtensions
         AddCompanies(services);
         AddSubscriptions(services);
         AddNotifications(services);
-        AddBilling(services);
+        AddBilling(services, configuration);
+        AddOffboarding(services);
         services.AddSingleton<UsageMeter>();
         services.AddSingleton<UsageFlushService>();
         services.AddHostedService(sp => sp.GetRequiredService<UsageFlushService>());
@@ -101,6 +107,16 @@ public static class InfrastructureServiceCollectionExtensions
     /// <summary>Plans, subscriptions and the job runner (TS-008).</summary>
     private static void AddSubscriptions(IServiceCollection services)
     {
+        services.AddScoped<RevenueReader>();
+        services.AddScoped<DashboardService>();
+        services.AddScoped<ReportService>();
+        services.AddScoped<AnnouncementService>();
+        services.AddScoped<GlobalCategoryService>();
+        services.AddScoped<IValidator<AnnouncementWriteRequest>, AnnouncementWriteRequestValidator>();
+        services.AddScoped<IValidator<AnnouncementUpdateRequest>, AnnouncementUpdateRequestValidator>();
+        services.AddScoped<IValidator<GlobalCategoryWriteRequest>, GlobalCategoryWriteRequestValidator>();
+        services.AddScoped<IValidator<GlobalCategoryUpdateRequest>, GlobalCategoryUpdateRequestValidator>();
+
         services.AddScoped<PlanService>();
         services.AddScoped<SubscriptionService>();
         services.AddScoped<IScheduledJob, SubscriptionExpiryJob>();
@@ -112,18 +128,35 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<SubscriptionActionRequest>, SubscriptionActionRequestValidator>();
     }
 
-    /// <summary>Platform billing settings, subscription invoices, their PDF and the renewal invoice job (TS-010).</summary>
-    private static void AddBilling(IServiceCollection services)
+    /// <summary>Platform settings and secrets, subscription invoices, payments and the renewal invoice job (TS-010, TS-011, TS-022).</summary>
+    private static void AddBilling(IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<SecretsOptions>(configuration.GetSection(SecretsOptions.SectionName));
+        services.AddScoped<ISecretStore, SecretStore>();
+        services.AddSingleton<ISavedSmtpSettings, SavedSmtpSettings>();
         services.AddSingleton<IInvoicePdfRenderer, InvoicePdfRenderer>();
         services.AddScoped<PlatformSettingsService>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<PaymentService>();
+        services.AddScoped<RazorpayOrderService>();
+        services.AddScoped<RazorpayWebhookService>();
+        RazorpayGateway.AddRazorpay(services);
         services.AddScoped<IScheduledJob, RenewalInvoiceJob>();
 
         services.AddScoped<IValidator<PlatformSettingsUpdateRequest>, PlatformSettingsUpdateRequestValidator>();
         services.AddScoped<IValidator<IssueInvoiceRequest>, IssueInvoiceRequestValidator>();
         services.AddScoped<IValidator<ManualPaymentRequest>, ManualPaymentRequestValidator>();
+    }
+
+    /// <summary>Company offboarding: the export and the retention deletion, in this order (TS-011 step 8).</summary>
+    private static void AddOffboarding(IServiceCollection services)
+    {
+        services.AddScoped<OffboardingService>();
+        services.AddScoped<ICompanyExportReader, CompanyExportReader>();
+        services.AddScoped<ICompanyPurger, CompanyPurger>();
+        services.AddScoped<IScheduledJob, OffboardingExportJob>();
+        services.AddScoped<IScheduledJob, OffboardingDeletionJob>();
+        services.AddScoped<IValidator<OffboardingStartRequest>, OffboardingStartRequestValidator>();
     }
 
     /// <summary>Authentication, sessions, password recovery and email (TS-002).</summary>

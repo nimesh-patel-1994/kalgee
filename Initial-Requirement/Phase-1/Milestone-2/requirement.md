@@ -1,6 +1,6 @@
 # MS-1.2: Subscriptions and platform administration
 
-**Phase:** PH-1 | **Status:** ACTIVE 2026-11-29 14:57 | **Week:** 2 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 30
+**Phase:** PH-1 | **Status:** DONE 2026-12-05 12:36 | **Week:** 2 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 30
 
 ## Goal and end-of-week demo
 Plans, subscription lifecycle, limits, subscription invoices and Razorpay payments for the platform work; the Super Admin has the platform dashboard, settings, global categories and announcements.

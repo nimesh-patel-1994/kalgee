@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Mail;
 using System.Threading.Channels;
 
@@ -11,7 +12,10 @@ using Microsoft.Extensions.Options;
 
 namespace Kalgee.Infrastructure.Email;
 
-/// <summary>Configuration section <c>Email</c>. Development points at the Mailpit catcher; real provider settings arrive in WB-1.2.4.</summary>
+/// <summary>
+/// Configuration section <c>Email</c>, used while no email settings are saved in the platform settings. Development points at the
+/// Mailpit catcher.
+/// </summary>
 public sealed class EmailOptions
 {
     public const string SectionName = "Email";
@@ -28,8 +32,10 @@ public sealed class EmailOptions
 /// Sends template emails over SMTP (TS-002 step 11). <see cref="SendAsync"/> only queues the message and a background loop
 /// delivers it, so the caller's response time does not depend on the mail server (forgot-password answers the same for known
 /// and unknown accounts).
-/// shortcut(BE-010): the queue lives in memory (a restart loses queued mail, a failed send is logged and not retried) and SMTP
-/// is plain <c>System.Net.Mail</c> without sign-in, enough for Mailpit; upgrade with the provider settings and outbox of WB-1.2.4.
+/// shortcut(BE-010): the queue lives in memory (a restart loses queued mail, a failed send is logged and not retried); upgrade
+/// with an outbox when mail must survive a restart.
+/// shortcut(BE-032): <c>System.Net.Mail</c> signs in over STARTTLS only (no implicit TLS on port 465); upgrade the mail library
+/// when the chosen provider needs it.
 /// </summary>
 public sealed partial class SmtpEmailSender : BackgroundService, IEmailSender
 {
@@ -38,11 +44,13 @@ public sealed partial class SmtpEmailSender : BackgroundService, IEmailSender
     private readonly Channel<EmailMessage> _queue = Channel.CreateBounded<EmailMessage>(new BoundedChannelOptions(QueueCapacity) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly EmailOptions _options;
     private readonly ILogger<SmtpEmailSender> _logger;
+    private readonly ISavedSmtpSettings _saved;
 
-    public SmtpEmailSender(IOptions<EmailOptions> options, ILogger<SmtpEmailSender> logger)
+    public SmtpEmailSender(IOptions<EmailOptions> options, ISavedSmtpSettings saved, ILogger<SmtpEmailSender> logger)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options.Value;
+        _saved = saved;
         _logger = logger;
     }
 
@@ -65,7 +73,8 @@ public sealed partial class SmtpEmailSender : BackgroundService, IEmailSender
             {
                 await DeliverAsync(message, stoppingToken);
             }
-            catch (Exception ex) when (ex is SmtpException or IOException or InvalidOperationException or FormatException)
+            // Reading the saved settings can fail too (database, secret store), and nothing may stop the loop.
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 LogFailed(ex.GetType().Name, message.Template, IdentifierMasker.Mask(message.To));
             }
@@ -74,17 +83,25 @@ public sealed partial class SmtpEmailSender : BackgroundService, IEmailSender
 
     private async Task DeliverAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(_options.Host))
+        var server = await _saved.FindAsync(cancellationToken) ?? new SmtpSettings(_options.Host, _options.Port, _options.From);
+        if (string.IsNullOrWhiteSpace(server.Host))
         {
             LogNotConfigured(message.Template);
             return;
         }
 
         var content = EmailTemplates.Render(message);
-        using var mail = new MailMessage(_options.From, message.To) { Subject = content.Subject, Body = content.Text };
+        using var mail = new MailMessage(server.From, message.To) { Subject = content.Subject, Body = content.Text };
         using var html = AlternateView.CreateAlternateViewFromString(content.Html, null, "text/html");
         mail.AlternateViews.Add(html);
-        using var client = new SmtpClient(_options.Host, _options.Port);
+        using var client = new SmtpClient(server.Host, server.Port);
+        if (server.User is { } user && server.Password is { } password)
+        {
+            // A password never travels without TLS.
+            client.EnableSsl = true;
+            client.Credentials = new NetworkCredential(user, password);
+        }
+
         await client.SendMailAsync(mail, cancellationToken);
         var recipient = IdentifierMasker.Mask(message.To);
         LogSent(message.Template, recipient);

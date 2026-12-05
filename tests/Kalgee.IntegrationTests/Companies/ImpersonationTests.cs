@@ -19,6 +19,9 @@ public sealed class ImpersonationTests : CompanyTestBase
     {
     }
 
+    /// <summary>Walking every platform route as a company takes more requests than one burst allows.</summary>
+    protected override void Configure(ApiFactory factory) => factory.Settings["CompanyRateLimit:Burst"] = "10000";
+
     [Fact]
     [Trait("Scenario", "BE-T-068")]
     public async Task ChangeWhileActingAsACompany_IsAuditedWithTheSuperAdminAndTheCompany()
@@ -236,7 +239,7 @@ public sealed class ImpersonationTests : CompanyTestBase
 
     [Fact]
     [Trait("Scenario", "BE-018")]
-    public async Task SuspendedAndDeletedCompanies_CanBeEnteredForSupport()
+    public async Task ASuspendedCompanyCanBeEnteredForSupport_ADeletedOneCannot()
     {
         using var platform = await AsAsync(SuperAdminId);
         await ExpectAsync(StatusAsync(platform, CompanyA, "suspend"), HttpStatusCode.OK);
@@ -247,9 +250,7 @@ public sealed class ImpersonationTests : CompanyTestBase
         await ExpectAsync(suspended.GetAsync("/v1/staff"), HttpStatusCode.OK);
 
         await ExpectAsync(platform.DeleteAsync($"{Platform}/{CompanyB}"), HttpStatusCode.NoContent);
-        var (deletedClient, _) = await LoginAsAsync(platform, CompanyB);
-        using var deleted = deletedClient;
-        await ExpectAsync(deleted.GetAsync($"/v1/staff/{BharatId}"), HttpStatusCode.OK);
+        await ExpectProblemAsync(platform.PostAsJsonAsync($"{Platform}/{CompanyB}/impersonation", new { reason = "Support" }), 404, "not-found");
 
         await ExpectProblemAsync(platform.PostAsJsonAsync($"{Platform}/{Guid.NewGuid()}/impersonation", new { reason = "Support" }), 404, "not-found");
         await ExpectProblemAsync(platform.PostAsJsonAsync($"{Platform}/{CompanyA}/impersonation", new { reason = "" }), 400, "validation-failed");

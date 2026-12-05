@@ -58,7 +58,7 @@ public sealed class CompanyAdminService
     public async Task<CompanyAdminDto> CreateAsync(Guid companyId, CompanyAdminCreateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await _companies.FindChangeableAsync(companyId, cancellationToken);
+        await _companies.FindOpenToChangeAsync(companyId, cancellationToken);
         await EnsureAdminRoleAsync(request.AdminRoleId, cancellationToken);
         await ThrowIfAdminExistsAsync(companyId, cancellationToken);
 
@@ -92,7 +92,7 @@ public sealed class CompanyAdminService
     public async Task<CompanyAdminDto> UpdateAsync(Guid companyId, CompanyAdminUpdateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await _companies.FindChangeableAsync(companyId, cancellationToken);
+        await _companies.FindOpenToChangeAsync(companyId, cancellationToken);
         var admin = await Admins(companyId).FirstOrDefaultAsync(cancellationToken) ?? throw new NotFoundException();
         RowVersion.Ensure(admin, request.Version);
         var oldEmail = admin.Email;
@@ -146,7 +146,7 @@ public sealed class CompanyAdminService
     /// <summary>The old password is refused from now on, every session ends and a set-password link is emailed (AC REQ-005 #3).</summary>
     public async Task ResetCredentialsAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        await _companies.FindChangeableAsync(companyId, cancellationToken);
+        await _companies.FindOpenToChangeAsync(companyId, cancellationToken);
         var admin = await Admins(companyId).FirstOrDefaultAsync(cancellationToken) ?? throw new NotFoundException();
         var now = _clock.UtcNow;
         await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))

@@ -1,10 +1,11 @@
 using Kalgee.Api.Authorization;
+using Kalgee.Api.Filters;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Common.Paging;
 
 namespace Kalgee.Api.Endpoints;
 
-/// <summary>The company's own subscription invoices (TS-010). Company Admin only.</summary>
+/// <summary>The company's own subscription invoices and their online payment (TS-010, TS-022). Company Admin only.</summary>
 public static class CompanyBillingEndpoints
 {
     public static IEndpointRouteBuilder MapCompanyBilling(this IEndpointRouteBuilder app)
@@ -30,6 +31,18 @@ public static class CompanyBillingEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
+
+        invoices.MapPost("{invoiceId:guid}/razorpay-order", async (Guid invoiceId, RazorpayOrderService service, CancellationToken cancellationToken) =>
+                Results.Json(await service.CreateAsync(invoiceId, cancellationToken), statusCode: StatusCodes.Status201Created))
+            .WithName("createSubscriptionRazorpayOrder")
+            .WithIdempotency(required: true)
+            .Produces<RazorpayOrderDto>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status422UnprocessableEntity)
+            .Produces(StatusCodes.Status502BadGateway);
 
         return app;
     }

@@ -9,4 +9,6 @@ public static class BillingProblemCodes
     public const string InvoiceExists = "invoice-exists";
     public const string InvoiceNotPayable = "invoice-not-payable";
     public const string AmountMismatch = "amount-mismatch";
+    public const string OnlinePaymentNotConfigured = "online-payment-not-configured";
+    public const string InvalidSignature = "invalid-signature";
 }

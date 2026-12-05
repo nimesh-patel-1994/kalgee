@@ -102,7 +102,7 @@ public sealed class ExpiryJobTests : SubscriptionTestBase
         await Factory.ExecuteAsOwnerAsync($"update companies set timezone = 'Nowhere/Nothing' where id = '{CompanyA}'");
         SetDay(5);
 
-        await RunExpiryJobAsync();
+        await RunExpiryJobAsync(expectSuccess: false);
 
         Assert.Equal(CompanyStatus.Suspended, (await CompanyRowAsync(CompanyB)).Status);
         Assert.Equal(CompanyStatus.Active, (await CompanyRowAsync(CompanyA)).Status);
@@ -293,7 +293,9 @@ public sealed class ExpiryJobTests : SubscriptionTestBase
     public async Task AJobAnotherInstanceIsRunning_IsSkipped()
     {
         var runner = Factory.Services.GetRequiredService<JobRunner>();
-        await using (var connection = new NpgsqlConnection(Factory.ConnectionString))
+        // Not pooled: closing the connection must end its session, which is what releases the lock.
+        var ownSession = new NpgsqlConnectionStringBuilder(Factory.ConnectionString) { Pooling = false }.ToString();
+        await using (var connection = new NpgsqlConnection(ownSession))
         {
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand("select pg_advisory_lock(hashtextextended(@name, 0))", connection);
@@ -304,7 +306,7 @@ public sealed class ExpiryJobTests : SubscriptionTestBase
             Assert.Empty(await JobRunsAsync());
         }
 
-        // The other connection is closed (no pooling in the tests), so its lock is gone; a run releases its own.
+        // The other session has ended, so its lock is gone; a run releases its own.
         await RunExpiryJobAsync();
         await RunExpiryJobAsync();
     }

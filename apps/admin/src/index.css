@@ -184,3 +184,10 @@ html {
     scrollbar-color: var(--color-neutral-400) var(--color-neutral-100);
     caret-color: var(--color-primary-500);
 }
+
+/* BUG-007: on a phone a success toast never takes a tap meant for what is under it. */
+@media (max-width: 600px) {
+  [data-sonner-toast][data-type="success"] {
+    pointer-events: none;
+  }
+}

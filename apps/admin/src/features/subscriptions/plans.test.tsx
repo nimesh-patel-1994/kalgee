@@ -196,8 +196,8 @@ describe('UI-020: plan list', () => {
     renderApp('/platform/plans')
     const row = (await screen.findByRole('link', { name: 'Starter' })).closest('tr') as HTMLElement
     expect(within(row).getByText('Monthly: ₹999.00')).toBeInTheDocument()
-    expect(within(row).getByText('Trial days: 14 · Grace days: 3')).toBeInTheDocument()
-    expect(within(row).getByText('Staff: 5 · Products: 500 · Orders per month: Unlimited')).toBeInTheDocument()
+    for (const text of ['Trial days: 14', 'Grace days: 3']) expect(within(row).getByText(text)).toBeInTheDocument()
+    for (const text of ['Staff: 5', 'Products: 500', 'Orders per month: Unlimited']) expect(within(row).getByText(text)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Archive Growth' })).not.toBeInTheDocument()
     expect(screen.getByText('Archived')).toBeInTheDocument()
 

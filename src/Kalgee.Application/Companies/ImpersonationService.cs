@@ -10,7 +10,8 @@ namespace Kalgee.Application.Companies;
 
 /// <summary>
 /// 'Login as' a company (TS-006): a separate session of the Super Admin with an access token only, which ends on request or
-/// when it expires. A suspended or deleted company can be entered for support.
+/// when it expires. A suspended company can be entered for support;
+/// a deleted one or one being offboarded cannot.
 /// </summary>
 [AllowCrossTenantQuery("Reads the Super Admin's own user row, which has no company.")]
 public sealed class ImpersonationService
@@ -24,9 +25,13 @@ public sealed class ImpersonationService
     private readonly ITokenService _tokens;
     private readonly SessionRevoker _revoker;
     private readonly IAuditWriter _events;
+    private readonly CompanyService _companies;
 
-    public ImpersonationService(IAppDbContext db, IClock clock, ICurrentUser currentUser, ITenantContext tenant, ITokenService tokens, SessionRevoker revoker, IAuditWriter events)
+    public ImpersonationService(
+        IAppDbContext db, IClock clock, ICurrentUser currentUser, ITenantContext tenant, ITokenService tokens, SessionRevoker revoker,
+        IAuditWriter events, CompanyService companies)
     {
+        _companies = companies;
         _db = db;
         _clock = clock;
         _currentUser = currentUser;
@@ -41,8 +46,8 @@ public sealed class ImpersonationService
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(client);
         var userId = _currentUser.UserId ?? throw new ForbiddenException();
-        var companyName = await _db.Companies.Where(c => c.Id == companyId).Select(c => c.Name).FirstOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException();
+        // A deleted (and so a purged) company is "not found"; one being offboarded is refused.
+        var companyName = (await _companies.FindOpenToChangeAsync(companyId, cancellationToken)).Name;
         var user = await _db.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(u => u.Id == userId, cancellationToken);
         var ownSessionId = _currentUser.SessionId;
         var platform = await _db.UserSessions.Where(s => s.Id == ownSessionId).Select(s => s.Platform).FirstOrDefaultAsync(cancellationToken);

@@ -1,6 +1,6 @@
 // The WB-1.2.1 part of the mock API (plans, subscriptions and their history): in-memory, dummy data, with bodies typed by
-// the contract so `npm run typecheck` fails when the mock drifts. It mirrors the server rules of TS-008. Time does not
-// pass here: the daily job is only visible in the seeded history.
+// the contract so `npm run typecheck` fails when the mock drifts. It mirrors the server rules of TS-008. Time passes
+// only through `setDaysToEnd`, which runs the daily jobs.
 import type { Route } from '@playwright/test'
 import type { components } from '../src/api/schema.ts'
 
@@ -30,7 +30,7 @@ const iso = (date: Date) => date.toISOString().slice(0, 10)
 const addDays = (date: string, days: number) => iso(new Date(Date.parse(date) + days * 86_400_000))
 
 /** Start plus 7 days, 1 month or 1 year, minus one day; a month-end start stays at a month end. */
-function periodEnd(start: string, cycle: Cycle) {
+export function periodEnd(start: string, cycle: Cycle) {
   if (cycle === 'weekly') return addDays(start, 6)
   const [year, month, day] = start.split('-').map(Number)
   const lastOf = (m: number) => new Date(Date.UTC(year, m, 0)).getUTCDate()
@@ -108,6 +108,36 @@ export function subscriptionMock({ ownerName }: { ownerName: string }) {
     const plan = plans[0]
     const startDate = addDays(today(), -10)
     subscriptions.push({ id: uuid(12, ++sequence), companyId, planId: plan.id, planName: plan.name, planType: plan.planType, cycle: 'monthly', status: 'paused', startDate, endDate: periodEnd(startDate, 'monthly'), ...termsOf(plan.cycles[0]), cancelAtEnd: false, pausedOn: today(), version: 2 })
+  }
+
+  const systemEvent = (s: (typeof subscriptions)[number], action: string, fromStatus: Status, reason: string) =>
+    events.unshift({ id: uuid(13, events.length + 1), companyId: s.companyId, action, fromStatus, toStatus: s.status, reason, actorName: null, planName: s.planName, endDate: s.endDate, occurredAt: new Date().toISOString() })
+
+  /**
+   * The clock, seen from one subscription: its dates move so that it ends in `days` days (negative: it has ended), then
+   * the daily jobs run (grace, then expired; a reminder 7, 3 and 1 days before the end).
+   */
+  function setDaysToEnd(companyId: string, days: number) {
+    const s = latest(companyId)
+    if (!s) throw new Error('The company has no subscription.')
+    const endDate = addDays(today(), days)
+    const shift = (Date.parse(endDate) - Date.parse(s.endDate)) / 86_400_000
+    Object.assign(s, { startDate: addDays(s.startDate, shift), endDate })
+    const from = s.status
+    if (days < 0) s.status = days >= -s.graceDays ? 'grace' : 'expired'
+    if (s.status === 'grace' && from !== 'grace') systemEvent(s, 'grace', from, 'The subscription period ended.')
+    if (s.status === 'expired' && from !== 'expired') systemEvent(s, 'expire', from, 'The grace period ended.')
+    return { endDate, status: COMPANY_STATUS[s.status], remind: [7, 3, 1].includes(days) }
+  }
+
+  /** A paid invoice runs the subscription to the end of the invoiced period (TS-010 step 6). */
+  function paidThrough(companyId: string, periodEnd: string) {
+    const s = latest(companyId)
+    if (!s || periodEnd <= s.endDate) return undefined
+    const from = s.status
+    Object.assign(s, { endDate: periodEnd, cancelAtEnd: false, status: from === 'paused' ? from : 'active', version: s.version + 1 })
+    systemEvent(s, 'payment', from, 'Payment received.')
+    return COMPANY_STATUS[s.status]
   }
 
   /**
@@ -257,5 +287,5 @@ export function subscriptionMock({ ownerName }: { ownerName: string }) {
     return answer()
   }
 
-  return { handle, latest, seedEnded, seedPaused, reactivation }
+  return { handle, latest, seedEnded, seedPaused, reactivation, setDaysToEnd, paidThrough }
 }

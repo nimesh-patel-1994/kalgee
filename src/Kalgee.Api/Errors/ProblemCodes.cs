@@ -1,6 +1,7 @@
 using Kalgee.Application.Auth;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Companies;
+using Kalgee.Application.Platform;
 using Kalgee.Application.Subscriptions;
 
 namespace Kalgee.Api.Errors;
@@ -46,6 +47,12 @@ public static class ProblemCodes
     public const string InvoiceExists = BillingProblemCodes.InvoiceExists;
     public const string InvoiceNotPayable = BillingProblemCodes.InvoiceNotPayable;
     public const string AmountMismatch = BillingProblemCodes.AmountMismatch;
+    public const string OnlinePaymentNotConfigured = BillingProblemCodes.OnlinePaymentNotConfigured;
+    public const string InvalidSignature = BillingProblemCodes.InvalidSignature;
+    public const string PaymentGatewayError = "payment-gateway-error";
+    public const string CategoryNameTaken = CategoryProblemCodes.CategoryNameTaken;
+    public const string InvalidParent = CategoryProblemCodes.InvalidParent;
+    public const string CategoryInUse = CategoryProblemCodes.CategoryInUse;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

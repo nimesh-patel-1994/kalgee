@@ -74,4 +74,10 @@ public sealed class SubscriptionPayment : AuditedEntity, IAudited
     public string? Reference { get; set; }
 
     public DateTimeOffset? PaidAt { get; set; }
+
+    /// <summary>Of an online payment: the order the checkout pays.</summary>
+    public string? RazorpayOrderId { get; set; }
+
+    /// <summary>Of an online payment: the payment the gateway captured.</summary>
+    public string? RazorpayPaymentId { get; set; }
 }

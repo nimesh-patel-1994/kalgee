@@ -6,10 +6,17 @@ import RouteError from '@/features/shell/RouteError'
 import ForbiddenPage from '@/features/shell/ForbiddenPage'
 import NotFoundPage from '@/features/shell/NotFoundPage'
 import { AppShell } from './AppShell'
-import { OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } from './guards'
+import { CompanyAdminRoute, OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } from './guards'
 import {
   AdminRoleFormPage,
+  ActivityPage,
   AdminRolesPage,
+  AnnouncementsPage,
+  CategoriesPage,
+  CompanySubscriptionPage,
+  OffboardingPage,
+  PlatformDashboardPage,
+  PlatformSettingsPage,
   BillingPage,
   ChangePasswordPage,
   CompaniesPage,
@@ -72,6 +79,13 @@ export const routes: RouteObject[] = [
           platform('platform/admin-roles', <AdminRolesPage />),
           platform('platform/admin-roles/new', <AdminRoleFormPage />),
           platform('platform/admin-roles/:roleId', <AdminRoleFormPage />),
+          platform('platform/dashboard', <PlatformDashboardPage />),
+          platform('platform/announcements', <AnnouncementsPage />),
+          platform('platform/categories', <CategoriesPage />),
+          platform('platform/settings', <PlatformSettingsPage />),
+          platform('platform/activity', <ActivityPage />),
+          platform('platform/offboarding', <OffboardingPage />),
+          { path: 'settings/subscription', element: <CompanyAdminRoute><CompanySubscriptionPage /></CompanyAdminRoute> },
           { path: '403', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

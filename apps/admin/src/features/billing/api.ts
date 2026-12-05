@@ -4,6 +4,7 @@ import { apiClient, unwrap } from '@/api/client'
 import type { components, operations } from '@/api/schema'
 import { companyKeys } from '@/features/platform-companies/api'
 import { subscriptionKeys } from '@/features/subscriptions/api'
+import { invoiceFileName, saveFile } from '@/shared/lib/download'
 
 type Schemas = components['schemas']
 export type BillingSettings = Schemas['BillingSettings']
@@ -88,13 +89,7 @@ export function useDownloadInvoiceMutation() {
       const content = await unwrap(
         apiClient.GET('/v1/platform/subscription-invoices/{invoiceId}/pdf', { params: { path: { invoiceId: id } }, parseAs: 'arrayBuffer' }),
       )
-      const url = URL.createObjectURL(new Blob([content as unknown as ArrayBuffer], { type: 'application/pdf' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${number.replaceAll('/', '-')}.pdf`
-      link.click()
-      // Later, so the browser has taken the file.
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      saveFile(content as unknown as ArrayBuffer, 'application/pdf', invoiceFileName(number))
     },
   })
 }

@@ -16,7 +16,7 @@ const states: Schemas['GstState'][] = [
   { code: '27', name: 'Maharashtra' },
 ]
 
-export function companyMock() {
+export function companyMock({ offboardingOpen = () => false }: { offboardingOpen?: (companyId: string) => boolean } = {}) {
   const companies: Schemas['Company'][] = [
     {
       id: uuid(8, 1),
@@ -72,6 +72,26 @@ export function companyMock() {
   function changeStatus(company: Schemas['Company'], toStatus: Schemas['Company']['status'], reason: string) {
     history.unshift({ id: uuid(9, history.length + 1), companyId: company.id, fromStatus: company.status, toStatus, reason, changedByName: OWNER.fullName, changedAt: new Date().toISOString() })
     Object.assign(company, { status: toStatus, version: company.version + 1 })
+  }
+
+  /** The company status follows the subscription; a manual suspension stays. */
+  function follow(company: Schemas['Company'], status: Schemas['Company']['status'], reason: string) {
+    if (status !== company.status && !(company.status === 'suspended' && manuallySuspended.has(company.id))) changeStatus(company, status, reason)
+  }
+
+  /** The daily jobs for one company, with the clock moved so that its subscription ends in `days` days. */
+  function setDaysToEnd(companyId: string, days: number) {
+    const result = subscriptions.setDaysToEnd(companyId, days)
+    const company = companies.find((c) => c.id === companyId)
+    if (company && result.status) follow(company, result.status, 'Subscription')
+    return result
+  }
+
+  /** A paid invoice. */
+  function paid(companyId: string, periodEnd: string) {
+    const status = subscriptions.paidThrough(companyId, periodEnd)
+    const company = companies.find((c) => c.id === companyId)
+    if (company && status) follow(company, status, 'Payment received')
   }
 
   const pageOf = <T>(url: URL, items: T[]) => {
@@ -141,6 +161,11 @@ export function companyMock() {
 
     const company = companies.find((c) => c.id === id)
     if (!company) return problem(404, 'not-found', 'Not found')
+    // As the server: 'login as' of a deleted company is "not found", and an open offboarding request refuses changes.
+    if (sub === 'impersonation' && company.deleted) return problem(404, 'not-found', 'Not found')
+    if (method !== 'GET' && (!sub || ['admin', 'subscription', 'impersonation'].includes(sub)) && offboardingOpen(id)) {
+      return problem(422, 'offboarding-open', 'Being offboarded')
+    }
     if (!sub) return reply(200, company satisfies Schemas['Company'])
     const admin = admins.find((a) => a.record.companyId === id)
 
@@ -167,9 +192,7 @@ export function companyMock() {
       return admin ? reply(200, admin.record satisfies Schemas['CompanyAdmin']) : problem(404, 'not-found', 'Not found')
     }
     if (sub === 'subscription') {
-      return subscriptions.handle(route, parts, company, (status, reason) => {
-        if (status !== company.status && !(company.status === 'suspended' && manuallySuspended.has(id))) changeStatus(company, status, reason)
-      })
+      return subscriptions.handle(route, parts, company, (status, reason) => follow(company, status, reason))
     }
     if (sub === 'status') {
       const body = request.postDataJSON() as Schemas['CompanyStatusChange']
@@ -178,7 +201,7 @@ export function companyMock() {
         changeStatus(company, 'suspended', body.reason)
         return reply(200, company)
       }
-      const follows = subscriptions.reactivation(id)
+      const follows = offboardingOpen(id) ? { refusal: 'An offboarding request is open.', status: undefined } : subscriptions.reactivation(id)
       if (follows.refusal) {
         return reply(422, { type: 'urn:kalgee:problem:invalid-status-transition', title: 'Not possible', status: 422, code: 'invalid-status-transition', detail: follows.refusal, traceId: 'trace-e2e-3' } satisfies Schemas['Problem'])
       }
@@ -223,5 +246,18 @@ export function companyMock() {
     return company && { name: company.name, stateCode: company.stateCode, subscription: subscriptions.latest(companyId) }
   }
 
-  return { admins, handle, summaryOf, billingFacts, acceptInvite, impersonation: () => impersonation }
+  const nameOf = (companyId: string) => companies.find((c) => c.id === companyId)?.name
+
+  /** Offboarding suspends the company. */
+  const suspend = (companyId: string, reason: string) => {
+    const company = companies.find((c) => c.id === companyId)
+    if (!company) return
+    manuallySuspended.add(companyId)
+    changeStatus(company, 'suspended', reason)
+  }
+
+  /** The staff limit of the company's subscription; null or undefined is unlimited. */
+  const staffLimit = (companyId: string) => subscriptions.latest(companyId)?.limits.maxStaff
+
+  return { setDaysToEnd, paid, staffLimit, admins, nameOf, suspend, handle, summaryOf, billingFacts, acceptInvite, impersonation: () => impersonation }
 }

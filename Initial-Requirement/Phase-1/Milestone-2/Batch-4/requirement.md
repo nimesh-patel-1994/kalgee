@@ -1,6 +1,6 @@
 # WB-1.2.4: Integration: subscriptions and platform (milestone demo)
 
-**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 4 | **Status:** DONE 2026-11-30 09:40 | **Points planned:** 6 | **Budget:** 90% of the day
 
 ## Goal
 Trial → active → expiring → expired → suspended works with jobs, limits block correctly, payments renew subscriptions, the History panel names every id, and the demo is ready.

@@ -40,6 +40,15 @@ public sealed class DatabaseRoleTests
     [InlineData("delete from subscription_invoices")]
     [InlineData("delete from subscription_payments")]
     [InlineData("delete from document_sequences")]
+    [InlineData("delete from secret_values")]
+    [InlineData("delete from webhook_events")]
+    [InlineData("update webhook_events set outcome = 'ignored'")]
+    [InlineData("delete from announcements")]
+    [InlineData("delete from announcement_dismissals")]
+    [InlineData("update announcement_dismissals set dismissed_at = now()")]
+    [InlineData("delete from compliance_profiles")]
+    [InlineData("update compliance_profiles set name = 'x'")]
+    [InlineData("insert into compliance_profiles (code, name, fields) values ('other', 'x', '[]')")]
     [InlineData("truncate users cascade")]
     [InlineData("alter table audit_log disable trigger all")]
     [InlineData("set session_replication_role = replica")]
@@ -112,8 +121,8 @@ public sealed class DatabaseRoleTests
         var expected = await ScalarAsync(owner, """
             select string_agg(table_name || ':' || right_name, ',' order by table_name, right_name)
             from information_schema.columns, unnest(array['DELETE', 'SELECT']) as right_name
-            where table_schema = 'public' and column_name = 'company_id'
-              and not (right_name = 'DELETE' and table_name in ('subscription_invoices', 'subscription_payments'))
+            where table_schema = 'public' and (column_name = 'company_id' or (table_name = 'companies' and column_name = 'id' and right_name = 'SELECT'))
+              and not (right_name = 'DELETE' and table_name in ('subscription_invoices', 'subscription_payments', 'offboarding_requests'))
             """);
         var granted = await ScalarAsync(owner, """
             select string_agg(c.relname || ':' || a.privilege_type, ',' order by c.relname, a.privilege_type)

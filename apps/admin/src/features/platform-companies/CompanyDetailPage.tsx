@@ -1,7 +1,10 @@
 // UI-017, UI-018, UI-021: one company: status actions, 'login as', profile, Company Admin, subscription, payments, history and usage.
+import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { writeMessage } from '@/features/access/messages'
+import { isOpen, useCompanyOffboardingQuery } from '@/features/offboarding/api'
+import { StartOffboardingDialog } from '@/features/offboarding/StartOffboardingDialog'
 import { problemOf } from '@/features/auth/messages'
 import { useFileQuery } from '@/features/files/api'
 import { PaymentsTab } from '@/features/billing/PaymentsTab'
@@ -10,6 +13,7 @@ import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { Button } from '@/shared/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { TextLink } from '@/shared/ui/text-link'
 import { useCompanyQuery, useCompanyStatusMutation, useStartImpersonationMutation, type Company, type CompanyStatusChange } from './api'
 import { CompanyAdminTab } from './CompanyAdminTab'
 import { CompanyStatusBadge } from './CompanyStatusBadge'
@@ -44,10 +48,15 @@ function Profile({ company }: { company: Company }) {
   )
 }
 
-function Actions({ company }: { company: Company }) {
+function Actions({ company, offboarding }: { company: Company; offboarding: ReturnType<typeof useCompanyOffboardingQuery> }) {
   const status = useCompanyStatusMutation(company.id)
-  const loginAs = useStartImpersonationMutation(company.id, Boolean(company.deleted))
+  const loginAs = useStartImpersonationMutation(company.id)
   const suspended = company.status === 'suspended'
+  /** Takes the focus when the "Offboard" button goes away. */
+  const group = useRef<HTMLDivElement>(null)
+  // UI-031: an open offboarding request refuses every change and 'login as'; a purged company is gone for good.
+  const open = offboarding.data?.some(isOpen)
+  const purged = offboarding.data?.some((request) => request.status === 'deleted')
 
   const change = (action: CompanyStatusChange['action']) => async (reason: string) => {
     await status.mutateAsync({ action, reason, version: company.version })
@@ -55,21 +64,47 @@ function Actions({ company }: { company: Company }) {
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
-      <ReasonDialog
-        label="Log in as this company"
-        variant="default"
-        title={`Log in as ${company.name}?`}
-        description="You act as this company for up to 30 minutes. Every change is recorded with your name."
-        confirmLabel="Start login-as"
-        onConfirm={(reason) => loginAs.mutateAsync(reason)}
-      />
-      {/* A deleted company can only be entered for support; every change answers 404. */}
+    <div
+      ref={group}
+      role="group"
+      aria-label="Company actions"
+      tabIndex={-1}
+      className="flex flex-wrap items-center gap-2 rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      {offboarding.isError && !offboarding.data && (
+        <div className="w-full">
+          <ErrorWithRetry
+            message={`The offboarding status could not be loaded. ${writeMessage(problemOf(offboarding.error))}`}
+            onRetry={() => void offboarding.refetch()}
+          />
+        </div>
+      )}
+      {open && (
+        <p className="w-full text-sm text-muted-foreground">
+          An <TextLink to="/platform/offboarding">offboarding request</TextLink> is open: the company cannot be changed, reactivated or entered
+          until you cancel it.
+        </p>
+      )}
+      {purged && <p className="w-full text-sm text-muted-foreground">This company was offboarded and its data has been deleted.</p>}
+      {/* 'Login as' of a deleted company answers 404. */}
+      {!company.deleted && !open && (
+        <ReasonDialog
+          label="Log in as this company"
+          variant="default"
+          title={`Log in as ${company.name}?`}
+          description="You act as this company for up to 30 minutes. Every change is recorded with your name."
+          confirmLabel="Start login-as"
+          onConfirm={(reason) => loginAs.mutateAsync(reason)}
+        />
+      )}
+      {/* Every change of a deleted company answers 404. */}
       {!company.deleted && (
         <>
-          <Button asChild variant="outline">
-            <Link to={`/platform/companies/${company.id}/edit`}>Edit</Link>
-          </Button>
+          {!open && (
+            <Button asChild variant="outline">
+              <Link to={`/platform/companies/${company.id}/edit`}>Edit</Link>
+            </Button>
+          )}
           <ReasonDialog
             label={suspended ? 'Reactivate' : 'Suspend'}
             title={suspended ? `Reactivate ${company.name}?` : `Suspend ${company.name}?`}
@@ -80,11 +115,14 @@ function Actions({ company }: { company: Company }) {
             }
             confirmLabel={suspended ? 'Reactivate company' : 'Suspend company'}
             destructive={!suspended}
+            disabled={suspended && (!offboarding.data || open)}
             onConfirm={change(suspended ? 'reactivate' : 'suspend')}
           />
-          <DeleteCompanyDialog company={company} />
+          {!open && <DeleteCompanyDialog company={company} />}
         </>
       )}
+      {/* A soft-deleted company can be offboarded too. */}
+      {offboarding.data && !open && !purged && <StartOffboardingDialog company={company} focusAfterStart={group} />}
     </div>
   )
 }
@@ -92,6 +130,7 @@ function Actions({ company }: { company: Company }) {
 export default function CompanyDetailPage() {
   const { companyId = '' } = useParams()
   const company = useCompanyQuery(companyId)
+  const offboarding = useCompanyOffboardingQuery(companyId)
   const title = company.data?.name ?? 'Company'
 
   function content() {
@@ -100,11 +139,12 @@ export default function CompanyDetailPage() {
       return <ErrorWithRetry message={`The company could not be loaded. ${writeMessage(problemOf(company.error))}`} onRetry={() => void company.refetch()} />
     }
     const data = company.data
+    const readOnly = Boolean(data.deleted) || Boolean(offboarding.data?.some(isOpen))
     return (
       <>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <CompanyStatusBadge status={data.status} deleted={data.deleted} />
-          <Actions company={data} />
+          <Actions company={data} offboarding={offboarding} />
         </div>
         <Tabs defaultValue="profile" className="gap-4">
           <div className="overflow-x-auto p-1">
@@ -121,10 +161,10 @@ export default function CompanyDetailPage() {
             <Profile company={data} />
           </TabsContent>
           <TabsContent value="admin">
-            <CompanyAdminTab companyId={data.id} readOnly={Boolean(data.deleted)} />
+            <CompanyAdminTab companyId={data.id} readOnly={readOnly} />
           </TabsContent>
           <TabsContent value="subscription">
-            <SubscriptionTab companyId={data.id} timeZone={data.timezone} readOnly={Boolean(data.deleted)} />
+            <SubscriptionTab companyId={data.id} timeZone={data.timezone} readOnly={readOnly} />
           </TabsContent>
           <TabsContent value="payments">
             <PaymentsTab companyId={data.id} />

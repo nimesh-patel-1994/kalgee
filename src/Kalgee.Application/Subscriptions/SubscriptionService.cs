@@ -54,7 +54,7 @@ public sealed class SubscriptionService
     {
         ArgumentNullException.ThrowIfNull(request);
         var actor = _currentUser.UserId ?? throw new ForbiddenException();
-        var company = await _companies.FindChangeableAsync(companyId, cancellationToken);
+        var company = await _companies.FindOpenToChangeAsync(companyId, cancellationToken);
         var latest = await Latest(companyId).FirstOrDefaultAsync(cancellationToken);
         var action = request.Action;
 

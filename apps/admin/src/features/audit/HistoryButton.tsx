@@ -1,7 +1,7 @@
 // UI-013: "History" button and its side sheet. Read-only: the audit trail has no edit control (REQ-NFR-005).
 // Values are server text and are rendered as text only (SEC-UI-002).
 import { History } from 'lucide-react'
-import { useRoleOptionsQuery } from '@/features/access/api'
+import type { ReactNode } from 'react'
 import { writeMessage } from '@/features/access/messages'
 import { usePermission } from '@/features/access/permissions'
 import { problemOf } from '@/features/auth/messages'
@@ -11,6 +11,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/shared/ui/sheet'
 import { useRecordHistoryQuery, type AuditEntry } from './api'
+import { words } from './words'
 
 const MASK = '***'
 // BUG-004: internal identifiers tell the reader nothing, and server timestamps are shown like every other time.
@@ -24,28 +25,36 @@ const ACTOR_KINDS: Record<AuditEntry['actorRoleKind'], string> = {
   anonymous: 'Not signed in',
 }
 
-/** `fullName` becomes "Full name", `status-change` "Status change". */
-function words(text: string) {
-  const spaced = text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ').toLowerCase()
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+/** UI-057: fields that hold a record id. The server's name stands in its place, "Unknown" when it gave none. */
+const ID_FIELDS: Record<string, string> = {
+  companyId: 'Company',
+  adminRoleId: 'Admin role',
+  roleId: 'Role',
+  roleIds: 'Roles',
+  userId: 'User',
+  requestedBy: 'Requested by',
+  photoFileId: 'Photo',
+  logoFileId: 'Logo',
 }
 
-function show(value: unknown, names: Map<string, string>): string {
+/** `labels` is given for an id field only. */
+function show(value: unknown, labels?: AuditEntry['labels']): string {
   if (value === null || value === undefined || value === '') return 'empty'
   if (value === MASK) return 'hidden'
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
-  if (Array.isArray(value)) return value.map((item) => show(item, names)).join(', ') || 'empty'
+  if (Array.isArray(value)) return value.map((item) => show(item, labels)).join(', ') || 'empty'
   if (typeof value === 'object') return JSON.stringify(value)
-  return names.get(String(value)) ?? String(value)
+  return labels ? (labels[String(value)] ?? 'Unknown') : String(value)
 }
 
 /** Only the server's own time fields (`passwordChangedAt`) are formatted: typed text stays exactly as it was typed. */
-function showField(field: string, value: unknown, names: Map<string, string>) {
+function showField(field: string, value: unknown, labels: AuditEntry['labels']) {
   const isTime = field.endsWith('At') && typeof value === 'string' && TIMESTAMP.test(value) && !Number.isNaN(Date.parse(value))
-  return isTime ? formatDateTime(value) : show(value, names)
+  return isTime ? formatDateTime(value) : show(value, field in ID_FIELDS ? (labels ?? {}) : undefined)
 }
 
-function Entry({ entry, names }: { entry: AuditEntry; names: Map<string, string> }) {
+/** One entry of the trail, also used by the platform activity log (UI-030), which adds its own line as children. */
+export function AuditEntryItem({ entry, children }: { entry: AuditEntry; children?: ReactNode }) {
   return (
     <li className="space-y-1 border-b pb-3 last:border-0">
       <p className="flex flex-wrap items-center gap-2">
@@ -56,14 +65,15 @@ function Entry({ entry, names }: { entry: AuditEntry; names: Map<string, string>
       <p className="text-muted-foreground">
         <time dateTime={entry.occurredAt}>{formatDateTime(entry.occurredAt)}</time>
       </p>
+      {children}
       {entry.changes && (
         <dl className="space-y-1">
           {Object.entries(entry.changes).filter(([field]) => !HIDDEN_FIELDS.has(field)).map(([field, change]) => (
             <div key={field} className="flex flex-wrap gap-x-2">
-              <dt className="font-medium">{field === 'roleIds' ? 'Roles' : words(field)}:</dt>
+              <dt className="font-medium">{ID_FIELDS[field] ?? words(field)}:</dt>
               <dd className="break-all">
-                {showField(field, change.old, names)} <span aria-hidden="true">→</span>
-                <span className="sr-only">changed to</span> {showField(field, change.new, names)}
+                {showField(field, change.old, entry.labels)} <span aria-hidden="true">→</span>
+                <span className="sr-only">changed to</span> {showField(field, change.new, entry.labels)}
               </dd>
             </div>
           ))}
@@ -75,10 +85,6 @@ function Entry({ entry, names }: { entry: AuditEntry; names: Map<string, string>
 
 function HistoryList({ entityType, entityId }: { entityType: string; entityId: string }) {
   const history = useRecordHistoryQuery(entityType, entityId)
-  // Role ids in the changes are shown by name when the caller may read the roles.
-  const roles = useRoleOptionsQuery(usePermission('roles', 'view'))
-  const names = new Map((roles.data?.items ?? []).map((role) => [role.id, role.name]))
-
   if (history.isPending) return <LoadingRows label="Loading history" />
   if (!history.data) {
     return <ErrorWithRetry message={`The history could not be loaded. ${writeMessage(problemOf(history.error))}`} onRetry={() => void history.refetch()} />
@@ -89,7 +95,7 @@ function HistoryList({ entityType, entityId }: { entityType: string; entityId: s
     <>
       <ol aria-label="Changes, newest first" className="space-y-3">
         {entries.map((entry) => (
-          <Entry key={entry.id} entry={entry} names={names} />
+          <AuditEntryItem key={entry.id} entry={entry} />
         ))}
       </ol>
       {history.isFetchNextPageError && (

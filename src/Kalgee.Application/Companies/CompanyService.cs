@@ -179,7 +179,7 @@ public sealed class CompanyService
     public async Task<CompanyDto> UpdateAsync(Guid companyId, CompanyUpdateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var company = await FindChangeableAsync(companyId, cancellationToken);
+        var company = await FindOpenToChangeAsync(companyId, cancellationToken);
         RowVersion.Ensure(company, request.Version);
 
         if (request.Gstin is not null || request.Pan is not null)
@@ -223,9 +223,9 @@ public sealed class CompanyService
     /// <summary>Soft delete: the company is hidden and its users are signed out; the data stays until offboarding.</summary>
     public async Task DeleteAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        var company = await FindChangeableAsync(companyId, cancellationToken);
+        var company = await FindOpenToChangeAsync(companyId, cancellationToken);
         company.Delete(_clock.UtcNow);
-        await SaveAndEndSessionsAsync(companyId, UserSession.ReasonCompanyDeleted, cancellationToken);
+        await SaveAndEndSessionsAsync(companyId, UserSession.ReasonCompanyDeleted, cancellationToken, endLoginAs: true);
     }
 
     /// <summary>A company that exists and is not deleted; a deleted one is "not found" for every change.</summary>
@@ -233,9 +233,21 @@ public sealed class CompanyService
         await _db.Companies.FirstOrDefaultAsync(c => c.Id == companyId && c.DeletedAt == null, cancellationToken)
             ?? throw new NotFoundException();
 
-    /// <summary>Saves the pending company change and ends every session of its users, together or not at all.</summary>
+    /// <summary><see cref="FindChangeableAsync"/> for a change that an open offboarding request refuses too.</summary>
+    internal async Task<Company> FindOpenToChangeAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var company = await FindChangeableAsync(companyId, cancellationToken);
+        await _db.EnsureNotOffboardingAsync(companyId, cancellationToken);
+        return company;
+    }
+
+    /// <summary>
+    /// Saves the pending company change and ends every session of its users, together or not at all. With
+    /// <paramref name="endLoginAs"/> the Super Admin's 'login as' sessions of the company end too.
+    /// </summary>
     internal async Task SaveAndEndSessionsAsync(
-        Guid companyId, string reason, CancellationToken cancellationToken, Func<CancellationToken, Task>? alsoInTransaction = null)
+        Guid companyId, string reason, CancellationToken cancellationToken, Func<CancellationToken, Task>? alsoInTransaction = null,
+        bool endLoginAs = false)
     {
         List<Guid> userIds;
         await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
@@ -247,12 +259,15 @@ public sealed class CompanyService
             }
 
             userIds = await _db.Users.IgnoreQueryFilters().Where(u => u.CompanyId == companyId).Select(u => u.Id).ToListAsync(cancellationToken);
-            await _revoker.RevokeAsync(s => userIds.Contains(s.UserId), reason, cancellationToken);
+            await _revoker.RevokeAsync(Ending(), reason, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
         // Again after the commit: a request during the transaction may have cached the old session state.
-        await _revoker.EvictAsync(s => userIds.Contains(s.UserId), cancellationToken);
+        await _revoker.EvictAsync(Ending(), cancellationToken);
+
+        Expression<Func<UserSession, bool>> Ending() =>
+            s => userIds.Contains(s.UserId) || (endLoginAs && s.ImpersonatedCompanyId == companyId);
     }
 
     private static Gstin ParseGstin(string text) =>
@@ -289,12 +304,12 @@ public sealed class CompanyService
         }
     }
 
-    /// <summary>GSTIN and PAN are unique over all companies, soft-deleted ones included (TS-005 step 3).</summary>
+    /// <summary>GSTIN and PAN are unique over all companies, soft-deleted ones included, until offboarding (TS-005 step 3).</summary>
     private async Task ThrowIfTakenAsync(Company company, CancellationToken cancellationToken)
     {
         // One read, so a company saved meanwhile cannot be missed by the GSTIN check and then reported for its PAN.
         var taken = await _db.Companies.AsNoTracking()
-            .Where(c => c.Id != company.Id && (c.Gstin == company.Gstin || c.Pan == company.Pan))
+            .Where(c => c.Id != company.Id && c.PurgedAt == null && (c.Gstin == company.Gstin || c.Pan == company.Pan))
             .Select(c => c.Gstin)
             .ToListAsync(cancellationToken);
         if (taken.Contains(company.Gstin))

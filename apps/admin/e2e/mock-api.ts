@@ -5,6 +5,7 @@ import type { components } from '../src/api/schema.ts'
 import { accessMock, INVITE_TOKEN, type StaffAccount } from './mock-access.ts'
 import { billingMock } from './mock-billing.ts'
 import { COMPANY_TOKEN, companyMock, OWNER } from './mock-companies.ts'
+import { platformMock } from './mock-platform.ts'
 
 // Contract guard for the mock: these bodies are typed by the types generated from docs/api-contract.yaml (the API is
 // compared with the same file by BE-T-012), so `npm run typecheck` fails when the mock drifts from the contract.
@@ -37,6 +38,15 @@ export interface MockApi {
   failedLogins: number
   /** `METHOD path` of every API call, in order. */
   calls: string[]
+  /** The server's webhook confirms the online payments that were started. */
+  confirmPayments: () => void
+  /** The server's offboarding jobs run. */
+  runJobs: () => void
+  /**
+   * The clock moves until the signed-in Company Admin's subscription ends in `days` days (negative: it has ended) and
+   * the daily jobs run. Answers the new end date.
+   */
+  setDaysToEnd: (days: number) => string
 }
 
 export async function mockApi(
@@ -45,7 +55,10 @@ export async function mockApi(
     signedIn = false,
     role = 'company_admin',
     planExpiredAtStaffLimit = false,
+    companyInvoice = false,
   }: {
+    /** The Company Admin has an unpaid invoice and online payment is set up. */
+    companyInvoice?: boolean
     signedIn?: boolean
     role?: 'company_admin' | 'super_admin'
     /** The Company Admin's company is `expired` (grace period) and its plan allows no further staff member. */
@@ -53,8 +66,10 @@ export async function mockApi(
   } = {},
 ): Promise<MockApi> {
   const access = accessMock()
-  const companies = companyMock()
-  const billing = billingMock({ companyFacts: companies.billingFacts })
+  const platform = platformMock()
+  const companies = companyMock({ offboardingOpen: platform.openFor })
+  const billing = billingMock({ companyFacts: companies.billingFacts, offboardingOpen: platform.openFor, onPaid: companies.paid })
+  if (companyInvoice && me.company) billing.seedCompanyInvoice(me.company.id ?? '', me.company.name ?? '')
   /** The signed-in staff member; undefined while it is the account chosen with `role`. */
   let staffUser: StaffAccount | undefined
   /** The signed-in Company Admin that the Super Admin created. */
@@ -72,7 +87,17 @@ export async function mockApi(
     if (role === 'super_admin') return superAdmin
     return planExpiredAtStaffLimit && me.company ? { ...me, company: { ...me.company, status: 'expired' } } : me
   }
-  const state: MockApi = { signedIn, password: USER.password, failedLogins: 0, calls: [] }
+  const suspended = (companyId: string) => companies.summaryOf(companyId)?.status === 'suspended'
+  function setDaysToEnd(days: number) {
+    if (!companyAdmin) throw new Error('Sign in as a Company Admin first.')
+    const { companyId } = companyAdmin.record
+    const result = companies.setDaysToEnd(companyId, days)
+    if (result.remind) billing.remind(days)
+    // A suspension ends every session of the company.
+    if (suspended(companyId)) state.signedIn = false
+    return result.endDate
+  }
+  const state: MockApi = { signedIn, password: USER.password, failedLogins: 0, calls: [], confirmPayments: billing.confirmPayments, runJobs: platform.runJobs, setDaysToEnd }
   let sessions = initialSessions()
   let tokenCount = 0
 
@@ -114,6 +139,7 @@ export async function mockApi(
           role = 'super_admin'
           staffUser = undefined
         } else if (admin) {
+          if (suspended(admin.record.companyId)) return problem(route, 403, 'company-suspended', 'Company suspended')
           role = 'company_admin'
           staffUser = undefined
         } else if (member?.password === body.password) {
@@ -163,10 +189,21 @@ export async function mockApi(
       return empty(route, 204)
     }
     const isSuperAdmin = !staffUser && !companyAdmin && role === 'super_admin'
-    if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null })) return
+    const isCompanyAdmin = !staffUser && (Boolean(companyAdmin) || role === 'company_admin')
+    if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null, companyAdmin: isCompanyAdmin })) return
+    if (await platform.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null }, companies)) return
     if (planExpiredAtStaffLimit && key === 'POST /v1/staff') {
       const upgradeHint = 'Upgrade the plan to add more staff, or deactivate a staff member.'
       return json(route, 422, { type: 'urn:kalgee:problem:plan-limit-reached', title: 'Plan limit reached', status: 422, code: 'plan-limit-reached', traceId: 'trace-e2e-1', limit: 'staff', used: 1, max: 1, upgradeHint } satisfies Schemas['Problem'])
+    }
+    if (companyAdmin && key === 'POST /v1/staff') {
+      // shortcut(UI-032): the mock has one staff list for all companies, so all of it counts against this company's limit.
+      const max = companies.staffLimit(companyAdmin.record.companyId)
+      const used = access.staff.filter((s) => s.record.status !== 'inactive').length
+      if (max !== null && max !== undefined && used >= max) {
+        const upgradeHint = 'Upgrade the plan to add more staff, or deactivate a staff member.'
+        return json(route, 422, { type: 'urn:kalgee:problem:plan-limit-reached', title: 'Plan limit reached', status: 422, code: 'plan-limit-reached', traceId: 'trace-e2e-1', limit: 'staff', used, max, upgradeHint } satisfies Schemas['Problem'])
+      }
     }
     if (await companies.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null })) return
     const handled = impersonation

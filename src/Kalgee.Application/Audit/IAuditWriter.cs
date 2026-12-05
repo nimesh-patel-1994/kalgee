@@ -8,6 +8,9 @@ namespace Kalgee.Application.Audit;
 /// </summary>
 public sealed record SecurityEvent(string Name, Guid? UserId, Guid? CompanyId)
 {
+    /// <summary>What the audit entry is about.</summary>
+    public string EntityType { get; init; } = "user";
+
     public Guid? SessionId { get; init; }
 
     public string? MaskedIdentifier { get; init; }

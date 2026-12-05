@@ -133,39 +133,39 @@ Test classes carry the trait `Batch=WB-1.2.x` next to `Scenario=BE-T-...`; each 
   - Includes: `listMySubscriptionInvoices` and `downloadMySubscriptionInvoicePdf`, where the company sees the paid state of its invoices (REQ-011; built under BE-027).
   - Files/modules expected: `Application/Billing/PaymentService.cs` (one "invoice paid" transaction, reused by BE-065), endpoints, migration (`subscription_payments`).
   - Done when: AC WB-1.2.2 #4 (BE-T-130) passes.
-- BE-065 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Razorpay order and signed webhook
+- BE-065 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Razorpay order and signed webhook
   - Implements: REQ-011, TS-022
   - Files/modules expected: `Application/Billing/RazorpayWebhookService.cs`, `IPaymentGateway`, `Infrastructure/Razorpay/*` (named `HttpClient`), endpoints, migration (`webhook_events`, Razorpay columns).
   - Done when: AC WB-1.2.3 #1 and #2 (BE-T-083), BE-T-131 and BE-T-132 pass. BE-M-001 stays a manual check.
-- BE-032 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Secret store and platform settings (built before BE-065)
+- BE-032 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Secret store and platform settings (built before BE-065)
   - Implements: REQ-016, REQ-NFR-008, TS-011
   - Files/modules expected: `Application/Secrets/SecretStore.cs`, `PlatformSettingsService.cs`, email and storage settings wiring, endpoints, migration (`secret_values`).
   - Done when: BE-T-087 passes.
-- BE-029 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Platform dashboard and reports
+- BE-029 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Platform dashboard and reports
   - Implements: REQ-013, TS-011
   - Files/modules expected: `Application/Platform/DashboardService.cs`, `ReportService.cs`, endpoints.
   - Done when: BE-T-084 passes.
-- BE-030 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Announcements and maintenance notices with per-user dismissal
+- BE-030 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Announcements and maintenance notices with per-user dismissal
   - Implements: REQ-014, TS-011
   - Files/modules expected: `Application/Platform/AnnouncementService.cs`, endpoints, migration.
   - Done when: AC WB-1.2.3 #3 (BE-T-085) passes.
-- BE-031 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Compliance profiles and global category master
+- BE-031 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Compliance profiles and global category master
   - Implements: REQ-015, REQ-083, TS-011
   - Files/modules expected: seed of `compliance_profiles`, `GlobalCategoryService.cs`, endpoints, migration.
   - Done when: BE-T-086 passes.
-- BE-033 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Super Admin activity log query
+- BE-033 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Super Admin activity log query
   - Implements: REQ-004, REQ-007, TS-011
   - Files/modules expected: `AuditQueryService` platform query, endpoint, index migration.
   - Done when: BE-T-088 passes.
-- BE-034 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.3 Company offboarding: export job, cancel and retention deletion job
+- BE-034 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 Company offboarding: export job, cancel and retention deletion job
   - Implements: REQ-017, SEC-BE-015, TS-011
   - Files/modules expected: `Application/Platform/Offboarding/*` (export, purge through `ConnectionStrings:Purge`), migration (`offboarding_requests`, `companies.purged_at`, partial unique indexes, audit trigger allowing the purge role).
   - Done when: AC WB-1.2.3 #4 (BE-T-089) and BE-T-133 pass.
-- BE-035 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 Milestone integration: subscription journey with a fake clock, limits, payment renewal, MS-1.1 regression, cross-tenant and mobile-readiness re-run
+- BE-035 [IMPLEMENTED 2026-11-30 09:39] @PH-1 @WB-1.2.4 Milestone integration: subscription journey with a fake clock, limits, payment renewal, MS-1.1 regression, cross-tenant and mobile-readiness re-run
   - Implements: REQ-008 to REQ-011, REQ-NFR-001, TS-020
   - Files/modules expected: integration journey, `docs/demo/MS-1.2.md`.
   - Done when: BE-T-090 and the full suite pass.
-- BE-067 [NEW 2026-11-29 14:40] @PH-1 @WB-1.2.4 Names for referenced ids in audit entries (rest of BUG-004)
+- BE-067 [IMPLEMENTED 2026-11-30 09:39] @PH-1 @WB-1.2.4 Names for referenced ids in audit entries (rest of BUG-004)
   - Implements: REQ-004, REQ-NFR-005, TS-023
   - Files/modules expected: `AuditQueryService` label resolution, contract addition `AuditEntry.labels`.
   - Done when: BE-T-134 passes.

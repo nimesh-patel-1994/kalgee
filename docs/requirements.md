@@ -37,7 +37,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given two active sessions, when the user chooses 'log out from all devices', then both refresh tokens stop working.
     - Given 30 minutes without activity, when the user clicks anything, then they are signed out.
     - Given a mobile login that sends a device name and push token, when the user lists sessions, then the device appears by name, and after logging out that device its push token is removed.
-- REQ-004 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 @WB-1.2.3 An activity and audit log records who did what and when, with old and new values, for every create and edit; the Super Admin has an activity log view of Super Admin actions.
+- REQ-004 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.1.3 @WB-1.2.3 An activity and audit log records who did what and when, with old and new values, for every create and edit; the Super Admin has an activity log view of Super Admin actions.
   - priority: Must · ref: §2, §3.3, §7
   - Acceptance criteria:
     - Given any create or edit, when it is saved, then an audit entry shows who, when, and the old and new values.
@@ -77,7 +77,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a plan with 5 staff, when the Company Admin creates the 6th staff user, then it is refused with the limit and an upgrade hint.
     - Given a company over its request rate, when it calls again, then it receives 429 while other companies are unaffected.
-- REQ-011 [IN-PROGRESS 2026-11-29 21:43] @PH-1 @WB-1.2.2 @WB-1.2.3 The Super Admin issues GST tax invoices for subscription fees to each company (with the company GSTIN), records manual payments and keeps a payment history; companies can also pay online through the Super Admin's own Razorpay account, and a successful payment renews the subscription.
+- REQ-011 [IMPLEMENTED 2026-12-05 12:36] @PH-1 @WB-1.2.2 @WB-1.2.3 The Super Admin issues GST tax invoices for subscription fees to each company (with the company GSTIN), records manual payments and keeps a payment history; companies can also pay online through the Super Admin's own Razorpay account, and a successful payment renews the subscription.
   - priority: Must · ref: §3.2, §9 #25
   - Acceptance criteria:
     - Given a renewal, when payment succeeds in Razorpay test mode, then the webhook (with a valid signature) marks the invoice paid and extends the subscription.
@@ -88,25 +88,25 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a valid coupon for a plan within its validity and usage limit, when it is applied, then the plan price is reduced by its percentage or flat amount.
     - Given a coupon whose usage limit is reached, when it is applied, then it is refused.
-- REQ-013 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin has a platform dashboard (total companies, active vs expired, revenue by plan, new signups, expiring soon) and platform reports (revenue, churn, plan distribution).
+- REQ-013 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 The Super Admin has a platform dashboard (total companies, active vs expired, revenue by plan, new signups, expiring soon) and platform reports (revenue, churn, plan distribution).
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given 10 companies of which 7 are active and 3 expired, when the Super Admin opens the dashboard, then it shows 10 total, 7 active and 3 expired.
     - Given subscriptions ending within the 'expiring soon' window, when the dashboard loads, then those companies are listed as expiring soon.
-- REQ-014 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin publishes global announcements and maintenance notices to all companies.
+- REQ-014 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 The Super Admin publishes global announcements and maintenance notices to all companies.
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given a maintenance notice, when any Company Admin signs in, then it is shown until dismissed.
-- REQ-015 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin maintains a global category master, each category with its compliance profile (Food: FSSAI fields; Packaged goods: Legal Metrology fields; Other: no extra fields), usable by every company.
+- REQ-015 [IN-PROGRESS 2026-11-30 07:46] @PH-1 @WB-1.2.3 The Super Admin maintains a global category master, each category with its compliance profile (Food: FSSAI fields; Packaged goods: Legal Metrology fields; Other: no extra fields), usable by every company.
   - priority: Must · ref: §3.3, §4.2, §9 #19
   - Acceptance criteria:
     - Given the Super Admin creates a global category with the Food profile, when a Company Admin adds a product in it, then the FSSAI fields appear.
-- REQ-016 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin manages platform settings: email, SMS and WhatsApp providers, storage, default tax templates and the third-party bank verification API used for staff bank details; keys are stored encrypted and shown masked.
+- REQ-016 [IN-PROGRESS 2026-11-30 07:46] @PH-1 @WB-1.2.3 The Super Admin manages platform settings: email, SMS and WhatsApp providers, storage, default tax templates and the third-party bank verification API used for staff bank details; keys are stored encrypted and shown masked.
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given a saved provider key, when the settings page is reloaded, then the key is shown masked.
     - Given bank verification API settings are missing, when a staff member tries to save bank details, then saving is not possible and the reason is shown.
-- REQ-017 [NEW 2026-11-14 10:25] @PH-1 @WB-1.2.3 The Super Admin offboards a company: all company data is exported, then deleted after the agreed retention period.
+- REQ-017 [IMPLEMENTED 2026-11-30 07:46] @PH-1 @WB-1.2.3 The Super Admin offboards a company: all company data is exported, then deleted after the agreed retention period.
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given a company marked for offboarding, when the export finishes, then the Super Admin can download it, and deletion happens only after the retention date.

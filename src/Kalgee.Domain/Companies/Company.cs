@@ -87,6 +87,9 @@ public sealed class Company : AuditedEntity
     /// <summary>Set by the soft delete; the row stays until offboarding (WB-1.2.4).</summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
+    /// <summary>Set by the offboarding purge alone: only the name, the GSTIN and what invoices refer to are left.</summary>
+    public DateTimeOffset? PurgedAt { get; private set; }
+
     /// <summary>Bumped on every role, assignment or admin-role change; part of the permission cache key (TS-003 step 5).</summary>
     [NotAudited]
     public int PermissionsVersion { get; private set; }
@@ -131,6 +134,9 @@ public sealed class Company : AuditedEntity
         Status = CompanyStatus.Suspended;
         return true;
     }
+
+    /// <summary>Offboarding suspends in any status; neither the subscription nor a payment lifts it.</summary>
+    public void SuspendForOffboarding() => Status = CompanyStatus.Suspended;
 
     /// <param name="previous">The status to return to: the one of the subscription, else the one held before the suspension.</param>
     /// <returns>False when the company is not suspended.</returns>

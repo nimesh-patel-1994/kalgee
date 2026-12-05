@@ -109,7 +109,8 @@ public sealed class PermissionTests : AccessTestBase
             var policies = item.Endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy)
                 .Where(p => p is not null && p != AuthorizationExtensions.NotImpersonatingPolicy).ToList();
             var anonymous = item.Endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
-            Assert.True(anonymous == (declared.Auth == "anonymous"), $"{name}: anonymous access differs from the contract.");
+            // A webhook has no signed-in caller: its signature is the authentication.
+            Assert.True(anonymous == declared.Auth is "anonymous" or "webhook-signature", $"{name}: anonymous access differs from the contract.");
             if (declared.Permission is null)
             {
                 string[] expected = declared.Auth switch { "super-admin" => ["SuperAdmin"], "impersonation" => ["Impersonation"], "company-admin" => ["CompanyAdmin"], _ => [] };

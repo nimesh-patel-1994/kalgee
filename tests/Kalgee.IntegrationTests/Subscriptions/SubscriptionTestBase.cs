@@ -71,8 +71,15 @@ public abstract class SubscriptionTestBase : CompanyTestBase
     protected void SetDay(int daysAfterToday) =>
         Factory.Clock.UtcNow = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero).AddDays(daysAfterToday);
 
-    protected async Task RunExpiryJobAsync() =>
+    /// <summary>The runner records a failed run and still returns true, so a failed run is asserted here and shows its error.</summary>
+    protected async Task RunExpiryJobAsync(bool expectSuccess = true)
+    {
         Assert.True(await Factory.Services.GetRequiredService<JobRunner>().RunAsync(SubscriptionExpiryJob.JobName, CancellationToken.None));
+        if (expectSuccess)
+        {
+            Assert.Empty((await JobRunsAsync()).Where(r => !r.Succeeded).Select(r => $"{r.Job}: {r.Error}"));
+        }
+    }
 
     protected Task<List<JobRun>> JobRunsAsync() => InScopeAsync(services =>
         services.GetRequiredService<TestDbContext>().JobRuns.AsNoTracking().OrderBy(r => r.StartedAt).ThenBy(r => r.Id).ToListAsync());

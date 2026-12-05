@@ -16,7 +16,7 @@ public sealed record EmailMessage(string To, string RecipientName, EmailTemplate
     public string? Text { get; init; }
 }
 
-/// <summary>Sends transactional email. Development uses the Mailpit catcher; real provider settings arrive in WB-1.2.4.</summary>
+/// <summary>Sends transactional email. Development uses the Mailpit catcher; saved platform settings replace it (TS-011).</summary>
 public interface IEmailSender
 {
     Task SendAsync(EmailMessage message, CancellationToken cancellationToken);

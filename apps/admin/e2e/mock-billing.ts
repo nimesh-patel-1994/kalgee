@@ -2,6 +2,7 @@
 // in-memory, dummy data, with bodies typed by the contract so `npm run typecheck` fails when the mock drifts.
 import type { Route } from '@playwright/test'
 import type { components } from '../src/api/schema.ts'
+import { periodEnd } from './mock-subscriptions.ts'
 
 type Schemas = components['schemas']
 
@@ -19,7 +20,16 @@ interface CompanyFacts {
   subscription?: { startDate: string; endDate: string }
 }
 
-export function billingMock({ companyFacts }: { companyFacts: (companyId: string) => CompanyFacts | undefined }) {
+export function billingMock({
+  companyFacts,
+  offboardingOpen,
+  onPaid,
+}: {
+  companyFacts: (companyId: string) => CompanyFacts | undefined
+  offboardingOpen: (companyId: string) => boolean
+  /** The payment of a period renews the subscription. */
+  onPaid: (companyId: string, periodEnd: string) => void
+}) {
   // As the server starts: version 0 and no billing section.
   const settings: Schemas['PlatformSettings'] = { secrets: [], version: 0 }
   const invoices: Schemas['SubscriptionInvoice'][] = []
@@ -34,8 +44,34 @@ export function billingMock({ companyFacts }: { companyFacts: (companyId: string
     { type: 'payment-received', email: false },
   ]
 
+  /** Razorpay order id to the invoice it pays. */
+  const orders = new Map<string, string>()
+  const secretNames = ['smtpPassword', 'smsApiKey', 'whatsappApiKey', 'bankVerificationApiKey', 'razorpayKeyId', 'razorpayKeySecret', 'razorpayWebhookSecret'] as const
+  settings.secrets = secretNames.map((name) => ({ name, configured: false }))
+  const saveSecret = (name: Schemas['SecretState']['name'], value: string) =>
+    Object.assign(settings.secrets.find((s) => s.name === name)!, { configured: true, last4: value.length >= 9 ? value.slice(-4) : null })
+
+  /** An unpaid invoice of the Company Admin's own company, with online payment set up (UI-025). */
+  function seedCompanyInvoice(companyId: string, companyName: string) {
+    for (const name of ['razorpayKeyId', 'razorpayKeySecret', 'razorpayWebhookSecret'] as const) saveSecret(name, 'dummy-value-1234')
+    invoices.unshift({ id: uuid(14, 90), companyId, companyName, number: 'KLG/2627/00090', issueDate: '2026-11-23', periodStart: '2026-12-01', periodEnd: '2026-12-31', taxableValue: 999, cgst: 89.91, sgst: 89.91, igst: 0, total: 1178.82, status: 'issued', paidAt: null })
+  }
+
+  /** What the webhook does: only this marks an invoice paid. */
+  function confirmPayments() {
+    for (const invoiceId of orders.values()) {
+      const invoice = invoices.find((i) => i.id === invoiceId)
+      if (invoice) Object.assign(invoice, { status: 'paid', paidAt: new Date().toISOString() })
+    }
+  }
+
+  /** The renewal reminder job. */
+  function remind(days: number) {
+    notifications.unshift({ id: uuid(15, notifications.length + 1), type: 'subscription-expiring', title: `Renewal reminder: ${days} days left`, body: 'Pay the renewal invoice to keep access.', link: null, createdAt: new Date().toISOString(), readAt: null })
+  }
+
   /** Answers a signed-in request of this part of the API; false when the path is not one of it. */
-  async function handle(route: Route, caller: { superAdmin: boolean; asCompany: boolean }): Promise<boolean> {
+  async function handle(route: Route, caller: { superAdmin: boolean; asCompany: boolean; companyAdmin?: boolean }): Promise<boolean> {
     const request = route.request()
     const url = new URL(request.url())
     const method = request.method()
@@ -73,6 +109,26 @@ export function billingMock({ companyFacts }: { companyFacts: (companyId: string
       return reply(200, { preferences } satisfies Schemas['NotificationPreferences'])
     }
 
+    if (path.startsWith('company/subscription/invoices')) {
+      if (!caller.companyAdmin || caller.asCompany) return problem(403, 'forbidden', 'Forbidden')
+      const [, , , invoiceId, verb] = parts
+      if (!invoiceId) return reply(200, pageOf(invoices) satisfies Schemas['PageSubscriptionInvoice'])
+      const invoice = invoices.find((i) => i.id === invoiceId)
+      if (!invoice) return problem(404, 'not-found', 'Not found')
+      if (verb === 'pdf') {
+        await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' })
+        return true
+      }
+      if (!request.headers()['idempotency-key']) return problem(400, 'validation-failed', 'Idempotency-Key is required.')
+      if (invoice.status !== 'issued') return problem(422, 'invoice-not-payable', 'The invoice cannot be paid online.')
+      if (!settings.secrets.filter((s) => s.name.startsWith('razorpay')).every((s) => s.configured)) {
+        return problem(422, 'online-payment-not-configured', 'Online payment is not set up yet.')
+      }
+      const orderId = `order_dummy${invoice.id.slice(-4)}`
+      orders.set(orderId, invoice.id)
+      return reply(201, { orderId, keyId: 'rzp_test_dummy', amountPaise: Math.round(invoice.total * 100), currency: 'INR', invoiceNumber: invoice.number } satisfies Schemas['RazorpayOrder'])
+    }
+
     const isSettings = path === 'platform/settings'
     const isInvoices = parts[0] === 'platform' && parts[1] === 'subscription-invoices'
     const isPayments = parts[0] === 'platform' && parts[1] === 'companies' && parts[3] === 'payments'
@@ -84,7 +140,10 @@ export function billingMock({ companyFacts }: { companyFacts: (companyId: string
       if (method === 'PUT') {
         const body = request.postDataJSON() as Schemas['PlatformSettingsUpdate']
         if (body.version !== settings.version) return problem(409, 'conflict-version', 'This record was changed by someone else.')
-        Object.assign(settings, { billing: body.billing, version: settings.version + 1 })
+        // Sections that are not sent stay; secret values are never returned.
+        const { version, secrets = [], ...sections } = body
+        for (const secret of secrets) saveSecret(secret.name, secret.value)
+        Object.assign(settings, sections, { version: version + 1 })
       }
       return reply(200, settings satisfies Schemas['PlatformSettings'])
     }
@@ -102,6 +161,7 @@ export function billingMock({ companyFacts }: { companyFacts: (companyId: string
       if (!billing) return problem(422, 'billing-settings-missing', 'Billing settings are missing.')
       const company = companyFacts(body.companyId)
       if (!company) return problem(404, 'not-found', 'Not found')
+      if (offboardingOpen(body.companyId)) return problem(422, 'offboarding-open', 'Being offboarded')
       const period = company.subscription
       if (!period) return problem(422, 'no-subscription', 'The company has no subscription.')
       if (body.periodStart < period.startDate || body.periodStart > addDays(period.endDate, 1)) {
@@ -110,7 +170,7 @@ export function billingMock({ companyFacts }: { companyFacts: (companyId: string
       if (invoices.some((i) => i.companyId === body.companyId && i.periodStart === body.periodStart)) return problem(409, 'invoice-exists', 'This period already has an invoice.')
       // shortcut(UI-024): the mock charges a fixed 999 inside the supplier's state; the real amounts come from the server.
       const tax = paise((999 * billing.taxRate) / 200)
-      const periodEnd = addDays(body.periodStart, 30)
+      const end = periodEnd(body.periodStart, 'monthly')
       const invoice: Schemas['SubscriptionInvoice'] = {
         id: uuid(14, invoices.length + 1),
         companyId: body.companyId,
@@ -118,7 +178,7 @@ export function billingMock({ companyFacts }: { companyFacts: (companyId: string
         number: `${billing.invoicePrefix}/2627/${String(invoices.length + 1).padStart(5, '0')}`,
         issueDate: new Date().toISOString().slice(0, 10),
         periodStart: body.periodStart,
-        periodEnd,
+        periodEnd: end,
         supplierGstin: billing.gstin,
         placeOfSupply: company.stateCode,
         sac: billing.sac,
@@ -150,8 +210,9 @@ export function billingMock({ companyFacts }: { companyFacts: (companyId: string
     Object.assign(invoice, { status: 'paid', paidAt })
     const payment: Schemas['SubscriptionPayment'] = { id: uuid(16, payments.length + 1), invoiceId: invoice.id, invoiceNumber: invoice.number, channel: 'manual', method: body.method, status: 'paid', amount: body.amount, reference: body.reference, paidAt }
     payments.unshift({ ...payment, companyId: invoice.companyId })
+    onPaid(invoice.companyId, invoice.periodEnd)
     return reply(201, payment)
   }
 
-  return { handle }
+  return { handle, seedCompanyInvoice, confirmPayments, remind }
 }

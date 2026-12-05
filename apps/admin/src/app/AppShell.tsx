@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useMediaQuery } from '@/shared/use-media-query'
+import { AnnouncementBanners } from '@/features/announcements/AnnouncementBanners'
 import { signOut, useMeQuery, useSession } from '@/features/auth/api'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ImpersonationBanner } from '@/features/platform-companies/ImpersonationBanner'
@@ -111,6 +112,8 @@ export function AppShell() {
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-6">
           <DevHealthBanner />
           {me?.company?.status === 'expired' && <ExpiryBanner />}
+          {/* UI-027: company users only; 'login as' sees them without Dismiss. */}
+          {me?.company && <AnnouncementBanners canDismiss={!impersonating} />}
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>

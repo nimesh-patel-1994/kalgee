@@ -6,6 +6,8 @@ using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Files;
 using Kalgee.Domain.Notifications;
+using Kalgee.Domain.Platform;
+using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
 using Kalgee.Domain.Usage;
@@ -38,6 +40,9 @@ public class AppDbContext : DbContext, IAppDbContext
 
     public Task LockCompanyBillingAsync(Guid companyId, CancellationToken cancellationToken) =>
         LockAsync($"company-billing:{companyId}", cancellationToken);
+
+    public Task LockGlobalCategoriesAsync(CancellationToken cancellationToken) =>
+        LockAsync("global-categories", cancellationToken);
 
     public async Task<int> NextDocumentNumberAsync(string scope, string financialYear, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -118,6 +123,20 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<SubscriptionInvoice> SubscriptionInvoices => Set<SubscriptionInvoice>();
 
     public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
+
+    public DbSet<SecretValue> SecretValues => Set<SecretValue>();
+
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    public DbSet<AnnouncementDismissal> AnnouncementDismissals => Set<AnnouncementDismissal>();
+
+    public DbSet<ComplianceProfile> ComplianceProfiles => Set<ComplianceProfile>();
+
+    public DbSet<GlobalCategory> GlobalCategories => Set<GlobalCategory>();
+
+    public DbSet<OffboardingRequest> OffboardingRequests => Set<OffboardingRequest>();
 
     /// <summary>Used by the tenant query filter. Throws when there is no tenant, so a tenant query never returns every company's rows.</summary>
     internal Guid CurrentCompanyId => _tenant.CompanyId ?? throw new TenantContextMissingException();

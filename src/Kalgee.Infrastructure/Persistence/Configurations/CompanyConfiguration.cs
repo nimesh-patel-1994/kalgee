@@ -40,9 +40,10 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.HasOne<GstState>().WithMany().HasForeignKey(c => c.StateCode).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(c => c.LogoFileId).OnDelete(DeleteBehavior.Restrict);
 
-        // Over all rows, soft-deleted ones included: a number belongs to one company until offboarding (TS-005 step 3).
-        builder.HasIndex(c => c.Gstin).IsUnique().HasDatabaseName("ux_companies_gstin");
-        builder.HasIndex(c => c.Pan).IsUnique().HasDatabaseName("ux_companies_pan");
+        // Over all rows, soft-deleted ones included: a number belongs to one company until offboarding
+        // deletes it (TS-005 step 3).
+        builder.HasIndex(c => c.Gstin).IsUnique().HasFilter("purged_at is null").HasDatabaseName("ux_companies_gstin");
+        builder.HasIndex(c => c.Pan).IsUnique().HasFilter("purged_at is null").HasDatabaseName("ux_companies_pan");
         builder.HasIndex(c => new { c.Status, c.Name }).HasFilter("deleted_at is null").HasDatabaseName("ix_companies_status_name");
     }
 }

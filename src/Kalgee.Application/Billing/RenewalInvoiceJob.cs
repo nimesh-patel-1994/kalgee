@@ -1,5 +1,6 @@
 using Kalgee.Application.Common;
 using Kalgee.Application.Subscriptions;
+using Kalgee.Domain.Platform;
 using Kalgee.Domain.Subscriptions;
 
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,8 @@ public sealed class RenewalInvoiceJob : IScheduledJob
 
     /// <summary>
     /// Index <c>ix_subscriptions_status_end</c>. A company's local date is at most a day away from the UTC date, so the window is
-    /// a day wider on both sides. Subscriptions whose next period is already invoiced are left out.
+    /// a day wider on both sides. Subscriptions whose next period is already invoiced, and
+    /// companies being offboarded, are left out.
     /// </summary>
     public async Task<IReadOnlyList<Guid>> ListDueAsync(CancellationToken cancellationToken)
     {
@@ -46,6 +48,8 @@ public sealed class RenewalInvoiceJob : IScheduledJob
                 && !s.CancelAtEnd
                 && s.EndDate >= first && s.EndDate <= last
                 && _db.Companies.Any(c => c.Id == s.CompanyId && c.DeletedAt == null)
+                && !_db.OffboardingRequests.Any(o => o.CompanyId == s.CompanyId
+                    && o.Status != OffboardingStatus.Deleted && o.Status != OffboardingStatus.Cancelled)
                 && !_db.SubscriptionInvoices.IgnoreQueryFilters().Any(i => i.SubscriptionId == s.Id && i.PeriodStart > s.EndDate))
             .OrderBy(s => s.EndDate).ThenBy(s => s.Id)
             .Select(s => s.Id)

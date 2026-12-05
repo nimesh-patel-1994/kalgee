@@ -2,7 +2,7 @@
   "product": "Kalgee",
   "tagline": "Business management for your company, staff and stock",
   "version": "In development",
-  "updated": "2026-11-29",
+  "updated": "2026-12-05",
   "brand": {
     "primary": "#2563EB"
   },
@@ -76,17 +76,135 @@
           "updated": "2026-11-29"
         }
       ]
+    },
+    {
+      "id": "subscriptions",
+      "title": "Subscriptions",
+      "summary": "For the platform administrator who gives companies their plans.",
+      "features": [
+        {
+          "req": "REQ-009",
+          "title": "Manage a company's subscription",
+          "what": "The platform administrator gives a company a plan and changes it over time. An unpaid or ended subscription moves through a grace period and then suspends the company automatically.",
+          "how": [
+            "Open the company page and go to its subscription.",
+            "Assign a plan with a start date.",
+            "Later, upgrade, downgrade, renew, pause, resume or cancel the subscription, giving a reason."
+          ],
+          "notes": [
+            "The start date cannot be in the future.",
+            "After the end date and the grace days have passed, the company is suspended and its users cannot sign in.",
+            "The company administrator is reminded 7, 3 and 1 days before the end date, in the application and by email. The email can be switched off in the profile; the notice in the application stays."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-11-30"
+        },
+        {
+          "req": "REQ-011",
+          "title": "Subscription invoices and payment",
+          "what": "Tax invoices for subscription fees, with payment recorded by the platform administrator or made online by the company.",
+          "how": [
+            "The platform administrator opens Billing and issues an invoice for a company.",
+            "A payment received outside the system is recorded with Record payment.",
+            "The company administrator opens Subscription to see invoices and download them as PDF.",
+            "To pay online, choose Pay now on a due invoice and complete the payment in the Razorpay window."
+          ],
+          "notes": [
+            "Online payment works once the platform administrator has saved the Razorpay settings.",
+            "The invoice shows as paid after Razorpay confirms the payment, and the subscription is extended."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-05"
+        }
+      ]
+    },
+    {
+      "id": "platform",
+      "title": "Running the platform",
+      "summary": "For the platform administrator.",
+      "features": [
+        {
+          "req": "REQ-013",
+          "title": "Platform dashboard and reports",
+          "what": "One page shows how many companies there are, revenue by plan, new signups and subscriptions that end soon, with revenue, churn and plan reports.",
+          "how": [
+            "Open Platform dashboard.",
+            "Choose how far ahead to look for ending subscriptions.",
+            "Pick a report and a date range."
+          ],
+          "notes": [
+            "A report covers at most one year at a time."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-11-30"
+        },
+        {
+          "req": "REQ-014",
+          "title": "Announcements and maintenance notices",
+          "what": "Publish a message that company users see at the top of the application.",
+          "how": [
+            "Open Announcements and add a new one.",
+            "Choose announcement or maintenance, write the title and message, and set when it starts and ends.",
+            "Use End now to withdraw it early."
+          ],
+          "notes": [
+            "Each user sees a notice until they dismiss it."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-11-30"
+        },
+        {
+          "req": "REQ-004",
+          "title": "Activity log",
+          "what": "A record of who did what and when, including actions taken while helping a company.",
+          "how": [
+            "Open Activity log.",
+            "Filter by company, person or dates."
+          ],
+          "notes": [
+            "Company users see the history of their own records through the History button."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-11-30"
+        },
+        {
+          "req": "REQ-017",
+          "title": "Closing a company account",
+          "what": "Take a copy of all of a company's data and delete it after an agreed number of days.",
+          "how": [
+            "Open the company page and choose Offboard.",
+            "Type the company name and a reason, and the number of days to keep the data.",
+            "When the export is ready, download it from Offboarding.",
+            "Cancel the request at any time before the data is deleted."
+          ],
+          "notes": [
+            "The company is suspended while the request is open.",
+            "Billing records are kept after deletion."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-11-30"
+        }
+      ]
     }
   ],
   "whats_new": [
+    "2026-12-05: Subscription invoices, with online payment.",
+    "2026-11-30: Platform dashboard, announcements, activity log and closing of company accounts.",
+    "2026-11-29: Company subscriptions, with automatic suspension and expiry reminders.",
     "2026-11-29: Company management for the platform administrator.",
     "2026-11-29: First version of this guide: sign-in, password recovery and signed-in devices."
   ],
   "roadmap": [
-    "Staff accounts, roles and permissions, with a history of changes.",
-    "Signing in as a company to help it, with every action recorded.",
-    "Subscription plans.",
-    "Products and stock with alerts."
+    {
+      "title": "Products and stock with alerts",
+      "what": "Products and stock with alerts."
+    }
   ],
   "contact": ""
 }

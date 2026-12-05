@@ -4,6 +4,8 @@ using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.Files;
 using Kalgee.Domain.Notifications;
+using Kalgee.Domain.Platform;
+using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
 using Kalgee.Domain.Usage;
@@ -66,6 +68,28 @@ public interface IAppDbContext
 
     DbSet<SubscriptionPayment> SubscriptionPayments { get; }
 
+    /// <summary>Encrypted values; read and written through the secret store only.</summary>
+    DbSet<SecretValue> SecretValues { get; }
+
+    /// <summary>Only ever added to.</summary>
+    DbSet<WebhookEvent> WebhookEvents { get; }
+
+    DbSet<Announcement> Announcements { get; }
+
+    /// <summary>Only ever added to.</summary>
+    DbSet<AnnouncementDismissal> AnnouncementDismissals { get; }
+
+    /// <summary>Seeded reference data.</summary>
+    DbSet<ComplianceProfile> ComplianceProfiles { get; }
+
+    DbSet<GlobalCategory> GlobalCategories { get; }
+
+    /// <summary>Platform records, kept after the company's data is deleted.</summary>
+    DbSet<OffboardingRequest> OffboardingRequests { get; }
+
+    /// <summary>For dropping the pending changes of a write that lost a race, before it is run again.</summary>
+    ChangeTracker ChangeTracker { get; }
+
     /// <summary>For the few writes that need an explicit transaction.</summary>
     DatabaseFacade Database { get; }
 
@@ -74,6 +98,9 @@ public interface IAppDbContext
 
     /// <summary>Waits for the company's billing lock and holds it until the current transaction ends.</summary>
     Task LockCompanyBillingAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>Waits for the lock of the global category master and holds it until the current transaction ends.</summary>
+    Task LockGlobalCategoriesAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// The next number of a series in a financial year. The series row stays locked until the current transaction ends, and a

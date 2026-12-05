@@ -52,6 +52,8 @@ export const handlers = [
   http.get('*/v1/me/permissions', () => HttpResponse.json(adminPermissions)),
   http.get('*/v1/notifications/unread-count', () => HttpResponse.json({ unread: 0 })),
   http.get('*/v1/me/notification-preferences', () => HttpResponse.json({ preferences: [] })),
+  http.get('*/v1/announcements/active', () => HttpResponse.json({ page: 1, pageSize: 100, totalCount: 0, hasNextPage: false, items: [] })),
+  http.get('*/v1/platform/offboarding-requests', () => HttpResponse.json({ page: 1, pageSize: 100, totalCount: 0, hasNextPage: false, items: [] })),
   // No refresh cookie unless a test says otherwise.
   http.post('*/v1/auth/refresh', () => problem(401, 'refresh-token-invalid', 'Sign in again')),
   http.post('*/v1/auth/logout', () => new HttpResponse(null, { status: 204 })),

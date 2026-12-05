@@ -29,11 +29,12 @@ function Cycles({ plan }: { plan: Plan }) {
           <p className="font-medium">
             {CYCLES[cycle.cycle]}: {formatMoney(cycle.price)}
           </p>
-          <p className="text-muted-foreground">
-            Trial days: {cycle.trialDays} · Grace days: {cycle.graceDays}
+          <p className="flex flex-wrap gap-x-4 text-muted-foreground">
+            <span>Trial days: {cycle.trialDays}</span> <span>Grace days: {cycle.graceDays}</span>
           </p>
-          <p className="text-muted-foreground">
-            Staff: {limitText(cycle.maxStaff)} · Products: {limitText(cycle.maxProducts)} · Orders per month: {limitText(cycle.maxOrdersPerMonth)}
+          <p className="flex flex-wrap gap-x-4 text-muted-foreground">
+            <span>Staff: {limitText(cycle.maxStaff)}</span> <span>Products: {limitText(cycle.maxProducts)}</span>{' '}
+            <span>Orders per month: {limitText(cycle.maxOrdersPerMonth)}</span>
           </p>
         </li>
       ))}

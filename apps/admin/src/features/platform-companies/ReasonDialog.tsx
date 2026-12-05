@@ -53,12 +53,12 @@ function ReasonForm({ confirmLabel, destructive, onConfirm, onDone }: Pick<Props
   )
 }
 
-export function ReasonDialog({ label, title, description, variant = 'outline', ...form }: Props & { label: string; variant?: 'outline' | 'default' }) {
+export function ReasonDialog({ label, title, description, variant = 'outline', disabled, ...form }: Props & { label: string; variant?: 'outline' | 'default'; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant={variant}>
+        <Button type="button" variant={variant} disabled={disabled}>
           {label}
         </Button>
       </DialogTrigger>

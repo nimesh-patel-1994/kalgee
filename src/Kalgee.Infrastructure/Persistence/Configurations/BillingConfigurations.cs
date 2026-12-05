@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Subscriptions;
 
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +74,38 @@ internal sealed class SubscriptionInvoiceConfiguration : IEntityTypeConfiguratio
     private static InvoiceParty FromJson(string json) => JsonSerializer.Deserialize<InvoiceParty>(json, JsonSerializerOptions.Web)!;
 }
 
+// Table and index of TS-022 step 4.
+internal sealed class WebhookEventConfiguration : IEntityTypeConfiguration<WebhookEvent>
+{
+    public void Configure(EntityTypeBuilder<WebhookEvent> builder)
+    {
+        builder.ToTable("webhook_events", t => t.HasCheckConstraint("ck_webhook_events_outcome", "outcome in ('paid', 'failed', 'excess', 'ignored')"));
+        builder.ConfigureEntity();
+        builder.Property(e => e.Provider).HasMaxLength(20).IsRequired();
+        builder.Property(e => e.EventId).HasMaxLength(100).IsRequired();
+        builder.Property(e => e.EventType).HasMaxLength(100).IsRequired();
+        builder.Property(e => e.Outcome).HasConversion(v => EnumText.ToDb(v), v => EnumText.Parse<WebhookOutcome>(v)).IsRequired();
+        builder.HasIndex(e => new { e.Provider, e.EventId }).IsUnique().HasDatabaseName("ux_webhook_events_provider_event");
+    }
+}
+
+// Table and index of TS-011 step 1: the platform scope today, company scopes from WB-1.3.1.
+internal sealed class SecretValueConfiguration : IEntityTypeConfiguration<SecretValue>
+{
+    public void Configure(EntityTypeBuilder<SecretValue> builder)
+    {
+        builder.ToTable("secret_values");
+        builder.ConfigureEntity();
+        builder.Property(s => s.Scope).HasMaxLength(60).IsRequired();
+        builder.Property(s => s.Name).HasMaxLength(60).IsRequired();
+        builder.Property(s => s.Ciphertext).IsRequired();
+        builder.Property(s => s.Nonce).IsRequired();
+        builder.Property(s => s.Tag).IsRequired();
+        builder.Property(s => s.Last4).HasColumnName("last4").HasMaxLength(4);
+        builder.HasIndex(s => new { s.Scope, s.Name }).IsUnique().HasDatabaseName("ux_secret_values_scope_name");
+    }
+}
+
 internal sealed class SubscriptionPaymentConfiguration : IEntityTypeConfiguration<SubscriptionPayment>
 {
     public void Configure(EntityTypeBuilder<SubscriptionPayment> builder)
@@ -97,5 +130,11 @@ internal sealed class SubscriptionPaymentConfiguration : IEntityTypeConfiguratio
         builder.HasOne<SubscriptionInvoice>().WithMany().HasForeignKey(p => p.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(p => new { p.CompanyId, p.PaidAt }).IsDescending(false, true).HasDatabaseName("ix_subscription_payments_company_paid");
         builder.HasIndex(p => p.InvoiceId).HasDatabaseName("ix_subscription_payments_invoice");
+        builder.Property(p => p.RazorpayOrderId).HasMaxLength(100);
+        builder.Property(p => p.RazorpayPaymentId).HasMaxLength(100);
+        builder.HasIndex(p => p.RazorpayOrderId).IsUnique().HasFilter("razorpay_order_id is not null")
+            .HasDatabaseName("ux_subscription_payments_razorpay_order");
+        builder.HasIndex(p => p.RazorpayPaymentId).IsUnique().HasFilter("razorpay_payment_id is not null")
+            .HasDatabaseName("ux_subscription_payments_razorpay_payment");
     }
 }

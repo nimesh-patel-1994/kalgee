@@ -69,7 +69,7 @@ public sealed class MigrationTests
             [
                 "address_line1", "address_line2", "city", "contact_email", "contact_phone", "created_at", "created_by", "currency",
                 "deleted_at", "fy_start_month", "gstin", "id", "logo_file_id", "name", "pan", "permissions_version", "pincode",
-                "state_code", "status", "timezone", "updated_at", "updated_by",
+                "purged_at", "state_code", "status", "timezone", "updated_at", "updated_by",
             ],
             companies);
         Assert.Contains(columns, c => c.Table == "company_status_history" && c.Column == "changed_by");
@@ -83,10 +83,36 @@ public sealed class MigrationTests
         Assert.Contains(columns, c => c.Table == "password_reset_tokens" && c.Column == "token_hash");
 
         await AssertIndexesAsync(connection);
+        await AssertPaymentHistoryUsesItsIndexAsync(connection);
 
         // The new migration can be taken back (BE-REV-004).
         await db.GetService<IMigrator>().MigrateAsync("InitialCreate");
         await db.Database.MigrateAsync();
+    }
+
+    /// <summary>The order of <c>PaymentService.ListAsync</c> is read from the expression index, without a sort.</summary>
+    private static async Task AssertPaymentHistoryUsesItsIndexAsync(NpgsqlConnection connection)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            set enable_seqscan = off; set enable_bitmapscan = off;
+            explain select * from subscription_payments where company_id = '00000000-0000-0000-0000-000000000001'
+            order by coalesce(paid_at, created_at) desc, created_at desc, id desc limit 20
+            """;
+        var plan = new List<string>();
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                plan.Add(reader.GetString(0));
+            }
+        }
+
+        Assert.Contains(plan, line => line.Contains("ix_subscription_payments_company_history", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan, line => line.Contains("Sort", StringComparison.Ordinal));
+        await using var reset = connection.CreateCommand();
+        reset.CommandText = "reset enable_seqscan; reset enable_bitmapscan";
+        await reset.ExecuteNonQueryAsync();
     }
 
     private static async Task AssertIndexesAsync(NpgsqlConnection connection)
@@ -113,6 +139,8 @@ public sealed class MigrationTests
             "ux_document_sequences", "ux_subscription_invoices_fy_number", "ux_subscription_invoices_period",
             "ix_subscription_invoices_company_issued", "ix_subscription_invoices_status_issued",
             "ix_subscription_payments_company_paid", "ix_subscription_payments_invoice",
+            "ix_announcements_window", "ux_announcement_dismissals", "ux_global_categories_parent_name", "ix_audit_log_actor_kind_occurred",
+            "ux_offboarding_open", "ix_offboarding_status_retention", "ix_subscription_payments_company_history",
         ];
         Assert.Subset(indexes.ToHashSet(), expected.ToHashSet());
     }

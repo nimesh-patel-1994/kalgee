@@ -5,6 +5,7 @@ using FluentValidation;
 
 using Kalgee.Api.Endpoints;
 using Kalgee.Application.Auth;
+using Kalgee.Application.Billing;
 using Kalgee.Application.Common;
 using Kalgee.Infrastructure;
 using Kalgee.Infrastructure.Jobs;
@@ -51,6 +52,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public HookedPasswordHasher Hasher { get; } = new();
 
+    /// <summary>Stands in for Razorpay: no test calls the network.</summary>
+    public FakePaymentGateway Gateway { get; } = new();
+
     /// <summary>Users signed in through the test headers (see <see cref="StandInSessionCache"/>).</summary>
     public ConcurrentDictionary<Guid, bool> StandInSessions { get; } = new();
 
@@ -82,7 +86,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         await using var owner = new TestDbContext(options, new RequestContext());
         await owner.Database.EnsureCreatedAsync();
         foreach (var sql in SchemaSql.Create.Append(SchemaSql.PlanNameIndex).Append(SchemaSql.LeastPrivilege).Append(SchemaSql.SubscriptionGrants).Append(SchemaSql.UsageCounterGrants)
-            .Append(SchemaSql.NotificationGrants).Append(SchemaSql.BillingGrants).Append(SchemaSql.PaymentGrants))
+            .Append(SchemaSql.NotificationGrants).Append(SchemaSql.BillingGrants).Append(SchemaSql.PaymentGrants)
+            .Append(SchemaSql.OnlinePaymentGrants).Append(SchemaSql.GlobalCategoryNameIndex)
+            .Append(SchemaSql.PlatformAdministrationGrants)
+            .Append(SchemaSql.AuditPurgeDelete).Append(SchemaSql.OffboardingGrants))
         {
             await owner.Database.ExecuteSqlRawAsync(sql);
         }
@@ -126,11 +133,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Default"] = _connectionString,
+                ["ConnectionStrings:Purge"] = PostgresFixture.AsPurge(_connectionString),
                 ["Auth:SigningKey"] = SigningKey,
                 ["Auth:AdminBaseUrl"] = "http://admin.test",
                 ["Email:Host"] = string.Empty,
                 ["Seed:SuperAdmin:Email"] = string.Empty,
                 ["Seed:SuperAdmin:Password"] = string.Empty,
+                // Overrides a developer's user-secret; a test that needs the secret store sets its own key in Settings.
+                ["Secrets:MasterKey"] = string.Empty,
                 ["FileStorage:RootPath"] = StorageRoot,
             })
             .AddInMemoryCollection(Settings));
@@ -138,6 +148,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<IClock>(Clock);
             services.AddSingleton<IEmailSender>(Emails);
+            services.AddSingleton<IPaymentGateway>(Gateway);
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
             if (!RunJobScheduler)
             {

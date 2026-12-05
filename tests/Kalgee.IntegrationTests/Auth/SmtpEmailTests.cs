@@ -25,6 +25,7 @@ public sealed class SmtpEmailTests
         await mailpit.StartAsync();
         using var sender = new SmtpEmailSender(
             Options.Create(new EmailOptions { Host = mailpit.Hostname, Port = mailpit.GetMappedPublicPort(1025) }),
+            new SavedServer(null),
             NullLogger<SmtpEmailSender>.Instance);
         await sender.StartAsync(CancellationToken.None);
         var link = new Uri("http://admin.test/reset-password?token=dummy-link-value-123456");
@@ -40,6 +41,39 @@ public sealed class SmtpEmailTests
         var html = message.GetProperty("HTML").GetString()!;
         Assert.Contains(link.AbsoluteUri, html, StringComparison.Ordinal);
         Assert.DoesNotContain("<b>Admin</b>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Batch", "WB-1.2.3")]
+    [Trait("Scenario", "BE-T-087")]
+    public async Task Send_WithSavedEmailSettings_UsesThemInsteadOfTheConfiguredServer()
+    {
+        await using var mailpit = new ContainerBuilder("axllent/mailpit:v1.33.1")
+            .WithPortBinding(1025, true)
+            .WithPortBinding(8025, true)
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8025).ForPath("/api/v1/messages")))
+            .Build();
+        await mailpit.StartAsync();
+        // The configured host is empty, so only the saved server can deliver.
+        using var sender = new SmtpEmailSender(
+            Options.Create(new EmailOptions { Host = string.Empty }),
+            new SavedServer(new SmtpSettings(mailpit.Hostname, mailpit.GetMappedPublicPort(1025), "saved@example.test")),
+            NullLogger<SmtpEmailSender>.Instance);
+        await sender.StartAsync(CancellationToken.None);
+
+        await sender.SendAsync(
+            new EmailMessage("asha.admin@example.test", "Asha Admin", EmailTemplate.PasswordReset, new Uri("http://admin.test/")),
+            CancellationToken.None);
+
+        using var http = new HttpClient { BaseAddress = new Uri($"http://{mailpit.Hostname}:{mailpit.GetMappedPublicPort(8025)}") };
+        var message = await FirstMessageAsync(http);
+        await sender.StopAsync(CancellationToken.None);
+        Assert.Equal("saved@example.test", message.GetProperty("From").GetProperty("Address").GetString());
+    }
+
+    private sealed class SavedServer(SmtpSettings? settings) : ISavedSmtpSettings
+    {
+        public Task<SmtpSettings?> FindAsync(CancellationToken cancellationToken) => Task.FromResult(settings);
     }
 
     private static async Task<JsonElement> FirstMessageAsync(HttpClient http)

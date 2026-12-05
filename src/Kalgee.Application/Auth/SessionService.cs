@@ -6,6 +6,7 @@ using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Platform;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -50,13 +51,18 @@ public sealed class SessionService
         if (!_cache.TryGet(sessionId, out var snapshot) || snapshot is null)
         {
             // A session of a suspended or deleted company counts as revoked, also one created while the suspension was saved.
+            // So does a 'login as' of a deleted company or one being offboarded; a suspended one may be entered (TS-006).
             snapshot = await _db.UserSessions.AsNoTracking()
                 .Where(s => s.Id == sessionId)
                 .Select(s => new SessionSnapshot(
                     s.UserId,
                     s.LastActivityAt,
                     s.RefreshExpiresAt,
-                    s.RevokedAt != null || _db.Companies.Any(c => c.Id == s.CompanyId && (c.Status == CompanyStatus.Suspended || c.DeletedAt != null))))
+                    s.RevokedAt != null
+                        || _db.Companies.Any(c => c.Id == s.CompanyId && (c.Status == CompanyStatus.Suspended || c.DeletedAt != null))
+                        || _db.Companies.Any(c => c.Id == s.ImpersonatedCompanyId && c.DeletedAt != null)
+                        || _db.OffboardingRequests.Any(o => o.CompanyId == s.ImpersonatedCompanyId
+                            && o.Status != OffboardingStatus.Deleted && o.Status != OffboardingStatus.Cancelled)))
                 .FirstOrDefaultAsync(cancellationToken);
             if (snapshot is null)
             {

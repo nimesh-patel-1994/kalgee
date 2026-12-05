@@ -164,12 +164,12 @@ export function useCompanyUsageQuery(companyId: string) {
   })
 }
 
-export function useStartImpersonationMutation(companyId: string, companyDeleted: boolean) {
+export function useStartImpersonationMutation(companyId: string) {
   return useMutation({
     // The token goes straight to the session module, never into the query cache (SEC-UI-006).
     mutationFn: async (reason: string) => {
       const token = await unwrap(apiClient.POST('/v1/platform/companies/{companyId}/impersonation', { ...path(companyId), body: { reason } }))
-      startImpersonationSession(token, companyDeleted)
+      startImpersonationSession(token)
     },
     retry: false,
   })

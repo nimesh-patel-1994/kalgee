@@ -2,6 +2,10 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-058 — 2026-12-05 14:05 — UI redesign preview (proposal only)
+- Added docs/design/ui-preview.html: three design directions (Clarity, Command, Slate), each light and dark, with dummy data, for the developer to pick one.
+- No application code, token, requirement or scope item changed. DES-012 (light only) stays until a design is picked.
+
 ## CHG-002 — 2026-11-14 11:00 — PH-1 specs (MS-1.1 full detail; MS-1.2 to MS-1.4 item level), awaiting gate G2
 - tech-spec.md: added TS-001 to TS-020 [NEW] (TS-001 to TS-007 full design for WB-1.1.1 to WB-1.1.5; TS-008 to TS-016, TS-018 to TS-020 item level; TS-017 stock engine full design: data model, ordered `FOR UPDATE` item locks + CHECK constraints, FEFO algorithm, failure cases, tests); MS-1.1 table definitions, index table naming the query each index serves, stock indexes, sequence diagrams, open questions OQ-T1 to OQ-T11 and contradictions C-1 to C-4. Template placeholder TS-001 replaced.
 - api-contract.yaml: 48 MS-1.1 `/v1` operations with full schemas, problem responses and `x-permission`/`x-auth` [x-status NEW]; 120 MS-1.2 to MS-1.4 operations as `x-detail: outline` [x-status NEW]; `getHealth` re-stamped (x-implements REQ-NFR-011).
@@ -356,3 +360,139 @@
 - Open decisions: role save after a downgrade; Suspend button for a subscription-suspended company; Reactivate dialog wording (wrong for a paused subscription); two migrations per build unit against TS 3.5.
 - Carried minor findings: shared "latest subscription" query (six copies); BE-065 must handle the nested transaction in SubscriptionService; a manual invoice for part of a period stops the automatic renewal invoice for it; "Place of supply" shows the state code.
 - Client guide: REQ-009 added to docs/FEATURE.html.
+
+## CHG-041 2026-11-29 22:17: WB-1.2.3 unit 1, secret store, platform settings and Razorpay (be-builder)
+- BE-032: NEW → IN-PROGRESS (built: AES-256-GCM secret store over `secret_values`, all platform settings sections with one version counter, saved email settings replace the configured SMTP values)
+- BE-065: NEW → IN-PROGRESS (built: `createSubscriptionRazorpayOrder`, `razorpayWebhook`, named Razorpay client, `webhook_events`, Razorpay columns)
+- One migration `SecretsAndOnlinePayments` with grants: the application role cannot delete secrets and can only add webhook events.
+- New local setting: `Secrets:MasterKey` (user-secrets of `src/Kalgee.Api`, 32 random bytes in base64).
+- Behaviour beyond the spec text: all seven secret names are listed with `configured`; `last4` only for values of 9 characters or more; a captured payment for a deleted company's invoice is kept as `excess`; payment history sorts unpaid online rows by creation time; the webhook limit is 120 per minute and address.
+- Contract: unchanged. Note: `createSubscriptionRazorpayOrder` lists no 400, but a missing `Idempotency-Key` answers 400 like every required key.
+- Changed earlier tests: settings assertions of BE-T-129 (sections are saved now), BE-T-045 accepts `webhook-signature` as anonymous, contract and database role lists extended.
+- Known shortcuts: shortcut(BE-032) one master key version; shortcut(BE-032) SMTP sign-in over STARTTLS only (no port 465); shortcut(BE-065) the company billing lock is held during the gateway call; shortcut(BE-065) an open order is reused after the Razorpay keys change.
+- Tests: full suite 595/595 passed (8 architecture, 182 unit, 405 integration), 0 skipped; Batch=WB-1.2.3 filter 38/38; build with -warnaserror and format check clean; secret scan clean.
+- Not run: real Razorpay test-mode checkout and delivered webhook (BE-M-001, developer).
+
+## CHG-042 2026-11-29 23:08: WB-1.2.3 unit 2, platform dashboard, announcements, global categories and activity log (be-builder)
+- BE-029: NEW → IN-PROGRESS (built: `getPlatformDashboard`, `getPlatformReport`)
+- BE-030: NEW → IN-PROGRESS (built: announcements with per-user dismissal, five operations)
+- BE-031: NEW → IN-PROGRESS (built: seeded compliance profiles, global category master, five operations)
+- BE-033: NEW → IN-PROGRESS (built: `listPlatformAuditLog` and its index)
+- One migration `PlatformAdministration` with grants: the application role cannot delete announcements, only adds dismissals and only reads compliance profiles. No new table has a company, so the purge role gets nothing; dismissals are removed with their user (cascade).
+- Behaviour beyond the spec text: platform dates are Asia/Kolkata; dashboard revenue defaults to the last 30 days and goes by invoice issue date under the plan of that time; signups and counts leave deleted companies out; report rows are per month (revenue, churn) or per plan (plan distribution, state at the end of `to`), shares are 0 to 1; compliance profiles leave out the company's FSSAI licence number, MRP and dimensions; dismissing is refused to a 'login as' token and to the Super Admin.
+- Contract: unchanged.
+- Changed earlier tests: contract, cross-tenant (two reasoned exemptions: report name, dismiss), database role and index lists extended; BE-T-070 raises the company burst limit because walking all platform routes now passes 100 requests.
+- Known shortcuts: shortcut(BE-029) revenue is added up in memory; shortcut(BE-029) churn and plan distribution read the subscription history into memory.
+- Tests: full suite 627/627 passed (8 architecture, 182 unit, 437 integration), 0 skipped; Batch=WB-1.2.3 filter 64/64; build with -warnaserror and format check clean; secret scan clean. An earlier run had one failure from local socket exhaustion that did not repeat.
+
+## CHG-043 2026-11-30 04:30: WB-1.2.3 unit 3, company offboarding (be-builder)
+- BE-034: NEW → IN-PROGRESS (built: startOffboarding, listOffboardingRequests, downloadOffboardingExport, cancelOffboarding, jobs offboarding-export and offboarding-deletion)
+- One migration Offboarding: table offboarding_requests, companies.purged_at, GSTIN and PAN unique indexes ignore purged rows, the audit trigger lets the purge role alone delete, grants (the application role cannot delete requests; the purge role reads companies and requests and updates only named columns).
+- Purge: ConnectionStrings:Purge, one transaction with the request row locked and the status and retention date checked again; every delete is limited to that company; files are removed after the commit and retried from offboarding_requests.pending_file_keys.
+- Kept: the request, platform audit entries, invoices, payments, the subscriptions invoices refer to (foreign key), and the company row (name, GSTIN, PAN, state, purged_at; contact details, address and logo emptied, soft-deleted).
+- Behaviour beyond the spec text: reactivation is refused while a request is open; cancelling removes the export; a missing uploaded file fails the export; retention dates are Asia/Kolkata; offboarding audit entries have no company; reactivation no longer reads a suspend-while-suspended history row as the earlier status.
+- Contract: unchanged.
+- Changed earlier tests: contract, cross-tenant, database role, migration column and index lists extended.
+- Known shortcuts: shortcut(BE-034) the export zip is built in memory in the API process.
+- Open: renewal invoices are still issued for a company being offboarded; a manual payment on a kept invoice of a purged company is not blocked; logo files replaced earlier stay as unlinked platform files.
+
+## CHG-044 2026-11-30 05:00: WB-1.2.3 admin screens: online payment, dashboard, announcements, categories, settings, activity log, offboarding (ui-builder)
+- UI-025: NEW → IN-PROGRESS (built: `/settings/subscription`, "Pay now" with Razorpay Checkout loaded on click, waiting for the webhook up to 60 s)
+- UI-026: NEW → IN-PROGRESS (built: platform dashboard and three reports)
+- UI-027: NEW → IN-PROGRESS (built: announcement list and form, "End now", banners for company users)
+- UI-028: NEW → IN-PROGRESS (built: two-level global categories with the compliance profile fields)
+- UI-029: NEW → IN-PROGRESS (built: `/platform/settings`, one tab per section, write-only secrets)
+- UI-030: NEW → IN-PROGRESS (built: activity log with company, person and date filters)
+- UI-031: NEW → IN-PROGRESS (built: start from the company page, request list, export download, cancel; Reactivate disabled while a request is open)
+- Mocked API and journeys tagged `@WB-1.2.3`, including a run under the Content Security Policy of SEC-UI-004 with a stand-in checkout script.
+- Contract: unchanged.
+- Known shortcuts: shortcut(UI-030) the company filter offers the first 100 companies.
+- Open: SEC-UI-004 does not name the frame host of Razorpay Checkout (`https://api.razorpay.com`), needed when the hosting sets the header; real test-mode checkout not run (BE-M-001).
+
+## CHG-045 2026-11-30 05:18: WB-1.2.3 backend review, fix round 1 (be-builder)
+- BE-034, BE-065 stay IN-PROGRESS; no status change.
+- A company with an open offboarding request gets no renewal invoice and no reminder, and subscription actions, manual invoice issue, company update and delete, Company Admin create, update and reset, and login-as answer 422 offboarding-open. Manual and webhook payments of an open invoice stay allowed; the offboarding suspension stays.
+- Login-as answers 404 for a deleted or purged company (before: allowed for a deleted one).
+- Decision for the developer to confirm: the deletion now keeps the company's audit entries of type subscriptionInvoice and subscriptionPayment and those made by the Super Admin (platform entries, TS-011). Kept rows may hold company contact data in their changes.
+- Export: the ip of Super Admin audit rows is empty.
+- Payment history: new expression index ix_subscription_payments_company_history in the unreleased Offboarding migration (a local database that already applied that migration must be recreated); ix_subscription_payments_company_paid is unchanged.
+- shortcut(BE-034) upgrade trigger reworded: before any PH-2 tenant table joins CompanyExportReader.Tables.
+- Correction to CHG-043 open points: renewal invoices are now held back; a manual payment on a purged company's invoice already answered 404 (now tested).
+- Contract: unchanged. Not listed there: 422 offboarding-open on updateCompany, deleteCompany, createCompanyAdmin, updateCompanyAdmin, resetCompanyAdminCredentials and startImpersonation (no 422 at all); the code is not named for applySubscriptionAction and issueSubscriptionInvoice.
+- Open: the subscription expiry job still moves and notifies a company being offboarded; a login-as session started before the offboarding lasts until it expires; TS-006 text may still say a deleted company can be entered.
+- Changed earlier tests: ImpersonationTests (deleted company), OffboardingTests (kept audit rows, export ip), MigrationTests (new index).
+- Tests: full suite 650/650 passed (8 architecture, 182 unit, 460 integration), 0 skipped; build with -warnaserror and format check clean; secret scan clean.
+
+## CHG-046 2026-11-30 07:11: WB-1.2.3 admin review, fix round 1 (ui-builder)
+- UI-025, UI-027, UI-028, UI-029, UI-031 stay as they are; no status change.
+- Announcement and category forms: after a version conflict untouched fields take the latest record, typed ones stay.
+- Pay now: "Try again" reads the list page that holds the invoice; an invoice with a reported checkout success gets no Pay now again, also after another payment or leaving the page.
+- Settings: the required checks are skipped only when the section fields are unchanged, so an emptied section is refused.
+- Company page: a failed offboarding read shows a retry and Reactivate stays disabled until it succeeds; focus moves to the company actions after Start offboarding, and to the page content after a banner is dismissed.
+- Backend CHG-045: 422 offboarding-open has its own message; with an open request the page hides Log in as, Edit and Delete, makes the Company Admin and Subscription tabs read-only and the edit page shows a notice; a deleted company has no Log in as (the unused "deleted" state of the login-as banner was removed). The invoice issue dialog does not know of open requests and shows the message. Mocks refuse the same way.
+- shortcut(UI-025): reported payments are kept in memory only, so a page reload forgets them.
+- Changed earlier test: companies.test.tsx (a deleted company offers no login-as).
+
+## CHG-047 2026-11-30 07:46: WB-1.2.3 close-out
+- BE-029 to BE-034, BE-065, UI-025 to UI-031, SEC-BE-011, SEC-BE-015: IN-PROGRESS/NEW → IMPLEMENTED. SEC-BE-012 stays IN-PROGRESS (also WB-1.3.1).
+- REQ-004, 013, 014, 017 → IMPLEMENTED. REQ-011 stays IN-PROGRESS (BE-M-001 manual check pending), REQ-015 (products) and REQ-016 (staff bank details) stay IN-PROGRESS.
+- One review round each, fixes CHG-045 and CHG-046 (fixes not re-reviewed; covered by the tester's runs). Tester: PASS (MANUAL PENDING), docs/test-results/WB-1.2.3.md. After the test run, one scan-ignore comment was changed in apps/admin/src/features/announcements/platform.test.tsx (gitleaks false positive on a dummy value).
+- Developer to confirm: the purge keeps billing and Super Admin audit entries (CHG-045); other open points in the test report, section 6.
+
+## CHG-048 2026-11-30 07:56: WB-1.2.4 backend, audit labels and milestone integration (be-builder)
+- BE-035: NEW → IN-PROGRESS (journey BE-T-090 and one test per milestone acceptance criterion in `MilestoneJourneyTests`; no product defect found by them).
+- BE-067: NEW → IN-PROGRESS (`AuditEntry.labels` in listAuditLog and listPlatformAuditLog; BE-T-134 in `AuditLabelTests`).
+- api-contract.yaml: added the optional response property `AuditEntry.labels` (named by BE-067); api-contract.approved.yaml unchanged.
+- Fix: starting an offboarding now ends the open login-as sessions of the company (`OffboardingLoginAsTests`).
+- tech-spec.md TS-006: text corrected, login-as is refused for a deleted company and one being offboarded (as built in CHG-045).
+
+## CHG-049 2026-11-30 08:32: WB-1.2.4 admin, audit names and journey J-6 (fe-builder)
+- UI-057: NEW → IN-PROGRESS (History panel and activity log show `AuditEntry.labels` in place of ids, "Unknown" without a label; UI-T-060; API types regenerated).
+- UI-032: NEW → IN-PROGRESS (journey J-6 on the mock API at 375 px and 1280 px with axe, `e2e/lifecycle.spec.ts`; the mock moves the clock, renews on payment, refuses a suspended sign-in and applies the staff limit; live J-6 `e2e-live/subscriptions.live.spec.ts` written, not run).
+- Fix: the plan list showed limits as one middle-dot string (Hallmark gate 63); now separate items.
+- Known shortcuts: shortcut(UI-032): the mock counts its single staff list against the signed-in company staff limit.
+
+## CHG-050 2026-11-30 08:37: WB-1.2.4 review fix round 1 (be-builder)
+- Fix (TS-006): deleting a company now ends its open login-as sessions; the per-request session check also refuses a login-as of a deleted company or one being offboarded (`OffboardingLoginAsTests`).
+- Fix: the mock API ends every issued invoice period one calendar month minus one day after its start.
+
+## CHG-051 2026-11-30 09:40: WB-1.2.4 close-out
+- BE-035, BE-067, UI-032, UI-057, TS-011, TS-022, TS-023: → IMPLEMENTED. TS-020 stays IN-PROGRESS (also WB-1.3.4 and WB-1.4.4).
+- Tester: PASS (MANUAL PENDING: BE-M-001), docs/test-results/WB-1.2.4.md: dotnet 661/661 on the second run (first run 660/661, an expiry-job database read timeout under load), admin 322 unit and 59 mocked browser tests, live journeys and smoke on a throwaway stack; demo script walked and corrected (the corrected script was not walked again from the start).
+- After the test run: the integration-test helper RunExpiryJobAsync now fails with the job's error when a run fails. This explains such a failure; it does not remove the timeout. Build, format check and the 89 subscription tests pass after the change.
+- Open: BUG-007 (low). docs/FEATURE.html updated (REQ-004, 009, 013, 014, 017).
+- MS-1.2 is NOT accepted: the developer tests with docs/demo/MS-1.2.md first.
+
+## CHG-052 2026-12-03 20:23: BUG-007 and the expiry job during offboarding
+- BUG-007: NEW → IMPLEMENTED. On screens up to 600 px toasts show at the top and success toasts let taps through; wider screens are unchanged (visible change on phones).
+- Fix (TS-011 step 8): the daily expiry job leaves a company with an open offboarding request alone; after a cancel the next run catches up (`TheExpiryJob_LeavesACompanyBeingOffboardedOut_UntilTheRequestIsCancelled`). TS-011 text updated.
+- Both new checks failed before their fix and pass after it. Admin: lint, typecheck, 322 unit, build, 59 mocked browser tests pass. Backend: build, format, secret scan clean; unit 182 and architecture 8 pass.
+- Integration tests: two single full runs failed (10 then 19 of 472, different tests, 26 and 30 minutes, mostly database timeouts). Run group by group, all 472 passed: 454 on the first grouped pass with 2 timeouts that passed on rerun, plus the 16 DemoData tests. Not yet passed in one single run on this code; cause of the timeouts not established.
+- Not reviewed by a second agent.
+
+## CHG-053 — 2026-12-05 12:36 — MS-1.2 accepted by the developer
+- The developer tested with docs/demo/MS-1.2.md and accepted milestone MS-1.2. MS-1.2: ACTIVE → DONE.
+- BE-M-001 passed (Razorpay test mode, docs/test-results/WB-1.2.3.md §7). REQ-011: IN-PROGRESS → IMPLEMENTED. docs/FEATURE.html lists online payment.
+- Still open: CA check of the invoice PDF; `payment.failed` not tried against Razorpay; SEC-UI-004 frame host not confirmed on a production build; purge keeping billing and Super Admin audit entries (CHG-045) to confirm; integration tests not passed in one single run since CHG-052; nothing committed, so GitHub CI has not run on this work.
+
+## CHG-054 2026-12-05 12:45: offboarding deletion, retention confirmed by the developer
+- Confirmed as built (CHG-045, TS-011 step 8): after deletion the offboarding record, invoices, payments, the subscriptions they refer to, the bare company row (name, GSTIN, PAN, state, purged_at) and the audit entries of Super Admin actions and billing are kept. Some of those audit entries contain personal details such as an email address.
+- Open: have the retention rules checked (CA or lawyer) before real company data is used.
+
+## CHG-055 2026-12-05 12:50: failed Razorpay test payment verified
+- `payment.failed` received and booked as failed; invoice KLG/2627/00004 stays unpaid and the subscription is unchanged (docs/test-results/WB-1.2.3.md section 8). The temporary tunnel is stopped.
+
+## CHG-056 2026-12-05 12:55: Razorpay Checkout confirmed on a production build
+- The developer confirmed no Content Security Policy error on the production build with the SEC-UI-004 headers. SEC-UI-004 text now names the frame and connect hosts that were used (clarification, no tag change).
+- Still open from CHG-053: CA check of the invoice PDF; integration tests not passed in one single run since CHG-052; nothing committed.
+
+## CHG-057 2026-12-05 13:20: single full integration run
+- Release build, one run, 22 minutes: 464 of 472 passed, 8 failed. The 8 failed test methods, rerun together (17 cases with their theory rows), all passed in under a minute. No code changed.
+- Errors in the failed run: database timeouts or transient database failures, two requests answered 500, and one connection refused with a Windows socket address error ("Only one usage of each socket address"). The socket error points to local port pressure for that one; the cause of the others is not established.
+- Still open: no single full run has passed since CHG-052.
+
+## CHG-058 2026-12-05 14:35: integration test connections pooled; full run still not reliably green
+- Test code only. PostgresFixture: connections are pooled (pools cleared before each new test database) and the container allows 300 connections. ExpiryJobTests.AJobAnotherInstanceIsRunning_IsSkipped holds its lock on an unpooled connection.
+- Measured on the 89 subscription tests: TIME_WAIT average 2357 to 211, peak 3869 to 898; 5 min 15 s to 2 min 37 s.
+- Full runs: before 464/472; after pooling 471/472 (18 min); with fsync, synchronous_commit and full_page_writes also off 458/472 (26 min). The last settings showed no benefit and were removed. The 14 failed tests of that run, rerun on the final code (24 cases), all passed; build with -warnaserror and format check clean. The final code has had one full run (the 471/472 one).
+- Socket use is no longer high, yet connections to the test container still time out now and then (15 s). Cause not established; no Windows system warnings during the last run.

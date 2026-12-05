@@ -20,6 +20,7 @@ const entries: components['schemas']['AuditEntry'][] = [
     entityType: 'user',
     entityId: staffMember.id,
     action: 'update',
+    labels: { [salesRole.id]: 'Sales' },
     changes: {
       fullName: { old: 'Ravi', new: '<b>Ravi Kumar</b>' },
       jobNote: { old: '2026-02-01T00:00:00Z', new: '2026-99-99T99:99:99Z' },
@@ -38,6 +39,7 @@ const entries: components['schemas']['AuditEntry'][] = [
     entityType: 'user',
     entityId: staffMember.id,
     action: 'create',
+    labels: {},
     changes: null,
   },
 ]
@@ -93,6 +95,28 @@ describe('UI-T-014: HistoryDrawer', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'History' })).toHaveFocus()
+  })
+
+  it('UI-T-060: shows the server names in place of ids, and "Unknown" for an id without a label', async () => {
+    const [company, photo, gone] = ['0801', '0802', '0803'].map((end) => `0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f${end}`)
+    const entry: components['schemas']['AuditEntry'] = {
+      ...entries[0],
+      labels: { [company]: 'Sunrise Foods', [photo]: 'ravi.png', [salesRole.id]: 'Sales' },
+      changes: {
+        companyId: { old: null, new: company },
+        photoFileId: { old: gone, new: photo },
+        adminRoleId: { old: null, new: gone },
+        roleIds: { old: [salesRole.id], new: [salesRole.id, gone] },
+      },
+    }
+    server.use(http.get('*/v1/audit-log', () => HttpResponse.json(page([entry]))))
+    const dialog = await openHistory()
+    const item = await within(dialog).findByRole('listitem')
+    expect(item).toHaveTextContent('Company:empty →changed to Sunrise Foods')
+    expect(item).toHaveTextContent('Photo:Unknown →changed to ravi.png')
+    expect(item).toHaveTextContent('Admin role:empty →changed to Unknown')
+    expect(item).toHaveTextContent('Roles:Sales →changed to Sales, Unknown')
+    expect(item.textContent).not.toContain('0b0f6f5e')
   })
 
   it('UI-T-014: shows the empty text', async () => {

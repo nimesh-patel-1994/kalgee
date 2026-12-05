@@ -3,6 +3,7 @@ using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Application.Subscriptions;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Platform;
 using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +39,14 @@ public sealed class CompanyStatusService
         if (request.Version is { } version)
         {
             RowVersion.Ensure(company, version);
+        }
+
+        if (request.Action == CompanyStatusAction.Reactivate && await _db.OffboardingRequests.AnyAsync(
+                o => o.CompanyId == companyId && o.Status != OffboardingStatus.Deleted && o.Status != OffboardingStatus.Cancelled,
+                cancellationToken))
+        {
+            throw new BusinessRuleException(
+                CompanyProblemCodes.InvalidStatusTransition, "The company is being offboarded. Cancel the offboarding first.");
         }
 
         var from = company.Status;
@@ -112,7 +121,7 @@ public sealed class CompanyStatusService
 
     private async Task<CompanyStatus> StatusBeforeSuspensionAsync(Guid companyId, CancellationToken cancellationToken) =>
         await _db.CompanyStatusHistory.IgnoreQueryFilters()
-            .Where(h => h.CompanyId == companyId && h.ToStatus == CompanyStatus.Suspended)
+            .Where(h => h.CompanyId == companyId && h.ToStatus == CompanyStatus.Suspended && h.FromStatus != CompanyStatus.Suspended)
             .OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id)
             .Select(h => h.FromStatus)
             .FirstOrDefaultAsync(cancellationToken)

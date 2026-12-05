@@ -1,5 +1,6 @@
 using Kalgee.Application.Common;
 using Kalgee.Application.Subscriptions;
+using Kalgee.Domain.Platform;
 using Kalgee.Domain.Subscriptions;
 
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,7 @@ public sealed class SubscriptionReminderJob : IScheduledJob
 
     /// <summary>
     /// Index <c>ix_subscriptions_status_end</c>. A company's local date is at most a day away from the UTC date, so the window is
-    /// a day wider on both sides.
+    /// a day wider on both sides. Companies being offboarded are left out.
     /// </summary>
     public async Task<IReadOnlyList<Guid>> ListDueAsync(CancellationToken cancellationToken)
     {
@@ -43,7 +44,9 @@ public sealed class SubscriptionReminderJob : IScheduledJob
         return await _db.Subscriptions.IgnoreQueryFilters()
             .Where(s => (s.Status == SubscriptionStatus.Trial || s.Status == SubscriptionStatus.Active)
                 && s.EndDate >= today && s.EndDate <= last
-                && _db.Companies.Any(c => c.Id == s.CompanyId && c.DeletedAt == null))
+                && _db.Companies.Any(c => c.Id == s.CompanyId && c.DeletedAt == null)
+                && !_db.OffboardingRequests.Any(o => o.CompanyId == s.CompanyId
+                    && o.Status != OffboardingStatus.Deleted && o.Status != OffboardingStatus.Cancelled))
             .OrderBy(s => s.EndDate).ThenBy(s => s.Id)
             .Select(s => s.Id)
             .ToListAsync(cancellationToken);

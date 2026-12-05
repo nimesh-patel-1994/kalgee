@@ -936,6 +936,10 @@ namespace Kalgee.Migrations.Migrations
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_audit_log_actor_occurred");
 
+                    b.HasIndex("ActorRoleKind", "OccurredAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_audit_log_actor_kind_occurred");
+
                     b.HasIndex("CompanyId", "OccurredAt", "Id")
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_audit_log_company_occurred");
@@ -1238,6 +1242,16 @@ namespace Kalgee.Migrations.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
+                    b.Property<string>("RazorpayOrderId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("razorpay_order_id");
+
+                    b.Property<string>("RazorpayPaymentId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("razorpay_payment_id");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1268,6 +1282,16 @@ namespace Kalgee.Migrations.Migrations
                     b.HasIndex("InvoiceId")
                         .HasDatabaseName("ix_subscription_payments_invoice");
 
+                    b.HasIndex("RazorpayOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscription_payments_razorpay_order")
+                        .HasFilter("razorpay_order_id is not null");
+
+                    b.HasIndex("RazorpayPaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscription_payments_razorpay_payment")
+                        .HasFilter("razorpay_payment_id is not null");
+
                     b.HasIndex("CompanyId", "PaidAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_subscription_payments_company_paid");
@@ -1281,6 +1305,58 @@ namespace Kalgee.Migrations.Migrations
                             t.HasCheckConstraint("ck_subscription_payments_method", "method in ('manual', 'razorpay')");
 
                             t.HasCheckConstraint("ck_subscription_payments_status", "status in ('created', 'paid', 'failed', 'excess')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Billing.WebhookEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_events");
+
+                    b.HasIndex("Provider", "EventId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_webhook_events_provider_event");
+
+                    b.ToTable("webhook_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_webhook_events_outcome", "outcome in ('paid', 'failed', 'excess', 'ignored')");
                         });
                 });
 
@@ -1374,6 +1450,10 @@ namespace Kalgee.Migrations.Migrations
                         .HasColumnType("character varying(6)")
                         .HasColumnName("pincode");
 
+                    b.Property<DateTimeOffset?>("PurgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purged_at");
+
                     b.Property<string>("StateCode")
                         .IsRequired()
                         .HasColumnType("character(2)")
@@ -1411,14 +1491,16 @@ namespace Kalgee.Migrations.Migrations
 
                     b.HasIndex("Gstin")
                         .IsUnique()
-                        .HasDatabaseName("ux_companies_gstin");
+                        .HasDatabaseName("ux_companies_gstin")
+                        .HasFilter("purged_at is null");
 
                     b.HasIndex("LogoFileId")
                         .HasDatabaseName("ix_companies_logo_file_id");
 
                     b.HasIndex("Pan")
                         .IsUnique()
-                        .HasDatabaseName("ux_companies_pan");
+                        .HasDatabaseName("ux_companies_pan")
+                        .HasFilter("purged_at is null");
 
                     b.HasIndex("StateCode")
                         .HasDatabaseName("ix_companies_state_code");
@@ -1728,6 +1810,374 @@ namespace Kalgee.Migrations.Migrations
                         {
                             t.HasCheckConstraint("ck_notification_preferences_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received')");
                         });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.Announcement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_announcements");
+
+                    b.HasIndex("StartsAt", "EndsAt")
+                        .HasDatabaseName("ix_announcements_window");
+
+                    b.ToTable("announcements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_announcements_kind", "kind in ('announcement', 'maintenance')");
+
+                            t.HasCheckConstraint("ck_announcements_window", "ends_at is null or ends_at > starts_at");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.AnnouncementDismissal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AnnouncementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("announcement_id");
+
+                    b.Property<DateTimeOffset>("DismissedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dismissed_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_announcement_dismissals");
+
+                    b.HasIndex("AnnouncementId")
+                        .HasDatabaseName("ix_announcement_dismissals_announcement_id");
+
+                    b.HasIndex("UserId", "AnnouncementId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_announcement_dismissals");
+
+                    b.ToTable("announcement_dismissals", (string)null);
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.ComplianceProfile", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("fields");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Code")
+                        .HasName("pk_compliance_profiles");
+
+                    b.ToTable("compliance_profiles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_compliance_profiles_code", "code in ('food', 'packaged', 'other')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "food",
+                            Fields = "[{\"code\":\"vegStatus\",\"label\":\"Vegetarian or non-vegetarian\",\"type\":\"choice\",\"required\":true,\"choices\":[\"Vegetarian\",\"Non-vegetarian\"]},\n {\"code\":\"ingredients\",\"label\":\"Ingredients\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"nutrition\",\"label\":\"Nutrition per 100 g or 100 ml\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"allergens\",\"label\":\"Allergens\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"storage\",\"label\":\"Storage and usage instructions\",\"type\":\"long-text\",\"required\":true}]",
+                            Name = "Food (FSSAI)"
+                        },
+                        new
+                        {
+                            Code = "packaged",
+                            Fields = "[{\"code\":\"manufacturer\",\"label\":\"Manufacturer or packer name and address\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"genericName\",\"label\":\"Generic name\",\"type\":\"text\",\"required\":true},\n {\"code\":\"netQuantity\",\"label\":\"Net quantity\",\"type\":\"text\",\"required\":true},\n {\"code\":\"consumerCare\",\"label\":\"Consumer care contact\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"countryOfOrigin\",\"label\":\"Country of origin (imports)\",\"type\":\"text\",\"required\":false}]",
+                            Name = "Packaged goods (Legal Metrology)"
+                        },
+                        new
+                        {
+                            Code = "other",
+                            Fields = "[]",
+                            Name = "Other"
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.GlobalCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("ProfileCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("profile_code");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_global_categories");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_global_categories_parent_id");
+
+                    b.HasIndex("ProfileCode")
+                        .HasDatabaseName("ix_global_categories_profile_code");
+
+                    b.ToTable("global_categories", (string)null);
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.OffboardingRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("ExportFileKey")
+                        .HasColumnType("text")
+                        .HasColumnName("export_file_key");
+
+                    b.Property<DateTimeOffset?>("ExportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("exported_at");
+
+                    b.PrimitiveCollection<string[]>("PendingFileKeys")
+                        .HasColumnType("text[]")
+                        .HasColumnName("pending_file_keys");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<DateOnly>("RetentionUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("retention_until");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_offboarding_requests");
+
+                    b.HasIndex("Status", "RetentionUntil")
+                        .HasDatabaseName("ix_offboarding_status_retention");
+
+                    b.HasIndex(new[] { "CompanyId" }, "ux_offboarding_open")
+                        .IsUnique()
+                        .HasDatabaseName("ux_offboarding_open")
+                        .HasFilter("status not in ('deleted', 'cancelled')");
+
+                    b.ToTable("offboarding_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_offboarding_requests_status", "status in ('requested', 'exporting', 'exported', 'export-failed', 'deleted', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Secrets.SecretValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Ciphertext")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("ciphertext");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("KeyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("key_version");
+
+                    b.Property<string>("Last4")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("last4");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<byte[]>("Nonce")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("nonce");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("scope");
+
+                    b.Property<byte[]>("Tag")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("tag");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_secret_values");
+
+                    b.HasIndex("Scope", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_secret_values_scope_name");
+
+                    b.ToTable("secret_values", (string)null);
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Subscriptions.Plan", b =>
@@ -3010,6 +3460,49 @@ namespace Kalgee.Migrations.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_notification_preferences_users_user_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.AnnouncementDismissal", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Platform.Announcement", null)
+                        .WithMany()
+                        .HasForeignKey("AnnouncementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_announcement_dismissals_announcements_announcement_id");
+
+                    b.HasOne("Kalgee.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_announcement_dismissals_users_user_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.GlobalCategory", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Platform.GlobalCategory", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_global_categories_global_categories_parent_id");
+
+                    b.HasOne("Kalgee.Domain.Platform.ComplianceProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_global_categories_compliance_profiles_profile_code");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Platform.OffboardingRequest", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_offboarding_requests_companies_company_id");
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Subscriptions.PlanCycle", b =>

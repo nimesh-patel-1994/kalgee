@@ -249,6 +249,20 @@ describe('UI-T-025: billing page', () => {
   })
 })
 
+describe('UI-T-032: invoice issue during offboarding', () => {
+  it('UI-T-032: issuing an invoice for a company being offboarded explains the refusal (CHG-046)', async () => {
+    serve()
+    server.use(http.post('*/v1/platform/subscription-invoices', () => problem(422, 'offboarding-open', 'Being offboarded')))
+    renderApp('/platform/billing')
+    await userEvent.click(await screen.findByRole('button', { name: 'Issue invoice' }))
+    const dialog = screen.getByRole('dialog', { name: 'Issue an invoice' })
+    await choose('Company', company.name)
+    await userEvent.type(within(dialog).getByLabelText('Period start date'), '2026-12-01')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue invoice' }))
+    expect(await within(dialog).findByText(/Cancel the request on the Offboarding screen first\./)).toBeInTheDocument()
+  })
+})
+
 describe('UI-T-058: billing settings', () => {
   it('UI-T-058: issuing with settings missing asks to complete them; after saving the invoice is issued', async () => {
     const { sent } = serve({ settings: { secrets: [], version: 0 }, invoices: [] })

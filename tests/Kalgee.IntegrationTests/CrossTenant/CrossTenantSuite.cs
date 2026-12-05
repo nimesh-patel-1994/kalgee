@@ -6,6 +6,7 @@ using Kalgee.Api.Authorization;
 using Kalgee.Domain.Access;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Notifications;
+using Kalgee.Domain.Platform;
 using Kalgee.Domain.Usage;
 using Kalgee.IntegrationTests.Companies;
 using Kalgee.IntegrationTests.TestSupport;
@@ -38,7 +39,10 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/files/{fileId}"] = r => r.FileId,
         ["/v1/notifications/{notificationId}"] = r => r.NotificationId,
         ["/v1/platform/admin-roles/{roleId}"] = r => r.AdminRoleId,
+        ["/v1/platform/announcements/{announcementId}"] = r => r.AnnouncementId,
         ["/v1/platform/companies/{companyId}"] = r => r.CompanyId,
+        ["/v1/platform/global-categories/{categoryId}"] = r => r.CategoryId,
+        ["/v1/platform/offboarding-requests/{requestId}"] = r => r.OffboardingId,
         ["/v1/platform/plans/{planId}"] = r => r.PlanId,
         ["/v1/platform/subscription-invoices/{invoiceId}"] = r => r.InvoiceId,
         ["/v1/roles/{roleId}"] = r => r.RoleId,
@@ -53,6 +57,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PATCH /v1/staff/{userId}"] = _ => new { version = 0, fullName = "Renamed Staff" },
         ["POST /v1/platform/companies/{companyId}/admin"] = r => new { fullName = "Second Admin", email = NewEmail(), adminRoleId = r.AdminRoleId },
         ["POST /v1/platform/companies/{companyId}/impersonation"] = _ => new { reason = "Support call about stock" },
+        // The wrong name on purpose: the request reaches the company and offboards nothing.
+        ["POST /v1/platform/companies/{companyId}/offboarding"] = _ => new { confirmName = "Not its name", reason = "The customer is leaving" },
         ["POST /v1/platform/companies/{companyId}/status"] = _ => new { action = "suspend", reason = "Payment follow-up" },
         ["POST /v1/platform/companies/{companyId}/subscription/actions"] = _ => new { action = "renew", reason = "Paid for the next period" },
         ["POST /v1/platform/plans/{planId}/archive"] = _ => new { version = 0 },
@@ -60,6 +66,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["POST /v1/platform/subscription-invoices/{invoiceId}/payments"] = _ => new { method = "cash", reference = "R-1", paidOn = "2026-01-05", amount = 1 },
         ["POST /v1/staff/{userId}/activate"] = _ => new { version = 0 },
         ["POST /v1/staff/{userId}/deactivate"] = _ => new { version = 0 },
+        ["PUT /v1/platform/announcements/{announcementId}"] = _ => new { kind = "announcement", title = "Renamed", body = "Dummy text.", startsAt = "2026-01-05T00:00:00Z", version = 0 },
+        ["PUT /v1/platform/global-categories/{categoryId}"] = r => new { name = $"Renamed {r.CategoryId:N}", profileCode = "other", version = 0 },
         ["PUT /v1/platform/admin-roles/{roleId}"] = _ => new { name = "Renamed admin role", permissions = EveryPermission(), version = 0 },
         ["PUT /v1/roles/{roleId}"] = _ => new { name = "Renamed role", permissions = Permissions("staff:view"), version = 0 },
     };
@@ -80,6 +88,18 @@ public sealed class CrossTenantSuite : CompanyTestBase
         // A period that has no invoice yet: the control reaches the company.
         ["POST /v1/platform/subscription-invoices body:companyId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
             Task.FromResult(Send(HttpMethod.Post, "/v1/platform/subscription-invoices", new { companyId = other.CompanyId, periodStart = "2026-11-20" }))),
+
+        // Platform routes whose ids name no tenant record: refused to every company user all the same.
+        ["GET /v1/platform/audit-log query:companyId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
+            Task.FromResult(Get($"/v1/platform/audit-log?companyId={other.CompanyId}"))),
+        ["GET /v1/platform/audit-log query:actorUserId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
+            Task.FromResult(Get($"/v1/platform/audit-log?actorUserId={other.AdminId}"))),
+        ["GET /v1/platform/global-categories query:parentId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
+            Task.FromResult(Get($"/v1/platform/global-categories?parentId={other.CategoryId}"))),
+        ["POST /v1/platform/global-categories body:parentId"] = new(HttpStatusCode.Forbidden, (_, _, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/platform/global-categories", new { name = "Child category", profileCode = "other", parentId = other.CategoryId }))),
+        ["PUT /v1/platform/global-categories/{categoryId} body:parentId"] = new(HttpStatusCode.Forbidden, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Put, $"/v1/platform/global-categories/{own.CategoryId}", new { name = "Moved category", profileCode = "other", parentId = other.CategoryId, version = 0 }))),
 
         // References: another company's record is "not found".
         ["POST /v1/staff body:roleIds"] = new(HttpStatusCode.NotFound, (_, _, other) =>
@@ -120,7 +140,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
 
     /// <summary>Reads that hold no record of any company.</summary>
     private static readonly HashSet<string> ReferenceReads =
-        ["/health", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states"];
+        ["/health", "/v1/announcements/active", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states"];
 
     public CrossTenantSuite(PostgresFixture postgres)
         : base(postgres)
@@ -135,10 +155,13 @@ public sealed class CrossTenantSuite : CompanyTestBase
         var (cases, uncovered) = Plan(Routes());
         Assert.True(uncovered.Count == 0, "Routes with a parameter that the cross-tenant suite does not cover:\n" + string.Join('\n', uncovered));
         Assert.True(cases.Count >= 20, $"Only {cases.Count} routes with an id were found.");
-        // The exemptions are pinned: a new one needs this line changed, so it is seen in review.
-        Assert.All(
-            Routes().Where(r => r.Endpoint.Metadata.GetMetadata<CrossTenantExemptAttribute>() is not null),
-            r => Assert.StartsWith("/openapi/", r.Path, StringComparison.Ordinal));
+        // The exemptions are pinned: a new one needs this list changed, so it is seen in review.
+        Assert.Equal(
+            ["/v1/announcements/{announcementId}/dismiss", "/v1/platform/reports/{report}"],
+            Routes().Where(r => r.Endpoint.Metadata.GetMetadata<CrossTenantExemptAttribute>() is not null)
+                .Select(r => r.Path)
+                .Where(path => !path.StartsWith("/openapi/", StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal));
         var before = await RowsOfAsync(world.B);
         var failures = new List<string>();
 
@@ -495,7 +518,32 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await db.SaveChangesAsync();
         }
 
-        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId), admin);
+        // Platform records: no company owns them.
+        var announcementId = (await ExpectAsync(
+                platform.PostAsJsonAsync("/v1/platform/announcements", new { kind = "maintenance", title = $"{name} notice", body = "Dummy text.", startsAt = "2026-01-05T00:00:00Z" }),
+                HttpStatusCode.Created))
+            .GetProperty("id").GetGuid();
+        var categoryId = (await ExpectAsync(
+                platform.PostAsJsonAsync("/v1/platform/global-categories", new { name = $"{name} goods", profileCode = "other" }),
+                HttpStatusCode.Created))
+            .GetProperty("id").GetGuid();
+
+        // A closed offboarding request, so the company stays as it is.
+        var offboarding = new OffboardingRequest
+        {
+            CompanyId = companyId,
+            Reason = "Closed request",
+            RequestedBy = SuperAdminId,
+            RetentionUntil = new DateOnly(2027, 1, 1),
+        };
+        offboarding.Cancel(Factory.Clock.UtcNow);
+        await using (var db = Factory.CreateDbContext(companyId))
+        {
+            db.OffboardingRequests.Add(offboarding);
+            await db.SaveChangesAsync();
+        }
+
+        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id), admin);
     }
 
     private static async Task<List<string>> TenantTablesAsync(NpgsqlConnection connection)
@@ -668,7 +716,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
         new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
 
-    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId);
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId);
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
     {

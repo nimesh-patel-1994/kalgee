@@ -1,6 +1,6 @@
 # WB-1.2.3: Razorpay payments and platform administration
 
-**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 3 | **Status:** PLANNED | **Points planned:** 8 | **Budget:** 90% of the day
+**Milestone:** MS-1.2 (Subscriptions and platform administration) | **Phase:** PH-1 | **Day:** 3 | **Status:** DONE 2026-11-30 07:47 | **Points planned:** 8 | **Budget:** 90% of the day
 
 ## Goal
 Companies pay subscriptions online through the platform's own Razorpay; the Super Admin has the platform dashboard and reports, announcements, global categories, settings, activity log and company offboarding.

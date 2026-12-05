@@ -44,7 +44,15 @@ public sealed class LocalDiskFileStorage : IFileStorage
         return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
     }
 
-    public void Delete(string key) => File.Delete(PathOf(key));
+    public void Delete(string key)
+    {
+        var path = PathOf(key);
+        // A key that was never written may have no folder either, which File.Delete refuses.
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
 
     private string PathOf(string key)
     {

@@ -2507,6 +2507,10 @@ export interface components {
                     new?: unknown;
                 };
             } | null;
+            /** @description Id to name for the records this entry refers to (companyId and the id fields in changes); an id the caller may not see or that no longer exists has no label and is shown as "Unknown" */
+            labels?: {
+                [key: string]: string;
+            };
         };
         PageAuditEntry: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["AuditEntry"][];

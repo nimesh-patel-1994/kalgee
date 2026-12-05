@@ -19,6 +19,14 @@ export const formatDay = (isoDate: string) => day.format(new Date(isoDate))
 /** Today in a time zone as `yyyy-mm-dd`, comparable with server calendar dates. */
 export const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
 
+const month = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+
+/** A server month (`2026-11`) as "Nov 2026". */
+export const formatMonth = (yearMonth: string) => month.format(new Date(`${yearMonth}-01`))
+
+/** The calendar date `days` after (or before) another, both `yyyy-mm-dd`. */
+export const addDays = (isoDate: string, days: number) => new Date(Date.parse(isoDate) + days * 86_400_000).toISOString().slice(0, 10)
+
 /** Rupees with lakh grouping, e.g. "₹1,23,456.00". */
 export const formatMoney = (value: number) => money.format(value)
 

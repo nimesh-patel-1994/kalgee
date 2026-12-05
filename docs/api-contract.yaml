@@ -3649,6 +3649,10 @@ components:
             properties:
               old: {}
               new: {}
+        labels:
+          type: object
+          description: 'Id to name for the records this entry refers to (companyId and the id fields in changes); an id the caller may not see or that no longer exists has no label and is shown as "Unknown"'
+          additionalProperties: { type: string }
 
     PageAuditEntry:
       allOf:

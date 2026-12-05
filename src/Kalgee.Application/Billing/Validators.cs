@@ -1,6 +1,7 @@
 using FluentValidation;
 
 using Kalgee.Application.Companies;
+using Kalgee.Domain.Users;
 
 namespace Kalgee.Application.Billing;
 
@@ -18,23 +19,69 @@ public sealed class BillingSettingsValidator : AbstractValidator<BillingSettings
     }
 }
 
+public sealed class EmailSettingsValidator : AbstractValidator<EmailSettingsDto>
+{
+    public EmailSettingsValidator()
+    {
+        RuleFor(e => e.Host).NotEmpty().MaximumLength(200)
+            .Must(host => string.IsNullOrWhiteSpace(host) || Uri.CheckHostName(host.Trim()) != UriHostNameType.Unknown)
+            .WithMessage("Enter a host name or address.");
+        RuleFor(e => e.Port).InclusiveBetween(1, 65535);
+        RuleFor(e => e.From).NotEmpty().MaximumLength(254)
+            .Must(from => string.IsNullOrWhiteSpace(from) || EmailAddress.Normalize(from) is not null)
+            .WithMessage("Enter a valid email address.");
+        RuleFor(e => e.User).MaximumLength(200);
+    }
+}
+
+public sealed class ProviderSettingsValidator : AbstractValidator<ProviderSettingsDto>
+{
+    public ProviderSettingsValidator()
+    {
+        RuleFor(p => p.Provider).NotNull().MaximumLength(50);
+        RuleFor(p => p.SenderId).MaximumLength(50);
+        RuleFor(p => p.BaseUrl).MaximumLength(300);
+    }
+}
+
+public sealed class TaxTemplateValidator : AbstractValidator<TaxTemplateDto>
+{
+    public TaxTemplateValidator()
+    {
+        RuleFor(t => t.Name).NotEmpty().MaximumLength(50);
+        RuleFor(t => t.Rate).GreaterThanOrEqualTo(0);
+    }
+}
+
+public sealed class SecretWriteValidator : AbstractValidator<SecretWriteDto>
+{
+    public SecretWriteValidator()
+    {
+        RuleFor(s => s.Name).IsInEnum();
+        RuleFor(s => s.Value).NotEmpty().Length(4, 500);
+    }
+}
+
 public sealed class PlatformSettingsUpdateRequestValidator : AbstractValidator<PlatformSettingsUpdateRequest>
 {
-    private const string NotYet = "This section cannot be saved yet.";
-
     public PlatformSettingsUpdateRequestValidator()
     {
         RuleFor(r => r.Version).GreaterThanOrEqualTo(0);
         RuleFor(r => r.Billing!).SetValidator(new BillingSettingsValidator()).When(r => r.Billing is not null);
-
-        // Only billing is stored until BE-032; refused rather than silently dropped.
-        RuleFor(r => r.Email).Null().WithMessage(NotYet);
-        RuleFor(r => r.Sms).Null().WithMessage(NotYet);
-        RuleFor(r => r.Whatsapp).Null().WithMessage(NotYet);
-        RuleFor(r => r.StorageProvider).Null().WithMessage(NotYet);
-        RuleFor(r => r.BankVerification).Null().WithMessage(NotYet);
-        RuleFor(r => r.TaxTemplates).Null().WithMessage(NotYet);
-        RuleFor(r => r.RetentionDays).Null().WithMessage(NotYet);
+        RuleFor(r => r.Email!).SetValidator(new EmailSettingsValidator()).When(r => r.Email is not null);
+        RuleFor(r => r.Sms!).SetValidator(new ProviderSettingsValidator()).When(r => r.Sms is not null);
+        RuleFor(r => r.Whatsapp!).SetValidator(new ProviderSettingsValidator()).When(r => r.Whatsapp is not null);
+        RuleFor(r => r.BankVerification!).SetValidator(new ProviderSettingsValidator()).When(r => r.BankVerification is not null);
+        RuleFor(r => r.StorageProvider).IsInEnum();
+        RuleFor(r => r.TaxTemplates!).Must(list => list.Count <= 20).WithMessage("Use at most 20 tax templates.")
+            .When(r => r.TaxTemplates is not null);
+        RuleForEach(r => r.TaxTemplates).NotNull().SetValidator(new TaxTemplateValidator());
+        RuleFor(r => r.RetentionDays).InclusiveBetween(30, 3650);
+        RuleFor(r => r.Secrets!)
+            .Must(list => list.Count <= 10).WithMessage("Send at most 10 secrets.")
+            .Must(list => list.OfType<SecretWriteDto>().GroupBy(s => s.Name).All(g => g.Count() == 1)).WithMessage("Send each secret once.")
+            .When(r => r.Secrets is not null);
+        RuleForEach(r => r.Secrets).NotNull().SetValidator(new SecretWriteValidator());
     }
 }
 

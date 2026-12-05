@@ -46,7 +46,7 @@ export function accessMock() {
   let actor: Pick<Schemas['AuditEntry'], 'actorName' | 'actorRoleKind' | 'viaImpersonation'> = COMPANY_ADMIN_ACTOR
 
   const record = (entityType: string, entityId: string, action: string, changes: Schemas['AuditEntry']['changes']) =>
-    audit.unshift({ id: uuid(6, audit.length + 1), occurredAt: new Date().toISOString(), ...actor, entityType, entityId, action, changes })
+    audit.unshift({ id: uuid(6, audit.length + 1), occurredAt: new Date().toISOString(), ...actor, entityType, entityId, action, changes, labels: {} })
 
   const permissionsOf = (account: StaffAccount | 'company_admin' | 'super_admin'): Schemas['MyPermissions'] => {
     if (account === 'super_admin') return { roleKind: 'super_admin', permissions: [], enabledModules: [] }

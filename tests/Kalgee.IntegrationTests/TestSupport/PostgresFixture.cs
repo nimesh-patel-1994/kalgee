@@ -31,6 +31,8 @@ public sealed class PostgresFixture : IAsyncLifetime
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithUsername(OwnerRole)
         .WithPassword(OwnerPassword)
+        // Room for the pooled connections of one test (application, owner and purge role).
+        .WithCommand("-c", "max_connections=300")
         .Build();
 
     public async Task InitializeAsync()
@@ -87,6 +89,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>Creates an empty database and returns the application role's connection string to it.</summary>
     public async Task<string> CreateDatabaseAsync()
     {
+        // Connections are pooled: without pooling a full run opened so many sockets to the container that Windows ran short of
+        // ports and tests failed with database timeouts. The idle connections to earlier databases are closed here, so they do
+        // not add up on the server.
+        NpgsqlConnection.ClearAllPools();
+
         var name = "kalgee_" + Guid.NewGuid().ToString("N");
         await using (var connection = new NpgsqlConnection(_container.GetConnectionString()))
         {
@@ -96,7 +103,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
 
-        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, Pooling = false };
+        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, MaxPoolSize = 50 };
         return As(owned.ToString(), AppRole, AppPassword);
     }
 
