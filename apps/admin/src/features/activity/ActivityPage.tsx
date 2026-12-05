@@ -35,6 +35,7 @@ export default function ActivityPage() {
   const [to, setTo] = useState(today)
   const [companyId, setCompanyId] = useState(ALL)
   const [actor, setActor] = useState<{ id: string; name: string }>()
+  const [fromLeft, setFromLeft] = useState(false)
   const invalid = rangeError(from, to)
   // shortcut(UI-030): the company filter offers the first 100 companies; upgrade to a searchable picker when there are more.
   const companies = useCompaniesQuery({ page: 1, pageSize: MAX_PAGE_SIZE, includeDeleted: true })
@@ -107,8 +108,10 @@ export default function ActivityPage() {
             onChange={setCompanyId}
             options={[[ALL, 'All companies'], ...[...names].map(([id, name]): [string, string] => [id, name])]}
           />
-          <FormField label="From">{(control) => <Input {...control} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />}</FormField>
-          <FormField label="To" error={invalid}>
+          <FormField label="From" required error={fromLeft && !from ? 'Enter the first day.' : undefined}>
+            {(control) => <Input {...control} type="date" value={from} onChange={(event) => setFrom(event.target.value)} onBlur={() => setFromLeft(true)} />}
+          </FormField>
+          <FormField label="To" required error={invalid}>
             {(control) => <Input {...control} type="date" value={to} onChange={(event) => setTo(event.target.value)} />}
           </FormField>
         </div>

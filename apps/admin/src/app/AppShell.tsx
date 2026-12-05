@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { ThemeSwitch } from '@/shared/theme-switch'
 import { useMediaQuery } from '@/shared/use-media-query'
 import { AnnouncementBanners } from '@/features/announcements/AnnouncementBanners'
 import { signOut, useMeQuery, useSession } from '@/features/auth/api'
@@ -52,11 +53,12 @@ export function AppShell() {
               <Menu aria-hidden="true" />
             </Button>
           )}
-          <span className="text-xl font-semibold text-primary">Kalgee</span>
+          <span className="text-xl font-semibold text-primary">Kalagee</span>
           <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:inline" data-testid="company-name">
             {me && (me.company?.name ?? 'Platform administration')}
           </span>
           <div className="ml-auto flex items-center gap-1">
+            <ThemeSwitch />
             {/* UI-022: only for a company user who is signed in as themselves. */}
             {me && me.roleKind !== 'super_admin' && !impersonating && <NotificationBell />}
             {/* Non-modal: a modal menu puts aria-hidden on a page that still holds focusable elements (axe aria-hidden-focus). */}
@@ -95,12 +97,12 @@ export function AppShell() {
 
       <div className="flex flex-1">
         {isDesktop ? (
-          <aside className={collapsed ? 'w-16 shrink-0 border-r bg-sidebar' : 'w-60 shrink-0 border-r bg-sidebar'}>
+          <aside className={collapsed ? 'w-16 shrink-0 border-r border-sidebar-border bg-sidebar' : 'w-60 shrink-0 border-r border-sidebar-border bg-sidebar'}>
             <SideMenu collapsed={collapsed} />
           </aside>
         ) : (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-            <SheetContent side="left" className="bg-sidebar">
+            <SheetContent side="left" className="overflow-y-auto bg-sidebar text-sidebar-foreground">
               <SheetHeader>
                 <SheetTitle>Menu</SheetTitle>
                 <SheetDescription className="sr-only">Main navigation</SheetDescription>

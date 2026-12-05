@@ -6,7 +6,7 @@ export function DevHealthBanner() {
   if (!import.meta.env.DEV) return null
   if (!isError && data?.status !== 'unhealthy') return null
   return (
-    <p role="status" className="mb-4 rounded-md bg-warning px-3 py-2 text-sm text-on-warning">
+    <p role="status" className="mb-4 rounded-md border border-warning bg-warning-muted px-3 py-2 text-sm text-warning">
       Development: the API is not healthy or not reachable.
     </p>
   )

@@ -44,8 +44,8 @@ describe('lint rules (UI-T-002, UI-002)', () => {
 })
 
 describe('design token contrast (REQ-NFR-004 #1)', () => {
-  it('meets WCAG AA for every required pair', () => {
+  it('UI-T-061: meets WCAG AA for every required pair in the light and the dark theme', () => {
     const out = execFileSync(process.execPath, ['scripts/check-tokens.mjs'], { cwd: process.cwd(), encoding: 'utf8' })
-    expect(out).toContain('all meet WCAG 2.2 AA')
+    expect(out).toContain('in the light and dark themes, all meet WCAG 2.2 AA')
   })
 })

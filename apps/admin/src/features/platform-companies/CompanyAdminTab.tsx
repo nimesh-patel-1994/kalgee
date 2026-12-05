@@ -58,6 +58,7 @@ function AdminForm({
   const roles = useAdminRolesQuery({ page: 1, pageSize: MAX_PAGE_SIZE })
   const form = useForm<CompanyAdminValues>({
     resolver: zodResolver(companyAdminSchema),
+    mode: 'onTouched',
     defaultValues: EMPTY,
     // A reload (after a 409) updates untouched fields and keeps what the user typed.
     values: admin && toValues(admin),
@@ -79,10 +80,10 @@ function AdminForm({
     <form noValidate onSubmit={onSubmit} aria-label={admin ? 'Edit Company Admin' : 'New Company Admin'} aria-busy={pending} className="grid max-w-3xl gap-4">
       {roles.isError && <ErrorWithRetry message="The admin roles could not be loaded." onRetry={() => void roles.refetch()} />}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <FormField label="Full name" error={errors.fullName?.message}>
+        <FormField label="Full name" required error={errors.fullName?.message}>
           {(control) => <Input {...control} {...form.register('fullName')} disabled={pending} />}
         </FormField>
-        <FormField label="Email" error={errors.email?.message}>
+        <FormField label="Email" required error={errors.email?.message}>
           {(control) => <Input {...control} {...form.register('email')} type="email" disabled={pending} />}
         </FormField>
         <FormField label="Mobile number" hint="Optional. 10 digits, with or without +91." error={errors.mobile?.message}>
@@ -92,11 +93,11 @@ function AdminForm({
           control={form.control}
           name="adminRoleId"
           render={({ field }) => (
-            <FormField label="Admin role" error={errors.adminRoleId?.message}>
+            <FormField label="Admin role" required error={errors.adminRoleId?.message}>
               {(control) => (
                 // Keyed on the loaded options: Radix Select drops a value that has no item yet.
                 <Select key={roles.data ? 'ready' : 'loading'} value={field.value} onValueChange={field.onChange} disabled={pending || !roles.data}>
-                  <SelectTrigger {...control} ref={field.ref} className="w-full">
+                  <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                     <SelectValue placeholder={roles.isPending ? 'Loading roles…' : 'Choose a role'} />
                   </SelectTrigger>
                   <SelectContent>

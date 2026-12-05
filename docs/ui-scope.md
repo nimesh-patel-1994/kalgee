@@ -216,6 +216,16 @@ Every item: App admin; states loading, empty, error, success and permission deni
   - Behaviour: label in place of the id; "Unknown" when there is none.
   - Done when: UI-T-060 passes.
 
+### WB-1.3.0 Slate theme and required fields (before the MS-1.3 screens)
+- UI-060 [IMPLEMENTED 2026-12-05 15:58] @PH-1 @WB-1.3.0 Slate tokens for light and dark, token contrast check for both themes — REQ-148, TS-024, DES-010, DES-012
+  - Done when: UI-T-061 passes.
+- UI-061 [IMPLEMENTED 2026-12-05 15:58] @PH-1 @WB-1.3.0 Theme switch (Light / Dark / System) in the top bar and on the sign-in pages; shell, side menu and shared components restyled; features moved off raw palette steps; `DESIGN.md` updated with the rule of DES-014 — REQ-148, TS-024
+  - Done when: UI-T-062 and UI-T-063 pass.
+- UI-062 [IMPLEMENTED 2026-12-05 16:05] @PH-1 @WB-1.3.0 Required marks and highlight on every existing form — REQ-149, TS-024, DES-013
+  - Done when: UI-T-064 and UI-T-065 pass.
+- UI-063 [IMPLEMENTED 2026-12-05 15:58] @PH-1 @WB-1.3.0 Both-theme check: existing unit and browser suites green, axe on the main screens in light and dark at 375 and 1280 px — REQ-148, REQ-149
+  - Done when: UI-T-066 passes.
+
 ### MS-1.3 Company setup and master data (item level)
 - UI-033 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Company settings tabs (profile, bank, invoice template and numbering, alerts and notifications, stock rules read-only, RMC basis) — REQ-059, TS-012; getCompanyProfile, updateCompanyProfile, getCompanySettings, updateCompanySettings, uploadFile
 - UI-034 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.1 Master Configuration table (toggle, active state, key fields masked to last 4, "keys needed" message; Company Admin only) — REQ-060, REQ-NFR-008, TS-012; getMasterConfiguration, updateMasterConfigurationFeature
@@ -273,7 +283,7 @@ Every item: App admin; states loading, empty, error, success and permission deni
 Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, Labels, Masters, Staff, Roles, Settings (Company Admin). Super Admin: Platform dashboard, Companies, Plans, Billing, Global categories, Announcements, Company Admin roles, Activity log, Settings.
 
 ## 3. Design system and UX rules
-- Tokens: DES-010 (primary #2563EB, scale derived and contrast-checked in WB-1.1.1), DES-011 (no accent), DES-012 (light only), DES-020 (system font stack), DES-021 (type scale), spacing `--space-1..8` (4 px steps), radii `--radius-1..3`; never hard-coded values (UI-REV-002). The wordmark "Kalgee" stands in for the logo (DES-002).
+- Tokens: DES-010 (Slate teal), DES-011 (no accent), DES-012 (light and dark), DES-013 (required fields), DES-014 (new screens use theme roles and shared components), DES-020 (Inter, bundled), DES-021 (type scale), spacing `--space-1..8` (4 px steps), radii `--radius-1..3`; never hard-coded values (UI-REV-002). The wordmark "Kalgee" stands in for the logo (DES-002).
 - Layout (DES-040): side menu + top bar + content; data-dense tables with sticky header, server paging (25 default, choices 25/50/100), filters above the table; forms in one column on phones, two columns from 1024 px; destructive actions always confirm in an alert dialog.
 - Breakpoints: `sm` 640, `md` 768 (side menu becomes a sheet below), `lg` 1024, `xl` 1280. Tables scroll horizontally below `md` with the first column sticky; every action reachable at 375 px (REQ-NFR-004 AC 2).
 - Status badges share one mapping (company Trial/Active/Expired/Suspended, user Invited/Active/Inactive) so web and the PH-6 app use the same words and colours (DES-041).
@@ -307,6 +317,8 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 - UI-REV-014 No secrets in `VITE_*` variables; only `VITE_API_URL` (SEC-UI-005).
 - UI-REV-015 Impersonation banner present on every route while impersonating; impersonation token never persisted (SEC-UI-006, SEC-008).
 - UI-REV-016 The production build works under the CSP of SEC-UI-004: no inline scripts, no `eval`, third-party scripts only from the allow-listed origins (SEC-UI-004).
+- UI-REV-017 New or changed components use semantic theme roles and `src/shared/ui`, and are readable in light and dark (DES-014).
+- UI-REV-018 Every required field passes `required` to its label; optional and not-applicable fields do not (DES-013).
 - Security items: see `security.md` section "Frontend".
 
 ## 6. Unit and component test scenarios
@@ -372,6 +384,12 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 | UI-T-058 | BillingSettings | issue with settings missing; then saved | "complete these first"; invoice issued | UI-024 |
 | UI-T-059 | CompanyInvoices | online payment not configured; checkout closed | no pay button; retry offered | UI-025 |
 | UI-T-060 | HistoryDrawer | entry with labels; id without label | names shown; "Unknown" | UI-057 |
+| UI-T-061 | Token check | both themes | every required pair meets AA | UI-060 |
+| UI-T-062 | ThemeStore | no choice on a dark device; pick Light and reload; pick System; broken stored value | dark; stays light; key removed; follows device | UI-061 |
+| UI-T-063 | AppShell and Login | open the theme switch by keyboard | three choices, current one marked, theme changes | UI-061 |
+| UI-T-064 | FormField | required and optional; blur and submit empty | `aria-required`, mark only on required; accessible name unchanged; highlight only after blur or submit; nothing sent | UI-062 |
+| UI-T-065 | Conditional field | condition off then on | mark appears only when it applies | UI-062 |
+| UI-T-066 | Playwright theme pass | main screens, light and dark, 375 and 1280 px | no axe violation, no sideways page scroll | UI-063 |
 
 E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links):
 - J-1 (WB-1.1.1) Shell smoke: start page loads, menu opens on a phone viewport.

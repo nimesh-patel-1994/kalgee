@@ -1,7 +1,7 @@
 // UI-029: one settings section. A save sends the version plus only what changed; secrets are write-only (REQ-016).
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useId, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useId, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { writeMessage } from '@/features/access/messages'
@@ -45,9 +45,18 @@ export function SectionForm({ section, settings }: { section: Section; settings:
     fields: section.read(source),
     secrets: Object.fromEntries(section.secrets.map(([name]) => [name, ''])),
   })
-  const form = useForm<Values>({ resolver: zodResolver(schemaOf(section, section.read(settings))), values: toValues(settings), resetOptions: { keepDirtyValues: true } })
+  const form = useForm<Values>({ resolver: zodResolver(schemaOf(section, section.read(settings))), mode: 'onTouched', values: toValues(settings), resetOptions: { keepDirtyValues: true } })
   const { errors, dirtyFields } = form.formState
   const pending = save.isPending
+  // The same condition as the schema: the checks apply once a field is changed. A section that holds saved values, or one
+  // without secrets (nothing else to save), always needs its fields; an empty one with secrets only once a field is typed.
+  const saved = section.read(settings)
+  const typed = useWatch({ control: form.control, name: 'fields' })
+  const fieldsApply = section.secrets.length === 0 || section.fields.some(({ name }) => saved[name] !== '' || (typed?.[name] ?? '') !== saved[name])
+  const { clearErrors } = form
+  useEffect(() => {
+    if (!fieldsApply) clearErrors('fields')
+  }, [fieldsApply, clearErrors])
 
   const onSubmit = form.handleSubmit((values) => {
     const changed = Object.values(dirtyFields.fields ?? {}).some(Boolean)
@@ -89,7 +98,7 @@ export function SectionForm({ section, settings }: { section: Section; settings:
       {section.fields.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {section.fields.map((field) => (
-            <FormField key={field.name} label={field.label} hint={field.hint} error={errors.fields?.[field.name]?.message}>
+            <FormField key={field.name} label={field.label} required={fieldsApply && Boolean(field.check)} hint={field.hint} error={errors.fields?.[field.name]?.message}>
               {(control) => (
                 <Input
                   {...control}

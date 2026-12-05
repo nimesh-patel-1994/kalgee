@@ -58,6 +58,7 @@
 - SEC-UI-004 [NEW 2026-11-14 11:00] @PH-1 Content Security Policy for the admin app (served by the hosting chosen later; the header set is fixed now): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' <API origin>; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`; from WB-1.2.3 add `https://checkout.razorpay.com` to `script-src`, `frame-src https://checkout.razorpay.com https://api.razorpay.com`, and `https://api.razorpay.com https://lumberjack.razorpay.com` to `connect-src`. No inline scripts in `index.html`. Verified by: Playwright run against a production build with the CSP header (no violations in console), UI-REV-016.
 - SEC-UI-005 [NEW 2026-11-14 11:00] @PH-1 Bundle hygiene: only `VITE_API_URL` (public) in `VITE_*` variables; no keys in the bundle; source maps not published in production. Verified by: build output grep in CI for key patterns (gitleaks on `dist/`), UI-REV-014.
 - SEC-UI-006 [IMPLEMENTED 2026-11-29 03:12] @PH-1 Impersonation UX: impersonation token held in memory only, separate from the Super Admin session, never persisted; banner on every route; End and expiry return to the Super Admin view. Verified by: UI-T-019, UI-REV-015.
+- SEC-UI-007 [IMPLEMENTED 2026-12-05 15:58] @PH-1 The only value the admin app keeps in web storage is the theme preference (`kalgee.theme`, `light` or `dark`): not a secret, not personal data, validated on read. SEC-UI-001 is unchanged for tokens. Verified by: UI-T-062 and the existing storage assertions.
 
 ## 5. Mobile (only if `mobile` is set in the SystemDesign header; MASVS categories as checklist)
 Not applicable yet: the ERP Mobile App is PH-6. `SEC-MOB` items (secure token storage, no secrets in the binary, minimal permissions, validated push payloads, encrypted offline queue, screen protection, rooted-device warning) are written at the start of PH-6. The PH-1 API already supports them: refresh token in the body for mobile, device sessions, push-token removal on logout (SEC-BE-004).
@@ -118,6 +119,7 @@ Not applicable yet: hosting is not decided (SD-010, needed before MS-5.3). `SEC-
 | SEC-UI-004 | UI-REV-016 | Playwright CSP run on the production build |
 | SEC-UI-005 | UI-REV-014 | gitleaks on `dist/` |
 | SEC-UI-006 | UI-REV-015 | UI-T-019 |
+| SEC-UI-007 | UI-REV-012 | UI-T-062 |
 | SEC-010 | BE-REV-020 | header integration test |
 | SEC-011 | BE-REV-020 | CORS integration test |
 | SEC-012 | BE-REV-020 | BE-T-029 |

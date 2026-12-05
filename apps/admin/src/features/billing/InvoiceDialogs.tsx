@@ -35,7 +35,7 @@ export function IssueInvoiceDialog({
 }: DialogProps & { companies: [string, string][]; defaultCompanyId: string; onOpenSettings: () => void }) {
   const mutation = useIssueInvoiceMutation()
   const submit = useCreateSubmit(mutation.mutate)
-  const form = useForm<IssueInvoiceValues>({ resolver: zodResolver(issueInvoiceSchema), defaultValues: { companyId: defaultCompanyId, periodStart: '' } })
+  const form = useForm<IssueInvoiceValues>({ resolver: zodResolver(issueInvoiceSchema), mode: 'onTouched', defaultValues: { companyId: defaultCompanyId, periodStart: '' } })
   const { errors } = form.formState
   const pending = mutation.isPending
   const failure = mutation.isError ? problemOf(mutation.error) : undefined
@@ -73,10 +73,10 @@ export function IssueInvoiceDialog({
             control={form.control}
             name="companyId"
             render={({ field }) => (
-              <FormField label="Company" error={errors.companyId?.message}>
+              <FormField label="Company" required error={errors.companyId?.message}>
                 {(control) => (
                   <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                    <SelectTrigger {...control} ref={field.ref} className="w-full">
+                    <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                       <SelectValue placeholder="Choose a company" />
                     </SelectTrigger>
                     <SelectContent>
@@ -91,7 +91,7 @@ export function IssueInvoiceDialog({
               </FormField>
             )}
           />
-          <FormField label="Period start date" error={errors.periodStart?.message}>
+          <FormField label="Period start date" required error={errors.periodStart?.message}>
             {(control) => <Input {...control} {...form.register('periodStart')} type="date" disabled={pending} />}
           </FormField>
           <DialogFooter>
@@ -154,6 +154,7 @@ export function PaymentDialog({ invoice, onClose, onCloseAutoFocus }: DialogProp
   const submit = useCreateSubmit(mutation.mutate)
   const form = useForm<PaymentValues>({
     resolver: zodResolver(paymentSchema),
+    mode: 'onTouched',
     // shortcut(UI-024): "today" is the platform's Indian date; upgrade when the platform has its own time zone setting.
     defaultValues: { method: '' as PaymentValues['method'], reference: '', paidOn: todayIn('Asia/Kolkata'), amount: invoice.total.toFixed(2) },
   })
@@ -192,10 +193,10 @@ export function PaymentDialog({ invoice, onClose, onCloseAutoFocus }: DialogProp
             control={form.control}
             name="method"
             render={({ field }) => (
-              <FormField label="Payment method" error={errors.method?.message}>
+              <FormField label="Payment method" required error={errors.method?.message}>
                 {(control) => (
                   <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                    <SelectTrigger {...control} ref={field.ref} className="w-full">
+                    <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                       <SelectValue placeholder="Choose a method" />
                     </SelectTrigger>
                     <SelectContent>
@@ -210,13 +211,13 @@ export function PaymentDialog({ invoice, onClose, onCloseAutoFocus }: DialogProp
               </FormField>
             )}
           />
-          <FormField label="Reference" hint="For example the bank transaction or cheque number." error={errors.reference?.message}>
+          <FormField label="Reference" required hint="For example the bank transaction or cheque number." error={errors.reference?.message}>
             {(control) => <Input {...control} {...form.register('reference')} maxLength={100} autoComplete="off" disabled={pending} />}
           </FormField>
-          <FormField label="Payment date" error={errors.paidOn?.message}>
+          <FormField label="Payment date" required error={errors.paidOn?.message}>
             {(control) => <Input {...control} {...form.register('paidOn')} type="date" disabled={pending} />}
           </FormField>
-          <FormField label="Amount (INR)" error={errors.amount?.message}>
+          <FormField label="Amount (INR)" required error={errors.amount?.message}>
             {(control) => <Input {...control} {...form.register('amount')} inputMode="decimal" autoComplete="off" disabled={pending} />}
           </FormField>
           <DialogFooter>

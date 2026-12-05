@@ -325,6 +325,13 @@ Holdings query (`TS-017.Q1`): `SELECT … FROM stock_batches|inventory_lots WHER
 - Implements: REQ-NFR-001, REQ-NFR-009 (regression), journeys over the milestone REQs
 - Outline: each integration batch re-runs the cross-tenant suite and the mobile-readiness and backward-compatibility checks of TS-007 over all endpoints built so far, adds its milestone journey (subscription lifecycle with a fake clock; company setup from zero including imports; product → opening stock → adjustment with approval → valuation → alerts), writes `docs/demo/MS-1.x.md` / `docs/demo/PH-1.md`, and WB-1.4.4 runs the `/security-audit` scanners. WB-1.4.4 also re-runs REQ-001 AC 1 on the real Products module and REQ-007 AC 2 with real product counts.
 
+### TS-024 [IMPLEMENTED 2026-12-05 15:58] @PH-1 @WB-1.3.0 Slate theme, light and dark, and required-field marks
+- Implements: REQ-148, REQ-149, REQ-NFR-004, SD-113. Admin app only; no API, data or backend change.
+- Tokens: `index.css` defines the semantic roles of design-brief §2 on `:root` and `.dark`; status roles gain background partners; `color-scheme` follows the theme. Features use roles only (raw `primary-*`/`neutral-*` steps in components are replaced).
+- Theme store: preference `light | dark | system` (default `system`); applied in `main.tsx` before the first render; listens to `prefers-color-scheme` and to other tabs; stored under `kalgee.theme` only for light or dark, removed for system; unreadable or unknown values mean system. The toaster follows the same value.
+- Required fields: `FormField` (and the label of choice groups) takes `required`; the asterisk is CSS generated content with empty alternative text, so label text and accessible names do not change; the control gets `aria-required` (not native `required`, so the browser shows no own pop-up). Which fields are required comes from each form's Zod schema and its conditions. Forms validate on touch and on submit; an invalid control gets the danger border and background; focus moves to the first error on submit.
+- Failure cases: storage blocked (theme still switches for the visit); server field errors use the same highlight.
+
 ## 2. API contract
 Defined in `api-contract.yaml` (OpenAPI 3.0.3). Contract changes are tagged there as `x-status`; each operation has `x-implements`, `x-permission` (or `x-auth`) and, for MS-1.3 and MS-1.4 operations, `x-detail: outline` (path, method and purpose fixed now; schemas written at that milestone's G2). The mobile app (PH-6) depends on: `/v1` versioning, `login` device fields, `refreshToken` in the body for `clientType=mobile`, `listSessions`/`revokeSession`/`logoutAll`, `registerPushToken`/`removePushToken`, the `Page*` envelopes, `Idempotency-Key`, problem details and `version` for edits.
 

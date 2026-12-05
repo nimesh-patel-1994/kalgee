@@ -36,6 +36,7 @@ function SettingsFields({ settings }: { settings: PlatformSettings }) {
   const save = useSaveBillingSettingsMutation()
   const form = useForm<BillingSettingsValues>({
     resolver: zodResolver(billingSettingsSchema),
+    mode: 'onTouched',
     values: toValues(settings),
     resetOptions: { keepDirtyValues: true },
   })
@@ -65,7 +66,7 @@ function SettingsFields({ settings }: { settings: PlatformSettings }) {
       {save.isError && <FormError>{writeMessage(problemOf(save.error))}</FormError>}
       <div className="grid gap-4 lg:grid-cols-2">
         {FIELDS.map(({ name, label, hint, maxLength }) => (
-          <FormField key={name} label={label} hint={hint} error={errors[name]?.message}>
+          <FormField key={name} label={label} required hint={hint} error={errors[name]?.message}>
             {(control) => (
               <Input
                 {...control}

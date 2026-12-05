@@ -33,7 +33,7 @@ export default function ResetPasswordPage() {
   }, [location.pathname, location.search, navigate])
 
   const reset = useResetPasswordMutation()
-  const form = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema), defaultValues: { newPassword: '', confirmPassword: '' } })
+  const form = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema), mode: 'onTouched', defaultValues: { newPassword: '', confirmPassword: '' } })
   const { errors } = form.formState
   const pending = reset.isPending
   const problem = reset.isError ? problemOf(reset.error) : undefined
@@ -58,10 +58,10 @@ export default function ResetPasswordPage() {
       ) : (
         <form noValidate onSubmit={onSubmit} aria-busy={pending} className="grid gap-4">
           {problem && <FormError>{fallbackMessage(problem)}</FormError>}
-          <FormField label="New password" hint="8 to 128 characters." error={errors.newPassword?.message}>
+          <FormField label="New password" required hint="8 to 128 characters." error={errors.newPassword?.message}>
             {(control) => <PasswordInput {...control} {...form.register('newPassword')} autoComplete="new-password" disabled={pending} />}
           </FormField>
-          <FormField label="Confirm new password" error={errors.confirmPassword?.message}>
+          <FormField label="Confirm new password" required error={errors.confirmPassword?.message}>
             {(control) => <PasswordInput {...control} {...form.register('confirmPassword')} autoComplete="new-password" disabled={pending} />}
           </FormField>
           <Button type="submit" size="lg" disabled={pending}>

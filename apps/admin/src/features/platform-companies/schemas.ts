@@ -12,7 +12,7 @@ const GSTIN_MESSAGES: Record<GstinError, string> = {
 
 const required = (message: string, max: number) => z.string().trim().min(1, message).max(max, `Use at most ${max} characters.`)
 
-const email = z.string().trim().max(254, 'Use at most 254 characters.').pipe(z.email('Enter a valid email address.'))
+const email = z.string().trim().min(1, 'Enter the email address.').max(254, 'Use at most 254 characters.').pipe(z.email('Enter a valid email address.'))
 
 function isTimeZone(value: string) {
   try {

@@ -34,7 +34,7 @@ describe('AppShell (UI-T-001)', () => {
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/')
     expect(screen.queryByRole('button', { name: 'Open menu' })).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeInTheDocument()
-    expect(screen.getByText('Kalgee')).toBeInTheDocument()
+    expect(screen.getByText('Kalagee')).toBeInTheDocument()
     expect(screen.getByTestId('company-name')).toBeInTheDocument()
   })
 

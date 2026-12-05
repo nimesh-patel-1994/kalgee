@@ -39,6 +39,7 @@ export function RoleForm({
 }) {
   const form = useForm<RoleValues>({
     resolver: zodResolver(roleSchema),
+    mode: 'onTouched',
     defaultValues: EMPTY,
     // A reload (after a 409) updates untouched fields and keeps what the user typed.
     values: role && toValues(role),
@@ -73,7 +74,7 @@ export function RoleForm({
         </FormError>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
-        <FormField label="Name" error={errors.name?.message}>
+        <FormField label="Name" required={!readOnly} error={errors.name?.message}>
           {(control) => <Input {...control} {...form.register('name')} readOnly={readOnly} disabled={pending} />}
         </FormField>
         <FormField label="Description" error={errors.description?.message}>

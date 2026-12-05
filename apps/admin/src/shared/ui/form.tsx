@@ -3,21 +3,32 @@
 import * as React from "react"
 import { cn } from "cn"
 import { Label } from "@/shared/ui/label"
+import { useAfterPress } from "@/shared/use-after-press"
 
 interface FieldControlProps {
   id: string
   "aria-invalid": boolean
   "aria-describedby": string | undefined
+  /** Not the native `required`, so the browser shows no pop-up of its own. */
+  "aria-required"?: true
+}
+
+/** The title of a field or choice group; a required one gets the asterisk of `index.css`, which is not part of its text. */
+function FieldTitle({ required, children }: { required?: boolean; children: React.ReactNode }) {
+  return required ? <span data-required-mark="">{children}</span> : <>{children}</>
 }
 
 function FormField({
   label,
-  error,
+  required,
+  error: latestError,
   hint,
   className,
   children,
 }: {
   label: string
+  /** Marks the title and announces the control as required. */
+  required?: boolean
   /** Validation or server message; marks the control invalid. */
   error?: string
   hint?: string
@@ -26,15 +37,19 @@ function FormField({
   children: (control: FieldControlProps) => React.ReactNode
 }) {
   const id = React.useId()
+  const error = useAfterPress(latestError)
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined
   return (
     <div data-slot="form-field" className={cn("grid gap-1.5", className)}>
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>
+        <FieldTitle required={required}>{label}</FieldTitle>
+      </Label>
       {children({
         id,
         "aria-invalid": Boolean(error),
         "aria-describedby": [hintId, errorId].filter(Boolean).join(" ") || undefined,
+        ...(required && { "aria-required": true as const }),
       })}
       {hint && (
         <p id={hintId} className="text-sm text-muted-foreground">
@@ -56,7 +71,7 @@ function FormError({ className, ...props }: React.ComponentProps<"div">) {
     <div
       role="alert"
       data-slot="form-error"
-      className={cn("rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive", className)}
+      className={cn("rounded-md border border-destructive/40 bg-danger-muted px-3 py-2 text-sm text-destructive", className)}
       {...props}
     />
   )
@@ -68,10 +83,10 @@ function FormNotice({ className, ...props }: React.ComponentProps<"div">) {
     <div
       role="status"
       data-slot="form-notice"
-      className={cn("rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-800", className)}
+      className={cn("rounded-md border border-primary/30 bg-accent px-3 py-2 text-sm text-accent-foreground", className)}
       {...props}
     />
   )
 }
 
-export { FormField, FormError, FormNotice }
+export { FieldTitle, FormField, FormError, FormNotice }

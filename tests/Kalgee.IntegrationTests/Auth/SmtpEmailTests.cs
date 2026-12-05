@@ -35,7 +35,7 @@ public sealed class SmtpEmailTests
         using var http = new HttpClient { BaseAddress = new Uri($"http://{mailpit.Hostname}:{mailpit.GetMappedPublicPort(8025)}") };
         var message = await FirstMessageAsync(http);
         await sender.StopAsync(CancellationToken.None);
-        Assert.Equal("Reset your Kalgee password", message.GetProperty("Subject").GetString());
+        Assert.Equal("Reset your Kalagee password", message.GetProperty("Subject").GetString());
         Assert.Equal("asha.admin@example.test", message.GetProperty("To")[0].GetProperty("Address").GetString());
         Assert.Contains(link.AbsoluteUri, message.GetProperty("Text").GetString(), StringComparison.Ordinal);
         var html = message.GetProperty("HTML").GetString()!;

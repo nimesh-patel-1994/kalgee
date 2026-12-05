@@ -57,7 +57,11 @@ describe('ChangePasswordForm (UI-T-007)', () => {
     renderApp('/profile/password')
     await userEvent.click(await screen.findByRole('button', { name: 'Change password' }))
     expect(await screen.findByText('Enter your current password.')).toBeInTheDocument()
-    expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument()
+    expect(screen.getByText('Enter the new password.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('New password'), 'short')
+    expect(await screen.findByText('Use at least 8 characters.')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('New password'))
 
     await fill('old-password', 'a-new-password', 'something-else')
     expect(await screen.findByText('The passwords do not match.')).toBeInTheDocument()

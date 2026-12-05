@@ -61,7 +61,7 @@ const toValues = ({ taxTemplates }: PlatformSettings): Values => ({
 
 export function TaxTemplatesForm({ settings }: { settings: PlatformSettings }) {
   const save = useSaveSettingsMutation()
-  const form = useForm<Values>({ resolver: zodResolver(schema), values: toValues(settings), resetOptions: { keepDirtyValues: true } })
+  const form = useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched', values: toValues(settings), resetOptions: { keepDirtyValues: true } })
   const rows = useFieldArray({ control: form.control, name: 'templates' })
   const { errors, isDirty } = form.formState
   const pending = save.isPending
@@ -92,10 +92,10 @@ export function TaxTemplatesForm({ settings }: { settings: PlatformSettings }) {
       {rows.fields.map((row, index) => (
         <fieldset key={row.id} className="flex flex-wrap items-start gap-3">
           <legend className="sr-only">Tax template {index + 1}</legend>
-          <FormField className="min-w-40 flex-1" label="Name" error={errors.templates?.[index]?.name?.message}>
+          <FormField className="min-w-40 flex-1" label="Name" required error={errors.templates?.[index]?.name?.message}>
             {(control) => <Input {...control} {...form.register(`templates.${index}.name`)} maxLength={50} autoComplete="off" disabled={pending} />}
           </FormField>
-          <FormField className="w-28" label="Rate (%)" error={errors.templates?.[index]?.rate?.message}>
+          <FormField className="w-28" label="Rate (%)" required error={errors.templates?.[index]?.rate?.message}>
             {(control) => <Input {...control} {...form.register(`templates.${index}.rate`)} inputMode="decimal" autoComplete="off" disabled={pending} />}
           </FormField>
           <Button type="button" variant="outline" className="mt-6" aria-label={`Remove tax template ${index + 1}`} disabled={pending} onClick={() => rows.remove(index)}>

@@ -1,59 +1,28 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (brief tokens, docs/design-brief.md)
- * nav: sidebar shell with top bar · signature: dense data tables on one blue accent · surface: absolute (label text only; paper is tinted) · states: loading, empty, error, success, denied
- * axes: tinted paper/system sans/blue 500 · posture: dense · contrast: pass · v2.0.0 */
+ * nav: sidebar shell with top bar · signature: dense data tables on one teal accent · surface: flat, light and dark · states: loading, empty, error, success, denied
+ * axes: flat surfaces/system sans/teal · posture: dense · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P3 H3 E4 S3 R5 V3 · weakest: S, a generic admin shell; kept to token-only styling and one accent rather than adding decoration */
-/* Hallmark · waive 7b · on-primary, on-success, on-warning, on-danger and the primary foregrounds are #FFFFFF · label text on saturated fills needs maximum contrast; ratios in design-brief.md section 2 */
 /* Hallmark · waive 49b · the breadcrumb "Company Admin roles" and the link "Request a new link" are real phrases on two lines at most, only at 320 and 375px · the text of each label says which roles and which link is meant; a shorter label would not */
-/* Hallmark · dismissed 29 · the blur is on the dialog and sheet backdrop only, 10% black behind a modal; no content surface is glass */
+/* Hallmark · dismissed 29 · the blur is on the dialog and sheet backdrop only, a dimming overlay behind a modal; no content surface is glass */
 /* Hallmark · dismissed F18 · the data-slot attributes belong to the UI kit's buttons, labels and links, not to image slots */
 /* Hallmark · answered F25 · company, staff and role tables scroll sideways below 768px with the naming column pinned, as the UI scope asks */
 /* Hallmark · answered F1 · the apostrophe in "You don't have access to this page." is the agreed message text that tests and the demo script quote */
 
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* UI-001 / SD-108: design tokens from docs/design-brief.md section 2 (palette) and 3 (type).
-   Light theme only (DES-012). Components use these tokens, never literals. Contrast is checked by
-   `npm run lint:tokens` (scripts/check-tokens.mjs reads the --color-* values below). */
+/* UI-060 / SD-108 / SD-113: the "Slate" semantic roles of docs/design-brief.md section 2, light on `:root` and dark on
+   `.dark`, plus the type scale of section 3. Components use the roles, never literals or palette steps. Contrast of both
+   themes is checked by `npm run lint:tokens` (scripts/check-tokens.mjs reads the two blocks below). */
 
-/* `dark:` classes in the shadcn copies stay inert until dark mode is agreed (no `.dark` block). */
-@custom-variant dark (&:is(.dark *));
+/* The `dark` class is set on the root element by src/shared/theme.ts. */
+@custom-variant dark (&:is(.dark, .dark *));
 
-/* Raw tokens, emitted as CSS custom properties and as Tailwind utilities (bg-primary-500, text-neutral-600 ...). */
 @theme {
-    --color-primary-50: #F0F4FF;
-    --color-primary-100: #E1EAFE;
-    --color-primary-200: #BFD2FD;
-    --color-primary-300: #8EB0FA;
-    --color-primary-400: #5588F6;
-    --color-primary-500: #2563EB;
-    --color-primary-600: #1451D7;
-    --color-primary-700: #1344AE;
-    --color-primary-800: #14398A;
-    --color-primary-900: #122D68;
-    --color-on-primary: #FFFFFF;
-
-    --color-neutral-50: #F9FAFB;
-    --color-neutral-100: #F3F4F6;
-    --color-neutral-200: #E5E7EB;
-    --color-neutral-300: #D0D4DC;
-    --color-neutral-400: #9BA2B0;
-    --color-neutral-500: #677183;
-    --color-neutral-600: #515867;
-    --color-neutral-700: #3F4550;
-    --color-neutral-800: #282C33;
-    --color-neutral-900: #191B1F;
-
-    --color-success: #15803D;
-    --color-on-success: #FFFFFF;
-    --color-warning: #B45309;
-    --color-on-warning: #FFFFFF;
-    --color-danger: #B91C1C;
-    --color-on-danger: #FFFFFF;
-
-    /* Fonts: system stack (DES-020). */
-    --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* Fonts: Inter, bundled with the app (DES-020, CSP font-src self); the system stack is the fallback. */
+    --font-body: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
     /* Type scale 12 / 14 / 16 / 20 / 24 / 32, body line height 1.5 (DES-021). */
     --text-xs: 0.75rem;
@@ -71,17 +40,17 @@
     --text-3xl: 2rem;
     --text-3xl--line-height: 1.25;
 
-    /* Radius tokens; the shadcn sizes below map onto them (no pill shapes). */
+    /* Radius: 8 px (design C); nothing is rounder, no pill shapes. */
     --radius-1: 0.25rem;
     --radius-2: 0.5rem;
     --radius-3: 0.75rem;
     --radius-sm: var(--radius-1);
     --radius-md: var(--radius-2);
     --radius-lg: var(--radius-2);
-    --radius-xl: var(--radius-3);
-    --radius-2xl: var(--radius-3);
-    --radius-3xl: var(--radius-3);
-    --radius-4xl: var(--radius-3);
+    --radius-xl: var(--radius-2);
+    --radius-2xl: var(--radius-2);
+    --radius-3xl: var(--radius-2);
+    --radius-4xl: var(--radius-2);
 }
 
 /* Spacing tokens: Tailwind's spacing scale is `--spacing` (0.25rem); space-1..8 are 4, 8, 12, 16, 24, 32, 48, 64 px. */
@@ -94,68 +63,122 @@
     --space-6: calc(var(--spacing) * 8);
     --space-7: calc(var(--spacing) * 12);
     --space-8: calc(var(--spacing) * 16);
-    color-scheme: light;
 }
 
-/* Semantic roles used by the shadcn components, bound to the raw tokens. */
+/* Roles as Tailwind colours (bg-background, text-danger, bg-danger-muted ...). */
 @theme inline {
     --font-sans: var(--font-body);
     --font-heading: var(--font-body);
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-success: var(--success);
+    --color-success-muted: var(--success-muted);
+    --color-warning: var(--warning);
+    --color-warning-muted: var(--warning-muted);
+    --color-danger: var(--danger);
+    --color-danger-muted: var(--danger-muted);
+    --color-destructive: var(--destructive);
+    --color-overlay: var(--overlay);
 }
 
 :root {
-    --background: #FBFCFE;
-    --foreground: var(--color-neutral-900);
-    --card: #FBFCFE;
-    --card-foreground: var(--color-neutral-900);
-    --popover: #FBFCFE;
-    --popover-foreground: var(--color-neutral-900);
-    --primary: var(--color-primary-500);
-    --primary-foreground: var(--color-on-primary);
-    --secondary: var(--color-neutral-100);
-    --secondary-foreground: var(--color-neutral-900);
-    --muted: var(--color-neutral-100);
-    --muted-foreground: var(--color-neutral-600);
-    --accent: var(--color-primary-50);
-    --accent-foreground: var(--color-primary-700);
-    --destructive: var(--color-danger);
-    --border: var(--color-neutral-200);
-    --input: var(--color-neutral-500);
-    --ring: var(--color-primary-500);
-    --sidebar: var(--color-neutral-50);
-    --sidebar-foreground: var(--color-neutral-900);
-    --sidebar-primary: var(--color-primary-500);
-    --sidebar-primary-foreground: var(--color-on-primary);
-    --sidebar-accent: var(--color-primary-50);
-    --sidebar-accent-foreground: var(--color-primary-700);
-    --sidebar-border: var(--color-neutral-200);
-    --sidebar-ring: var(--color-primary-500);
+    color-scheme: light;
+    --background: #FFFFFF;
+    --foreground: #171A19;
+    --card: #FFFFFF;
+    --card-foreground: #171A19;
+    --popover: #FFFFFF;
+    --popover-foreground: #171A19;
+    --primary: #0F766E;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F2F4F3;
+    --secondary-foreground: #171A19;
+    --muted: #F2F4F3;
+    --muted-foreground: #56605D;
+    --accent: #E3F4F1;
+    --accent-foreground: #0B5750;
+    --border: #E4E8E7;
+    --input: #6F7976;
+    --ring: #0F766E;
+    --sidebar: #F7F9F8;
+    --sidebar-foreground: #252B29;
+    --sidebar-muted-foreground: #5C6663;
+    --sidebar-accent: #E6ECEA;
+    --sidebar-accent-foreground: #101413;
+    --sidebar-border: #E4E8E7;
+    --sidebar-primary: #0F766E;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-ring: #0F766E;
+    --success: #11683A;
+    --success-muted: #E2F5E9;
+    --warning: #8A4B08;
+    --warning-muted: #FDF0DA;
+    --danger: #A81B1B;
+    --danger-muted: #FDE8E8;
+    --destructive: var(--danger);
+    --overlay: rgb(0 0 0 / 0.2);
+}
+
+.dark {
+    color-scheme: dark;
+    --background: #111413;
+    --foreground: #E7ECEA;
+    --card: #161A19;
+    --card-foreground: #E7ECEA;
+    --popover: #161A19;
+    --popover-foreground: #E7ECEA;
+    --primary: #3CC6B7;
+    --primary-foreground: #06201D;
+    --secondary: #212725;
+    --secondary-foreground: #E7ECEA;
+    --muted: #212725;
+    --muted-foreground: #A2ADA9;
+    --accent: #15332F;
+    --accent-foreground: #A7EAE1;
+    --border: #2B3230;
+    --input: #707C78;
+    --ring: #3CC6B7;
+    --sidebar: #0D100F;
+    --sidebar-foreground: #D6DDDB;
+    --sidebar-muted-foreground: #96A19D;
+    --sidebar-accent: #232A28;
+    --sidebar-accent-foreground: #FFFFFF;
+    --sidebar-border: #222826;
+    --sidebar-primary: #3CC6B7;
+    --sidebar-primary-foreground: #06201D;
+    --sidebar-ring: #3CC6B7;
+    --success: #6FDC9C;
+    --success-muted: #12321F;
+    --warning: #F5C06A;
+    --warning-muted: #372608;
+    --danger: #FF9C9C;
+    --danger-muted: #3B1717;
+    --destructive: var(--danger);
+    --overlay: rgb(0 0 0 / 0.6);
 }
 
 @layer base {
@@ -167,6 +190,8 @@
   }
   html {
     @apply font-sans;
+    /* Digits of equal width, so amounts and quantities line up in tables. */
+    font-variant-numeric: tabular-nums;
   }
   /* Hallmark gate 34: the page never scrolls sideways; wide tables scroll inside their own container. */
   html,
@@ -176,13 +201,21 @@
 }
 
 ::selection {
-    background: var(--color-primary-200);
-    color: var(--color-neutral-900);
+    background: var(--accent);
+    color: var(--accent-foreground);
 }
 
 html {
-    scrollbar-color: var(--color-neutral-400) var(--color-neutral-100);
-    caret-color: var(--color-primary-500);
+    scrollbar-color: var(--input) var(--muted);
+    caret-color: var(--primary);
+}
+
+/* UI-062 / DES-013: the asterisk of a required field's title. Generated content with an empty alternative text, so it is
+   neither in the label's text nor in the accessible name; the first line is for a browser without that syntax. */
+[data-required-mark]::after {
+    content: "*";
+    content: "*" / "";
+    color: var(--danger);
 }
 
 /* BUG-007: on a phone a success toast never takes a tap meant for what is under it. */

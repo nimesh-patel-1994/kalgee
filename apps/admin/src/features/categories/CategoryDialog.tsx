@@ -66,6 +66,7 @@ export function CategoryDialog({
   const submit = useCreateSubmit(create.mutate)
   const form = useForm<Values>({
     resolver: zodResolver(schema),
+    mode: 'onTouched',
     defaultValues: { name: '', parentId: TOP, profileCode: '' as Values['profileCode'] },
     // A re-read (after a 409) updates untouched fields and keeps what the user typed.
     values: category && { name: category.name, parentId: category.parentId ?? TOP, profileCode: category.profileCode },
@@ -107,7 +108,7 @@ export function CategoryDialog({
         </DialogHeader>
         <form noValidate onSubmit={onSubmit} aria-busy={pending} className="grid gap-4">
           {failure && !FIELD_OF[failure.code] && <FormError>{writeMessage(failure)}</FormError>}
-          <FormField label="Name" error={errors.name?.message}>
+          <FormField label="Name" required error={errors.name?.message}>
             {(control) => <Input {...control} {...form.register('name')} maxLength={80} autoComplete="off" disabled={pending} />}
           </FormField>
           <Controller
@@ -117,7 +118,7 @@ export function CategoryDialog({
               <FormField label="Parent category" hint={hasChildren ? 'It has sub-categories, so it stays at the top level.' : undefined} error={errors.parentId?.message}>
                 {(control) => (
                   <Select value={field.value} onValueChange={field.onChange} disabled={pending || hasChildren}>
-                    <SelectTrigger {...control} ref={field.ref} className="w-full">
+                    <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -142,10 +143,10 @@ export function CategoryDialog({
               control={form.control}
               name="profileCode"
               render={({ field }) => (
-                <FormField label="Compliance profile" error={errors.profileCode?.message}>
+                <FormField label="Compliance profile" required error={errors.profileCode?.message}>
                   {(control) => (
                     <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                      <SelectTrigger {...control} ref={field.ref} className="w-full">
+                      <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                         <SelectValue placeholder="Choose a profile" />
                       </SelectTrigger>
                       <SelectContent>

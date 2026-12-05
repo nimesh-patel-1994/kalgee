@@ -3,15 +3,17 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
+import { useTheme } from "@/shared/theme"
 import { useMediaQuery } from "@/shared/use-media-query"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   // BUG-007: on a phone a toast at the bottom lies over a form's submit button (see also index.css).
   const phone = useMediaQuery("(max-width: 600px)")
+  const theme = useTheme()
   return (
     <Sonner
       position={phone ? "top-center" : "bottom-right"}
-      theme="light" /* light only (DES-012); next-themes removed from the shadcn copy, UI-001 */
+      theme={theme}
       className="toaster group"
       icons={{
         success: (
@@ -35,7 +37,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--border-radius": "var(--radius-2)",
         } as React.CSSProperties
       }
       toastOptions={{

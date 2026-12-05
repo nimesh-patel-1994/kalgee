@@ -37,7 +37,7 @@ export function DataTable<T extends object>({ label, columns, rows, totalCount, 
       <div className="[&_[data-slot=table-container]]:max-h-[70vh] [&_[data-slot=table-container]]:scroll-pt-12">
         <Table aria-label={label} focusable={focusable}>
           {/* BUG-003: the rows scroll inside the 70vh container, so the header sticks to the top of that container, not of the page. */}
-          <TableHeader className="sticky top-0 z-20 bg-background shadow-[0_1px_0_var(--color-border)]">
+          <TableHeader className="sticky top-0 z-20 shadow-[0_1px_0_var(--border)]">
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
                 {group.headers.map((header, index) => {
@@ -49,10 +49,10 @@ export function DataTable<T extends object>({ label, columns, rows, totalCount, 
                     <TableHead
                       key={header.id}
                       aria-sort={canSort ? (sort ? (sort.desc ? 'descending' : 'ascending') : 'none') : undefined}
-                      className={index === 0 ? 'sticky left-0 z-10 bg-background' : undefined}
+                      className={index === 0 ? 'sticky left-0 z-10 bg-muted' : undefined}
                     >
                       {canSort ? (
-                        <Button variant="ghost" size="sm" onClick={() => onSortingChange?.([{ id, desc: sort ? !sort.desc : false }])}>
+                        <Button variant="ghost" size="sm" className="hover:bg-background" onClick={() => onSortingChange?.([{ id, desc: sort ? !sort.desc : false }])}>
                           <table.FlexRender header={header} />
                           <Icon aria-hidden="true" />
                         </Button>

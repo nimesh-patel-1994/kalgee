@@ -20,7 +20,7 @@ export const billingSettingsSchema = z.object({
     .string()
     .trim()
     .refine((value) => RATE.test(value) && Number(value) <= 100, 'Enter a GST rate from 0 to 100, with at most two decimal places.'),
-  invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,5}$/, 'Use 1 to 5 letters or digits.'),
+  invoicePrefix: z.string().trim().toUpperCase().min(1, 'Enter the invoice number prefix.').regex(/^[A-Z0-9]{1,5}$/, 'Use 1 to 5 letters or digits.'),
 })
 export type BillingSettingsValues = z.infer<typeof billingSettingsSchema>
 

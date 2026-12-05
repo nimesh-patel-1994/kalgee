@@ -31,7 +31,7 @@ const MANAGED = 'Ask your administrator to change these.'
 function ProfileForm({ me }: { me: Me }) {
   const update = useUpdateMeMutation()
   const uploading = useIsMutating({ mutationKey: fileKeys.upload }) > 0
-  const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), values: toValues(me), resetOptions: { keepDirtyValues: true } })
+  const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), mode: 'onTouched', values: toValues(me), resetOptions: { keepDirtyValues: true } })
   const { errors } = form.formState
   const pending = update.isPending
 
@@ -61,7 +61,7 @@ function ProfileForm({ me }: { me: Me }) {
         name="photoFileId"
         render={({ field }) => <PhotoField value={field.value} onChange={field.onChange} disabled={pending} error={errors.photoFileId?.message} />}
       />
-      <FormField label="Full name" error={errors.fullName?.message}>
+      <FormField label="Full name" required error={errors.fullName?.message}>
         {(control) => <Input {...control} {...form.register('fullName')} autoComplete="name" disabled={pending} />}
       </FormField>
       <FormField label="Email" hint={MANAGED}>

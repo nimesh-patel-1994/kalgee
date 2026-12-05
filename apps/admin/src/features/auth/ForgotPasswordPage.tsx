@@ -13,7 +13,7 @@ import { forgotPasswordSchema, type ForgotPasswordValues } from './schemas'
 
 export default function ForgotPasswordPage() {
   const forgot = useForgotPasswordMutation()
-  const form = useForm<ForgotPasswordValues>({ resolver: zodResolver(forgotPasswordSchema), defaultValues: { identifier: '' } })
+  const form = useForm<ForgotPasswordValues>({ resolver: zodResolver(forgotPasswordSchema), mode: 'onTouched', defaultValues: { identifier: '' } })
   const pending = forgot.isPending
 
   const { setFocus } = form
@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
         <form noValidate onSubmit={onSubmit} aria-busy={pending} className="grid gap-4">
           <p className="text-sm text-muted-foreground">Enter your email or mobile number and we will email you a link to set a new password.</p>
           {forgot.isError && <FormError>{fallbackMessage(problemOf(forgot.error))}</FormError>}
-          <FormField label="Email or mobile number" error={form.formState.errors.identifier?.message}>
+          <FormField label="Email or mobile number" required error={form.formState.errors.identifier?.message}>
             {(control) => <Input {...control} {...form.register('identifier')} autoComplete="username" disabled={pending} />}
           </FormField>
           <Button type="submit" size="lg" disabled={pending}>

@@ -45,7 +45,7 @@ export function CompanyForm({
   const uploading = useIsMutating({ mutationKey: fileKeys.upload }) > 0
   const states = useGstStatesQuery()
   const [opened] = useState(company)
-  const form = useForm<CompanyValues>({ resolver: zodResolver(companySchema), defaultValues: opened ? toValues(opened) : EMPTY })
+  const form = useForm<CompanyValues>({ resolver: zodResolver(companySchema), mode: 'onTouched', defaultValues: opened ? toValues(opened) : EMPTY })
   const { errors } = form.formState
   const stateCode = useWatch({ control: form.control, name: 'gstin' }).trim().slice(0, 2)
   const stateName = isGstStateCode(stateCode) ? (states.data?.get(stateCode) ?? stateCode) : ''
@@ -92,10 +92,10 @@ export function CompanyForm({
         )}
       />
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <FormField label="Company name" error={errors.name?.message} className="lg:col-span-2">
+        <FormField label="Company name" required error={errors.name?.message} className="lg:col-span-2">
           {(control) => <Input {...control} {...text('name')} />}
         </FormField>
-        <FormField label="GSTIN" error={errors.gstin?.message} hint={company ? CORRECTION : undefined}>
+        <FormField label="GSTIN" required error={errors.gstin?.message} hint={company ? CORRECTION : undefined}>
           {(control) => {
             const field = form.register('gstin')
             return (
@@ -115,51 +115,51 @@ export function CompanyForm({
                   // The PAN follows the GSTIN until the user types a different one.
                   const pan = form.getValues('pan')
                   if (input.value.length >= 12 && (pan === '' || pan === panOfGstin(before))) {
-                    form.setValue('pan', panOfGstin(input.value), { shouldDirty: true, shouldValidate: form.formState.isSubmitted })
+                    form.setValue('pan', panOfGstin(input.value), { shouldDirty: true, shouldValidate: form.formState.isSubmitted || form.getFieldState('pan').invalid })
                   }
                 }}
               />
             )
           }}
         </FormField>
-        <FormField label="PAN" error={errors.pan?.message} hint={company ? CORRECTION : 'Filled in from the GSTIN.'}>
+        <FormField label="PAN" required error={errors.pan?.message} hint={company ? CORRECTION : 'Filled in from the GSTIN.'}>
           {(control) => <Input {...control} {...text('pan')} autoCapitalize="characters" maxLength={10} />}
         </FormField>
         <FormField label="State" hint="Taken from the GSTIN.">
           {(control) => <Input {...control} readOnly value={stateName} />}
         </FormField>
-        <FormField label="Address line 1" error={errors.address?.line1?.message}>
+        <FormField label="Address line 1" required error={errors.address?.line1?.message}>
           {(control) => <Input {...control} {...text('address.line1')} />}
         </FormField>
         <FormField label="Address line 2" hint="Optional." error={errors.address?.line2?.message}>
           {(control) => <Input {...control} {...text('address.line2')} />}
         </FormField>
-        <FormField label="City" error={errors.address?.city?.message}>
+        <FormField label="City" required error={errors.address?.city?.message}>
           {(control) => <Input {...control} {...text('address.city')} />}
         </FormField>
-        <FormField label="Pincode" error={errors.address?.pincode?.message}>
+        <FormField label="Pincode" required error={errors.address?.pincode?.message}>
           {(control) => <Input {...control} {...text('address.pincode')} inputMode="numeric" maxLength={6} />}
         </FormField>
-        <FormField label="Contact email" error={errors.contactEmail?.message}>
+        <FormField label="Contact email" required error={errors.contactEmail?.message}>
           {(control) => <Input {...control} {...text('contactEmail')} type="email" />}
         </FormField>
-        <FormField label="Contact phone" error={errors.contactPhone?.message}>
+        <FormField label="Contact phone" required error={errors.contactPhone?.message}>
           {(control) => <Input {...control} {...text('contactPhone')} type="tel" maxLength={16} />}
         </FormField>
-        <FormField label="Currency" error={errors.currency?.message}>
+        <FormField label="Currency" required error={errors.currency?.message}>
           {(control) => <Input {...control} {...text('currency')} maxLength={3} />}
         </FormField>
-        <FormField label="Time zone" error={errors.timezone?.message}>
+        <FormField label="Time zone" required error={errors.timezone?.message}>
           {(control) => <Input {...control} {...text('timezone')} />}
         </FormField>
         <Controller
           control={form.control}
           name="fyStartMonth"
           render={({ field }) => (
-            <FormField label="Financial year starts in" error={errors.fyStartMonth?.message}>
+            <FormField label="Financial year starts in" required error={errors.fyStartMonth?.message}>
               {(control) => (
                 <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                  <SelectTrigger {...control} ref={field.ref} className="w-full">
+                  <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -179,10 +179,10 @@ export function CompanyForm({
             control={form.control}
             name="initialStatus"
             render={({ field }) => (
-              <FormField label="Initial status" error={errors.initialStatus?.message}>
+              <FormField label="Initial status" required error={errors.initialStatus?.message}>
                 {(control) => (
                   <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                    <SelectTrigger {...control} ref={field.ref} className="w-full">
+                    <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

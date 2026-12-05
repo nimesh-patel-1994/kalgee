@@ -13,7 +13,7 @@ export function ImpersonationBanner() {
   const suspended = me?.company?.status === 'suspended'
 
   return (
-    <section aria-label="Login as a company" className="flex flex-wrap items-center justify-between gap-2 bg-warning px-3 py-2 text-sm text-on-warning md:px-4">
+    <section aria-label="Login as a company" className="flex flex-wrap items-center justify-between gap-2 border-b border-warning bg-warning-muted px-3 py-2 text-sm text-warning md:px-4">
       <p className="flex min-w-0 items-center gap-2">
         <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
         <span>

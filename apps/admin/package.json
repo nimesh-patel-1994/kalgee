@@ -15,13 +15,13 @@
     "lint:tokens": "node scripts/check-tokens.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
     "@hookform/resolvers": "^7.0.6",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-table": "^9.3.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.73.0",
-    "next-themes": "^0.4.6",
     "openapi-fetch": "^0.17.0",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",

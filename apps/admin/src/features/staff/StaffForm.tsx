@@ -51,6 +51,7 @@ export function StaffForm({
   const uploading = useIsMutating({ mutationKey: fileKeys.upload }) > 0
   const form = useForm<StaffValues>({
     resolver: zodResolver(staffSchema),
+    mode: 'onTouched',
     defaultValues: EMPTY,
     // A reload (after a 409) updates untouched fields and keeps what the user typed.
     values: staff && toValues(staff),
@@ -88,10 +89,10 @@ export function StaffForm({
         render={({ field }) => <PhotoField value={field.value} onChange={field.onChange} disabled={disabled} error={errors.photoFileId?.message} />}
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        <FormField label="Full name" error={errors.fullName?.message}>
+        <FormField label="Full name" required={!readOnly} error={errors.fullName?.message}>
           {(control) => <Input {...control} {...form.register('fullName')} disabled={disabled} />}
         </FormField>
-        <FormField label="Email" error={errors.email?.message}>
+        <FormField label="Email" required={!readOnly} error={errors.email?.message}>
           {(control) => <Input {...control} {...form.register('email')} type="email" disabled={disabled} />}
         </FormField>
         <FormField label="Mobile number" hint="Optional. 10 digits, with or without +91." error={errors.mobile?.message}>
@@ -106,6 +107,8 @@ export function StaffForm({
             value={field.value}
             onChange={field.onChange}
             focusRef={field.ref}
+            onBlur={field.onBlur}
+            required={!readOnly}
             assigned={staff?.roles.flatMap((role) => (role.name ? [role.name] : [])) ?? []}
             disabled={disabled}
             error={fieldState.error?.message}

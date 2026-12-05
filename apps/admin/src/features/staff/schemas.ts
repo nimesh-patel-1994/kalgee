@@ -5,7 +5,7 @@ export const fullNameSchema = z.string().trim().min(1, 'Enter the full name.').m
 
 export const staffSchema = z.object({
   fullName: fullNameSchema,
-  email: z.string().trim().max(254, 'Use at most 254 characters.').pipe(z.email('Enter a valid email address.')),
+  email: z.string().trim().min(1, 'Enter the email address.').max(254, 'Use at most 254 characters.').pipe(z.email('Enter a valid email address.')),
   mobile: z
     .string()
     .trim()

@@ -48,6 +48,7 @@ function ActionForm({ companyId, action, subscription, today, onClose, onReload,
   const submit = useCreateSubmit(mutation.mutate)
   const form = useForm<ActionValues>({
     resolver: zodResolver(actionSchema(action)),
+    mode: 'onTouched',
     // An upgrade or downgrade keeps the current cycle unless another one is chosen.
     defaultValues: { planId: '', cycle: (action !== 'assign' && subscription?.cycle) || '', startDate: '', reason: '' },
   })
@@ -61,7 +62,7 @@ function ActionForm({ companyId, action, subscription, today, onClose, onReload,
   const keepCycle = (nextPlan: string) => {
     const offered = plans?.find((plan) => plan.id === nextPlan)?.cycles.map((entry) => entry.cycle) ?? []
     const current = form.getValues('cycle') as BillingCycle
-    form.setValue('cycle', offered.includes(current) ? current : offered.length === 1 ? offered[0] : '', { shouldValidate: form.formState.isSubmitted })
+    form.setValue('cycle', offered.includes(current) ? current : offered.length === 1 ? offered[0] : '', { shouldValidate: form.formState.isSubmitted || form.getFieldState('cycle').invalid })
   }
 
   const onSubmit = form.handleSubmit((values) => {
@@ -107,7 +108,7 @@ function ActionForm({ companyId, action, subscription, today, onClose, onReload,
             control={form.control}
             name="planId"
             render={({ field }) => (
-              <FormField label="Plan" error={errors.planId?.message}>
+              <FormField label="Plan" required error={errors.planId?.message}>
                 {(control) => (
                   <Select
                     value={field.value}
@@ -117,7 +118,7 @@ function ActionForm({ companyId, action, subscription, today, onClose, onReload,
                       keepCycle(value)
                     }}
                   >
-                    <SelectTrigger {...control} ref={field.ref} className="w-full">
+                    <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                       <SelectValue placeholder="Choose a plan" />
                     </SelectTrigger>
                     <SelectContent>
@@ -136,11 +137,11 @@ function ActionForm({ companyId, action, subscription, today, onClose, onReload,
             control={form.control}
             name="cycle"
             render={({ field }) => (
-              <FormField label="Billing cycle" hint={planId ? undefined : 'Choose a plan first.'} error={errors.cycle?.message}>
+              <FormField label="Billing cycle" required hint={planId ? undefined : 'Choose a plan first.'} error={errors.cycle?.message}>
                 {(control) => (
                   // Remounted per plan, so the shown value follows the offered cycles.
                   <Select key={planId} value={field.value} onValueChange={field.onChange} disabled={pending || cycles.length === 0}>
-                    <SelectTrigger {...control} ref={field.ref} className="w-full">
+                    <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                       <SelectValue placeholder="Choose a billing cycle" />
                     </SelectTrigger>
                     <SelectContent>
@@ -162,7 +163,7 @@ function ActionForm({ companyId, action, subscription, today, onClose, onReload,
           {(control) => <Input {...control} {...form.register('startDate')} type="date" disabled={pending} />}
         </FormField>
       )}
-      <FormField label="Reason" hint="Kept with the record." error={errors.reason?.message}>
+      <FormField label="Reason" required hint="Kept with the record." error={errors.reason?.message}>
         {(control) => <Input {...control} {...form.register('reason')} maxLength={500} autoComplete="off" disabled={pending} />}
       </FormField>
       <DialogFooter>

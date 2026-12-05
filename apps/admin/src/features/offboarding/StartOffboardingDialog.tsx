@@ -30,7 +30,7 @@ type Values = z.infer<ReturnType<typeof schemaOf>>
 function StartForm({ company, onDone }: { company: Company; onDone: () => void }) {
   const mutation = useStartOffboardingMutation(company.id)
   const submit = useCreateSubmit(mutation.mutate)
-  const form = useForm<Values>({ resolver: zodResolver(schemaOf(company.name)), defaultValues: { confirmName: '', reason: '', retentionDays: '' } })
+  const form = useForm<Values>({ resolver: zodResolver(schemaOf(company.name)), mode: 'onTouched', defaultValues: { confirmName: '', reason: '', retentionDays: '' } })
   const { errors } = form.formState
   const pending = mutation.isPending
 
@@ -51,10 +51,10 @@ function StartForm({ company, onDone }: { company: Company; onDone: () => void }
   return (
     <form noValidate onSubmit={onSubmit} aria-busy={pending} className="grid gap-4">
       {mutation.isError && <FormError>{writeMessage(problemOf(mutation.error))}</FormError>}
-      <FormField label="Company name" hint={`Type "${company.name}" to confirm.`} error={errors.confirmName?.message}>
+      <FormField label="Company name" required hint={`Type "${company.name}" to confirm.`} error={errors.confirmName?.message}>
         {(control) => <Input {...control} {...form.register('confirmName')} maxLength={200} autoComplete="off" disabled={pending} />}
       </FormField>
-      <FormField label="Reason" hint="Kept with the record." error={errors.reason?.message}>
+      <FormField label="Reason" required hint="Kept with the record." error={errors.reason?.message}>
         {(control) => <Input {...control} {...form.register('reason')} maxLength={500} autoComplete="off" disabled={pending} />}
       </FormField>
       <FormField label="Days to keep the data (optional)" hint="From 30 to 3650. Empty uses the platform setting." error={errors.retentionDays?.message}>

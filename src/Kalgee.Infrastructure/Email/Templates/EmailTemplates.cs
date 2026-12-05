@@ -19,13 +19,13 @@ public static class EmailTemplates
         {
             EmailTemplate.PasswordReset => Build(
                 message,
-                "Reset your Kalgee password",
-                "We received a request to reset your Kalgee password. Open this link within 30 minutes to choose a new one:",
+                "Reset your Kalagee password",
+                "We received a request to reset your Kalagee password. Open this link within 30 minutes to choose a new one:",
                 "If you did not ask for this, you can ignore this email; your password stays the same."),
             EmailTemplate.Invite => Build(
                 message,
-                "Set your Kalgee password",
-                "An account was created for you on Kalgee. Open this link within 72 hours to set your password:",
+                "Set your Kalagee password",
+                "An account was created for you on Kalagee. Open this link within 72 hours to set your password:",
                 "If you did not expect this, you can ignore this email."),
             EmailTemplate.Notification => Build(
                 message,

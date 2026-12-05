@@ -21,7 +21,7 @@ points_per_usage_pct: unknown   <!-- calibrated after the first batches; WB-1.1.
 | PH-5 | Reports, insights and release readiness | All reports and profit analytics, owner insights, platform features, security, performance, UAT, go-live of the web Release 1 | `@PH-5` | 87 (est.) | PH-4 | PH-5 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-6 | ERP Mobile App (Flutter) | Android (then iOS) staff and owner app: sign-in, dashboard, stock lookup and scan, quick and stall billing with offline queue, online orders, GRN, production and QA, approvals, expenses, owner insights | `@PH-6` | 87 (est.) | PH-5 | PH-6 [PLANNED 2026-11-14 10:50] (outline) |
 
-Total 107 work batches (22 milestones). Rough dates: `Initial-Requirement/TIMELINE.md` (one work batch a day, no holidays listed yet).
+Total 108 work batches (22 milestones). Rough dates: `Initial-Requirement/TIMELINE.md` (one work batch a day, no holidays listed yet).
 
 ## Phase details
 Detailed in `Initial-Requirement/Phase-p/requirement.md`: goal, requirements covered, milestones, cross-milestone contracts, risks and definition of done. Specs (tech-spec, scopes, API contract, security) are written only for the ACTIVE phase (PH-1 now); each milestone's specs are approved (G2) on its first day.

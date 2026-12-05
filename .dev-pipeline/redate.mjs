@@ -32,7 +32,8 @@ for (const ph of phases) {
   const msCount = (cfg.milestones_per_phase_overrides || {})[p] || cfg.milestones_per_phase;
   for (let m = 1; m <= msCount; m++) {
     const wbCount = (cfg.batches_per_milestone_overrides || {})[`${p}.${m}`] || cfg.batches_per_milestone;
-    for (let b = 1; b <= wbCount; b++) {
+    // A Batch-0 folder is a batch inserted ahead of Batch-1 without renumbering.
+    for (let b = fs.existsSync(path.join(planRoot, ph, `Milestone-${m}`, 'Batch-0')) ? 0 : 1; b <= wbCount; b++) {
       const f = path.join(planRoot, ph, `Milestone-${m}`, `Batch-${b}`, 'requirement.md');
       let status = 'MISSING', done = null, title = '';
       if (fs.existsSync(f)) {

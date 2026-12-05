@@ -13,13 +13,13 @@ public static class NotificationTemplates
     public static NotificationContent SubscriptionExpiring(Guid subscriptionId, string planName, DateOnly endDate, int days) => new(
         NotificationType.SubscriptionExpiring,
         days == 1 ? "Your subscription ends in 1 day" : string.Create(CultureInfo.InvariantCulture, $"Your subscription ends in {days} days"),
-        $"The {planName} plan ends on {Date(endDate)}. Renew it to keep using Kalgee without interruption.",
+        $"The {planName} plan ends on {Date(endDate)}. Renew it to keep using Kalagee without interruption.",
         string.Create(CultureInfo.InvariantCulture, $"sub:{subscriptionId}:{endDate:yyyy-MM-dd}:{days}"));
 
     public static NotificationContent SubscriptionExpired(Guid subscriptionId, string planName, DateOnly endDate) => new(
         NotificationType.SubscriptionExpired,
         "Your subscription has expired",
-        $"The {planName} plan ended on {Date(endDate)} and the company is suspended. Renew it to use Kalgee again.",
+        $"The {planName} plan ended on {Date(endDate)} and the company is suspended. Renew it to use Kalagee again.",
         string.Create(CultureInfo.InvariantCulture, $"sub:{subscriptionId}:{endDate:yyyy-MM-dd}:expired"));
 
     /// <summary>For a recorded payment of a subscription invoice (BE-028).</summary>

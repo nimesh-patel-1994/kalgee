@@ -4,18 +4,23 @@ import { useRestrictedRoleIds, useRoleOptionsQuery } from '@/features/access/api
 import { writeMessage } from '@/features/access/messages'
 import { usePermission } from '@/features/access/permissions'
 import { problemOf } from '@/features/auth/messages'
+import { cn } from '@/lib/utils'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { Checkbox } from '@/shared/ui/checkbox'
+import { FieldTitle } from '@/shared/ui/form'
 import { Label } from '@/shared/ui/label'
 import { TextLink } from '@/shared/ui/text-link'
+import { useAfterPress } from '@/shared/use-after-press'
 
 export function RolePicker({
   value,
   onChange,
   assigned,
   disabled,
-  error,
+  error: latestError,
   focusRef,
+  onBlur,
+  required,
 }: {
   value: string[]
   onChange: (next: string[]) => void
@@ -25,8 +30,12 @@ export function RolePicker({
   error?: string
   /** Receives the first checkbox, so a failed submit can focus the field. */
   focusRef: (element: HTMLButtonElement | null) => void
+  /** The focus left the whole group. */
+  onBlur: () => void
+  required?: boolean
 }) {
   const id = useId()
+  const error = useAfterPress(latestError)
   const canView = usePermission('roles', 'view')
   const canCreate = usePermission('roles', 'create')
   const roles = useRoleOptionsQuery(canView)
@@ -62,7 +71,7 @@ export function RolePicker({
             checked={checked}
             disabled={disabled || (notHeld && !checked)}
             aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? `${id}-error` : undefined}
+            aria-describedby={[required && `${id}-required`, error && `${id}-error`].filter(Boolean).join(' ') || undefined}
             onCheckedChange={(next) => onChange(next === true ? [...value, role.id] : value.filter((v) => v !== role.id))}
           />
           <Label htmlFor={`${id}-${role.id}`}>{role.name}</Label>
@@ -73,9 +82,22 @@ export function RolePicker({
   }
 
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-medium">Roles</legend>
-      {content()}
+    <fieldset
+      className="grid gap-2"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onBlur()
+      }}
+    >
+      <legend className="mb-2 text-sm font-medium">
+        <FieldTitle required={required}>Roles</FieldTitle>
+      </legend>
+      {/* A group cannot be marked as required itself, so each of its boxes is described as such. */}
+      {required && (
+        <span id={`${id}-required`} className="sr-only">
+          Required: at least one.
+        </span>
+      )}
+      <div className={cn('-mx-2 grid gap-2 rounded-md border border-transparent p-2', error && 'border-destructive bg-danger-muted')}>{content()}</div>
       {error && (
         <p id={`${id}-error`} className="text-sm text-destructive">
           {error}

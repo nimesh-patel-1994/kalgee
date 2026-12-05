@@ -16,7 +16,7 @@ const EMPTY: ChangePasswordValues = { currentPassword: '', newPassword: '', conf
 
 export default function ChangePasswordPage() {
   const change = useChangePasswordMutation()
-  const form = useForm<ChangePasswordValues>({ resolver: zodResolver(changePasswordSchema), defaultValues: EMPTY })
+  const form = useForm<ChangePasswordValues>({ resolver: zodResolver(changePasswordSchema), mode: 'onTouched', defaultValues: EMPTY })
   const { errors } = form.formState
   const pending = change.isPending
   const problem = change.isError ? problemOf(change.error) : undefined
@@ -51,13 +51,13 @@ export default function ChangePasswordPage() {
       <PageHeader title="Change password" crumbs={[{ label: 'Home', to: '/' }, { label: 'Change password' }]} />
       <form noValidate onSubmit={onSubmit} aria-busy={pending} className="grid max-w-md gap-4">
         {problem && !wrongCurrent && <FormError>{fallbackMessage(problem)}</FormError>}
-        <FormField label="Current password" error={errors.currentPassword?.message}>
+        <FormField label="Current password" required error={errors.currentPassword?.message}>
           {(control) => <PasswordInput {...control} {...form.register('currentPassword')} autoComplete="current-password" disabled={pending} />}
         </FormField>
-        <FormField label="New password" hint="8 to 128 characters." error={errors.newPassword?.message}>
+        <FormField label="New password" required hint="8 to 128 characters." error={errors.newPassword?.message}>
           {(control) => <PasswordInput {...control} {...form.register('newPassword')} autoComplete="new-password" disabled={pending} />}
         </FormField>
-        <FormField label="Confirm new password" error={errors.confirmPassword?.message}>
+        <FormField label="Confirm new password" required error={errors.confirmPassword?.message}>
           {(control) => <PasswordInput {...control} {...form.register('confirmPassword')} autoComplete="new-password" disabled={pending} />}
         </FormField>
         <Button type="submit" size="lg" disabled={pending} className="justify-self-start">

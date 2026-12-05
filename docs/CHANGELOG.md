@@ -2,6 +2,31 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-066 — 2026-12-05 16:23 — Inter font in the admin app
+- Developer request. Added @fontsource-variable/inter 5.3.0 (OFL-1.1), served from the app itself; tabular digits. DES-020 changed and implemented.
+
+## CHG-065 — 2026-12-05 16:10 — Visible product name renamed from Kalgee to Kalagee
+- Developer request. Changed: admin screens and page title, Razorpay window name, emails and notices, client guide, DES-001. Unchanged: code namespaces, solution and folder names, database names and users, cookie, header and storage keys, file storage folder, GitHub repository.
+
+## CHG-064 — 2026-12-05 16:05 — Removed the "* Required" legend from every form
+- Developer request. The red asterisk on field titles and the highlight are unchanged. REQ-149, UI-062 text updated.
+
+## CHG-063 — 2026-12-05 15:58 — WB-1.3.0 DONE: Slate theme, light and dark, required fields
+- Built UI-060 to UI-063; review APPROVED (5 minor, all fixed); tester PASS: 333 unit, 75 browser tests, lint, typecheck, build (docs/test-results/WB-1.3.0.md). Not run: e2e-live, e2e-smoke, Semgrep, gitleaks; no real screen reader, Firefox or Safari.
+- REQ-148, REQ-149, TS-024, UI-060 to UI-063, SEC-UI-007, SD-113, DES-010/012/013/014 [IMPLEMENTED]; REQ-NFR-004 [IN-PROGRESS] (storefront still to come). BUG-008 logged (low, pre-existing). next-themes removed.
+- Secret-scan false positive marked in required-fields.test.tsx. Feature guide updated. Nothing committed.
+
+## CHG-062 — 2026-12-05 15:18 — G2 approved; WB-1.3.0 started
+- Developer approved the documents and asked to build. REQ-148, REQ-149, TS-024, UI-060 to UI-063 [IN-PROGRESS].
+
+## CHG-061 — 2026-12-05 15:16 — Developer answers before G2
+- REQ-149, DES-013: the asterisk sits directly after the field title ("Name*"). System stays the default theme (REQ-148, no change). Documents not yet approved.
+
+## CHG-060 — 2026-12-05 15:11 — Slate theme and required fields: documents (gate G1 passed, awaiting G2)
+- Added REQ-148, REQ-149 [NEW]; REQ-NFR-004 [CHANGED] (light and dark).
+- design-brief: DES-010, DES-012 [CHANGED]; DES-013, DES-014, DES-031 [NEW]. SystemDesign SD-113; tech-spec TS-024; ui-scope UI-060 to UI-063, UI-REV-017/018, UI-T-061 to UI-T-066; security SEC-UI-007.
+- Plan: WB-1.3.0 added to MS-1.3 (7 points); redate.mjs reads a Batch-0 folder. No API, backend, mobile or cloud change. No application code changed.
+
 ## CHG-058 — 2026-12-05 14:05 — UI redesign preview (proposal only)
 - Added docs/design/ui-preview.html: three design directions (Clarity, Command, Slate), each light and dark, with dummy data, for the developer to pick one.
 - No application code, token, requirement or scope item changed. DES-012 (light only) stays until a design is picked.

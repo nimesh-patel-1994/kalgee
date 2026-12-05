@@ -57,7 +57,7 @@ export async function openCheckout(order: components['schemas']['RazorpayOrder']
     order_id: order.orderId,
     amount: order.amountPaise,
     currency: order.currency,
-    name: 'Kalgee',
+    name: 'Kalagee',
     description: `Invoice ${order.invoiceNumber}`,
     handler: () => finish(true),
     modal: { ondismiss: () => finish(false) },

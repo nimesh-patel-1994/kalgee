@@ -773,6 +773,20 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given a conflict on sync, when the user opens the queue, then the item is shown to fix.
     - Given queued data, when the user logs out, then local offline data is removed.
 
+- REQ-148 [IMPLEMENTED 2026-12-05 15:58] @PH-1 @WB-1.3.0 The Admin Panel uses the "Slate" look (flat surfaces, teal accent) in a light and a dark theme. The user picks Light, Dark or System from the top bar or the sign-in pages; System is the default and follows the device. Every screen, including ones built later, takes its colours from the shared theme tokens and shared components.
+  - priority: Must · ref: developer request 2026-12-05 (design C of docs/design/ui-preview.html)
+  - Acceptance criteria:
+    - Given no choice made and a device set to dark, when the panel opens, then it shows the dark theme.
+    - Given the user picks Light, when the page is reloaded, then it stays light whatever the device says.
+    - Given either theme, when any existing screen is checked for accessibility, then there is no contrast finding.
+- REQ-149 [IMPLEMENTED 2026-12-05 16:05] @PH-1 @WB-1.3.0 Required fields are visibly marked: a red asterisk directly after the field title (for example "Name*"). No separate "* Required" legend is shown (removed on the developer's request, CHG-064). A required field left empty is highlighted with a red border, a light red background and a message, after the user leaves it or tries to save.
+  - priority: Must · ref: developer request 2026-12-05
+  - Acceptance criteria:
+    - Given a new form, when it opens, then every required field has a red asterisk and no field is highlighted yet.
+    - Given an empty required field, when the user leaves it or presses Save, then it is highlighted and a message says it is required, and nothing is sent.
+    - Given a field that is required only for some choices, when it does not apply, then it has no asterisk.
+    - Given a screen reader, when a required field has focus, then it is announced as required and its name has no asterisk.
+
 - REQ-DOC-001 [NEW 2026-11-14 10:20] Client feature guide: the project keeps `docs/FEATURE.html`, a single self-contained page that explains every implemented and tested feature in plain language and how to use it (skill `feature-guide`, command `/feature-guide`).
   - Acceptance criteria:
     - Given features are IMPLEMENTED and tested, when a phase, feature, bug fix or visible change is closed out, then `docs/FEATURE.html` describes them and `make-feature-guide.ps1 -CheckOnly` reports no problem
@@ -794,7 +808,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §7, §14.4
   - Acceptance criteria:
     - Given the security audit report, when the release is prepared, then every confirmed finding is fixed or accepted by the developer.
-- REQ-NFR-004 [IN-PROGRESS 2026-11-29 08:50] @PH-1 @WB-1.1.1 Responsive UI: the Admin Panel and storefront work on desktop, tablet and mobile browsers, built on one design system with shared tokens (light theme first).
+- REQ-NFR-004 [IN-PROGRESS 2026-12-05 15:58] @PH-1 @WB-1.1.1 Responsive UI: the Admin Panel and storefront work on desktop, tablet and mobile browsers, built on one design system with shared tokens (the Admin Panel in light and dark themes, REQ-148; the storefront theme is decided in WB-4.2.1).
   - priority: Must · ref: §7
   - Acceptance criteria:
     - Given the design tokens, when the shell is linted by Hallmark, then there is no Floor finding.

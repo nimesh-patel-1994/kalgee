@@ -10,7 +10,7 @@ import { problemOf } from '@/features/auth/messages'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
-import { FormError, FormField } from '@/shared/ui/form'
+import { FieldTitle, FormError, FormField } from '@/shared/ui/form'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -33,32 +33,34 @@ function toFormProblem(problem: AppProblem, sent: PlanWrite): AppProblem {
   return { ...problem, fieldErrors: Object.fromEntries(fieldErrors) }
 }
 
-function Check({ label, checked, disabled, onChange, inputRef }: { label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void; inputRef?: React.Ref<HTMLButtonElement> }) {
+function Check({ label, checked, disabled, invalid, describedBy, onChange, inputRef }: { label: string; checked: boolean; disabled?: boolean; invalid?: boolean; describedBy?: string; onChange: (checked: boolean) => void; inputRef?: React.Ref<HTMLButtonElement> }) {
   const id = useId()
   return (
     <div className="flex min-h-6 items-center gap-2">
-      <Checkbox id={id} ref={inputRef} checked={checked} disabled={disabled} onCheckedChange={(next) => onChange(next === true)} />
+      <Checkbox id={id} ref={inputRef} checked={checked} disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={describedBy} onCheckedChange={(next) => onChange(next === true)} />
       <Label htmlFor={id}>{label}</Label>
     </div>
   )
 }
 
 const NUMBERS = [
-  ['price', 'Price (INR)', undefined],
-  ['trialDays', 'Trial days', undefined],
-  ['graceDays', 'Grace days', undefined],
-  ['maxStaff', 'Staff limit', 'Empty means unlimited.'],
-  ['maxProducts', 'Product limit', 'Empty means unlimited.'],
-  ['maxOrdersPerMonth', 'Orders per month limit', 'Empty means unlimited.'],
-  ['apiRequestsPerMinute', 'API requests per minute', 'Optional, 60 or more. Empty means unlimited.'],
+  ['price', 'Price (INR)', undefined, true],
+  ['trialDays', 'Trial days', undefined, true],
+  ['graceDays', 'Grace days', undefined, true],
+  ['maxStaff', 'Staff limit', 'Empty means unlimited.', false],
+  ['maxProducts', 'Product limit', 'Empty means unlimited.', false],
+  ['maxOrdersPerMonth', 'Orders per month limit', 'Empty means unlimited.', false],
+  ['apiRequestsPerMinute', 'API requests per minute', 'Optional, 60 or more. Empty means unlimited.', false],
 ] as const
 
-function CycleFields({ form, cycle, modules, pending }: { form: UseFormReturn<PlanValues>; cycle: BillingCycle; modules: ModuleOption[]; pending: boolean }) {
+function CycleFields({ form, cycle, modules, pending, choiceId }: { form: UseFormReturn<PlanValues>; cycle: BillingCycle; modules: ModuleOption[]; pending: boolean; choiceId: string }) {
   const errorId = useId()
   const offered = useWatch({ control: form.control, name: `cycles.${cycle}.offered` })
   const inventory = useWatch({ control: form.control, name: 'planType' }) === 'inventory'
   const errors = form.formState.errors.cycles?.[cycle]
   const modulesError = errors?.modules?.message
+  // The schema reports "no cycle offered" on the monthly one; the choice is highlighted on all three.
+  const noneOffered = Boolean(form.formState.errors.cycles?.monthly?.offered)
 
   return (
     <fieldset className="grid gap-4 rounded-lg border p-4">
@@ -70,6 +72,8 @@ function CycleFields({ form, cycle, modules, pending }: { form: UseFormReturn<Pl
           <Check
             label={`Offer the ${cycle} cycle`}
             inputRef={field.ref}
+            invalid={noneOffered}
+            describedBy={noneOffered ? `${choiceId}-hint ${choiceId}-error` : `${choiceId}-hint`}
             checked={field.value}
             disabled={pending}
             onChange={(checked) => {
@@ -79,12 +83,11 @@ function CycleFields({ form, cycle, modules, pending }: { form: UseFormReturn<Pl
           />
         )}
       />
-      {errors?.offered?.message && <FormError>{errors.offered.message}</FormError>}
       {offered && (
         <>
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {NUMBERS.map(([name, label, hint]) => (
-              <FormField key={name} label={label} hint={hint} error={errors?.[name]?.message}>
+            {NUMBERS.map(([name, label, hint, required]) => (
+              <FormField key={name} label={label} required={required} hint={hint} error={errors?.[name]?.message}>
                 {(control) => (
                   <Input
                     {...control}
@@ -159,8 +162,10 @@ export function PlanForm({
 }) {
   const catalogue = useModulesQuery()
   const [opened] = useState(plan)
-  const form = useForm<PlanValues>({ resolver: zodResolver(planSchema), defaultValues: toPlanValues(opened) })
+  const form = useForm<PlanValues>({ resolver: zodResolver(planSchema), mode: 'onTouched', defaultValues: toPlanValues(opened) })
   const { errors } = form.formState
+  const choiceId = useId()
+  const noneOffered = errors.cycles?.monthly?.offered?.message
   const modules = catalogue.data && [
     ...catalogue.data.items,
     ...EXTRA_MODULES.filter((extra) => !catalogue.data.items.some((module) => module.code === extra.code)),
@@ -207,17 +212,17 @@ export function PlanForm({
         problem && problem.code !== 'plan-name-taken' && <FormError>{writeMessage(problem)}</FormError>
       )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <FormField label="Plan name" error={errors.name?.message}>
+        <FormField label="Plan name" required error={errors.name?.message}>
           {(control) => <Input {...control} {...form.register('name')} disabled={pending} maxLength={80} autoComplete="off" />}
         </FormField>
         <Controller
           control={form.control}
           name="planType"
           render={({ field }) => (
-            <FormField label="Plan type" error={errors.planType?.message}>
+            <FormField label="Plan type" required error={errors.planType?.message}>
               {(control) => (
                 <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                  <SelectTrigger {...control} ref={field.ref} className="w-full">
+                  <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -238,7 +243,20 @@ export function PlanForm({
         <ErrorWithRetry message={`The module list could not be loaded. ${writeMessage(problemOf(catalogue.error))}`} onRetry={() => void catalogue.refetch()} />
       )}
       {/* Without the module list a cycle cannot be filled in completely, so nothing is saved either. */}
-      {modules && CYCLE_ORDER.map((cycle) => <CycleFields key={cycle} form={form} cycle={cycle} modules={modules} pending={pending} />)}
+      {modules && (
+        <fieldset className="grid min-w-0 gap-4">
+          <legend className="font-medium">
+            <FieldTitle required>Billing cycles</FieldTitle>
+          </legend>
+          <p id={`${choiceId}-hint`} className="mt-1 text-sm text-muted-foreground">
+            Choose at least one.
+          </p>
+          {noneOffered && <FormError id={`${choiceId}-error`}>{noneOffered}</FormError>}
+          {CYCLE_ORDER.map((cycle) => (
+            <CycleFields key={cycle} form={form} cycle={cycle} modules={modules} pending={pending} choiceId={choiceId} />
+          ))}
+        </fieldset>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" disabled={pending || !modules}>
           {pending ? 'Saving…' : plan ? 'Save changes' : 'Create plan'}

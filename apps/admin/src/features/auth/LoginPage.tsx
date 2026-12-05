@@ -30,7 +30,7 @@ export default function LoginPage() {
   const location = useLocation()
   const [params] = useSearchParams()
   const login = useLoginMutation()
-  const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { identifier: '', password: '' } })
+  const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), mode: 'onTouched', defaultValues: { identifier: '', password: '' } })
   const { errors } = form.formState
   const pending = login.isPending
   const notice = NOTICES[params.get('reason') ?? '']
@@ -53,10 +53,10 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold">Sign in</h1>
       {notice && !login.isError && <FormNotice>{notice}</FormNotice>}
       {login.isError && <FormError>{loginMessage(problemOf(login.error))}</FormError>}
-      <FormField label="Email or mobile number" error={errors.identifier?.message}>
+      <FormField label="Email or mobile number" required error={errors.identifier?.message}>
         {(control) => <Input {...control} {...form.register('identifier')} autoComplete="username" disabled={pending} />}
       </FormField>
-      <FormField label="Password" error={errors.password?.message}>
+      <FormField label="Password" required error={errors.password?.message}>
         {(control) => <PasswordInput {...control} {...form.register('password')} autoComplete="current-password" disabled={pending} />}
       </FormField>
       <Button type="submit" size="lg" disabled={pending}>

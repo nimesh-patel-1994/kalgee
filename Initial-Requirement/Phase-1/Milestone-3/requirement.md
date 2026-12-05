@@ -1,6 +1,6 @@
 # MS-1.3: Company setup and master data
 
-**Phase:** PH-1 | **Status:** PLANNED | **Week:** 3 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 26
+**Phase:** PH-1 | **Status:** PLANNED | **Week:** 3 | **Work batches:** 5 (WB-1.3.0 added 2026-12-05) | **Points planned:** 33
 
 ## Goal and end-of-week demo
 A Company Admin configures the company (profile, Master Configuration with keys, tax defaults) and maintains every master, including bulk import and export.
@@ -8,6 +8,7 @@ A Company Admin configures the company (profile, Master Configuration with keys,
 ## Work batches and how they connect
 | Work batch | Title | Depends on | Produces for later batches |
 |------------|-------|------------|----------------------------|
+| WB-1.3.0 | Slate theme, light and dark, required fields | MS-1.2. | Theme roles, shared components, required-field marks |
 | WB-1.3.1 | Company settings, Master Configuration and units | WB-1.2.2, WB-1.2.3. | `company_settings`, `master_configuration`, `units`, `unit_conversions`. |
 | WB-1.3.2 | Catalogue masters, tax master and company tax defaults | WB-1.2.3, WB-1.3.1. | `categories`, `brands`, `suppliers`, `tax_systems`, `tax_rates`, `hsn_codes`, `company_tax_defaults`. |
 | WB-1.3.3 | Tax default changes, place of supply and import/export | WB-1.3.1, WB-1.3.2. | `tax_rate_changes`, `import_jobs`, `import_rows`. |

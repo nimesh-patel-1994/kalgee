@@ -73,7 +73,7 @@ export function PermissionMatrix({
       <Table aria-label="Permissions">
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 bg-background">Module</TableHead>
+            <TableHead className="sticky left-0 z-10 bg-muted">Module</TableHead>
             {ACTIONS.map((action) => (
               <TableHead key={action} className="text-center">
                 {ACTION_LABELS[action]}

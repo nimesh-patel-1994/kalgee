@@ -60,6 +60,7 @@ export function AnnouncementDialog({
   const submit = useCreateSubmit(create.mutate)
   const form = useForm<Values>({
     resolver: zodResolver(schema),
+    mode: 'onTouched',
     defaultValues: { kind: 'announcement', title: '', body: '', startsAt: toLocalInput(new Date().toISOString()), endsAt: '' },
     // A re-read (after a 409) updates untouched fields and keeps what the user typed.
     values: announcement && toValues(announcement),
@@ -101,10 +102,10 @@ export function AnnouncementDialog({
             control={form.control}
             name="kind"
             render={({ field }) => (
-              <FormField label="Type" error={errors.kind?.message}>
+              <FormField label="Type" required error={errors.kind?.message}>
                 {(control) => (
                   <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                    <SelectTrigger {...control} ref={field.ref} className="w-full">
+                    <SelectTrigger {...control} ref={field.ref} onBlur={field.onBlur} className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -119,13 +120,13 @@ export function AnnouncementDialog({
               </FormField>
             )}
           />
-          <FormField label="Title" error={errors.title?.message}>
+          <FormField label="Title" required error={errors.title?.message}>
             {(control) => <Input {...control} {...form.register('title')} maxLength={120} autoComplete="off" disabled={pending} />}
           </FormField>
-          <FormField label="Message" error={errors.body?.message}>
+          <FormField label="Message" required error={errors.body?.message}>
             {(control) => <Textarea {...control} {...form.register('body')} maxLength={2000} disabled={pending} />}
           </FormField>
-          <FormField label="Starts" error={errors.startsAt?.message}>
+          <FormField label="Starts" required error={errors.startsAt?.message}>
             {(control) => <Input {...control} {...form.register('startsAt')} type="datetime-local" disabled={pending} />}
           </FormField>
           <FormField label="Ends (optional)" error={errors.endsAt?.message}>

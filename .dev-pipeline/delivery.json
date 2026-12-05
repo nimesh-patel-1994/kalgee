@@ -119,6 +119,16 @@
                                             "used":  4,
                                             "budget":  2,
                                             "points_per_full_budget":  3
+                                        },
+                                        {
+                                            "batch":  "WB-1.3.0",
+                                            "date":  "2026-12-05",
+                                            "window":  "seven_day",
+                                            "points_planned":  7,
+                                            "points_done":  7,
+                                            "used":  2,
+                                            "budget":  9,
+                                            "points_per_full_budget":  null
                                         }
                                     ]
                     }

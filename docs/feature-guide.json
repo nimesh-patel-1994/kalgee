@@ -1,12 +1,12 @@
 {
-  "product": "Kalgee",
+  "product": "Kalagee",
   "tagline": "Business management for your company, staff and stock",
   "version": "In development",
   "updated": "2026-12-05",
   "brand": {
-    "primary": "#2563EB"
+    "primary": "#0F766E"
   },
-  "intro": "Kalgee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.",
+  "intro": "Kalagee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.",
   "paginate": "auto",
   "include_roadmap": true,
   "sections": [
@@ -48,6 +48,43 @@
           "images": [],
           "since": "PH-1",
           "updated": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "look",
+      "title": "Look and forms",
+      "summary": "Light and dark screens, and clearly marked required fields.",
+      "features": [
+        {
+          "req": "REQ-148",
+          "title": "Light and dark themes",
+          "what": "The admin panel has a calm new look in a light and a dark version. It follows your device setting unless you choose otherwise.",
+          "how": [
+            "Open the theme switch in the top bar, or on the sign-in page.",
+            "Choose Light, Dark or System."
+          ],
+          "notes": [
+            "System follows your device. A choice of Light or Dark is remembered in that browser."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-05"
+        },
+        {
+          "req": "REQ-149",
+          "title": "Required fields are marked",
+          "what": "Fields you must fill in show a red asterisk after their title, for example Name*.",
+          "how": [
+            "Fill in every field marked with a red asterisk.",
+            "If one is left empty, it is highlighted in red with a message when you leave it or press save."
+          ],
+          "notes": [
+            "Some fields are required only for certain choices; the mark appears when they apply."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-05"
         }
       ]
     },
@@ -194,6 +231,10 @@
     }
   ],
   "whats_new": [
+    {
+      "date": "2026-12-05",
+      "text": "New look with light and dark themes, and required fields marked with a red asterisk."
+    },
     "2026-12-05: Subscription invoices, with online payment.",
     "2026-11-30: Platform dashboard, announcements, activity log and closing of company accounts.",
     "2026-11-29: Company subscriptions, with automatic suspension and expiry reminders.",

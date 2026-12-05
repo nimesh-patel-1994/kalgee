@@ -89,6 +89,7 @@ Source: `developer` = stated by the developer (never overridden); `suggested` = 
 | SD-110 | Cross-cutting | Structured logging (Serilog), global exception handler, health endpoint, rate limiting on public endpoints, audit log of every change | suggested | Profile defaults and listing §7 | review, tests | NEW 2026-11-14 10:30 |
 | SD-111 | Mobile architecture | The boilerplate's rules: Clean Architecture feature-first, `flutter_bloc`, `get_it`, `dio`, `dartz`; scaffold features and APIs with `jt_flutter_cli`; extend, never regenerate; mock repos for every API | developer (boilerplate `AGENTS.md`) | Developer's own template | `flutter analyze`, boilerplate review checklist | NEW 2026-11-14 10:30 |
 | SD-112 | Offline (mobile) | Billing, stall billing and stock scans only; encrypted local queue; server re-checks FEFO and no-negative-stock on sync | developer (listing decision #43) | Keeps the app light | offline journey tests | NEW 2026-11-14 10:30 |
+| SD-113 | Theming | Light and dark as CSS custom properties switched by a `dark` class on the root element; a small own theme store (no inline script, CSP SEC-UI-004), preference in `localStorage` only when the user picks Light or Dark; `next-themes` removed | developer (design C), mechanism suggested | Smallest change that fits the strict CSP and the existing tokens | token check, UI tests | IMPLEMENTED 2026-12-05 15:58 |
 
 ## 3. Non-functional targets
 - Scale: about 10 companies at launch, 50 to 60 products per company.

@@ -82,7 +82,7 @@ test.describe('signed-out screens', () => {
     await page.goto('/reset-password?token=reset-token-0123456789abcdef')
     await expect(page.getByLabel('Confirm new password')).toBeVisible()
     await page.getByRole('button', { name: 'Set password' }).click()
-    await expect(page.getByText('Use at least 8 characters.')).toBeVisible()
+    await expect(page.getByText('Enter the new password.')).toBeVisible()
     await expectNoViolations(page)
     await page.goto('/reset-password')
     await expect(page.getByRole('alert')).toBeVisible()

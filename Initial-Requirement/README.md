@@ -16,15 +16,15 @@
 ## Phases
 | Phase | Title | Milestones | Work batches | Status |
 |-------|-------|------------|--------------|--------|
-| [PH-1](Phase-1/requirement.md) | Platform foundation, tenancy, subscriptions and catalogue | 4 | 17 | ACTIVE |
+| [PH-1](Phase-1/requirement.md) | Platform foundation, tenancy, subscriptions and catalogue | 4 | 18 | ACTIVE |
 | [PH-2](Phase-2/requirement.md) | Buying, selling and production | 4 | 20 | OUTLINE |
 | [PH-3](Phase-3/requirement.md) | Costs, people, exhibitions and GST compliance | 4 | 20 | OUTLINE |
 | [PH-4](Phase-4/requirement.md) | eCommerce store | 4 | 20 | OUTLINE |
 | [PH-5](Phase-5/requirement.md) | Reports, insights and release readiness | 3 | 15 | OUTLINE |
 | [PH-6](Phase-6/requirement.md) | ERP Mobile App (Flutter, Android first then iOS) | 3 | 15 | OUTLINE |
-| | **Total** | 22 | **107** (about 21 weeks) | |
+| | **Total** | 22 | **108** (about 22 weeks) | |
 
-The total is an estimate. The web system (PH-1 to PH-5) is 92 work batches (about 18 weeks) and goes live at the end of PH-5; the ERP Mobile App (PH-6, 15 work batches) follows once the web system is complete. It firms up after the calibration batches: if a work batch delivers more than 6 points, phases shrink and merge; if less, they grow.
+The total is an estimate. The web system (PH-1 to PH-5) is 93 work batches (about 18 weeks) and goes live at the end of PH-5; the ERP Mobile App (PH-6, 15 work batches) follows once the web system is complete. It firms up after the calibration batches: if a work batch delivers more than 6 points, phases shrink and merge; if less, they grow.
 
 ## Calibration (filled at every batch close-out)
 | Work batch | Date | Points planned | Points done | Usage used (% of window) | Points per batch (rolling) | Notes |
@@ -38,6 +38,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 92 work batches (abou
 | WB-1.2.2 | 2026-11-29 | 8 | 8 | 7 | 9 | |
 | WB-1.2.3 | 2026-11-30 | 8 | 8 | 14 | 8.5 | |
 | WB-1.2.4 | 2026-11-30 | 6 | 6 | 4 | 6.9 | |
+| WB-1.3.0 | 2026-12-05 | 7 | 7 | about 2 | 6.9 (unchanged) | Weekly reading 25 to 27; too small to recalibrate from. Review 1 round plus 5 minor fixes, test 1 round. |
 
 ## Re-plans
 | Date | Why | What moved |
@@ -46,6 +47,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 92 work batches (abou
 | 2026-11-29 | MS-1.2 | Plan limits stay with notifications; subscription invoices and manual payments moved from old WB-1.2.3 to WB-1.2.2; Razorpay and platform administration (old WB-1.2.4) form WB-1.2.3; integration is WB-1.2.4 |
 | 2026-11-29 | MS-1.3 | Units moved to WB-1.3.1; tax master and company defaults to WB-1.3.2; default changes, place of supply and import/export form WB-1.3.3; integration is WB-1.3.4 |
 | 2026-11-29 | MS-1.4 | Product import moved to WB-1.4.1; stock engine stays 7 points (WB-1.4.2); alerts, valuation and barcodes joined WB-1.4.3 (9 points); integration and phase gate is WB-1.4.4 |
+| 2026-12-05 | Developer asked for a new look before the MS-1.3 screens | WB-1.3.0 added (Slate theme, light and dark, required fields, 7 points) |
 | 2026-11-29 | WB-1.2.1 budget | Developer raised the weekly stop for this batch only from 55% to 95%; nothing moved, 10 points used |
 
 ## ERP Mobile App (PH-6) and mobile-ready APIs

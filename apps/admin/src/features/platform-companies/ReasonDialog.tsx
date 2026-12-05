@@ -21,7 +21,7 @@ interface Props {
 }
 
 function ReasonForm({ confirmLabel, destructive, onConfirm, onDone }: Pick<Props, 'confirmLabel' | 'destructive' | 'onConfirm'> & { onDone: () => void }) {
-  const form = useForm<ReasonValues>({ resolver: zodResolver(reasonSchema), mode: 'onChange', defaultValues: { reason: '' } })
+  const form = useForm<ReasonValues>({ resolver: zodResolver(reasonSchema), mode: 'onTouched', defaultValues: { reason: '' } })
   const [failure, setFailure] = useState<string>()
   const { errors, isSubmitting } = form.formState
   const reason = useWatch({ control: form.control, name: 'reason' })
@@ -41,7 +41,7 @@ function ReasonForm({ confirmLabel, destructive, onConfirm, onDone }: Pick<Props
   return (
     <form noValidate onSubmit={onSubmit} aria-busy={isSubmitting} className="grid gap-4">
       {failure && <FormError>{failure}</FormError>}
-      <FormField label="Reason" hint={`At least ${REASON_MIN} characters. Kept with the record.`} error={errors.reason?.message}>
+      <FormField label="Reason" required hint={`At least ${REASON_MIN} characters. Kept with the record.`} error={errors.reason?.message}>
         {(control) => <Input {...control} {...form.register('reason')} maxLength={500} autoComplete="off" />}
       </FormField>
       <DialogFooter>

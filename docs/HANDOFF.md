@@ -4,6 +4,16 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-05 15:58: WB-1.3.0 DONE (CHG-063)
+- Tester PASS. Nothing committed; base b6f10f6. Open: BUG-008; developer to look at both themes via start.cmd; commit when asked (after run/secret-scan.ps1).
+- Next: WB-1.3.1 (company settings), best in a fresh session.
+
+## 2026-12-05 15:18: G2 approved, WB-1.3.0 building (CHG-062)
+- fe-builder: UI-060 to UI-063. Then lint, typecheck, tests, build, e2e, review, test, close-out. Nothing committed; base b6f10f6.
+
+## 2026-12-05 15:11: WB-1.3.0 documents written, waiting for G2 (CHG-060)
+- G1 passed. REQ-148/149, TS-024, UI-060..063, SEC-UI-007. Next after approval: fe-builder work for WB-1.3.0. MS-1.2 is committed (d9d7c57, b6f10f6); only the WB-1.3.0 documents are uncommitted. Written inline, without the spec-writer agent.
+
 ## 2026-12-05 14:55: MS-1.2 committed (d9d7c57) and pushed; admin audit fix waits for commit (CHG-059)
 - GitHub run 12: backend, api-contract, secret-scan passed; admin failed on the dependency audit. cross-spawn updated locally, checks pass. Next: commit when asked, developer pushes, confirm GitHub green. The integration suite passed on GitHub; the intermittent timeouts seen so far are on the developer computer.
 

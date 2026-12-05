@@ -63,6 +63,7 @@ export function Reports() {
   const today = todayIn('Asia/Kolkata')
   const [from, setFrom] = useState(() => addDays(today, -89))
   const [to, setTo] = useState(today)
+  const [fromLeft, setFromLeft] = useState(false)
   const error = rangeError(from, to)
 
   return (
@@ -71,8 +72,10 @@ export function Reports() {
         Reports
       </h2>
       <div className="grid gap-3 sm:flex sm:items-start">
-        <FormField label="From">{(control) => <Input {...control} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />}</FormField>
-        <FormField label="To" error={error}>
+        <FormField label="From" required error={fromLeft && !from ? 'Enter the first day.' : undefined}>
+          {(control) => <Input {...control} type="date" value={from} onChange={(event) => setFrom(event.target.value)} onBlur={() => setFromLeft(true)} />}
+        </FormField>
+        <FormField label="To" required error={error}>
           {(control) => <Input {...control} type="date" value={to} onChange={(event) => setTo(event.target.value)} />}
         </FormField>
       </div>

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { NavLink } from 'react-router'
 import { useMyPermissionsQuery } from '@/features/access/api'
 import { isAllowed } from '@/features/access/permissions'
@@ -18,24 +19,28 @@ export function SideMenu({ collapsed = false, onNavigate }: { collapsed?: boolea
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 p-3">
-      {items.map(({ to, label, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={to === '/'}
-          onClick={onNavigate}
-          title={collapsed ? label : undefined}
-          className={({ isActive }) =>
-            cn(
-              'flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50',
-              isActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
-              collapsed && 'justify-center px-0',
-            )
-          }
-        >
-          <Icon aria-hidden="true" className="size-5 shrink-0" />
-          <span className={cn(collapsed && 'sr-only')}>{label}</span>
-        </NavLink>
+      {items.map(({ group, to, label, icon: Icon }, index) => (
+        <Fragment key={to}>
+          {group !== items[index - 1]?.group && (
+            <p className={cn('px-3 pt-3 pb-1 text-xs font-medium tracking-wide text-sidebar-muted-foreground uppercase first:pt-0', collapsed && 'sr-only')}>{group}</p>
+          )}
+          <NavLink
+            to={to}
+            end={to === '/'}
+            onClick={onNavigate}
+            title={collapsed ? label : undefined}
+            className={({ isActive }) =>
+              cn(
+                'flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50',
+                isActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                collapsed && 'justify-center px-0',
+              )
+            }
+          >
+            <Icon aria-hidden="true" className="size-5 shrink-0" />
+            <span className={cn(collapsed && 'sr-only')}>{label}</span>
+          </NavLink>
+        </Fragment>
       ))}
       {permissions.isPending && (
         <div role="status" aria-label="Loading menu" className="space-y-1">

@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 test('shell loads on desktop @smoke',async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
-  await expect(page.getByText('Kalgee', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kalagee', { exact: true })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
 })

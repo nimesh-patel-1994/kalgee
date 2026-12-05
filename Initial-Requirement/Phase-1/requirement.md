@@ -1,6 +1,6 @@
 # PH-1: Platform foundation, tenancy, subscriptions and catalogue
 
-**Status:** PLANNED | **Weeks:** about 3.5 | **Work batches:** 17 (5 in MS-1.1, then 4 per milestone) | **Points planned:** 114
+**Status:** PLANNED | **Weeks:** about 3.5 | **Work batches:** 18 (5 in MS-1.1, 4 per milestone after it, plus WB-1.3.0) | **Points planned:** 121
 
 ## Goal
 A Super Admin can create companies and plans; a Company Admin can log in, configure the company, set up staff with permissions, maintain all master data and products, and hold correct stock (lots, batches, FEFO, no negative stock) with alerts and valuation. Everything later builds on this.

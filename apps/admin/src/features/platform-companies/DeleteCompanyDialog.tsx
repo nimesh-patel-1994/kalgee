@@ -22,6 +22,7 @@ import { useDeleteCompanyMutation, type Company } from './api'
 export function DeleteCompanyDialog({ company }: { company: Company }) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
+  const [touched, setTouched] = useState(false)
   const remove = useDeleteCompanyMutation(company.id)
   const navigate = useNavigate()
 
@@ -31,6 +32,7 @@ export function DeleteCompanyDialog({ company }: { company: Company }) {
       onOpenChange={(next) => {
         setOpen(next)
         setTyped('')
+        setTouched(false)
         remove.reset()
       }}
     >
@@ -50,6 +52,7 @@ export function DeleteCompanyDialog({ company }: { company: Company }) {
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault()
+            setTouched(true)
             if (typed.trim() !== company.name || remove.isPending) return
             remove.mutate(undefined, {
               onSuccess: () => {
@@ -60,8 +63,8 @@ export function DeleteCompanyDialog({ company }: { company: Company }) {
           }}
         >
           {remove.isError && <FormError>{writeMessage(problemOf(remove.error))}</FormError>}
-          <FormField label="Company name" hint={`Type "${company.name}" to confirm.`}>
-            {(control) => <Input {...control} value={typed} autoComplete="off" onChange={(event) => setTyped(event.target.value)} />}
+          <FormField label="Company name" required hint={`Type "${company.name}" to confirm.`} error={touched && !typed.trim() ? 'Enter the company name.' : undefined}>
+            {(control) => <Input {...control} value={typed} autoComplete="off" onChange={(event) => setTyped(event.target.value)} onBlur={() => setTouched(true)} />}
           </FormField>
           <AlertDialogFooter>
             <AlertDialogCancel type="button">Cancel</AlertDialogCancel>

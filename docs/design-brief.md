@@ -7,16 +7,39 @@
 > At init the developer chose to decide the look with the design system in WB-1.1.1 (a proposed palette and fonts are reviewed in the first demo).
 
 ## 1. Brand
-- DES-001 [NEW 2026-11-14 10:40] Product / brand name: Kalgee (project folder: ERPKalagee)
-- DES-002 [NEW 2026-11-14 10:40] Logo: none (wordmark placeholder "Kalgee"); to be supplied. Place files in `assets/brand/`.
+- DES-001 [IMPLEMENTED 2026-12-05 16:10] Product / brand name: Kalagee (project folder: ERPKalagee)
+- DES-002 [NEW 2026-11-14 10:40] Logo: none (wordmark placeholder "Kalagee"); to be supplied. Place files in `assets/brand/`.
   - Variants: none yet
   - Minimum size and clear space: to be set when a logo exists
 - DES-003 [NEW 2026-11-14 10:40] Tone (default): calm, professional, data-dense but readable (an ERP used all day by staff)
 
 ## 2. Colour
-- DES-010 [NEW 2026-11-14 10:40] Primary: #2563EB (default, toolkit default; to be proposed and confirmed in WB-1.1.1)
+- DES-010 [IMPLEMENTED 2026-12-05 15:58] Primary: teal #0F766E in light, #3CC6B7 in dark (design C "Slate", chosen 2026-12-05; replaces blue #2563EB)
 - DES-011 [NEW 2026-11-14 10:40] Accent: none
-- DES-012 [NEW 2026-11-14 10:40] Light and dark mode: light only for now (WB-1.1.1: "dark mode later if agreed"). The boilerplate's dark theme needs colour roles split before it is enabled.
+- DES-012 [IMPLEMENTED 2026-12-05 15:58] Light and dark mode: both, with a Light / Dark / System switch; System is the default
+- DES-013 [IMPLEMENTED 2026-12-05 15:58] Required fields: asterisk in the danger colour directly after the field title, no space ("Name*"); empty-and-touched fields get a danger border, a light danger background and a message
+- DES-014 [IMPLEMENTED 2026-12-05 15:58] Every new screen uses the semantic roles below and the components in `src/shared/ui`; no raw palette steps or literal colours in features
+
+### Slate theme: semantic roles (replaces the blue palette below when WB-1.3.0 is built)
+| Role | Light | Dark |
+|---|---|---|
+| background | #FFFFFF | #111413 |
+| card, popover | #FFFFFF | #161A19 |
+| foreground | #171A19 | #E7ECEA |
+| muted | #F2F4F3 | #212725 |
+| muted-foreground | #56605D | #A2ADA9 |
+| border | #E4E8E7 | #2B3230 |
+| input (control border) | #6F7976 | #707C78 |
+| primary / on-primary | #0F766E / #FFFFFF | #3CC6B7 / #06201D |
+| accent / on-accent | #E3F4F1 / #0B5750 | #15332F / #A7EAE1 |
+| sidebar / text | #F7F9F8 / #252B29 | #0D100F / #D6DDDB |
+| sidebar muted text | #5C6663 | #96A19D |
+| sidebar active / text | #E6ECEA / #101413 | #232A28 / #FFFFFF |
+| success / its background | #11683A / #E2F5E9 | #6FDC9C / #12321F |
+| warning / its background | #8A4B08 / #FDF0DA | #F5C06A / #372608 |
+| danger / its background | #A81B1B / #FDE8E8 | #FF9C9C / #3B1717 |
+
+Radius 8 px; system font stack and type scale unchanged. The preview pairs passed the WCAG 2.2 AA contrast check (CHG-058); WB-1.3.0 moves that check into `npm run lint:tokens` for both themes.
 
 Derived palette and contrast results (WB-1.1.1, UI-001; derived with a small Node script because Python is not installed; the values live in `apps/admin/src/index.css` and are checked by `npm run lint:tokens`, `apps/admin/scripts/check-tokens.mjs`). Status: proposed, to be reviewed in the first demo (open question 1).
 - Primary scale: hue 221.2 degrees, `primary-500` is the agreed #2563EB (DES-010); the other steps keep the hue and step the lightness (50: 97%, 100: 94, 200: 87, 300: 77, 400: 65, 600: 46, 700: 38, 800: 31, 900: 24). `on-primary` is #FFFFFF.
@@ -69,13 +92,14 @@ WCAG 2.2 AA contrast (4.5:1 for text, 3:1 for icons, control borders and focus r
 | primary-500 #2563EB | surface #FBFCFE | 5.03 | 3 | pass | Focus ring (1.4.11) |
 
 ## 3. Typography
-- DES-020 [NEW 2026-11-14 10:40] Fonts: system fonts (default). Licence: system only. A brand font can be added later.
+- DES-020 [IMPLEMENTED 2026-12-05 16:23] Font: Inter (variable), bundled with the app, tabular digits; system fonts as fallback. Licence: SIL OFL 1.1
 - DES-021 [NEW 2026-11-14 10:40] Type scale (default): 12 / 14 / 16 / 20 / 24 / 32, body line height 1.5
 
 ## 4. Reference designs
 | Ref | Kind (URL, screenshot, Figma export, none) | Source | Take from it | Do not copy | Rights |
 |-----|--------------------------------------------|--------|--------------|-------------|--------|
 | DES-030 [NEW 2026-11-14 10:40] | none | none | no reference supplied | n/a | n/a |
+| DES-031 [NEW 2026-12-05 15:11] | own mockup | docs/design/ui-preview.html, design C | colours, flat surfaces, quiet side menu | dashboard figures, chart and search box (style only, not scope) | own work |
 
 Rule: for "inspiration only" references, rebuild structure and behaviour with our own branding, copy and images.
 Never reproduce another organisation's login or payment pages so that they could pass as the real thing.
@@ -97,4 +121,4 @@ None (no reference was used).
 | # | Question | Owner | Resolved? |
 |---|----------|-------|-----------|
 | 1 | Logo, brand colour and fonts: supply, or approve the palette proposed in WB-1.1.1. | developer | no |
-| 2 | Dark mode: when (after which phase)? | developer | no |
+| 2 | Dark mode: when (after which phase)? | developer | yes: WB-1.3.0 (2026-12-05) |
