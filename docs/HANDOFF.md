@@ -4,6 +4,9 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-05 14:55: MS-1.2 committed (d9d7c57) and pushed; admin audit fix waits for commit (CHG-059)
+- GitHub run 12: backend, api-contract, secret-scan passed; admin failed on the dependency audit. cross-spawn updated locally, checks pass. Next: commit when asked, developer pushes, confirm GitHub green. The integration suite passed on GitHub; the intermittent timeouts seen so far are on the developer computer.
+
 ## 2026-12-05 14:35: test connection pooling in; full integration run still not reliably green (CHG-058)
 - Stopped after the allowed fix rounds. Open: intermittent 15 s connection timeouts to the test container on this computer (cause unknown); compare with GitHub CI after the push. Nothing committed; base fa1115e.
 

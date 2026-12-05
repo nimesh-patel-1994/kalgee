@@ -496,3 +496,8 @@
 - Measured on the 89 subscription tests: TIME_WAIT average 2357 to 211, peak 3869 to 898; 5 min 15 s to 2 min 37 s.
 - Full runs: before 464/472; after pooling 471/472 (18 min); with fsync, synchronous_commit and full_page_writes also off 458/472 (26 min). The last settings showed no benefit and were removed. The 14 failed tests of that run, rerun on the final code (24 cases), all passed; build with -warnaserror and format check clean. The final code has had one full run (the 471/472 one).
 - Socket use is no longer high, yet connections to the test container still time out now and then (15 s). Cause not established; no Windows system warnings during the last run.
+
+## CHG-059 2026-12-05 14:55: GitHub admin job, dependency audit
+- GitHub CI on d9d7c57 (run 12, from the developer's screenshot): backend (including the integration tests), api-contract and secret-scan passed; admin failed at the dependency audit, after its browser tests passed.
+- Fix: cross-spawn 7.0.6 to 7.1.2 in apps/admin/package-lock.json (critical advisories; development dependency only). Nothing else updated.
+- Local: npm audit --audit-level=high passes (10 moderate left), lint, typecheck, 322 unit tests, build and 59 browser tests pass.
