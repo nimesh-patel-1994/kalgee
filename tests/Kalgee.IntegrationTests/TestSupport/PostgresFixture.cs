@@ -32,7 +32,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         .WithUsername(OwnerRole)
         .WithPassword(OwnerPassword)
         // Room for the pooled connections of one test (application, owner and purge role).
-        .WithCommand("-c", "max_connections=300")
+        // A throwaway database: no disk flushes. Creating a database for every test made Docker's virtual disk stall for tens of
+        // seconds under load, which failed a few tests in every full run with a database timeout.
+        .WithCommand("-c", "max_connections=300", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
         .Build();
 
     public async Task InitializeAsync()
