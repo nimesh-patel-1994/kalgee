@@ -247,21 +247,90 @@ Test classes carry the trait `Batch=WB-1.3.x` next to `Scenario=BE-T-...`; each 
   - Files/modules expected: `tests/Kalgee.IntegrationTests/Journeys/CompanySetupJourneyTests.cs`, `docs/demo/MS-1.3.md`, `docs/demo/data/MS-1.3/*.csv` (original dummy data); fixes found by the regression.
   - Done when: BE-T-104 passes and the whole suite passes, including BE-T-073 to BE-T-075 over the new routes.
 
-### MS-1.4 Products and the stock engine (item level; the engine design is fixed in TS-017)
-- BE-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product master with prices, tax pre-fill, HSN, compliance by profile, images (resize), attachments limits (`products`, `product_images`, `product_compliance`); creates the `stock_items` row — REQ-023, REQ-083, REQ-084, REQ-126, TS-016
-- BE-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock schema migration: `stock_items`, `inventory_lots`, `stock_batches`, `stock_movements` (append-only trigger), `stock_adjustments`, `approval_requests`, CHECK constraints and the TS-017 indexes — REQ-024, REQ-032, TS-017
-- BE-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 `StockPostingService` + `FefoAllocator`: ordered `FOR UPDATE` item locks, lock timeout, all-or-nothing postings, ledger with `balance_after`, error mapping (`insufficient-stock`, `stock-busy`) — REQ-024, REQ-025, REQ-033, TS-017
-- BE-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock (lots and batches, Idempotency-Key required) — REQ-024, REQ-032, TS-017
-- BE-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustments with reason and approval value; approval inbox (approve runs the posting with a fresh check, reject) — REQ-026, TS-017
-- BE-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock queries: on hand per item and per lot/batch, ledger, FEFO allocation preview — REQ-024, REQ-032, REQ-033, TS-017
-- BE-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw material master, manual stock-in lots, price history (latest, weighted average) (`raw_materials`, `price_history`) — REQ-031, TS-018
-- BE-057 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock through the engine (`packing_items`) — REQ-037, TS-018
-- BE-058 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Label master with stock; wastage/spoilage/misprint postings and wastage list (`labels`) — REQ-037, REQ-031, TS-018
-- BE-059 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Alert rules and the daily alert job (low stock once per breach, expiry 30/15/7 configurable), notifications (`alert_rules`, `alerts`) — REQ-027, REQ-037, TS-019
-- BE-060 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Stock valuation at cost and at selling price; batch-wise expiry view — REQ-028, REQ-027, TS-019
-- BE-061 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Barcode/QR images and label-sheet PDF — REQ-029, TS-019
-- BE-062 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product import/export definition with HSN and tax rates (reuses BE-046/BE-047) — REQ-084, REQ-062, TS-019
-- BE-063 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Phase integration: product → opening stock → adjustment with approval → valuation → alerts journey, full PH-1 regression, cross-tenant suite, REQ-001 AC 1 on Products, `/security-audit` scanners — REQ-023 to REQ-033, REQ-NFR-001, TS-020
+### MS-1.4 Products and the stock engine (full detail written 2026-12-06, waiting for G2)
+Conventions as for MS-1.3 (trait `Batch=WB-1.4.x` next to `Scenario=BE-T-...`; routes, DTOs, validators, `ProblemCodes`, offboarding lists and purge grants per new tenant table, queries as named in tech spec 3.7). Patterns per SD-101: commands and read queries are application service methods; the stock engine is the only writer of quantities (SD-106). Security: see `security.md` (SEC-BE-019 to SEC-BE-022, SEC-BE-013, SEC-BE-014, SEC-BE-018).
+
+- BE-050 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Product master with prices, tax pre-fill, HSN, compliance by profile, plan limit, usage count; creates the `stock_items` row (`products`, `product_compliance`, `stock_items`)
+  - Implements: REQ-023, REQ-083, REQ-084, REQ-010, REQ-007 (usage), TS-016 (steps 1 to 3, 6, 8 to 12)
+  - Operations: getProductDefaults (new), listProducts, createProduct, getProduct, updateProduct, deleteProduct; deltas: deleteBrand/deleteUnit/deleteCategory refuse while products use them.
+  - Files/modules expected: `Domain/Products/Product.cs`, `ProductCompliance.cs`, `ComplianceRules.cs` (pure), `Barcode.cs` (GS1 check digit), `Domain/Stock/StockItem.cs` (row and `internal` quantity setter); `Application/Products/ProductService.cs`, `ProductQueryService.cs` (TS-016.Q1, `fields` allow-list), DTOs, validators; `Application/Limits/PlanLimitService.EnsureCanCreateProductAsync` (company lock, active products); `UsageService` and `MySubscriptionService` count products (one shared query); `Api/Endpoints/ProductEndpoints.cs` (`{productId:guid}` so `/v1/products/defaults` does not clash); migrations `Ms14Products` (part) and `Ms14ComplianceSeed`; `CompanyExportReader`, `CompanyPurger`, cross-tenant seed, contract test `ImplementedOperations`.
+  - Done when: BE-T-105, BE-T-150, BE-T-151, BE-T-154, BE-T-156 and BE-T-148 (product tables) pass.
+- BE-069 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Product images: `product-image` upload purpose, two renditions, image order (`product_images`, `files.has_renditions`)
+  - Implements: REQ-126, REQ-023, TS-016 (step 7)
+  - Operations: setProductImages; deltas: uploadFile (purposes `product-image`, and `label-design` from WB-1.4.3), getFile (`size`).
+  - Files/modules expected: `Application/Files/FileService.cs` (purpose table with limits and permission per purpose instead of the two-value check), `ImageRenditionService` with port `IImageProcessor` (decode with a 24-megapixel limit, WebP 160 and 800 px); `Infrastructure/Images/SkiaImageProcessor.cs` (SkiaSharp + NativeAssets package, licence recorded, OQ-39); `Application/Products/ProductImageService.cs`; migration `Ms14Products` (part).
+  - Done when: BE-T-152 passes.
+- BE-068 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Tax rates on products: default propagation on rows, apply to selected, product rate changes (closes shortcut(BE-066), OQ-21)
+  - Implements: REQ-062, TS-016 (steps 3 to 5), TS-014 (steps 5, 6)
+  - Operations: applyTaxDefaultToProducts (mapped now); updateCompanyTaxDefaults now returns the real `productsUpdated`.
+  - Files/modules expected: `Application/Products/ProductTaxRates.cs` (`IProductTaxRates`, TS-016.Q2 set update; registration replaces `NoProductTaxRates`, which is deleted), `Application/Products/ProductTaxService.cs` (apply to selected, rate change rows); FK on `tax_rate_changes.product_id` in `Ms14Products`.
+  - Done when: BE-T-144 still passes and BE-T-153 passes (MS-1.3 AC #1 on real products).
+- BE-062 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Product import/export definition with HSN, tax rate and compliance columns (reuses BE-046/BE-047)
+  - Implements: REQ-084, REQ-022, REQ-062, TS-019 (step 8)
+  - Operations: downloadImportTemplate, uploadImport, exportEntity and the job operations for `entity=products` (no contract change).
+  - Files/modules expected: `Application/Products/Imports/ProductImportDefinition.cs` (calls `ProductService`, never writes tables, BE-REV-027), registry entry, examples of original dummy data.
+  - Done when: BE-T-121 and BE-T-155 pass.
+- BE-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock schema migration: `inventory_lots`, `stock_batches`, `stock_movements` (append-only trigger and revoke), `stock_adjustments` (kind, value, pinned and new holding), `approval_requests`, CHECK constraints and the TS-017 indexes (`stock_items` exists from WB-1.4.1, C-5)
+  - Implements: REQ-024, REQ-032, TS-017, tech spec 3.3 and 3.7
+  - Files/modules expected: `Domain/Stock/*` entities; EF configurations; migration `Ms14StockEngine` (raw SQL only for CHECKs, partial indexes, trigger, grants); offboarding lists; architecture test that quantity setters are `internal` and called only from `StockPosting`.
+  - Done when: BE-T-106 and BE-T-148 (stock tables) pass.
+- BE-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 `StockPostingService` + `FefoAllocator`: ordered `FOR UPDATE` item locks, lock timeout, all-or-nothing postings, ledger with `balance_after`, error mapping (`insufficient-stock`, `stock-busy`), idempotency completed in the posting transaction
+  - Implements: REQ-024, REQ-025, REQ-033, TS-017 (design and MS-1.4 steps 1 to 3, 8, 9)
+  - Files/modules expected: `Domain/Stock/FefoAllocator.cs` (pure, 100% branch coverage), `StockPosting.cs`; `Application/Stock/StockPostingService.cs` (lock query TS-017.Q4 via `FromSql`, `SET LOCAL lock_timeout`), `HoldingNumberGenerator`; `Application/Common/Idempotency/IIdempotencyContext` with `CompleteInTransaction` and the 60 s takeover in `IdempotencyStore` (upgrade of shortcut(BE-005) for posting routes); problem codes.
+  - Done when: BE-T-107 to BE-T-111, BE-T-158 and BE-T-159 pass.
+- BE-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock (lots and batches, Idempotency-Key required)
+  - Implements: REQ-024, REQ-032, TS-017 (MS-1.4 step 4)
+  - Operations: postOpeningStock.
+  - Files/modules expected: `Application/Stock/OpeningStockService.cs`, DTOs, validator (unit decimals), endpoint; price history rows for lots arrive with BE-056 (the call is a port `IPriceHistoryWriter` with a no-op until WB-1.4.3).
+  - Done when: BE-T-112 passes.
+- BE-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustments with reason and approval value; approval inbox (approve runs the posting with a fresh check, reject); notifications
+  - Implements: REQ-026, REQ-025, TS-017 (MS-1.4 steps 5, 6)
+  - Operations: createStockAdjustment, listStockAdjustments, listApprovals, approveRequest, rejectRequest.
+  - Files/modules expected: `Application/Stock/AdjustmentService.cs`, `Application/Approvals/ApprovalService.cs` (conditional status update with `version`), notification templates `approval-requested` and `approval-decided`; endpoints (`RequireCompanyAdmin` on approvals).
+  - Done when: BE-T-113 and BE-T-157 pass.
+- BE-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock queries: on hand per item and per lot/batch, ledger, FEFO allocation preview
+  - Implements: REQ-024, REQ-032, REQ-033, TS-017 (MS-1.4 step 7)
+  - Operations: listStockItems, getStockItem, listStockMovements, previewStockAllocation.
+  - Files/modules expected: `Application/Stock/StockQueryService.cs` (TS-017.Q1 to Q3; finished goods only until WB-1.4.3 adds the other masters to the Q2 join), DTOs, endpoints.
+  - Done when: BE-T-114 passes.
+- BE-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw material master, manual stock-in lots, price history (latest, weighted average) (`raw_materials`, `price_history`)
+  - Implements: REQ-031, REQ-032, TS-018 (steps 1, 4, 5)
+  - Operations: listRawMaterials, createRawMaterial, updateRawMaterial, getRawMaterialPriceHistory, postStockReceipt.
+  - Files/modules expected: `Domain/StockMasters/RawMaterial.cs`, `PriceSummary.cs` (pure); `Application/StockMasters/RawMaterialService.cs`, `PriceHistoryService.cs` (replaces the no-op `IPriceHistoryWriter`); `Application/Stock/StockReceiptService.cs`; endpoints; migration `Ms14StockMasters` (part, append-only revoke on `price_history`).
+  - Done when: BE-T-115 and BE-T-160 (raw materials) pass.
+- BE-057 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock through the engine (`packing_items`)
+  - Implements: REQ-037, TS-018 (step 2)
+  - Operations: listPackingItems, createPackingItem, updatePackingItem.
+  - Files/modules expected: `Domain/StockMasters/PackingItem.cs`, `Application/StockMasters/PackingItemService.cs`, endpoints, migration (part).
+  - Done when: BE-T-116 and BE-T-160 (packing) pass.
+- BE-058 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Label master with stock; wastage/spoilage/misprint postings and wastage list (`labels`)
+  - Implements: REQ-037, REQ-031, TS-018 (steps 3, 6, 7)
+  - Operations: listLabels, createLabel, updateLabel, recordWastage, listWastage.
+  - Files/modules expected: `Domain/StockMasters/Label.cs`; `Application/StockMasters/LabelService.cs` (design file of purpose `label-design`, PDF by `%PDF-`, 5 MB); `Application/Stock/WastageService.cs` (adjustment of kind `wastage`, same approval path); endpoints; migration (part).
+  - Done when: BE-T-117, BE-T-160 (labels) and BE-T-161 pass.
+- BE-059 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Daily alert job (low stock once per breach, expiry 30/15/7 from settings), alerts and notifications (`alerts`; no `alert_rules`, C-6)
+  - Implements: REQ-027, REQ-037, TS-019 (steps 2, 3)
+  - Operations: listAlerts, acknowledgeAlert.
+  - Files/modules expected: `Domain/Alerts/StockAlert.cs`, `ExpiryThresholds.cs` (pure); `Application/Alerts/StockAlertJob.cs` (`IScheduledJob`, `[AllowCrossTenantQuery]` only for the company list), `AlertService.cs`; notification template `stock-alerts`; migration (part).
+  - Done when: BE-T-118 and BE-T-162 pass.
+- BE-060 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Stock valuation at cost and at selling price; batch-wise expiry view; per-item thresholds
+  - Implements: REQ-028, REQ-027, REQ-037, TS-019 (steps 1, 4, 5)
+  - Operations: getStockValuation, listBatchExpiry, setStockThresholds.
+  - Files/modules expected: `Application/Stock/ValuationService.cs` (TS-019.Q3), `ExpiryQueryService.cs` (Q5), `StockThresholdService.cs`; `StockQueryService` Q2 join extended to the three masters; endpoints.
+  - Done when: BE-T-119 and BE-T-164 pass.
+- BE-061 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Barcode/QR images and label-sheet PDF (first part to move to WB-1.4.4 if the re-size is approved)
+  - Implements: REQ-029, TS-019 (steps 6, 7)
+  - Operations: getProductBarcode, printBarcodeLabels.
+  - Files/modules expected: `Application/Barcodes/BarcodeService.cs`, `LabelSheetService.cs` (MigraDoc), port `IBarcodeRenderer`; `Infrastructure/Barcodes/ZxingBarcodeRenderer.cs` (ZXing.Net, licence recorded, OQ-43); endpoints with `Content-Disposition`.
+  - Done when: BE-T-120 and BE-T-163 pass.
+- BE-063 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Phase integration: products and stock journey, full PH-1 regression, cross-tenant suite, REQ-001 AC 1 on Products, REQ-007 AC 2 with product counts, `/security-audit` scanners, demo `docs/demo/PH-1.md`
+  - Implements: REQ-023 to REQ-033, REQ-037, REQ-083, REQ-084, REQ-001, REQ-007, REQ-NFR-001, REQ-NFR-009, TS-020 (WB-1.4.4 detail)
+  - Files/modules expected: `tests/Kalgee.IntegrationTests/Journeys/ProductsAndStockJourneyTests.cs`, `docs/demo/PH-1.md`, `docs/demo/data/PH-1/*.csv` (original dummy data); fixes found by the regression.
+  - Done when: BE-T-122 passes and the whole suite passes, including BE-T-073 to BE-T-075 over the new routes.
+- BE-070 [NEW 2026-12-06 18:00] @PH-1 @WB-1.4.4 PH-1 gate shortcuts: per-user upload rate limit and daily clean-up of unreferenced files (closes shortcut(BE-015))
+  - Implements: REQ-126, SEC-BE-013, TS-020 (WB-1.4.4 step 3)
+  - Files/modules expected: rate-limit policy `uploads` (30 per minute per user, 429 with `Retry-After`) on `uploadFile`; `Application/Files/OrphanFileCleanupJob.cs` (files older than 24 hours that no user photo, company logo, product image or label refers to; storage and row removed; allow-listed cross-tenant job).
+  - Done when: BE-T-165 passes.
 
 ## 2. Coding standards
 Base: `stack-dotnet` and `stack-postgresql` profiles. Project-specific rules (each traces to an `SD` decision):
@@ -307,6 +376,11 @@ Request lifecycle (TS-001 step 2): forwarded headers → Serilog request log →
 - BE-REV-025 From MS-1.3: a company secret scope comes only from `SecretScopes.Company(requestContext.CompanyId)`, never from a route or body value; secret values never appear in a DTO, log, audit detail or export; a key is replaced or cleared, never read back (SEC-BE-012, SEC-BE-017).
 - BE-REV-026 Every new tenant table is in the `CompanyExportReader` allow-list (or listed as excluded with a reason), in the `CompanyPurger` delete list and in the purge-role grant of its migration; BE-T-148 fails otherwise.
 - BE-REV-027 Imports and exports go only through registered definitions; a definition calls its master service rules (validation, uniqueness, permissions) and never writes tables directly; untrusted cell text is never evaluated, logged in full or used in a file path (SEC-BE-014, SEC-BE-018).
+- BE-REV-028 From MS-1.4: quantities change only in `StockPostingService` (architecture test green); item rows are locked in id order before holdings are read; every posting route requires `Idempotency-Key` and completes it in the posting transaction; quantities respect the unit's decimals; costs on a reduce come from the holdings, never from the request (SD-106, SEC-BE-019).
+- BE-REV-029 Approvals: approve and reject are Company Admin only, decided once by a conditional update with `version`; the approval value is read on the server; wastage takes the adjustment path; every decision and failure is audited (SEC-BE-020).
+- BE-REV-030 Products: rates written only by `ProductService`, `ProductTaxRates` and `ProductTaxService`, each change of a product's own rates in `tax_rate_changes`; propagation is one set update; plan limit checked under the company lock for every create path (API and import); compliance validated only against the seeded profile fields (TS-016).
+- BE-REV-031 Files, barcodes and PDFs: upload purposes come from one table (type by content, size, permission per purpose); images decoded with the pixel limit; design PDFs never parsed; barcode and label PDF requests capped; no product text rendered as markup (SEC-BE-021).
+- BE-REV-032 MS-1.4 tables: `stock_movements` and `price_history` revoked for update/delete/truncate with the trigger; CHECKs as in tech spec 3.7; every new tenant table in export, purge and purge grant (BE-REV-026); jobs that cross tenants only list companies and then run in the company's scope (SEC-BE-022).
 - Security items: see `security.md` sections "Cross-cutting", "Backend" and "Platform and abuse controls".
 
 ## 5. Unit test scenarios
@@ -433,6 +507,22 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-147 | Import lifecycle (int.) | upload → validating → preview; fix a row; revalidate; confirm; worker restart mid-validation; tenant B reads A's job; staff without `<entity>:create` | statuses in order; row valid after fix; confirm skips invalid rows (OQ-32), a row made invalid by data changed since preview sends the job back with `rows-changed` and nothing imported; job resumes; 404; 403 | BE-046 |
 | BE-T-148 | Offboarding coverage (int.) | company with rows in every new MS-1.3 table and a company secret; export then purge | each table in the export or on the excluded list; no secret or bank number exported; rows and company-scope secrets gone; other company untouched (extended each batch) | BE-036, BE-037, BE-049 |
 | BE-T-149 | Import cleanup (int.) | jobs 29 and 31 days old; two runner instances | only the 31-day job and its rows removed; one run | BE-046 |
+| BE-T-150 | Products (int.) | create with `taxOnDefault` (defaults 6/6/12); without defaults; duplicate SKU (case) and barcode; barcode `8901234567891` with a wrong check digit; global Food category; unit of company B; staff without `products:create`; stale `version`; `getProductDefaults` as staff | rates copied; 422 `tax-defaults-not-set`; 409 `sku-taken` / `barcode-taken`; 400 on `barcode`; created with profile food; 404; 403; 409 `conflict-version`; defaults returned | BE-050 |
+| BE-T-151 | Compliance (unit + int.) | Food product without each FSSAI and Legal Metrology field; Packaged without `dimensions`; Other with none; unknown field code; category changed Food → Other | 400 per missing `compliance.<code>` (AC REQ-083 #1); saved; saved (AC REQ-083 #2); 400; saved, food values dropped | BE-050 |
+| BE-T-152 | Product images (int.) | upload `product-image` 1.5 MB PNG; 3 MB PNG; 30-megapixel PNG; staff without products permissions; set 3 images then reorder; image of company B; a 9th image; image used by another product; `getFile size=thumb` | 201 with renditions 160/800; 413 with `maxBytes` (AC REQ-126 #1); 422 `image-too-large`; 403; `getProduct` lists them in order (AC REQ-126 #2); 404; 400; 409 `image-in-use`; WebP ≤ 160 px | BE-069 |
+| BE-T-153 | Tax on products (int.) | default 6+6; A on default, B own 2.5+2.5; default → 9+9; apply default to B; apply with a company-B id; apply without defaults; exempt product selected | only A changes, `productsUpdated` 1, A's row 9/9/18 (AC WB-1.3.3 #1 on rows, REQ-062 #4); B on default with one `product`/`apply-default` rate change; 404 and nothing changed; 422; skipped | BE-068 |
+| BE-T-154 | Product limit and usage (int.) | plan with 2 products: create 3rd; two parallel creates at 1 of 2; deactivate one, create; reactivate at 2 of 2; usage and subscription view | 422 `plan-limit-reached` (`limit=products`); exactly one succeeds; created; 422; product count = active products (REQ-007 AC 2 data) | BE-050 |
+| BE-T-155 | Product import (int.) | file with full columns; update by SKU; `taxRate` empty / 18; unknown unit; category "Own > Child" and global "Food"; Food row missing `ingredients`; 3rd row over the plan limit; export with a name "=1+1" | created; updated, audited with the job; on default / own 9+9+18 with a rate change `import`; `unknown-unit`; both resolve; row invalid on `ingredients`; row invalid `plan-limit-reached`; `'=1+1`, template columns | BE-062 |
+| BE-T-156 | Product list and delete (int.) | `q` by SKU prefix, barcode, name part; `fields=id,name,onHandQty`; `fields=passwordHash`; sort `-updatedAt`; delete a new product; delete one with a rate change; delete a brand and a unit in use | matches; only those fields; 400; ordered; 204 with its stock row gone; 422 `product-in-use`; 422 `brand-in-use` / `unit-in-use` | BE-050 |
+| BE-T-157 | Approvals (int.) | staff reduce above the value; Company Admin reduce above the value; approve; same approve again with the same key; approve with another key; reject without note / with note; staff calls approve; 'login as' approve | 202 pending, stock unchanged, admins notified; 201 applied; applied, requester notified; replay of the first 200; 409 `approval-already-decided`; 400 / rejected; 403; audited with the Super Admin and impersonation flag | BE-054 |
+| BE-T-158 | Posting idempotency (int.) | posting that fails after the movement insert (fault injected); retry after 61 s with an `in_progress` record of the same hash (fake clock); postOpeningStock without the key | nothing posted and no completed record; the retry runs once; 400 | BE-052 |
+| BE-T-159 | Engine rules (unit + int. + architecture) | quantity 1.5 pcs (decimals 0); opening after an adjustment; batch expiry before manufacturing; batch selling 105 with MRP 100; holding number reused; unit change of a stocked product; quantity setter called outside `StockPosting` | 400; 422 `opening-stock-closed`; 400; 422 `price-above-mrp`; 409 `holding-number-taken`; 422 `unit-locked`; architecture test fails | BE-051, BE-052 |
+| BE-T-160 | Stock masters (int.) | raw material duplicate code (case); packing duplicate name; label for product, size, language twice; label design PDF 4 MB / EXE renamed .pdf / PNG 3 MB; masters of company B by id; create makes a stock row | 409 `code-taken`; 409 `name-taken`; 409 `label-exists`; 201 / 415 / 413; 404; row with holding kind lot | BE-056, BE-057, BE-058 |
+| BE-T-161 | Wastage (int.) | misprint on a raw material; staff spoilage above the approval value; Company Admin approves it; list by reason and type; spoilage beyond stock | 400; 202 pending; posted with source `wastage`; listed with value and user; 422 `insufficient-stock` | BE-058 |
+| BE-T-162 | Alert job details (int., fake clock) | restock above the minimum then fall again; batch at 40, 20, 12 and −1 days over four runs; job twice a day; acknowledge; company B's items; notification dedupe | resolved then a new alert; alerts 30, 15, 0 once each (no late 30 at 12 days); nothing new; acknowledged, still open; only B's alerts in B; one notification per admin per day | BE-059 |
+| BE-T-163 | Barcodes (int.) | product with valid EAN-13; with text barcode; without barcode; `symbology=ean13` on text; QR svg; 30 labels on `a4-24`; 501 for one product; 1,001 in all; product of company B | EAN-13 PNG; Code 128; Code 128 of the SKU; 422 `barcode-not-encodable`; SVG; PDF of 2 pages and 30 labels (PdfPig); 400; 400; 404 | BE-061 |
+| BE-T-164 | Valuation and expiry (int.) | raw material 10 kg at 50; finished batch without selling price; expiry view within 30 days with an expired lot; thresholds with 2 decimals on a pcs item | cost 500, selling null (OQ-T9); product selling price used; listed by expiry, expired included; 400 | BE-060 |
+| BE-T-165 | PH-1 gate (int., fake clock) | 31 uploads in a minute by one user; unreferenced file 25 h old, referenced one, unreferenced 1 h old | 31st 429 with `Retry-After`; only the 25 h file and its storage removed | BE-070 |
 | BE-T-105 | Product validation (unit + int.) | MRP 100 selling 105; HSN 3 digits; Food product without FSSAI fields; Other category | refused; refused; refused; no compliance required (AC WB-1.4.1, REQ-083) | BE-050 |
 | BE-T-106 | Stock schema (int.) | direct SQL sets `qty_on_hand = -1`; UPDATE on `stock_movements` | CHECK violation; trigger exception | BE-051 |
 | BE-T-107 | FefoAllocator (unit) | batches 10 Jan and 20 Jan, allocate 5; null expiry; ties; pinned batch; shortfall | 10 Jan first (AC WB-1.4.2 #1); nulls last; by received_at; pinned only; `Shortfall(available)` | BE-052 |
@@ -464,7 +554,7 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-133 | Offboarding data (int.) | export content; formula cell; purge; other company | no hashes or secrets; neutralised; tenant rows and files gone, invoices kept; untouched | BE-034 |
 | BE-T-134 | Audit labels (int.) | entry with company, admin role and photo ids; foreign id | names returned; no label | BE-067 |
 
-Coverage target: 80% lines on `Kalgee.Domain` and `Kalgee.Application`; 100% branch coverage on `Gstin`, `FefoAllocator`, `PermissionSet` and `TaxCalculator`.
+Coverage target: 80% lines on `Kalgee.Domain` and `Kalgee.Application`; 100% branch coverage on `Gstin`, `FefoAllocator`, `PermissionSet` and `TaxCalculator`; from MS-1.4 also `ComplianceRules`, `ExpiryThresholds`, `PriceSummary` and `Barcode`.
 
 Manual check (developer, never reported as passed by automation):
 - BE-M-001 (WB-1.2.3) With Razorpay test keys saved in platform settings and the API reachable through a public tunnel: pay an invoice in Checkout, confirm the webhook arrives, the invoice shows Paid and the subscription end date moves.

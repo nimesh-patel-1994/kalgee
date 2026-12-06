@@ -37,3 +37,5 @@ export const CategoriesPage = lazy(() => import('@/features/categories/Categorie
 export const PlatformSettingsPage = lazy(() => import('@/features/settings/PlatformSettingsPage'))
 export const ActivityPage = lazy(() => import('@/features/activity/ActivityPage'))
 export const OffboardingPage = lazy(() => import('@/features/offboarding/OffboardingPage'))
+export const ProductsPage = lazy(() => import('@/features/products/ProductsPage'))
+export const ProductFormPage = lazy(() => import('@/features/products/ProductFormPage'))

@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 
+using Kalgee.Application.Access;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
+using Kalgee.Domain.Access;
 using Kalgee.Domain.Files;
 using Kalgee.Domain.Users;
 
@@ -41,13 +43,18 @@ public sealed class FileService
     private readonly ITenantContext _tenant;
     private readonly ICurrentUser _currentUser;
     private readonly IFileStorage _storage;
+    private readonly PermissionService _permissions;
+    private readonly ImageRenditionService _renditions;
 
-    public FileService(IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, IFileStorage storage)
+    public FileService(
+        IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, IFileStorage storage, PermissionService permissions, ImageRenditionService renditions)
     {
         _db = db;
         _tenant = tenant;
         _currentUser = currentUser;
         _storage = storage;
+        _permissions = permissions;
+        _renditions = renditions;
     }
 
     /// <summary>Reads at most the limit; a longer body is refused (413) without being read to the end.</summary>
@@ -90,14 +97,20 @@ public sealed class FileService
     public async Task<FileRefDto> UploadAsync(string purpose, string originalName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(originalName);
-        if (purpose is not (StoredFile.PurposeAvatar or StoredFile.PurposeCompanyLogo))
+        // shortcut(BE-069): label-design (WB-1.4.3) is not accepted yet; upgrade with the label master, which adds the PDF type and its 5 MB limit.
+        if (purpose is not (StoredFile.PurposeAvatar or StoredFile.PurposeCompanyLogo or StoredFile.PurposeProductImage))
         {
-            throw new ValidationFailedException("purpose", "purpose must be avatar or company-logo.");
+            throw new ValidationFailedException("purpose", "purpose must be avatar, company-logo or product-image.");
         }
 
         if (purpose == StoredFile.PurposeCompanyLogo && _currentUser.RoleKind is not (RoleKind.SuperAdmin or RoleKind.CompanyAdmin))
         {
             throw new ForbiddenException();
+        }
+
+        if (purpose == StoredFile.PurposeProductImage)
+        {
+            await EnsureMayUploadProductImageAsync(cancellationToken);
         }
 
         if (content.Length == 0)
@@ -106,6 +119,8 @@ public sealed class FileService
         }
 
         var contentType = DetectImageType(content.Span) ?? throw new UnsupportedFileTypeException("Only PNG, JPEG and WebP images are allowed.");
+        // The original is kept as it came; the renditions are made from the image decoded once, and an unreadable image is refused before anything is stored.
+        (byte[] Thumb, byte[] Medium)? renditions = purpose == StoredFile.PurposeProductImage ? _renditions.Create(content.ToArray()) : null;
         var companyId = _tenant.CompanyId;
         var id = StoredFile.NewId();
         var name = originalName[(originalName.LastIndexOfAny(['/', '\\']) + 1)..].Trim();
@@ -119,18 +134,30 @@ public sealed class FileService
             Sha256 = SHA256.HashData(content.Span),
             StorageKey = $"files/{companyId?.ToString("N") ?? "platform"}/{id:N}",
             OriginalName = name,
+            HasRenditions = renditions is not null,
         };
         file.UseId(id);
 
-        await _storage.SaveAsync(file.StorageKey, content, cancellationToken);
         try
         {
+            await _storage.SaveAsync(file.StorageKey, content, cancellationToken);
+            if (renditions is { } made)
+            {
+                await _storage.SaveAsync(ImageRenditionService.KeyOf(file.StorageKey, ImageSize.Thumb), made.Thumb, cancellationToken);
+                await _storage.SaveAsync(ImageRenditionService.KeyOf(file.StorageKey, ImageSize.Medium), made.Medium, cancellationToken);
+            }
+
             _db.Files.Add(file);
             await _db.SaveChangesAsync(cancellationToken);
         }
         catch
         {
             _storage.Delete(file.StorageKey);
+            foreach (var key in ImageRenditionService.RenditionKeys(file.StorageKey))
+            {
+                _storage.Delete(key);
+            }
+
             throw;
         }
 
@@ -141,8 +168,9 @@ public sealed class FileService
     /// A company user reads the files of the own company and the platform file that is the company's logo; the Super Admin without
     /// a company reads platform files and the logo of any company. Anything else is "not found".
     /// </summary>
-    public async Task<FileContent> OpenAsync(Guid fileId, CancellationToken cancellationToken)
+    public async Task<FileContent> OpenAsync(Guid fileId, string? size, CancellationToken cancellationToken)
     {
+        var rendition = ParseSize(size);
         var companyId = _tenant.CompanyId;
         if (companyId is null && _currentUser.RoleKind != RoleKind.SuperAdmin)
         {
@@ -157,8 +185,29 @@ public sealed class FileService
                     || (f.CompanyId == null && f.Purpose == StoredFile.PurposeCompanyLogo && _db.Companies.Any(c => c.Id == companyId && c.LogoFileId == f.Id))),
                 cancellationToken)
             ?? throw new NotFoundException();
-        var stream = _storage.OpenRead(file.StorageKey) ?? throw new NotFoundException();
-        return new FileContent(stream, file.ContentType, file.OriginalName);
+        // A file without renditions answers every size with the original.
+        var useRendition = rendition != ImageSize.Original && file.HasRenditions;
+        var stream = _storage.OpenRead(useRendition ? ImageRenditionService.KeyOf(file.StorageKey, rendition) : file.StorageKey) ?? throw new NotFoundException();
+        return new FileContent(stream, useRendition ? "image/webp" : file.ContentType, file.OriginalName);
+    }
+
+    private static ImageSize ParseSize(string? size) => size switch
+    {
+        null or "" or "original" => ImageSize.Original,
+        "thumb" => ImageSize.Thumb,
+        "medium" => ImageSize.Medium,
+        _ => throw new ValidationFailedException("size", "size is original, thumb or medium."),
+    };
+
+    /// <summary>A product image is uploaded by someone who may create or edit products (SEC-BE-021).</summary>
+    private async Task EnsureMayUploadProductImageAsync(CancellationToken cancellationToken)
+    {
+        var userId = _currentUser.UserId ?? throw new ForbiddenException();
+        var permissions = (await _permissions.GetEffectiveAsync(userId, cancellationToken)).Permissions;
+        if (!permissions.Contains(ModuleCatalogue.Products, PermissionAction.Create) && !permissions.Contains(ModuleCatalogue.Products, PermissionAction.Edit))
+        {
+            throw new ForbiddenException();
+        }
     }
 
     /// <summary>True when the id is a photo (purpose avatar) of that company; null means the platform.</summary>

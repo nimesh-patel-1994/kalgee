@@ -30,12 +30,15 @@ public sealed class GlobalCategoryTests : CompanyTestBase
 
         Assert.Equal(["food", "packaged", "other"], profiles.Select(p => Text(p, "code")));
         var food = profiles.Single(p => Text(p, "code") == Text(sweets, "profileCode")).GetProperty("fields").EnumerateArray().ToList();
-        Assert.Equal(["vegStatus", "ingredients", "nutrition", "allergens", "storage"], food.Select(f => Text(f, "code")));
+        // FSSAI and, from WB-1.4.1 (OQ-38), the Legal Metrology fields of packaged food.
+        Assert.Equal(
+            ["vegStatus", "ingredients", "nutrition", "allergens", "storage", "manufacturer", "genericName", "netQuantity", "consumerCare", "countryOfOrigin"],
+            food.Select(f => Text(f, "code")));
         Assert.Equal("choice", Text(food[0], "type"));
         Assert.Equal(2, food[0].GetProperty("choices").GetArrayLength());
         Assert.False(food[1].TryGetProperty("choices", out _));
         Assert.Equal(
-            ["manufacturer", "genericName", "netQuantity", "consumerCare", "countryOfOrigin"],
+            ["manufacturer", "genericName", "netQuantity", "consumerCare", "countryOfOrigin", "dimensions"],
             profiles[1].GetProperty("fields").EnumerateArray().Select(f => Text(f, "code")));
         Assert.Empty(profiles[2].GetProperty("fields").EnumerateArray());
     }

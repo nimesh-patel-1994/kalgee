@@ -32,15 +32,17 @@ export function useTaxSystemsQuery() {
 }
 
 /** The rates of a system, lowest first; the list is small, so one page holds it. */
-export function useTaxRatesQuery(systemCode: string) {
+export function useTaxRatesQuery(systemCode: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: taxKeys.rates(systemCode),
     queryFn: () => unwrap(apiClient.GET('/v1/tax/rates', { params: { query: { ...onePage, systemCode } } })),
   })
 }
 
-export function useHsnCodesQuery(params: HsnParams) {
+export function useHsnCodesQuery(params: HsnParams, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: taxKeys.hsn(params),
     queryFn: () => unwrap(apiClient.GET('/v1/tax/hsn-codes', { params: { query: params } })),
     placeholderData: keepPreviousData,

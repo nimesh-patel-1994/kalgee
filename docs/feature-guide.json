@@ -367,9 +367,58 @@
           "updated": "2026-12-06"
         }
       ]
+    },
+    {
+      "id": "products",
+      "title": "Products",
+      "summary": "Your finished goods, with prices, tax and the information the law requires on the label.",
+      "features": [
+        {
+          "req": "REQ-083",
+          "title": "Add and edit products",
+          "what": "Each product has its name, code, barcode, category, unit, description, photos and prices (cost, MRP, selling and wholesale). The fields the law asks for appear automatically for the product's category.",
+          "how": [
+            "Open Products and choose Add product.",
+            "Enter the name, code, category and unit, then the prices.",
+            "Fill in the extra fields that appear for the category, for example the food licence details for food products.",
+            "Add photos, then save."
+          ],
+          "notes": [
+            "The selling price and the wholesale price cannot be above the MRP.",
+            "Tax is filled in from your company default and can be changed per product.",
+            "A product that has already been used cannot be deleted; make it inactive instead.",
+            "To edit products your role needs view access to categories, units and brands."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-06"
+        },
+        {
+          "req": "REQ-084",
+          "title": "Tax code and bulk import of products",
+          "what": "Every product needs a tax (HSN) code of at least 4 digits. You can add or update many products at once from a spreadsheet, and apply a changed company tax rate to chosen products.",
+          "how": [
+            "Open Products and choose Import, then download the template.",
+            "Fill in one row per product and upload the file.",
+            "Check the preview, fix rows marked as wrong, then confirm.",
+            "To move products back to the company tax rate, open Settings, then Tax, and choose Apply default to selected."
+          ],
+          "notes": [
+            "A row without a tax code is marked wrong and is not imported.",
+            "Products with their own tax rates are not changed when the company default changes, unless you apply the default to them."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-06"
+        }
+      ]
     }
   ],
   "whats_new": [
+    {
+      "date": "2026-12-06",
+      "text": "Products: add and edit products with prices, tax code, photos and the compliance fields for their category, import them from a spreadsheet and apply the company tax rate to chosen products."
+    },
     {
       "date": "2026-12-06",
       "text": "Setting up a new company from the first sign-in to the first imports now works step by step as in the demo, and the staff count on the subscription page stays current."

@@ -16,6 +16,9 @@ public interface ILimitService
     /// </summary>
     Task EnsureCanCreateStaffAsync(CancellationToken cancellationToken);
 
+    /// <summary>Refuses when the plan allows no further active product (TS-016 step 8); the same locking rule as for staff.</summary>
+    Task EnsureCanCreateProductAsync(CancellationToken cancellationToken);
+
     /// <summary>The request rate of the plan, or null when it sets none.</summary>
     Task<int?> GetApiRequestsPerMinuteAsync(CancellationToken cancellationToken);
 }
@@ -29,6 +32,7 @@ public sealed class PlanLimitService : ILimitService
     public const string PlanLimitReached = "plan-limit-reached";
 
     private const string StaffUpgradeHint = "Upgrade the plan to add more staff, or deactivate a staff member.";
+    private const string ProductUpgradeHint = "Upgrade the plan to add more products, or deactivate a product.";
 
     private readonly IAppDbContext _db;
     private readonly ITenantContext _tenant;
@@ -77,6 +81,34 @@ public sealed class PlanLimitService : ILimitService
                     ["used"] = used,
                     ["max"] = limit,
                     ["upgradeHint"] = StaffUpgradeHint,
+                },
+            };
+        }
+    }
+
+    public async Task EnsureCanCreateProductAsync(CancellationToken cancellationToken)
+    {
+        var companyId = _tenant.CompanyId ?? throw new ForbiddenException();
+        await _db.LockCompanyLimitsAsync(companyId, cancellationToken);
+        var max = await LatestOf(_db, companyId)
+            .Select(s => s.MaxProducts)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (max is not { } limit)
+        {
+            return;
+        }
+
+        var used = await _db.Products.CountAsync(p => p.Active, cancellationToken);
+        if (used >= limit)
+        {
+            throw new BusinessRuleException(PlanLimitReached, $"The plan allows {limit} products and {used} are in use. {ProductUpgradeHint}")
+            {
+                Extensions = new Dictionary<string, object>
+                {
+                    ["limit"] = "products",
+                    ["used"] = used,
+                    ["max"] = limit,
+                    ["upgradeHint"] = ProductUpgradeHint,
                 },
             };
         }

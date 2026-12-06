@@ -291,21 +291,70 @@ Every item: app admin; new screens use theme roles and `src/shared/ui` (DES-014)
   - Behaviour: menu groups added (see section 2); J-7 as described in section 6.
   - Done when: UI-T-044 passes; axe has no serious or critical finding on the MS-1.3 screens in light and dark at 375 and 1280 px; Hallmark has no Floor finding.
 
-### MS-1.4 Products and the stock engine (item level)
-- UI-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product list (search, category filter, visible-on-website badge) — REQ-023, TS-016; listProducts
-- UI-045 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 Product form with prices (selling ≤ MRP), tax pre-filled from default, HSN, dynamic compliance section by category profile, images — REQ-023, REQ-083, REQ-084, REQ-126, TS-016; createProduct, getProduct, updateProduct, deleteProduct, setProductImages, uploadFile, listCategories, listUnits, listHsnCodes, getCompanyTaxDefaults, listComplianceProfiles
-- UI-059 [NEW 2026-11-29 14:40] @PH-1 @WB-1.4.1 Product import through the wizard — REQ-084, TS-019; uploadImport (products)
-- UI-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock entry (lots for RM/packing/labels, batches for finished goods) — REQ-024, REQ-032, TS-017; postOpeningStock, listStockItems
-- UI-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustment form (add/reduce, reason required, FEFO preview or chosen batch, "needs approval" notice) — REQ-026, REQ-025, REQ-033, TS-017; createStockAdjustment, previewStockAllocation, getStockItem, listStockAdjustments
-- UI-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Approval inbox (Company Admin) — REQ-026, TS-017; listApprovals, approveRequest, rejectRequest
-- UI-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock on hand by item and batch/lot, and the movement ledger — REQ-024, REQ-032, REQ-033, TS-017; listStockItems, getStockItem, listStockMovements
-- UI-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw materials master with stock view, stock-in and price history — REQ-031, TS-018; listRawMaterials, createRawMaterial, updateRawMaterial, getRawMaterialPriceHistory, postStockReceipt
-- UI-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock view and stock-in — REQ-037, TS-018; listPackingItems, createPackingItem, updatePackingItem, postStockReceipt
-- UI-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Labels master with stock view; wastage/spoilage/misprint entry and wastage list — REQ-037, REQ-031, TS-018; listLabels, createLabel, updateLabel, recordWastage, listWastage, uploadFile
-- UI-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Alerts list, dashboard widgets (low stock, expiring), batch-wise expiry view, minimum stock settings — REQ-027, REQ-037, TS-019; listAlerts, acknowledgeAlert, listBatchExpiry, setStockThresholds
-- UI-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Valuation view (cost and selling price per stock type) — REQ-028, TS-019; getStockValuation
-- UI-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Print labels dialog (barcode/QR, count) — REQ-029, TS-019; getProductBarcode, printBarcodeLabels
-- UI-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Phase integration: journey J-8, Products view-only check, Hallmark and axe pass of all PH-1 screens — REQ-001, REQ-023 to REQ-033, TS-020
+### MS-1.4 Products and the stock engine (full detail written 2026-12-06, waiting for G2)
+Every item: app admin; conventions of the MS-1.3 section (theme roles, `FormField required`, loading/empty/error/403 states, `version` on updates, Zod schemas from the contract, MSW handlers with original dummy data, browser tests tagged `@WB-1.4.x`). Stock forms: one `Idempotency-Key` per submission, made when the form opens or the dialog confirms, reused on retry after `stock-busy` or a network error and replaced after any field change (UI-REV-021); quantities formatted and validated by the unit's decimals; the UI never computes stock itself, it shows the server's result. Images and design files load through the authenticated blob helper (SEC-UI-009). New features: `products`, `stock`, `approvals`, `stock-masters`, `alerts`, `barcodes`.
+
+- UI-044 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Product list (search, category filter, visible-on-website badge)
+  - Implements: REQ-023, TS-016; Uses API: listProducts (`fields`), listCategories, exportEntity (products); DES-014
+  - Behaviour: route `/products`, `products:view`; table with main image thumbnail (`size=thumb`), name, SKU, category, MRP, selling price, on hand, badges "Hidden on website" and "Inactive"; search (name, SKU, barcode), category and Active filters, sort by name or last change; New (with `products:create`), Import and Export (with `products:create` / `products:export`); row opens the form. Empty state "No products yet" with New and Import.
+  - Done when: UI-T-045 passes.
+- UI-045 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Product form with prices (selling ≤ MRP), tax pre-filled from default, HSN, dynamic compliance section by category profile, images
+  - Implements: REQ-023, REQ-083, REQ-084, REQ-126, REQ-062, TS-016; Uses API: getProductDefaults, createProduct, getProduct, updateProduct, deleteProduct, setProductImages, uploadFile (`product-image`), getFile (`size`), listCategories, listBrands, listUnits, listHsnCodes, listTaxRates, listReferenceComplianceProfiles; DES-013, DES-014
+  - Behaviour: routes `/products/new`, `/products/:productId`. Sections: Basics (name*, SKU*, barcode with check-digit hint, category* (own and global in one picker), brand, unit* (locked with a note once stock moved), description, Visible on website, Active); Prices (MRP*, selling*, cost, wholesale; "Selling price cannot be above MRP" shown on blur and on `price-above-mrp`); Tax (HSN* with lookup, tax type, "Use company default" switch on by default showing the default rates from getProductDefaults, or a rate select that fills CGST/SGST/IGST read-only; "Tax defaults not set" notice when not configured); Compliance (fields of the category's profile rendered from listReferenceComplianceProfiles, required marks from the profile; Food shows the FSSAI and Legal Metrology groups; Other shows "No compliance fields for this category"; a missing FSSAI licence shows a warning with a link for the Company Admin); Images (up to 8, PNG/JPEG/WebP, 2 MB checked before sending and 413 shown with the limit, reorder by buttons, first is main, remove). Save creates the product, then sets images; delete with confirmation, `product-in-use` shown with "Deactivate instead".
+  - Depends on: editing a product needs view access to Categories, Units and Brands (and `tax:view` to choose own tax rates); without Categories or Units the form shows "Ask your admin to give you view access to Categories and Units.", without Brands the brand choice is simply empty, and the category filter of the list hides itself.
+  - Done when: UI-T-046, UI-T-074, UI-T-075 and UI-T-076 pass.
+- UI-059 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Product import through the wizard
+  - Implements: REQ-084, REQ-022, TS-019 (step 8); Uses API: the UI-041 operations with `entity=products`
+  - Behaviour: the UI-041 wizard opened from the product list; the preview grid shows the product columns (compliance columns only when filled); row errors (`required` on hsnCode, `unknown-unit`, `plan-limit-reached`) shown per cell.
+  - Done when: UI-T-077 passes.
+- UI-064 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 'Apply to selected' product picker on the tax settings page (rest of UI-058, OQ-21)
+  - Implements: REQ-062, TS-016 (step 5); Uses API: listProducts, applyTaxDefaultToProducts
+  - Behaviour: Company Admin only, on `/settings/tax`; "Apply default to products…" opens a dialog listing products with their rates and an "on default" badge, search and multi-select (≤ 500), confirm shows the count; result "N products updated"; `tax-defaults-not-set` disables the action.
+  - Done when: UI-T-078 passes.
+- UI-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock entry (batches for finished goods, lots for raw material, packing and labels)
+  - Implements: REQ-024, REQ-032, TS-017; Uses API: postOpeningStock, getStockItem, listSuppliers
+  - Behaviour: route `/stock/opening?stockItemId=` (from the stock detail, `stock:create`); line editor (1–50): batches: number (blank = automatic), manufacturing date, expiry date*, quantity*, unit cost*, selling price, MRP (pre-filled from the product); lots: number, quantity*, unit cost*, supplier, expiry date. Client checks expiry ≥ manufacturing and decimals; `opening-stock-closed` shows "Opening stock is closed for this item; use an adjustment" with a link.
+  - Done when: UI-T-047 and UI-T-079 pass.
+- UI-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustment form (add/reduce, reason required, FEFO preview or chosen holding, "needs approval" notice) and adjustment list
+  - Implements: REQ-026, REQ-025, REQ-033, TS-017; Uses API: createStockAdjustment, previewStockAllocation, getStockItem, listStockAdjustments (the approval value is not read by the form; the server decides and answers 202)
+  - Behaviour: dialog from the stock detail (`stock:edit`); direction, quantity*, reason*, holding (reduce: "FEFO (recommended)" or a chosen batch/lot; add: an existing holding or "New batch/lot" with the opening fields). Reduce shows the FEFO preview (which holdings, how much, value) after quantity entry. 201 → "Stock adjusted"; 202 → "Sent for approval; stock changes after the Company Admin approves"; 422 `insufficient-stock` → "Only 3 pcs of Masala Mix available" (item, available, unit); 409 `stock-busy` → retry button with the same key. Route `/stock/adjustments`: list with status filter (pending approval, applied, rejected, failed) and failure reasons.
+  - Done when: UI-T-048 and UI-T-082 pass.
+- UI-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Approval inbox (Company Admin)
+  - Implements: REQ-026, TS-017; Uses API: listApprovals, approveRequest, rejectRequest
+  - Behaviour: route `/approvals`, Company Admin only (menu entry with the pending count; staff see 403); list pending first (item, direction, quantity, value, reason, who, when); Approve (confirm, key per decision) and Reject (note required); `approval-already-decided` reloads; 422 on approve shows "Not enough stock now; the request failed" and the row moves to failed.
+  - Done when: UI-T-049 and UI-T-080 pass.
+- UI-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock on hand by item and batch/lot, and the movement ledger
+  - Implements: REQ-024, REQ-032, REQ-033, TS-017; Uses API: listStockItems, getStockItem, listStockMovements
+  - Behaviour: route `/stock?type=` (tabs Finished goods, Raw material, Packing, Labels; `stock:view`), list with on hand, unit, minimum, below-minimum badge, nearest expiry; `/stock/:stockItemId`: summary, holdings table in FEFO order (number, quantity, unit cost, selling price, MRP, manufactured, expiry with days left, supplier; "Show empty" toggle), actions Opening stock, Adjust; Ledger tab with date range (default 30 days), source filter, paging (date, source, quantity ±, balance, holding, reason, user).
+  - Done when: UI-T-050 and UI-T-081 pass.
+- UI-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw materials master with stock view, stock-in and price history
+  - Implements: REQ-031, REQ-032, TS-018; Uses API: listRawMaterials, createRawMaterial, updateRawMaterial, getRawMaterialPriceHistory, postStockReceipt, listUnits, listCategories, listSuppliers
+  - Behaviour: route `/raw-materials` (`raw_materials:view`); list (code, name, unit, on hand, standard price, active) with dialog form (code*, name*, unit*, category, default supplier, standard price, active); row actions Stock (to `/stock/:stockItemId`), Stock in (lot lines, unit cost pre-filled from the standard price), Price history (latest and average cards above a paged table).
+  - Done when: UI-T-051 and UI-T-083 pass.
+- UI-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock view and stock-in
+  - Implements: REQ-037, TS-018; Uses API: listPackingItems, createPackingItem, updatePackingItem, postStockReceipt
+  - Behaviour: route `/packing-items` (`packing_items:view`); as UI-050 with name*, kind*, unit*, price, active; no price history screen.
+  - Done when: UI-T-052 passes.
+- UI-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Labels master with stock view; wastage/spoilage/misprint entry and wastage list
+  - Implements: REQ-037, REQ-031, TS-018; Uses API: listLabels, createLabel, updateLabel, uploadFile (`label-design`), getFile, recordWastage, listWastage, postStockReceipt
+  - Behaviour: route `/labels` (`labels:view`): name*, product*, size*, language*, unit*, price, design file (image preview or PDF download), active; `label-exists` on the form. "Record wastage" dialog on every stock detail (reason wastage/spoilage/misprint (labels only)/damage, quantity*, note, holding); 202 shows the approval notice. Route `/stock/wastage`: date range, type and reason filters, value column.
+  - Done when: UI-T-053 and UI-T-083 pass.
+- UI-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Alerts list, dashboard widgets (low stock, expiring), batch-wise expiry view, minimum stock settings
+  - Implements: REQ-027, REQ-037, TS-019; Uses API: listAlerts, acknowledgeAlert, listBatchExpiry, setStockThresholds
+  - Behaviour: route `/alerts` (`alerts:view`): status tabs Open, Acknowledged, Resolved; kind and type filters; Acknowledge (`alerts:edit`). Dashboard `/`: two widgets "Low stock" and "Expiring soon" (5 rows and the total, link to the lists), hidden without `alerts:view`. Route `/stock/expiry`: within 7/15/30/90 days, expired included, type filter. Thresholds dialog on the stock detail (minimum, reorder quantity; `stock:edit`).
+  - Done when: UI-T-054, UI-T-084 and UI-T-085 pass.
+- UI-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Valuation view (cost and selling price per stock type)
+  - Implements: REQ-028, TS-019; Uses API: getStockValuation
+  - Behaviour: route `/stock/valuation` (`stock:view`): totals per type and in all (at cost, at selling price; "—" with a note where a type has no selling price, OQ-T9), item table paged with a type filter.
+  - Done when: UI-T-055 passes.
+- UI-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Print labels dialog (barcode/QR, count) (moves with BE-061 if the re-size is approved)
+  - Implements: REQ-029, TS-019; Uses API: getProductBarcode, printBarcodeLabels
+  - Behaviour: from the product form and the product list (selection of up to 20): per product a count (1–500), layout (A4 24 per sheet, roll 50 × 25 mm), symbology (automatic, Code 128, EAN-13, QR), price line (MRP, selling, none), a live barcode preview (blob); Print downloads the PDF through `lib/download.ts` and opens it in a new tab when the browser allows.
+  - Done when: UI-T-056 passes and the Playwright journey `@WB-1.4.3 print a barcode label` passes.
+- UI-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Phase integration: journey J-8, Products view-only check, Hallmark and axe pass of all PH-1 screens
+  - Implements: REQ-001, REQ-023 to REQ-033, REQ-037, TS-020 (WB-1.4.4 detail)
+  - Behaviour: menu entries of section 2; J-8 as in section 6, mocked (`@WB-1.4.4`) and live on a throwaway database.
+  - Done when: UI-T-057 passes; axe has no serious or critical finding on all PH-1 screens in light and dark at 375 and 1280 px; Hallmark has no Floor finding.
 
 ## 2. Screens and navigation
 | Screen | Route | Roles allowed | Notes |
@@ -333,10 +382,14 @@ Every item: app admin; new screens use theme roles and `src/shared/ui` (DES-014)
 | Categories, Brands, Units | `/masters/categories`, `/masters/brands`, `/masters/units` | `<entity>:view` (per action) | UI-036, UI-037, UI-038 |
 | Suppliers | `/masters/suppliers`, `/masters/suppliers/new`, `/masters/suppliers/:supplierId` | `suppliers:view` (per action) | UI-039 |
 | Import wizard | `/imports/new?entity=`, `/imports/:jobId` | `<entity>:create` | UI-041 |
-| MS-1.4 screens | `/products`, `/products/:productId`, `/stock`, `/stock/:stockItemId`, `/stock/opening`, `/stock/adjustments`, `/approvals`, `/raw-materials`, `/packing-items`, `/labels`, `/stock/wastage`, `/alerts`, `/stock/valuation` | per module permission; settings, Master Configuration, approvals, subscription: Company Admin only | fixed at each milestone's G2 |
+| Products | `/products`, `/products/new`, `/products/:productId` | `products:view` (per action) | UI-044, UI-045, UI-055 |
+| Stock | `/stock?type=`, `/stock/:stockItemId`, `/stock/opening?stockItemId=`, `/stock/adjustments`, `/stock/wastage`, `/stock/expiry`, `/stock/valuation` | `stock:view` (opening `stock:create`, adjust and wastage `stock:edit`) | UI-046, UI-047, UI-049, UI-052 to UI-054 |
+| Approvals | `/approvals` | Company Admin | UI-048 |
+| Raw materials, Packing, Labels | `/raw-materials`, `/packing-items`, `/labels` | `<module>:view` (per action) | UI-050 to UI-052 |
+| Alerts | `/alerts` | `alerts:view` (acknowledge `alerts:edit`) | UI-053 |
 
 
-Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, Labels, Masters (Categories, Brands, Units, Suppliers; each by its `view` permission), Staff, Roles, Settings (Company, Master Configuration, Subscription: Company Admin; Tax: `tax:view`). Super Admin: Platform dashboard, Companies, Plans, Billing, Global categories, Announcements, Company Admin roles, Activity log, Settings.
+Menu order (Company users): Dashboard, Products, Stock (Stock on hand, Adjustments, Wastage, Expiry, Valuation), Approvals (Company Admin, with the pending count), Alerts, Raw materials, Packing, Labels, Masters (Categories, Brands, Units, Suppliers; each by its `view` permission), Staff, Roles, Settings (Company, Master Configuration, Subscription: Company Admin; Tax: `tax:view`). Super Admin: Platform dashboard, Companies, Plans, Billing, Global categories, Announcements, Company Admin roles, Activity log, Settings.
 
 ## 3. Design system and UX rules
 - Tokens: DES-010 (Slate teal), DES-011 (no accent), DES-012 (light and dark), DES-013 (required fields), DES-014 (new screens use theme roles and shared components), DES-020 (Inter, bundled), DES-021 (type scale), spacing `--space-1..8` (4 px steps), radii `--radius-1..3`; never hard-coded values (UI-REV-002). The wordmark "Kalgee" stands in for the logo (DES-002).
@@ -377,6 +430,8 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 - UI-REV-018 Every required field passes `required` to its label; optional and not-applicable fields do not (DES-013).
 - UI-REV-019 From MS-1.3: secret inputs (feature keys, bank account number) are write-only: `type=password`, `autocomplete=off`, never pre-filled, cleared from form state after the request, never written to the query cache, logs or the URL (SEC-UI-008).
 - UI-REV-020 Text from imported files and exports (cells, row errors, file names) is rendered as text; downloads go through `lib/download.ts` (blob URL revoked after use); polling stops on unmount and on a final status (SEC-UI-002, SEC-UI-008).
+- UI-REV-021 From MS-1.4: stock postings and approvals send one `Idempotency-Key` per submission, reused only for a retry of the same values; no optimistic stock updates (results come from the response); quantities use the unit's decimals; images and design files load through the authenticated blob helper with the object URL revoked; product and compliance text rendered as text (SEC-UI-009).
+- UI-REV-022 Approval and alert controls follow `usePermission` and the role kind from `/me` (Company Admin for approvals), never role names; hiding them is UX only (SEC-UI-003, SEC-BE-020).
 - Security items: see `security.md` section "Frontend".
 
 ## 6. Unit and component test scenarios
@@ -455,6 +510,18 @@ Menu order (Company users): Dashboard, Products, Stock, Raw materials, Packing, 
 | UI-T-064 | FormField | required and optional; blur and submit empty | `aria-required`, mark only on required; accessible name unchanged; highlight only after blur or submit; nothing sent | UI-062 |
 | UI-T-065 | Conditional field | condition off then on | mark appears only when it applies | UI-062 |
 | UI-T-066 | Playwright theme pass | main screens, light and dark, 375 and 1280 px | no axe violation, no sideways page scroll | UI-063 |
+| UI-T-074 | ProductForm tax | defaults configured / not configured; switch off "Use company default" and pick 18%; non-taxable type; staff user | default rates shown read-only; notice and own rate required; 9 / 9 / 18 sent with `taxOnDefault=false`; rate fields hidden; same behaviour (getProductDefaults, not getCompanyTaxDefaults) | UI-045 |
+| UI-T-075 | ProductForm compliance | category Food, then Packaged, then Other; FSSAI licence missing; MSW 400 on `compliance.ingredients` | FSSAI + Legal Metrology fields required, then LM only, then "No compliance fields" (AC REQ-083 #2); warning shown, save allowed; field error on Ingredients | UI-045 |
+| UI-T-076 | ProductImages | 3 MB file; 9th image; reorder; MSW 413 | refused before sending with "Up to 2 MB"; add disabled at 8; order sent to setProductImages with `version`; message with the limit (AC REQ-126 #1) | UI-045 |
+| UI-T-077 | ProductImport | preview with a row missing HSN | row invalid with the error on HSN (AC WB-1.4.1 #4) | UI-059 |
+| UI-T-078 | ApplyDefaultDialog | select 2 products; MSW `tax-defaults-not-set` | one request with both ids and a key; "2 products updated"; action disabled with notice | UI-064 |
+| UI-T-079 | OpeningStockForm rules | expiry before manufacturing; 1.5 for pcs; MSW `opening-stock-closed`; retry after a network error | field error; field error; notice with link; same `Idempotency-Key` resent | UI-046 |
+| UI-T-080 | ApprovalInbox detail | reject without note; MSW 409 `approval-already-decided`; staff opens `/approvals` | field error; list reloaded with a message; 403 page | UI-048 |
+| UI-T-081 | StockLedger | date range of 31 days; next page; source filter | request carries `from`/`to`; page 2 requested; filtered rows with signed quantities and balance | UI-049 |
+| UI-T-082 | AdjustmentForm retry | MSW 409 `stock-busy` then 201; change quantity after the 409 | retry sends the same key; a new key after the change | UI-047 |
+| UI-T-083 | Stock masters forms | raw material code taken; label exists; label design PDF; stock-in pre-fill | field errors from 409s; PDF accepted, shown as a download; unit cost = standard price | UI-050, UI-052 |
+| UI-T-084 | ExpiryView | within 15 days with one expired lot | expired row marked "Expired" with text, sorted by date | UI-053 |
+| UI-T-085 | ThresholdsDialog | minimum 2.5 for pcs; save | field error; `version` sent; below-minimum badge updates from the response | UI-053 |
 
 E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links):
 - J-1 (WB-1.1.1) Shell smoke: start page loads, menu opens on a phone viewport.
@@ -462,7 +529,8 @@ E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links)
 - J-3 (WB-1.1.3) Company Admin creates a role "Viewer" with `staff:view`, creates a staff user, staff sets password from the invite, signs in and sees only permitted menu items without create/edit controls; Company Admin deactivates the staff user → sign-in refused.
 - J-4 (WB-1.1.4) Super Admin creates a company (invalid GSTIN refused, valid accepted, duplicate refused), creates its Company Admin, Admin sets password and signs in; Super Admin logs in as the company, edits a staff record, history shows the Super Admin and the company.
 - J-5 (WB-1.1.5) MS-1.1 milestone journey: Super Admin creates company → Company Admin signs in → creates a staff role and user → staff sees only the permitted menu; plus axe and Hallmark audit.
-- J-6 (WB-1.2.4) Super Admin creates a plan with 5 staff and assigns it; invoice issued and paid; the 6th staff user is refused; with the clock moved the company goes to grace (banner, reminder) and then suspended (sign-in refused); a recorded payment reactivates it. J-7 (WB-1.3.4) Company setup from zero including imports: the Super Admin creates a company with GSTIN 24… and a 5-staff plan; the Company Admin signs in, fills profile, bank (number then shown as last 4 only) and invoice settings; sees stock rules read-only; switches WhatsApp on without keys (inactive, "Keys needed"), adds keys (active, last 4); opens the subscription page ("Staff 0 of 5", then "Staff 1 of 5" after the staff user is added); sets tax defaults 12% (6 / 6 / 12) and reopens them; imports units (one unknown-unit row fixed, re-validated, confirmed twice with one result), categories under global Food, brands and suppliers from `docs/demo/data/MS-1.3/`; checks 2 box = 24 pcs; changes the default to 18% and sees it in the rate history; exports suppliers; a staff user is refused Master Configuration. Mocked version tagged `@WB-1.3.4`; live run on a throwaway database. J-8 (WB-1.4.4) Product → opening stock → adjustment with approval → valuation → alerts.
+- J-6 (WB-1.2.4) Super Admin creates a plan with 5 staff and assigns it; invoice issued and paid; the 6th staff user is refused; with the clock moved the company goes to grace (banner, reminder) and then suspended (sign-in refused); a recorded payment reactivates it. J-7 (WB-1.3.4) Company setup from zero including imports: the Super Admin creates a company with GSTIN 24… and a 5-staff plan; the Company Admin signs in, fills profile, bank (number then shown as last 4 only) and invoice settings; sees stock rules read-only; switches WhatsApp on without keys (inactive, "Keys needed"), adds keys (active, last 4); opens the subscription page ("Staff 0 of 5", then "Staff 1 of 5" after the staff user is added); sets tax defaults 12% (6 / 6 / 12) and reopens them; imports units (one unknown-unit row fixed, re-validated, confirmed twice with one result), categories under global Food, brands and suppliers from `docs/demo/data/MS-1.3/`; checks 2 box = 24 pcs; changes the default to 18% and sees it in the rate history; exports suppliers; a staff user is refused Master Configuration. Mocked version tagged `@WB-1.3.4`; live run on a throwaway database. J-8 (WB-1.4.4) Products and stock, the steps of TS-020 WB-1.4.4 step 1: tax defaults; a Food product with compliance fields and an image (MRP and HSN refusals first); product import with one row fixed; default change reaching only products on the default; opening stock of two batches; a staff reduction above the approval value approved by the Company Admin (FEFO batch used first); raw material stock-in at 50 and 60 (latest and average); 20 misprinted labels; minimum set and the alert job run (mocked: MSW state; live: the same job trigger and clock control J-6 uses) (low-stock and expiry alerts, dashboard widgets); valuation; 10 barcode labels printed; a `products:view` staff user sees no create, edit or delete. Mocked version tagged `@WB-1.4.4`; live run on a throwaway database.
+- Batch browser journeys (mocked, run by each batch's Done-when): `@WB-1.4.1` "create a Food product" (`e2e/products.spec.ts`); `@WB-1.4.2` "opening stock and an adjustment with approval" (`e2e/stock.spec.ts`); `@WB-1.4.3` "print a barcode label" (`e2e/barcodes.spec.ts`) and "record misprinted labels" (`e2e/stock-masters.spec.ts`).
 
 ## App: storefront (`apps/storefront`)
 Not in PH-1 (no `@PH-1` requirement uses it). Its scope is written at the start of PH-4 (UI-first, WB-4.2.1).

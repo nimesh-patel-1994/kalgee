@@ -36,11 +36,14 @@ public static class FileEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status413PayloadTooLarge)
-            .Produces(StatusCodes.Status415UnsupportedMediaType);
+            .Produces(StatusCodes.Status415UnsupportedMediaType)
+            .Produces(StatusCodes.Status422UnprocessableEntity)
+            // shortcut(BE-070): the upload rate limit (30 a minute per user) is declared as the contract has it and enforced in WB-1.4.4.
+            .Produces(StatusCodes.Status429TooManyRequests);
 
-        files.MapGet("{fileId:guid}", async (Guid fileId, FileService service, HttpResponse response, CancellationToken cancellationToken) =>
+        files.MapGet("{fileId:guid}", async (Guid fileId, string? size, FileService service, HttpResponse response, CancellationToken cancellationToken) =>
             {
-                var file = await service.OpenAsync(fileId, cancellationToken);
+                var file = await service.OpenAsync(fileId, size, cancellationToken);
                 // Every PH-1 file is an image, so it may be shown in the page; nosniff is set for all responses.
                 var disposition = new ContentDispositionHeaderValue("inline");
                 disposition.SetHttpFileName(file.FileName);
@@ -78,6 +81,12 @@ public enum UploadPurpose
 
     [JsonStringEnumMemberName("company-logo")]
     CompanyLogo,
+
+    [JsonStringEnumMemberName("product-image")]
+    ProductImage,
+
+    [JsonStringEnumMemberName("label-design")]
+    LabelDesign,
 }
 
 /// <summary>The multipart body of <c>uploadFile</c>, for the OpenAPI document only: the endpoint reads it itself.</summary>

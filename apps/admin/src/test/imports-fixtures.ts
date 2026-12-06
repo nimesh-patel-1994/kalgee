@@ -29,10 +29,35 @@ const unitRows = (): Row[] => [
   row(3, { code: 'tin', name: '<img src=x onerror=alert(1)>', decimals: '0', convertsTo: null, factor: null }),
 ]
 
+const productColumns: Schemas['ImportColumn'][] = [
+  { key: 'sku', header: 'sku', required: true },
+  { key: 'name', header: 'name', required: true },
+  { key: 'category', header: 'category', required: true },
+  { key: 'unit', header: 'unit', required: true },
+  { key: 'mrp', header: 'mrp', required: true },
+  { key: 'sellingPrice', header: 'sellingPrice', required: true },
+  { key: 'hsnCode', header: 'hsnCode', required: true },
+  { key: 'ingredients', header: 'ingredients', required: false },
+  { key: 'netQuantity', header: 'netQuantity', required: false },
+]
+
+/** A products file: one row has no HSN code, one a 3-digit code; only the first fills a compliance column. */
+const productRows = (): Row[] => [
+  row(1, { sku: 'MM-300', name: 'Masala Mix 300 g', category: 'Food > Spice mixes', unit: 'pcs', mrp: '140', sellingPrice: '130', hsnCode: '2106', ingredients: 'Coriander, cumin', netQuantity: null }),
+  row(2, { sku: 'TS-100', name: 'Tea spice 100 g', category: 'Food > Spice mixes', unit: 'pcs', mrp: '60', sellingPrice: '55', hsnCode: '', ingredients: null, netQuantity: null }),
+  row(3, { sku: 'CH-50', name: 'Chilli flakes 50 g', category: 'Food > Spice mixes', unit: 'pcs', mrp: '40', sellingPrice: '38', hsnCode: '090', ingredients: null, netQuantity: null }),
+]
+
+function checkProduct(item: Row): Schemas['ImportRowError'][] {
+  const hsn = item.values.hsnCode ?? ''
+  if (hsn === '') return [{ column: 'hsnCode', code: 'required', message: 'The HSN code is required.' }]
+  return /^\d{4,8}$/.test(hsn) ? [] : [{ column: 'hsnCode', code: 'invalid-hsn', message: 'The HSN code must have 4 to 8 digits.' }]
+}
+
 function check(item: Row) {
   const target = item.values.convertsTo
   const errors: Schemas['ImportRowError'][] =
-    target && !KNOWN_UNITS.includes(target) ? [{ column: 'convertsTo', code: 'unknown-unit', message: 'No unit has this code.' }] : []
+    'hsnCode' in item.values ? checkProduct(item) : target && !KNOWN_UNITS.includes(target) ? [{ column: 'convertsTo', code: 'unknown-unit', message: 'No unit has this code.' }] : []
   item.errors = errors
   item.status = errors.length > 0 ? 'invalid' : 'valid'
   item.action = errors.length > 0 ? null : 'create'
@@ -97,7 +122,7 @@ export function importsServer() {
   }
 
   function upload(entity: Job['entity']): Job {
-    state.rows = unitRows()
+    state.rows = entity === 'products' ? productRows() : unitRows()
     state.waited = 0
     state.job = {
       id: jobId(1),
@@ -112,7 +137,7 @@ export function importsServer() {
       createdCount: 0,
       updatedCount: 0,
       unchangedCount: 0,
-      columns,
+      columns: entity === 'products' ? productColumns : columns,
       createdAt: '2026-12-06T09:00:00Z',
       createdByName: 'Asha Verma',
       version: 1,

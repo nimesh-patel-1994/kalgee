@@ -1,4 +1,5 @@
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Products;
 using Kalgee.Domain.Tax;
 
 using Microsoft.EntityFrameworkCore;
@@ -95,6 +96,8 @@ internal sealed class TaxRateChangeConfiguration : IEntityTypeConfiguration<TaxR
         builder.Property(c => c.NewIgst).HasPrecision(5, 2);
         builder.Property(c => c.ProductsAffected).HasDefaultValue(0);
         builder.HasOne<Company>().WithMany().HasForeignKey(c => c.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        // NO ACTION: a product with rate changes is not deleted (TS-016 step 10).
+        builder.HasOne<Product>().WithMany().HasForeignKey(c => c.ProductId).OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(c => new { c.CompanyId, c.ChangedAt, c.Id }).IsDescending(false, true, true)
             .HasDatabaseName("ix_tax_rate_changes_company_changed");
     }

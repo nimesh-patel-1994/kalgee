@@ -51,6 +51,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/files/{fileId}"] = r => r.FileId,
         ["/v1/import-jobs/{jobId}"] = r => r.ImportJobId,
         ["/v1/import-jobs/{jobId}/rows/{rowId}"] = r => r.ImportRowId,
+        ["/v1/products/{productId}"] = r => r.ProductId,
         ["/v1/notifications/{notificationId}"] = r => r.NotificationId,
         ["/v1/platform/admin-roles/{roleId}"] = r => r.AdminRoleId,
         ["/v1/platform/announcements/{announcementId}"] = r => r.AnnouncementId,
@@ -93,6 +94,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/brands/{brandId}"] = _ => new { name = "Renamed brand", version = 0 },
         ["PUT /v1/categories/{categoryId}"] = _ => new { name = "Renamed category", profileCode = "other", version = 0 },
         ["PUT /v1/suppliers/{supplierId}"] = _ => new { name = "Renamed supplier", stateCode = "24", version = 0 },
+        ["PUT /v1/products/{productId}"] = r => new { name = "Renamed product", sku = $"REN-{r.ProductId:N}", categoryId = r.OwnCategoryId, unitId = r.BaseUnitId, mrp = 100, sellingPrice = 95, hsnCode = "2106", taxType = "exempt", taxOnDefault = false, version = 0 },
+        ["PUT /v1/products/{productId}/images"] = _ => new { fileIds = Array.Empty<Guid>(), version = 0 },
     };
 
     /// <summary>Every id a query or a body takes: what company A is answered when it sends the one of company B.</summary>
@@ -156,6 +159,34 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/categories/{categoryId} body:parentId"] = new(HttpStatusCode.UnprocessableEntity, async (caller, own, other) =>
             Send(HttpMethod.Put, $"/v1/categories/{own.SubCategoryId}", new { name = "Moved category", profileCode = "other", parentId = other.OwnCategoryId, version = await CategoryVersionAsync(caller, own.SubCategoryId) })),
 
+        // Products: the records a product names are the company's own; a global category belongs to the platform and is open to every company.
+        ["GET /v1/products query:categoryId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/products?categoryId={other.OwnCategoryId}"))),
+        ["POST /v1/products body:categoryId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/products", ProductBody(own, categoryId: other.OwnCategoryId)))),
+        ["POST /v1/products body:globalCategoryId"] = new(HttpStatusCode.Created, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/products", ProductBody(own, globalCategoryId: other.CategoryId)))),
+        ["POST /v1/products body:brandId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/products", ProductBody(own, brandId: other.BrandId)))),
+        ["POST /v1/products body:unitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/products", ProductBody(own, unitId: other.UnitId)))),
+        ["PUT /v1/products/{productId} body:categoryId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            await ProductUpdateAsync(caller, own, categoryId: other.OwnCategoryId)),
+        ["PUT /v1/products/{productId} body:globalCategoryId"] = new(HttpStatusCode.OK, async (caller, own, other) =>
+            await ProductUpdateAsync(caller, own, globalCategoryId: other.CategoryId)),
+        ["PUT /v1/products/{productId} body:brandId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            await ProductUpdateAsync(caller, own, brandId: other.BrandId)),
+        ["PUT /v1/products/{productId} body:unitId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            await ProductUpdateAsync(caller, own, unitId: other.UnitId)),
+        ["PUT /v1/products/{productId}/images body:fileIds"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/products/{own.ProductId}/images", new { fileIds = new[] { other.ProductImageFileId }, version = await VersionAsync(caller, $"/v1/products/{own.ProductId}") })),
+        // Only the Company Admin applies the default; a 'login as' token is refused before the ids are read.
+        ["POST /v1/company/tax-defaults/apply-to-products body:productIds"] = new(HttpStatusCode.NotFound, (_, _, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/company/tax-defaults/apply-to-products", new { productIds = new[] { other.ProductId } })))
+        {
+            RefusedWhenActingAs = true,
+        },
+
         // The contract of the profile has no 404: a logo that is not the company's own is a field error.
         ["PATCH /v1/company/profile body:logoFileId"] = new(HttpStatusCode.BadRequest, async (caller, _, other) =>
             Send(HttpMethod.Patch, "/v1/company/profile", new { version = await VersionAsync(caller, "/v1/company/profile"), logoFileId = other.LogoFileId })),
@@ -181,7 +212,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static readonly HashSet<string> CompanyReads =
     [
         "/v1/audit-log", "/v1/auth/sessions", "/v1/brands", "/v1/categories", "/v1/suppliers", "/v1/tax/rate-changes", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
-        "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units",
+        "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units",
     ];
 
     /// <summary>Reads without a route parameter that need ids in the query; the cases of <see cref="ForeignIds"/> cover them.</summary>
@@ -193,7 +224,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     /// </summary>
     private static readonly HashSet<string> ReferenceReads =
         ["/health", "/v1/announcements/active", "/v1/company/master-configuration", "/v1/company/settings", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states",
-            "/v1/company/tax-defaults", "/v1/reference/compliance-profiles", SeededList, "/v1/tax/rates", "/v1/tax/systems"];
+            "/v1/company/tax-defaults", "/v1/products/defaults", "/v1/reference/compliance-profiles", SeededList, "/v1/tax/rates", "/v1/tax/systems"];
 
     public CrossTenantSuite(PostgresFixture postgres)
         : base(postgres)
@@ -274,7 +305,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
                 {
                     failures.Add($"{name}: {key} answered {(int)response.StatusCode}, expected {(int)expected}. {body}");
                 }
-                else if (expected == HttpStatusCode.OK && JsonElement.Parse(body).GetProperty("totalCount").GetInt64() != 0)
+                else if (expected == HttpStatusCode.OK && request.Method == HttpMethod.Get && JsonElement.Parse(body).GetProperty("totalCount").GetInt64() != 0)
                 {
                     failures.Add($"{name}: {key} returned rows: {body}");
                 }
@@ -294,7 +325,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
             using var response = await caller.SendAsync(request);
             var body = await response.Content.ReadAsStringAsync();
             Assert.True(IsReached(response.StatusCode), $"Control {key} answered {(int)response.StatusCode}: {body}");
-            if (foreign.Expected == HttpStatusCode.OK)
+            if (foreign.Expected == HttpStatusCode.OK && request.Method == HttpMethod.Get)
             {
                 Assert.True(JsonElement.Parse(body).GetProperty("totalCount").GetInt64() > 0, $"Control {key} found nothing, so the empty answer above proves nothing.");
             }
@@ -593,6 +624,14 @@ public sealed class CrossTenantSuite : CompanyTestBase
             admin.PutAsJsonAsync("/v1/company/tax-defaults", new { cgstRate = 9, sgstRate = 9, igstRate = 18, pricesIncludeTax = false, version = 0 }),
             HttpStatusCode.OK);
 
+        // A product with an image, in the category above.
+        var productId = await CreateAsync(admin, "/v1/products", ProductBody(baseUnitId, ownCategoryId, $"{name} product"));
+        using var photo = Upload(TestImages.Noise(40, 40), "photo.png", "product-image");
+        var imageFileId = (await ExpectAsync(admin.PostAsync("/v1/files", photo), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        await ExpectAsync(
+            admin.PutAsJsonAsync($"/v1/products/{productId}/images", new { fileIds = new[] { imageFileId }, version = await VersionAsync(admin, $"/v1/products/{productId}") }),
+            HttpStatusCode.OK);
+
         var upload = new HttpRequestMessage(HttpMethod.Post, "/v1/imports/brands")
         {
             Content = new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes($"name\r\n{name} imported brand")), "file", "brands.csv" } },
@@ -627,7 +666,47 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await db.SaveChangesAsync();
         }
 
-        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId, ownCategoryId, subCategoryId, brandId, supplierId, importJobId, importRowId), admin);
+        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId, ownCategoryId, subCategoryId, brandId, supplierId, importJobId, importRowId, productId, imageFileId), admin);
+    }
+
+    /// <summary>A valid product that needs no tax default; its SKU is new every time.</summary>
+    private static Dictionary<string, object?> ProductBody(Guid unitId, Guid categoryId, string name) => new()
+    {
+        ["name"] = name,
+        ["sku"] = "X-" + Guid.NewGuid().ToString("N"),
+        ["categoryId"] = categoryId,
+        ["unitId"] = unitId,
+        ["mrp"] = 100,
+        ["sellingPrice"] = 95,
+        ["hsnCode"] = "2106",
+        ["taxType"] = "exempt",
+        ["taxOnDefault"] = false,
+    };
+
+    /// <summary>A product of the company with some of the records it names replaced.</summary>
+    private static Dictionary<string, object?> ProductBody(Records own, Guid? categoryId = null, Guid? globalCategoryId = null, Guid? brandId = null, Guid? unitId = null)
+    {
+        var body = ProductBody(unitId ?? own.BaseUnitId, categoryId ?? own.OwnCategoryId, "Cross-tenant product");
+        if (globalCategoryId is { } global)
+        {
+            body.Remove("categoryId");
+            body["globalCategoryId"] = global;
+        }
+
+        if (brandId is { } brand)
+        {
+            body["brandId"] = brand;
+        }
+
+        return body;
+    }
+
+    private static async Task<HttpRequestMessage> ProductUpdateAsync(
+        HttpClient caller, Records own, Guid? categoryId = null, Guid? globalCategoryId = null, Guid? brandId = null, Guid? unitId = null)
+    {
+        var body = ProductBody(own, categoryId, globalCategoryId, brandId, unitId);
+        body["version"] = await VersionAsync(caller, $"/v1/products/{own.ProductId}");
+        return Send(HttpMethod.Put, $"/v1/products/{own.ProductId}", body);
     }
 
     private static Task<Guid> CreateUnitAsync(HttpClient admin, string code) =>
@@ -823,7 +902,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
         new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
 
-    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId, Guid UnitId, Guid BaseUnitId, Guid ConversionId, Guid OwnCategoryId, Guid SubCategoryId, Guid BrandId, Guid SupplierId, Guid ImportJobId, Guid ImportRowId);
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId, Guid UnitId, Guid BaseUnitId, Guid ConversionId, Guid OwnCategoryId, Guid SubCategoryId, Guid BrandId, Guid SupplierId, Guid ImportJobId, Guid ImportRowId, Guid ProductId, Guid ProductImageFileId);
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
     {

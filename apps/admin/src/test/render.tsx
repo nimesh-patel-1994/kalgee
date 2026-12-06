@@ -45,6 +45,8 @@ import '@/features/masters/BrandsPage'
 import '@/features/masters/SuppliersPage'
 import '@/features/masters/SupplierFormPage'
 import '@/features/tax/TaxSettingsPage'
+import '@/features/products/ProductsPage'
+import '@/features/products/ProductFormPage'
 import '@/features/imports/ImportNewPage'
 import '@/features/imports/ImportJobPage'
 

@@ -8,7 +8,9 @@ using Kalgee.Domain.Importing;
 using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
+using Kalgee.Domain.Products;
 using Kalgee.Domain.Secrets;
+using Kalgee.Domain.Stock;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
 using Kalgee.Domain.Usage;
@@ -103,6 +105,15 @@ public interface IAppDbContext
     DbSet<Category> Categories { get; }
 
     DbSet<Brand> Brands { get; }
+
+    DbSet<Product> Products { get; }
+
+    DbSet<ProductImage> ProductImages { get; }
+
+    DbSet<ProductCompliance> ProductCompliances { get; }
+
+    /// <summary>The stock row of each stockable item; only the row exists before the stock engine (WB-1.4.2).</summary>
+    DbSet<StockItem> StockItems { get; }
 
     DbSet<Supplier> Suppliers { get; }
 

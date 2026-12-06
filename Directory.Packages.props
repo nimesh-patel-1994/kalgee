@@ -20,6 +20,9 @@
     <!-- Import and export spreadsheets, used by Infrastructure only (TS-015, OQ-34): ClosedXML MIT; CsvHelper MS-PL or Apache-2.0 -->
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="CsvHelper" Version="33.1.0" />
+    <!-- Product image renditions (TS-016 step 7, OQ-39), used by Infrastructure only: MIT licence. The Linux native library has no system dependencies. -->
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
     <!-- Data access (SD-103, TS-001) -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />

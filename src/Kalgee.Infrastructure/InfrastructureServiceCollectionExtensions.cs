@@ -18,6 +18,8 @@ using Kalgee.Application.Masters.Imports;
 using Kalgee.Application.Notifications;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Platform.Offboarding;
+using Kalgee.Application.Products;
+using Kalgee.Application.Products.Imports;
 using Kalgee.Application.Profile;
 using Kalgee.Application.Reference;
 using Kalgee.Application.Secrets;
@@ -76,6 +78,7 @@ public static class InfrastructureServiceCollectionExtensions
         AddAccess(services, configuration);
         AddCompanies(services);
         AddCompanySetup(services);
+        AddProducts(services);
         AddImports(services);
         AddSubscriptions(services);
         AddNotifications(services);
@@ -119,7 +122,6 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<TaxMasterService>();
         services.AddScoped<CompanyTaxDefaultsService>();
         services.AddScoped<TaxRateChangeService>();
-        services.AddScoped<IProductTaxRates, NoProductTaxRates>();
         services.AddScoped<PlaceOfSupplyService>();
         services.AddScoped<MasterConfigurationService>();
         services.AddScoped<IFeatureGate, FeatureGate>();
@@ -148,6 +150,23 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<PlaceOfSupplyRequest>, PlaceOfSupplyRequestValidator>();
     }
 
+    /// <summary>Products, their images and tax rates (TS-016).</summary>
+    private static void AddProducts(IServiceCollection services)
+    {
+        services.AddScoped<IProductTaxRates, ProductTaxRates>();
+        services.AddScoped<ProductTaxService>();
+        services.AddScoped<ProductQueryService>();
+        services.AddScoped<ProductService>();
+        services.AddScoped<ProductImageService>();
+        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddScoped<ImageRenditionService>();
+
+        services.AddScoped<IValidator<ProductWriteRequest>, ProductWriteRequestValidator>();
+        services.AddScoped<IValidator<ProductUpdateRequest>, ProductUpdateRequestValidator>();
+        services.AddScoped<IValidator<ProductImagesUpdateRequest>, ProductImagesUpdateRequestValidator>();
+        services.AddScoped<IValidator<ApplyTaxDefaultRequest>, ApplyTaxDefaultRequestValidator>();
+    }
+
     /// <summary>Import and export of the masters (TS-015).</summary>
     private static void AddImports(IServiceCollection services)
     {
@@ -155,6 +174,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IImportDefinition, BrandImportDefinition>();
         services.AddScoped<IImportDefinition, UnitImportDefinition>();
         services.AddScoped<IImportDefinition, SupplierImportDefinition>();
+        services.AddScoped<IImportDefinition, ProductImportDefinition>();
         services.AddScoped<ImportDefinitionRegistry>();
         services.AddScoped<ImportRowRunner>();
         services.AddScoped<ImportService>();

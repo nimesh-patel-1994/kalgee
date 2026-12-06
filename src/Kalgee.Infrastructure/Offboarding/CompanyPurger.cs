@@ -1,3 +1,4 @@
+using Kalgee.Application.Files;
 using Kalgee.Application.Platform.Offboarding;
 using Kalgee.Application.Secrets;
 
@@ -25,12 +26,17 @@ public sealed class CompanyPurger : ICompanyPurger
         "delete from idempotency_keys where company_id = @company",
         "delete from import_rows where company_id = @company",
         "delete from import_jobs where company_id = @company",
+        // The rate changes point at products, and the products at units, categories and brands.
+        "delete from tax_rate_changes where company_id = @company",
+        "delete from product_images where company_id = @company",
+        "delete from product_compliance where company_id = @company",
+        "delete from stock_items where company_id = @company",
+        "delete from products where company_id = @company",
         "delete from unit_conversions where company_id = @company",
         "delete from units where company_id = @company",
         "delete from categories where company_id = @company",
         "delete from brands where company_id = @company",
         "delete from suppliers where company_id = @company",
-        "delete from tax_rate_changes where company_id = @company",
         "delete from company_tax_defaults where company_id = @company",
         "delete from company_settings where company_id = @company",
         "delete from master_configuration where company_id = @company",
@@ -114,7 +120,7 @@ public sealed class CompanyPurger : ICompanyPurger
                 or (f.id = @logo and f.company_id is null
                     and not exists (select 1 from companies c where c.logo_file_id = f.id)
                     and not exists (select 1 from users u where u.photo_file_id = f.id))
-            returning f.storage_key
+            returning f.storage_key, f.has_renditions
             """))
         {
             files.Parameters.AddWithValue("company", companyId);
@@ -122,7 +128,12 @@ public sealed class CompanyPurger : ICompanyPurger
             await using var reader = await files.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
-                keys.Add(reader.GetString(0));
+                var key = reader.GetString(0);
+                keys.Add(key);
+                if (reader.GetBoolean(1))
+                {
+                    keys.AddRange(ImageRenditionService.RenditionKeys(key));
+                }
             }
         }
 

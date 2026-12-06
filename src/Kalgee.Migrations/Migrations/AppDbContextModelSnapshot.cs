@@ -1779,6 +1779,12 @@ namespace Kalgee.Migrations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<bool>("HasRenditions")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("has_renditions");
+
                     b.Property<string>("OriginalName")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1829,7 +1835,7 @@ namespace Kalgee.Migrations.Migrations
 
                     b.ToTable("files", null, t =>
                         {
-                            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo')");
+                            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo', 'product-image', 'label-design')");
 
                             t.HasCheckConstraint("ck_files_size", "size_bytes > 0");
                         });
@@ -1977,7 +1983,7 @@ namespace Kalgee.Migrations.Migrations
 
                     b.ToTable("import_jobs", null, t =>
                         {
-                            t.HasCheckConstraint("ck_import_jobs_entity", "entity in ('categories', 'brands', 'units', 'suppliers')");
+                            t.HasCheckConstraint("ck_import_jobs_entity", "entity in ('categories', 'brands', 'units', 'suppliers', 'products')");
 
                             t.HasCheckConstraint("ck_import_jobs_format", "format in ('xlsx', 'csv')");
 
@@ -2696,13 +2702,13 @@ namespace Kalgee.Migrations.Migrations
                         new
                         {
                             Code = "food",
-                            Fields = "[{\"code\":\"vegStatus\",\"label\":\"Vegetarian or non-vegetarian\",\"type\":\"choice\",\"required\":true,\"choices\":[\"Vegetarian\",\"Non-vegetarian\"]},\n {\"code\":\"ingredients\",\"label\":\"Ingredients\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"nutrition\",\"label\":\"Nutrition per 100 g or 100 ml\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"allergens\",\"label\":\"Allergens\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"storage\",\"label\":\"Storage and usage instructions\",\"type\":\"long-text\",\"required\":true}]",
+                            Fields = "[{\"code\":\"vegStatus\",\"label\":\"Vegetarian or non-vegetarian\",\"type\":\"choice\",\"required\":true,\"choices\":[\"Vegetarian\",\"Non-vegetarian\"]},\n {\"code\":\"ingredients\",\"label\":\"Ingredients\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"nutrition\",\"label\":\"Nutrition per 100 g or 100 ml\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"allergens\",\"label\":\"Allergens\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"storage\",\"label\":\"Storage and usage instructions\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"manufacturer\",\"label\":\"Manufacturer or packer name and address\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"genericName\",\"label\":\"Generic name\",\"type\":\"text\",\"required\":true},\n {\"code\":\"netQuantity\",\"label\":\"Net quantity\",\"type\":\"text\",\"required\":true},\n {\"code\":\"consumerCare\",\"label\":\"Consumer care contact\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"countryOfOrigin\",\"label\":\"Country of origin (imports)\",\"type\":\"text\",\"required\":false}]",
                             Name = "Food (FSSAI)"
                         },
                         new
                         {
                             Code = "packaged",
-                            Fields = "[{\"code\":\"manufacturer\",\"label\":\"Manufacturer or packer name and address\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"genericName\",\"label\":\"Generic name\",\"type\":\"text\",\"required\":true},\n {\"code\":\"netQuantity\",\"label\":\"Net quantity\",\"type\":\"text\",\"required\":true},\n {\"code\":\"consumerCare\",\"label\":\"Consumer care contact\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"countryOfOrigin\",\"label\":\"Country of origin (imports)\",\"type\":\"text\",\"required\":false}]",
+                            Fields = "[{\"code\":\"manufacturer\",\"label\":\"Manufacturer or packer name and address\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"genericName\",\"label\":\"Generic name\",\"type\":\"text\",\"required\":true},\n {\"code\":\"netQuantity\",\"label\":\"Net quantity\",\"type\":\"text\",\"required\":true},\n {\"code\":\"consumerCare\",\"label\":\"Consumer care contact\",\"type\":\"long-text\",\"required\":true},\n {\"code\":\"countryOfOrigin\",\"label\":\"Country of origin (imports)\",\"type\":\"text\",\"required\":false},\n {\"code\":\"dimensions\",\"label\":\"Dimensions\",\"type\":\"text\",\"required\":false}]",
                             Name = "Packaged goods (Legal Metrology)"
                         },
                         new
@@ -2857,6 +2863,297 @@ namespace Kalgee.Migrations.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Kalgee.Domain.Products.Product", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Barcode")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("barcode");
+
+                    b.Property<Guid?>("BrandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("brand_id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<decimal>("CgstRate")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("cgst_rate");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal?>("CostPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost_price");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("GlobalCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("global_category_id");
+
+                    b.Property<string>("HsnCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("hsn_code");
+
+                    b.Property<decimal>("IgstRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("igst_rate");
+
+                    b.Property<decimal>("Mrp")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("mrp");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("SellingPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("selling_price");
+
+                    b.Property<decimal>("SgstRate")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("sgst_rate");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("sku");
+
+                    b.Property<bool>("TaxOnDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tax_on_default");
+
+                    b.Property<string>("TaxType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tax_type");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<bool>("VisibleOnWebsite")
+                        .HasColumnType("boolean")
+                        .HasColumnName("visible_on_website");
+
+                    b.Property<decimal?>("WholesalePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("wholesale_price");
+
+                    b.HasKey("Id")
+                        .HasName("pk_products");
+
+                    b.HasIndex("BrandId")
+                        .HasDatabaseName("ix_products_brand_id");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_products_category_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_products_company_tax_on_default")
+                        .HasFilter("tax_on_default");
+
+                    b.HasIndex("GlobalCategoryId")
+                        .HasDatabaseName("ix_products_global_category")
+                        .HasFilter("global_category_id is not null");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_products_unit_id");
+
+                    b.HasIndex("CompanyId", "Barcode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_products_company_barcode")
+                        .HasFilter("barcode is not null");
+
+                    b.HasIndex("CompanyId", "BrandId")
+                        .HasDatabaseName("ix_products_company_brand")
+                        .HasFilter("brand_id is not null");
+
+                    b.HasIndex("CompanyId", "CategoryId")
+                        .HasDatabaseName("ix_products_company_category")
+                        .HasFilter("category_id is not null");
+
+                    b.HasIndex("CompanyId", "UnitId")
+                        .HasDatabaseName("ix_products_company_unit");
+
+                    b.ToTable("products", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_products_category", "(category_id is not null) <> (global_category_id is not null)");
+
+                            t.HasCheckConstraint("ck_products_hsn", "hsn_code ~ '^[0-9]{4,8}$'");
+
+                            t.HasCheckConstraint("ck_products_prices", "mrp >= 0 and selling_price >= 0 and selling_price <= mrp and (cost_price is null or cost_price >= 0) and (wholesale_price is null or (wholesale_price >= 0 and wholesale_price <= mrp))");
+
+                            t.HasCheckConstraint("ck_products_rates", "cgst_rate = sgst_rate and igst_rate = cgst_rate + sgst_rate");
+
+                            t.HasCheckConstraint("ck_products_tax_type", "tax_type in ('taxable', 'nil-rated', 'exempt', 'zero-rated')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Products.ProductCompliance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("ProfileCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("profile_code");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_compliance");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_product_compliance_company_id");
+
+                    b.ToTable("product_compliance", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_product_compliance_profile", "profile_code in ('food', 'packaged', 'other')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Products.ProductImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<short>("SortOrder")
+                        .HasColumnType("smallint")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_images");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_product_images_file_id");
+
+                    b.HasIndex("CompanyId", "FileId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_product_images_company_file");
+
+                    b.HasIndex("ProductId", "SortOrder")
+                        .HasDatabaseName("ix_product_images_product_sort");
+
+                    b.ToTable("product_images", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_product_images_sort", "sort_order between 0 and 7");
+                        });
+                });
+
             modelBuilder.Entity("Kalgee.Domain.Secrets.SecretValue", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2929,6 +3226,102 @@ namespace Kalgee.Migrations.Migrations
                         .HasDatabaseName("ux_secret_values_scope_name");
 
                     b.ToTable("secret_values", (string)null);
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Stock.StockItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("HoldingKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("holding_kind");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("item_type");
+
+                    b.Property<decimal>("MinStockQty")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("min_stock_qty");
+
+                    b.Property<decimal>("OnHandQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("on_hand_qty");
+
+                    b.Property<Guid>("RefId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ref_id");
+
+                    b.Property<decimal>("ReorderQty")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("reorder_qty");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_items");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_stock_items_company_below_min")
+                        .HasFilter("min_stock_qty > 0 and on_hand_qty < min_stock_qty");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_stock_items_unit_id");
+
+                    b.HasIndex("CompanyId", "UnitId")
+                        .HasDatabaseName("ix_stock_items_company_unit");
+
+                    b.HasIndex("CompanyId", "ItemType", "RefId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_stock_items_company_type_ref");
+
+                    b.ToTable("stock_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_items_holding", "holding_kind in ('batch', 'lot')");
+
+                            t.HasCheckConstraint("ck_stock_items_qty", "on_hand_qty >= 0 and min_stock_qty >= 0 and reorder_qty >= 0");
+
+                            t.HasCheckConstraint("ck_stock_items_type", "item_type in ('finished-good', 'raw-material', 'packing', 'label')");
+                        });
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Subscriptions.Plan", b =>
@@ -3771,6 +4164,9 @@ namespace Kalgee.Migrations.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_tax_rate_changes");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_tax_rate_changes_product_id");
 
                     b.HasIndex("CompanyId", "ChangedAt", "Id")
                         .IsDescending(false, true, true)
@@ -4664,6 +5060,99 @@ namespace Kalgee.Migrations.Migrations
                         .HasConstraintName("fk_offboarding_requests_companies_company_id");
                 });
 
+            modelBuilder.Entity("Kalgee.Domain.Products.Product", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Masters.Brand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_products_brands_brand_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_products_categories_category_id");
+
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_products_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Platform.GlobalCategory", null)
+                        .WithMany()
+                        .HasForeignKey("GlobalCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_products_global_categories_global_category_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_products_units_unit_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Products.ProductCompliance", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_compliance_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Products.Product", null)
+                        .WithOne()
+                        .HasForeignKey("Kalgee.Domain.Products.ProductCompliance", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_compliance_products_product_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Products.ProductImage", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_images_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_images_files_file_id");
+
+                    b.HasOne("Kalgee.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_images_products_product_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Stock.StockItem", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_items_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_items_units_unit_id");
+                });
+
             modelBuilder.Entity("Kalgee.Domain.Subscriptions.PlanCycle", b =>
                 {
                     b.HasOne("Kalgee.Domain.Subscriptions.Plan", null)
@@ -4753,6 +5242,12 @@ namespace Kalgee.Migrations.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tax_rate_changes_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_tax_rate_changes_products_product_id");
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Usage.UsageCounter", b =>

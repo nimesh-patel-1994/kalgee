@@ -11,9 +11,29 @@ export const categoryId = (n: number) => uuid(30, n)
 export const brandId = (n: number) => uuid(31, n)
 export const supplierId = (n: number) => uuid(32, n)
 
+const legalMetrology = (): Schemas['ComplianceField'][] => [
+  { code: 'manufacturer', label: 'Manufacturer or packer name and address', type: 'long-text', required: true },
+  { code: 'genericName', label: 'Generic name', type: 'text', required: true },
+  { code: 'netQuantity', label: 'Net quantity', type: 'text', required: true },
+  { code: 'consumerCare', label: 'Consumer care contact', type: 'long-text', required: true },
+  { code: 'countryOfOrigin', label: 'Country of origin (imports)', type: 'text', required: false },
+]
+
+/** Food carries the FSSAI fields and the Legal Metrology fields (WB-1.4.1), packaged goods the Legal Metrology fields, other none. */
 export const referenceProfiles = (): Schemas['ComplianceProfile'][] => [
-  { code: 'food', name: 'Food', fields: [{ code: 'ingredients', label: 'Ingredients', type: 'long-text', required: true }] },
-  { code: 'packaged', name: 'Packaged goods', fields: [{ code: 'netQuantity', label: 'Net quantity', type: 'text', required: true }] },
+  {
+    code: 'food',
+    name: 'Food',
+    fields: [
+      { code: 'vegStatus', label: 'Vegetarian or non-vegetarian', type: 'choice', required: true, choices: ['Vegetarian', 'Non-vegetarian'] },
+      { code: 'ingredients', label: 'Ingredients', type: 'long-text', required: true },
+      { code: 'nutrition', label: 'Nutrition per 100 g or 100 ml', type: 'long-text', required: true },
+      { code: 'allergens', label: 'Allergens', type: 'long-text', required: true },
+      { code: 'storage', label: 'Storage and usage instructions', type: 'long-text', required: true },
+      ...legalMetrology(),
+    ],
+  },
+  { code: 'packaged', name: 'Packaged goods', fields: legalMetrology() },
   { code: 'other', name: 'Other', fields: [] },
 ]
 

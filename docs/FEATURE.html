@@ -34,12 +34,13 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <a href="#subscriptions" data-page="subscriptions">Subscriptions</a>
 <a href="#platform" data-page="platform">Running the platform</a>
 <a href="#company-setup" data-page="company-setup">Company setup</a>
+<a href="#products" data-page="products">Products</a>
 <a href="#whats-new" data-page="whats-new">What's new</a>
 <a href="#coming-next" data-page="coming-next">Coming next</a>
 </nav><main id="main">
 <section class="page" id="overview" data-page="overview"><h2>Overview</h2>
 <p>Kalagee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.</p>
-<p class="summary">20 features across 6 area(s). Use the menu or the search box to find what you need.</p></section>
+<p class="summary">22 features across 7 area(s). Use the menu or the search box to find what you need.</p></section>
 <section class="page" id="sign-in" data-page="sign-in"><h2>Signing in</h2>
 <p class="summary">Getting into the admin panel and keeping your account safe.</p>
 <article class="feature" id="sign-in-sign-in-and-recover-your-password" data-req="REQ-002"><h3>Sign in and recover your password<span class="tag">PH-1</span></h3><p class="what">You sign in with your email address or mobile number and your password, and can set a new password if you forget it.</p>
@@ -249,7 +250,37 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 </ul>
 </article>
 </section>
+<section class="page" id="products" data-page="products"><h2>Products</h2>
+<p class="summary">Your finished goods, with prices, tax and the information the law requires on the label.</p>
+<article class="feature" id="products-add-and-edit-products" data-req="REQ-083"><h3>Add and edit products<span class="tag">PH-1</span></h3><p class="what">Each product has its name, code, barcode, category, unit, description, photos and prices (cost, MRP, selling and wholesale). The fields the law asks for appear automatically for the product&#39;s category.</p>
+<h4>How to use it</h4><ol>
+<li>Open Products and choose Add product.</li>
+<li>Enter the name, code, category and unit, then the prices.</li>
+<li>Fill in the extra fields that appear for the category, for example the food licence details for food products.</li>
+<li>Add photos, then save.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>The selling price and the wholesale price cannot be above the MRP.</li>
+<li>Tax is filled in from your company default and can be changed per product.</li>
+<li>A product that has already been used cannot be deleted; make it inactive instead.</li>
+<li>To edit products your role needs view access to categories, units and brands.</li>
+</ul>
+</article>
+<article class="feature" id="products-tax-code-and-bulk-import-of-products" data-req="REQ-084"><h3>Tax code and bulk import of products<span class="tag">PH-1</span></h3><p class="what">Every product needs a tax (HSN) code of at least 4 digits. You can add or update many products at once from a spreadsheet, and apply a changed company tax rate to chosen products.</p>
+<h4>How to use it</h4><ol>
+<li>Open Products and choose Import, then download the template.</li>
+<li>Fill in one row per product and upload the file.</li>
+<li>Check the preview, fix rows marked as wrong, then confirm.</li>
+<li>To move products back to the company tax rate, open Settings, then Tax, and choose Apply default to selected.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>A row without a tax code is marked wrong and is not imported.</li>
+<li>Products with their own tax rates are not changed when the company default changes, unless you apply the default to them.</li>
+</ul>
+</article>
+</section>
 <section class="page" id="whats-new" data-page="whats-new"><h2>What's new</h2><ul>
+<li><strong>2026-12-06</strong> Products: add and edit products with prices, tax code, photos and the compliance fields for their category, import them from a spreadsheet and apply the company tax rate to chosen products.</li>
 <li><strong>2026-12-06</strong> Setting up a new company from the first sign-in to the first imports now works step by step as in the demo, and the staff count on the subscription page stays current.</li>
 <li><strong>2026-12-06</strong> Import and export of categories, brands, units and suppliers, and a history of default tax rate changes.</li>
 <li><strong>2026-12-06</strong> Categories, brands, suppliers and tax settings.</li>

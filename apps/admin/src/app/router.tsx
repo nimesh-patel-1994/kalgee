@@ -30,6 +30,8 @@ import {
   SupplierFormPage,
   SuppliersPage,
   TaxSettingsPage,
+  ProductFormPage,
+  ProductsPage,
   ImportJobPage,
   ImportNewPage,
   DashboardPage,
@@ -106,6 +108,9 @@ export const routes: RouteObject[] = [
           permitted('masters/suppliers', 'suppliers', 'view', <SuppliersPage />),
           permitted('masters/suppliers/new', 'suppliers', 'create', <SupplierFormPage />),
           permitted('masters/suppliers/:supplierId', 'suppliers', 'view', <SupplierFormPage />),
+          permitted('products', 'products', 'view', <ProductsPage />),
+          permitted('products/new', 'products', 'create', <ProductFormPage />),
+          permitted('products/:productId', 'products', 'view', <ProductFormPage />),
           { path: 'imports/new', element: <ImportRoute><ImportNewPage /></ImportRoute> },
           // The job names its entity, so the server decides who may read it.
           { path: 'imports/:jobId', element: <ImportJobPage /> },

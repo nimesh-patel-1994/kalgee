@@ -10,7 +10,9 @@ using Kalgee.Domain.Importing;
 using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
+using Kalgee.Domain.Products;
 using Kalgee.Domain.Secrets;
+using Kalgee.Domain.Stock;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
 using Kalgee.Domain.Usage;
@@ -135,6 +137,14 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Brand> Brands => Set<Brand>();
+
+    public DbSet<Product> Products => Set<Product>();
+
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+
+    public DbSet<ProductCompliance> ProductCompliances => Set<ProductCompliance>();
+
+    public DbSet<StockItem> StockItems => Set<StockItem>();
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 

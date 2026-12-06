@@ -2,9 +2,11 @@ using Kalgee.Application.Auth;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Companies;
 using Kalgee.Application.CompanySetup;
+using Kalgee.Application.Files;
 using Kalgee.Application.Imports;
 using Kalgee.Application.Masters;
 using Kalgee.Application.Platform;
+using Kalgee.Application.Products;
 using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Tax;
 
@@ -66,6 +68,16 @@ public static class ProblemCodes
     public const string NoConversion = UnitProblemCodes.NoConversion;
     public const string GlobalCategoryReadOnly = CompanyCategoryProblemCodes.GlobalCategoryReadOnly;
     public const string BrandNameTaken = BrandProblemCodes.BrandNameTaken;
+    public const string BrandInUse = BrandProblemCodes.BrandInUse;
+    public const string SkuTaken = ProductProblemCodes.SkuTaken;
+    public const string BarcodeTaken = ProductProblemCodes.BarcodeTaken;
+    public const string PriceAboveMrp = ProductProblemCodes.PriceAboveMrp;
+    public const string TaxDefaultsNotSet = ProductProblemCodes.TaxDefaultsNotSet;
+    public const string UnitLocked = ProductProblemCodes.UnitLocked;
+    public const string ProductInUse = ProductProblemCodes.ProductInUse;
+    public const string ImageInUse = ProductProblemCodes.ImageInUse;
+    public const string ImageTooLarge = ImageRenditionService.TooLarge;
+    public const string ImageUnreadable = ImageRenditionService.Unreadable;
     public const string SupplierNameTaken = SupplierProblemCodes.SupplierNameTaken;
     public const string SupplierGstinTaken = SupplierProblemCodes.SupplierGstinTaken;
     public const string RateNotInTaxMaster = TaxProblemCodes.RateNotInTaxMaster;

@@ -2,6 +2,58 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-097 — 2026-12-06 21:25 — WB-1.4.1 close-out: statuses, guide
+- BE-050, BE-062, BE-068, BE-069 and UI-044, UI-045, UI-059, UI-064 set IMPLEMENTED after tester PASS (docs/test-results/WB-1.4.1.md): Batch=WB-1.4.1 73/73, scenarios 9/9, admin 459 unit, e2e @WB-1.4.1 6/6, lint, typecheck, vulnerability scan clean; full backend run 545/547 (MobileReadinessTests for later-batch operations, one Npgsql connect timeout that passed on rerun). REQ-083 and REQ-084 IMPLEMENTED; REQ-023 stays NEW (website-hidden criterion needs the storefront), REQ-062 stays IN-PROGRESS.
+- docs/FEATURE.html refreshed (Products section, 22 features). run/secret-scan.ps1: nothing found.
+- Known shortcuts carried forward: shortcut(BE-050), shortcut(BE-068) tax-default race, shortcut(BE-069), shortcut(BE-070) upload rate limit in WB-1.4.4, shortcut(UI-045), shortcut(UI-064). Open: ck_import_jobs_entity Down fails once product import jobs exist; two format whitespace errors in Program.cs lines 33-34 (pre-existing).
+
+## CHG-096 — 2026-12-06 19:24 — WB-1.4.1 review fix round 1 (apps/admin)
+- UI-045: stays IN-PROGRESS. Product form: a 403 on listCategories or listUnits now shows "Ask your admin to give you view access to Categories and Units." instead of the load error; the category filter of the product list hides itself on a 403; brands still degrade quietly. Tests added in products.test.tsx (MSW 403).
+- docs/ui-scope.md UI-045: "Depends on" line (view access to Categories, Units, Brands; tax:view for own rates). The role editor has no per-module hints, so no hint was added there.
+- Known shortcuts: shortcut(UI-045) product images upload on selection and link only on save, so a cancelled form leaves unlinked files; the sweep is added to the WB-1.4.4 notes (Out of scope) in its requirement.md.
+- Checks in apps/admin: lint, typecheck, 459 unit tests, e2e @WB-1.4.1 (6) pass. No commit, no push.
+
+## CHG-096 — 2026-12-06 — WB-1.4.1 backend review fix round 1
+- BE-050, BE-062, BE-068, BE-069 stay IN-PROGRESS. `CompanyPurger` also returns `has_renditions` and adds the `_160` and `_800` keys of a purged file to the pending keys (BE-T-148 now checks both blobs exist before and are gone after the purge job).
+- `ProductRules`: SKU and HSN regexes end with `\z` (`$` matched before a trailing newline, which for HSN reached the database CHECK as a 500); `HsnPatternSql` unchanged. Tests: `ProductRulesTests` rows `1234\n` and `ABC\n`; `ProductTests` posts HSN `1234\n` and expects a 400.
+- `SkiaImageProcessor` makes renditions upright by `EncodedOrigin`; the original is untouched. Test: EXIF orientation 6 JPEG in `ProductImageTests` (thumb 53 x 160, medium 100 x 300).
+- `Ms14Products.Down` deletes `product-image` and `label-design` file rows before it re-adds `ck_files_purpose`.
+- Known shortcuts: shortcut(BE-068) the default is read without `FOR SHARE` and before the write transaction opens (`ProductService.ResolveAsync`, `TaxRateChangeService.RecordDefaultChangeAsync`), so a product saved on the default during a change of it can keep the old rates; the Application layer has no relational EF (`FromSql`) and the read comes before the transaction.
+- No change to docs/api-contract.yaml. No commit, no push.
+
+## CHG-095 — 2026-12-06 18:58 — WB-1.4.1 backend: products, images, tax on products, product import
+- BE-050, BE-062, BE-068, BE-069: NEW → IN-PROGRESS (built and tested; not marked IMPLEMENTED, the orchestrator does that after the tester). SEC-BE-021 is built for WB-1.4.1 (upload purposes from one table, type by content, pixel limit, own-company files only) and its tag is left to the orchestrator because WB-1.4.3 shares it. No change to docs/api-contract.yaml (CHG-094 above was taken by the frontend builder, so this is CHG-095).
+- Domain: `Product`, `ProductImage` (audit link, field `imageFileIds`), `ProductCompliance`, `StockItem` (row only), `ProductRules`, `Barcode`, `ComplianceRules` (pure); `StoredFile` gets purposes `product-image` and `label-design` and `HasRenditions`; module code `products`.
+- Application: `ProductService` (create, update, delete under the TS-016 rules; savepoint so SKU and barcode unique violations map to 409 also inside an import transaction), `ProductQueryService` (list with `fields` allow-list, get, defaults), `ProductTaxService` and `ProductTaxRates` (replace `NoProductTaxRates`: one set-based update, closes shortcut(BE-066) and OQ-21), `ProductImageService`, `ImageRenditionService` behind the port `IImageProcessor`, `ProductImportDefinition` (registered; `ImportEntity.Products`), `ILimitService.EnsureCanCreateProductAsync`, brand, unit and category delete refusals (`brand-in-use`, `unit-in-use`, `category-in-use`), `ProductName` on rate changes, active product count in `UsageService`.
+- Infrastructure: `SkiaImageProcessor` (SkiaSharp 3.119.4 and the Linux native assets, both MIT; 24-megapixel limit read from the header before decoding; WebP 160 and 800 px; `dotnet list package --vulnerable` reports none); EF configurations; export and purge lists gain `products`, `product_images`, `product_compliance`, `stock_items` (rate changes and products are purged before units, categories and brands).
+- Api: `ProductEndpoints` (7 operations), `applyTaxDefaultToProducts`, `getFile` takes `size`, `uploadFile` takes purposes `product-image` and `label-design` (the latter is refused until WB-1.4.3) and declares 422 and 429.
+- Migrations: `Ms14Products` (tables, files purpose CHECK and `has_renditions`, import entity CHECK, FK `tax_rate_changes.product_id`, expression indexes, purge grants) and `Ms14ComplianceSeed` (Food = FSSAI + Legal Metrology; Packaged + optional `dimensions`).
+- Tests (Batch WB-1.4.1): BE-T-105, 121, 150 to 156 (integration: `Products/*`; unit: `Products/*`); extended BE-T-073 (cross-tenant suite over the new routes and ids), BE-T-148 (offboarding of the product tables), BE-T-012 (contract: the new operations are implemented operations).
+- Known shortcuts: shortcut(BE-050) "unit locked", "product in use" and `onHandQty` read the stock row until WB-1.4.2 adds movements, and labels (WB-1.4.3) are not yet checked; shortcut(BE-069) `label-design` uploads are refused until WB-1.4.3 and EXIF orientation is not applied to renditions; shortcut(BE-070) the upload rate limit is declared in the contract and enforced in WB-1.4.4.
+- No commit, no push.
+
+## CHG-094 — 2026-12-06 18:45 — WB-1.4.1 frontend (apps/admin): products, import, apply to selected
+- UI-044, UI-045, UI-059, UI-064: NEW → IN-PROGRESS (built and tested, not marked IMPLEMENTED; the orchestrator does that after the tester). SEC-UI-009 is built (blob images with revoked object URLs, text rendering, controls by own permission) and its tag stays with the orchestrator because WB-1.4.2 shares it.
+- apps/admin: new feature `products` (list, form with dynamic compliance section, tax section, images; routes `/products`, `/products/new`, `/products/:productId`; menu entry Products); `tax/ApplyDefaultDialog` on `/settings/tax` (Company Admin); import wizard and export accept `products` (`imports/entities.ts`; per-cell errors and compliance columns only when filled in `ImportPreview`); `files/api.ts` purpose `product-image`; `tax/api.ts` `enabled` option on the rates and HSN queries.
+- Tests: UI-T-045, UI-T-046, UI-T-074 to UI-T-078, product rules (`values.test.ts`), journey `e2e/products.spec.ts` (@WB-1.4.1: create a Food product, apply to selected, axe in light and dark at 375 and 1280 px). Fixtures: `products-fixtures.ts`, `products-server.ts`, `e2e/mock-products.ts`; `referenceProfiles()` now carries the FSSAI and Legal Metrology fields; product rows in `imports-fixtures.ts`.
+- Changed an existing test: UI-T-042 "an unknown entity is no page" used `entity=products`, which is now a real entity; it uses `entity=orders`.
+- Known shortcuts: shortcut(UI-045) the Legal Metrology and FSSAI groups are told apart by field code on the screen (the contract has no group on `ComplianceField`); shortcut(UI-064) the picker pages 25 products at a time with Previous and Next, the selection is kept across pages.
+- No change to docs/api-contract.yaml. No commit, no push.
+
+## CHG-093 — 2026-12-06 18:02 — G2 approved for MS-1.4; re-size applied
+- Developer approved the MS-1.4 specs with the proposed defaults for OQ-38 to OQ-54 and C-5 to C-7, and approved the re-size: barcodes and the label PDF (BE-061, UI-055) move from WB-1.4.3 to WB-1.4.4; points 8 / 7 / 8 / 6 (total 29).
+- docs/api-contract.approved.yaml replaced by docs/api-contract.yaml. Batch files WB-1.4.3 and WB-1.4.4 and the milestone file updated. delivery.json stop_line 90 to 95 (developer's request). Usage reported by the developer: 5-hour 13%, 7-day 71%.
+
+## CHG-092 — 2026-12-06 18:00 — MS-1.4 detailed specs written, waiting for G2
+- tech-spec.md: TS-016, TS-018, TS-019 in full; TS-017 MS-1.4 detail; TS-020 WB-1.4.4 detail; section 3.7 (tables, indexes, named queries, migrations Ms14Products, Ms14ComplianceSeed, Ms14StockEngine, Ms14StockMasters); approval sequence; risks; contradictions C-5 to C-7; open questions OQ-38 to OQ-54 with proposed defaults.
+- backend-scope.md: BE-050 to BE-063 in full; new BE-068 (tax on products), BE-069 (product images), BE-070 (PH-1 gate file shortcuts); BE-REV-028 to 032; BE-T-150 to 165.
+- ui-scope.md: UI-044 to UI-056, UI-059 in full; new UI-064 (apply-to-selected picker); UI-REV-021, 022; UI-T-074 to 085; J-8; routes and menu.
+- security.md: SEC-BE-019 to SEC-BE-022, SEC-UI-009; two threat rows; verification rows.
+- api-contract.yaml: every MS-1.4 operation in full detail; new getProductDefaults; uploadFile purposes product-image and label-design; getFile size; responses StockConflict, StockRefused; MS-1.4 schemas.
+- Batch files WB-1.4.1 to WB-1.4.4: scope items, concrete "Done when", size notes. Re-size proposal (not applied): barcodes BE-061/UI-055 from WB-1.4.3 to WB-1.4.4 (8/7/8/6, total 29).
+- traceability.md: MS-1.4 rows list the new BE, UI and SEC items.
+- Tags of existing items unchanged; new items NEW 2026-12-06 18:00. Not approved; no product code. On approval the developer copies api-contract.yaml over api-contract.approved.yaml. Contract not parsed or linted (no shell in this run). Time 18:00 assumed (no clock).
+
 ## CHG-091 — 2026-12-06 17:30 — MS-1.3 follow-ups closed
 - Test database: Postgres of the test container runs with fsync, synchronous_commit and full_page_writes off (commit 3484bd0). Full backend run after it still to be done.
 - Demo scripts MS-1.1 and MS-1.2: mail subject corrected to "Set your Kalagee password".

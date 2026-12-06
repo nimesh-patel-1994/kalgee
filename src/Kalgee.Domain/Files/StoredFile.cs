@@ -11,6 +11,8 @@ public sealed class StoredFile : AuditedEntity
 {
     public const string PurposeAvatar = "avatar";
     public const string PurposeCompanyLogo = "company-logo";
+    public const string PurposeProductImage = "product-image";
+    public const string PurposeLabelDesign = "label-design";
 
     public Guid? CompanyId { get; init; }
 
@@ -29,6 +31,9 @@ public sealed class StoredFile : AuditedEntity
     public required string StorageKey { get; init; }
 
     public required string OriginalName { get; init; }
+
+    /// <summary>A product image stored with its two smaller versions beside it (TS-016 step 7).</summary>
+    public bool HasRenditions { get; init; }
 
     /// <summary>A new id, needed before the storage key is built from it.</summary>
     public static Guid NewId() => Guid.CreateVersion7();

@@ -28,6 +28,7 @@ public static class ModuleCatalogue
     public const string Brands = "brands";
     public const string Suppliers = "suppliers";
     public const string Tax = "tax";
+    public const string Products = "products";
 
     /// <summary>
     /// Enabled whatever the plan says (TS-009 step 2); <c>dashboard</c> and <c>settings</c> are too, but have no permissions.

@@ -93,7 +93,7 @@ public sealed class ExportTests : ImportTestBase
 
         var viewer = await AsAsync(await AddStaffAsync(CompanyA, "View Only", await AddRoleAsync(CompanyA, "Viewer", "suppliers:view", "brands:export")));
         await ExpectProblemAsync(viewer.GetAsync("/v1/exports/suppliers"), 403, "forbidden");
-        await ExpectAsync(viewer.GetAsync("/v1/exports/products"), HttpStatusCode.NotFound);
+        await ExpectAsync(viewer.GetAsync("/v1/exports/orders"), HttpStatusCode.NotFound); // products became an entity in WB-1.4.1
         using var brands = await viewer.GetAsync("/v1/exports/brands?format=csv");
         Assert.Equal(HttpStatusCode.OK, brands.StatusCode);
         await ExpectProblemAsync(admin.GetAsync("/v1/exports/suppliers?format=pdf"), 400, "validation-failed");

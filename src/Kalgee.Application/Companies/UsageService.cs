@@ -29,8 +29,9 @@ public sealed class UsageService
             .Where(s => s.CompanyId == companyId)
             .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        // Products arrive with WB-1.4.1 and orders with PH-2.
-        return new CompanyUsageDto(users, Products: 0, OrdersThisMonth: 0, storage)
+        // The products that count against the plan; orders arrive with PH-2.
+        var products = await _db.Products.IgnoreQueryFilters().CountAsync(p => p.CompanyId == companyId && p.Active, cancellationToken);
+        return new CompanyUsageDto(users, products, OrdersThisMonth: 0, storage)
         {
             MaxStaff = plan?.MaxStaff,
             MaxProducts = plan?.MaxProducts,

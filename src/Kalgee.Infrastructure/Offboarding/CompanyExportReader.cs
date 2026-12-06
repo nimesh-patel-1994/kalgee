@@ -43,6 +43,10 @@ public sealed class CompanyExportReader : ICompanyExportReader
         ("unit_conversions", "company_id", "id,company_id,from_unit_id,to_unit_id,factor,created_at,updated_at"),
         ("categories", "company_id", "id,company_id,name,parent_id,global_parent_id,profile_code,created_at,updated_at"),
         ("brands", "company_id", "id,company_id,name,created_at,updated_at"),
+        ("products", "company_id", "id,company_id,name,sku,barcode,category_id,global_category_id,brand_id,unit_id,description,visible_on_website,active,cost_price,mrp,selling_price,wholesale_price,hsn_code,tax_type,tax_on_default,cgst_rate,sgst_rate,igst_rate,created_at,updated_at"),
+        ("product_images", "company_id", "id,company_id,product_id,file_id,sort_order,created_at"),
+        ("product_compliance", "company_id", "product_id,company_id,profile_code,values,created_at,updated_at"),
+        ("stock_items", "company_id", "id,company_id,item_type,ref_id,unit_id,holding_kind,on_hand_qty,min_stock_qty,reorder_qty,created_at,updated_at"),
         ("suppliers", "company_id", "id,company_id,name,contact_person,phone,email,address_line1,address_line2,city,pincode,state_code,gstin,payment_terms_days,active,created_at,updated_at"),
         ("company_tax_defaults", "company_id", "id,company_id,tax_system_id,cgst_rate,sgst_rate,igst_rate,prices_include_tax,created_at,updated_at"),
         // The hash of the uploaded file is not data of the company.

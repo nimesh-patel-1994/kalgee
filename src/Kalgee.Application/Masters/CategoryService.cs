@@ -136,7 +136,7 @@ public sealed class CategoryService
             cancellationToken);
     }
 
-    /// <summary>Refused while it has sub-categories (and, from WB-1.4.1, products).</summary>
+    /// <summary>Refused while it has sub-categories or products.</summary>
     public async Task DeleteAsync(Guid categoryId, CancellationToken cancellationToken)
     {
         await using var transaction = await BeginLockedAsync(cancellationToken);
@@ -144,6 +144,11 @@ public sealed class CategoryService
         if (await _db.Categories.AnyAsync(c => c.ParentId == categoryId, cancellationToken))
         {
             throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "Delete or move its sub-categories first.");
+        }
+
+        if (await _db.Products.AnyAsync(p => p.CategoryId == categoryId, cancellationToken))
+        {
+            throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "A product uses this category. Move the product first.");
         }
 
         _db.Categories.Remove(category);

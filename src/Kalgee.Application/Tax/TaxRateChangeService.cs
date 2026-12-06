@@ -32,6 +32,8 @@ public sealed class TaxRateChangeService
     public async Task<int> RecordDefaultChangeAsync(GstRates? oldRates, GstRates newRates, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(newRates);
+        // shortcut(BE-068): a product created on the old default in a transaction that has not committed yet is not seen here (see ProductService.ResolveAsync);
+        // upgrade together with the FOR SHARE read of the default there.
         var productsAffected = await _products.FollowDefaultAsync(oldRates, newRates, cancellationToken);
         _db.TaxRateChanges.Add(new TaxRateChange
         {
@@ -81,13 +83,18 @@ public sealed class TaxRateChangeService
         var names = await _db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => userIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
-        return PageResult<TaxRateChangeDto>.From([.. rows.Select(r => ToDto(r, names))], page, total);
+        var productIds = rows.Where(r => r.ProductId != null).Select(r => r.ProductId!.Value).Distinct().ToList();
+        var products = await _db.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+        return PageResult<TaxRateChangeDto>.From([.. rows.Select(r => ToDto(r, names, products))], page, total);
     }
 
-    private static TaxRateChangeDto ToDto(TaxRateChange change, Dictionary<Guid, string> names) =>
+    private static TaxRateChangeDto ToDto(TaxRateChange change, Dictionary<Guid, string> names, Dictionary<Guid, string> products) =>
         new(change.Id, change.Scope, change.Source, new GstRatesDto(change.NewCgst, change.NewSgst, change.NewIgst), change.ProductsAffected, change.ChangedAt)
         {
             ProductId = change.ProductId,
+            ProductName = change.ProductId is { } productId ? products.GetValueOrDefault(productId) : null,
             OldRates = change is { OldCgst: { } cgst, OldSgst: { } sgst, OldIgst: { } igst } ? new GstRatesDto(cgst, sgst, igst) : null,
             ChangedById = change.ChangedBy,
             ChangedByName = change.ChangedBy is { } id ? names.GetValueOrDefault(id) : null,

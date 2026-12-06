@@ -16,11 +16,13 @@ type Schemas = components['schemas']
 function serve(actions: Schemas['Action'][] = ['view', 'create', 'edit']) {
   const imports = importsServer()
   const calls: { call: string; query: URLSearchParams; key: string | null; body?: unknown }[] = []
-  const grants = ['units', 'suppliers'].map((module) => ({ module, actions }))
+  const grants = ['units', 'suppliers', 'products'].map((module) => ({ module, actions }))
   server.use(
     http.get('*/v1/me/permissions', () => HttpResponse.json({ ...staffPermissions(grants), roleKind: 'company_admin' })),
     http.get('*/v1/units', () => HttpResponse.json(page([]))),
     http.get('*/v1/suppliers', () => HttpResponse.json(page([]))),
+    http.get('*/v1/products', () => HttpResponse.json(page([]))),
+    http.get('*/v1/categories', () => HttpResponse.json(page([]))),
     http.all(/\/v1\/(imports|import-jobs|exports)\//, async ({ request }) => {
       const url = new URL(request.url)
       const path = url.pathname.split('/v1/')[1] ?? ''
@@ -130,10 +132,43 @@ describe('UI-T-042: ImportWizard', () => {
 
   it('UI-T-042: an unknown entity is no page; an unknown job says so', async () => {
     serve()
-    const { router } = renderApp('/imports/new?entity=products')
+    const { router } = renderApp('/imports/new?entity=orders')
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
     await router.navigate(jobPath)
     expect(await screen.findByText('This import was not found. Imports are removed after 30 days.')).toBeInTheDocument()
+  })
+})
+
+describe('UI-T-077: ProductImport', () => {
+  const rowOfSku = (table: HTMLElement, sku: string) => within(table).getByRole('cell', { name: sku }).closest('tr') as HTMLElement
+
+  it('UI-T-077: a row without HSN is invalid with the error on the HSN cell; a 3-digit HSN too; only filled compliance columns show (AC WB-1.4.1 #4)', async () => {
+    const api = serve()
+    api.upload('products')
+    renderApp(jobPath)
+    const table = await rowsTable()
+    expect(screen.getByText('3 rows: 1 valid, 2 invalid')).toBeInTheDocument()
+    const missing = rowOfSku(table, 'TS-100')
+    expect(missing).toHaveTextContent('Invalid')
+    expect(missing).toHaveTextContent('hsnCode: The HSN code is required.')
+    // The error also stands in the cell it belongs to.
+    const hsnCell = missing.querySelectorAll('td')[Array.from(table.querySelectorAll('th')).findIndex((header) => header.textContent === 'hsnCode')]
+    expect(hsnCell).toHaveTextContent('The HSN code is required.')
+    expect(rowOfSku(table, 'CH-50')).toHaveTextContent('The HSN code must have 4 to 8 digits.')
+    expect(rowOfSku(table, 'MM-300')).toHaveTextContent('Valid, new')
+    // Ingredients is filled by one row, Net quantity by none.
+    expect(within(table).getByRole('columnheader', { name: 'ingredients' })).toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', { name: 'netQuantity' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm import' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Import 1 valid row; 2 invalid rows are skipped.')
+  })
+
+  it('UI-T-077: the product list opens the wizard for products; Import needs products:create', async () => {
+    serve()
+    const { router } = renderApp('/products')
+    await userEvent.click(await screen.findByRole('link', { name: 'Import' }))
+    expect(await screen.findByRole('heading', { name: 'Import products' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?entity=products')
   })
 })
 

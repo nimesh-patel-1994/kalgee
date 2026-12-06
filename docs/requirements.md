@@ -445,12 +445,12 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a combo of two products, when one combo is sold, then each part's stock falls by one.
     - Given a transfer from factory to shop, when dispatched, then the stock shows in transit until received.
-- REQ-083 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 Products carry the compliance fields their category's profile requires: Legal Metrology (manufacturer/packer/importer name and address, generic name, net quantity, MRP inclusive of all taxes, consumer care, country of origin for imports, dimensions where relevant; dates and best-before from the batch) and FSSAI for Food (company licence number, veg/non-veg, ingredients, nutrition per 100 g/ml, allergens, storage and usage instructions).
+- REQ-083 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 Products carry the compliance fields their category's profile requires: Legal Metrology (manufacturer/packer/importer name and address, generic name, net quantity, MRP inclusive of all taxes, consumer care, country of origin for imports, dimensions where relevant; dates and best-before from the batch) and FSSAI for Food (company licence number, veg/non-veg, ingredients, nutrition per 100 g/ml, allergens, storage and usage instructions).
   - priority: Must · ref: §4.21, §4.2
   - Acceptance criteria:
     - Given a Food category product, when the form opens, then the FSSAI fields appear and are required as specified.
     - Given a product in an 'Other' category, when the form opens, then no compliance fields are required.
-- REQ-084 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 HSN is required on every product (minimum 4 digits) when it is added and in Excel imports, and is printed on all GST invoices; products and their tax rates can be bulk-imported and updated through Excel.
+- REQ-084 [IMPLEMENTED 2026-12-06 21:20] @PH-1 @WB-1.4.1 HSN is required on every product (minimum 4 digits) when it is added and in Excel imports, and is printed on all GST invoices; products and their tax rates can be bulk-imported and updated through Excel.
   - priority: Must · ref: §4.21, §4.17, §9 #20
   - Acceptance criteria:
     - Given a 3-digit HSN, when saved, then it is refused.

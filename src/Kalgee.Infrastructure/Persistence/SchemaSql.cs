@@ -248,6 +248,17 @@ public static class SchemaSql
     /// <summary>The purge role may read and delete the import jobs and their rows (TS-015).</summary>
     public const string ImportGrants = "grant select, delete on import_jobs, import_rows to kalgee_purge;";
 
+    /// <summary>
+    /// SKU and name are searched and ordered without regard to case; a SKU names one product of a company (TS-016, expression indexes).
+    /// </summary>
+    public const string ProductIndexes = """
+        create unique index ux_products_company_sku on products (company_id, lower(sku));
+        create index ix_products_company_name on products (company_id, lower(name), id);
+        """;
+
+    /// <summary>The purge role may read and delete the product tables (offboarding, TS-011 step 8).</summary>
+    public const string ProductGrants = "grant select, delete on products, product_images, product_compliance, stock_items to kalgee_purge;";
+
     public const string RevokeLeastPrivilege = """
         alter default privileges in schema public revoke select, insert, update, delete on tables from kalgee_app;
         alter default privileges in schema public revoke usage, select on sequences from kalgee_app;

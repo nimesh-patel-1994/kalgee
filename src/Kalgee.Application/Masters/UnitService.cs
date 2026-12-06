@@ -227,5 +227,10 @@ public sealed class UnitService
         {
             throw new BusinessRuleException(UnitProblemCodes.UnitInUse, "A conversion uses this unit. Delete the conversion first.");
         }
+
+        if (await _db.Products.AnyAsync(p => p.UnitId == unitId, cancellationToken))
+        {
+            throw new BusinessRuleException(UnitProblemCodes.UnitInUse, "A product uses this unit. Change it on the product first.");
+        }
     }
 }

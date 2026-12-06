@@ -8,6 +8,7 @@ import { COMPANY_TOKEN, companyMock, OWNER } from './mock-companies.ts'
 import { importsMock } from './mock-imports.ts'
 import { mastersMock } from './mock-masters.ts'
 import { newCompanyMocks } from './mock-onboarding.ts'
+import { productsMock } from './mock-products.ts'
 import { platformMock } from './mock-platform.ts'
 import { setupMock } from './mock-setup.ts'
 
@@ -82,6 +83,7 @@ export async function mockApi(
   const setup = fresh?.setup ?? setupMock()
   const masters = fresh?.masters ?? mastersMock()
   const imports = fresh?.imports ?? importsMock()
+  const products = productsMock(() => masters.state.defaults)
   const billing = billingMock({ companyFacts: companies.billingFacts, offboardingOpen: platform.openFor, onPaid: companies.paid })
   if (companyInvoice && me.company) billing.seedCompanyInvoice(me.company.id ?? '', me.company.name ?? '')
   /** The signed-in staff member; undefined while it is the account chosen with `role`. */
@@ -216,6 +218,7 @@ export async function mockApi(
       return json(route, 200, { ...mine, permissions } satisfies Schemas['MyPermissions'])
     }
     if (await imports.handle(route, { can: (module, action) => (mayExport && action === 'export') || can(module, action) })) return
+    if (await products.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
     if (await masters.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
     if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null, companyAdmin: isCompanyAdmin })) return
     if (await platform.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null }, companies)) return

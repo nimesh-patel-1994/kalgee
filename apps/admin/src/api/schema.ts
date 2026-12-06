@@ -244,7 +244,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload a file (PH-1 purposes avatar, company-logo; images up to 2 MB, PNG/JPEG/WebP by content) */
+        /** Upload a file (PH-1 purposes avatar, company-logo, product-image (WB-1.4.1), label-design (WB-1.4.3)); images up to 2 MB, PNG/JPEG/WebP by content; label-design also PDF up to 5 MB; a product-image gets 160 and 800 px renditions (24-megapixel decode limit) */
         post: operations["uploadFile"];
         delete?: never;
         options?: never;
@@ -1781,6 +1781,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/products/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a product form needs: the company tax default (getCompanyTaxDefaults is Company Admin only), whether the FSSAI licence number is set, image limits */
+        get: operations["getProductDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/products": {
         parameters: {
             query?: never;
@@ -1788,10 +1805,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Products (search, category filter, paging, field selection) */
+        /** Products; `q` matches name (contains), SKU or barcode (prefix); `fields` limits the returned properties */
         get: operations["listProducts"];
         put?: never;
-        /** Create a product (prices, tax pre-filled from default, HSN >= 4 digits, compliance fields by profile) */
+        /** Create a product: prices (selling and wholesale <= MRP), HSN 4-8 digits, tax from the default or own rates, compliance fields of the category profile; creates its stock row; counts against the plan */
         post: operations["createProduct"];
         delete?: never;
         options?: never;
@@ -1806,12 +1823,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One product with images and compliance fields */
+        /** One product with rates, compliance values, images and stock on hand */
         get: operations["getProduct"];
-        /** Edit a product (selling price above MRP refused; tax changes audited) */
+        /** Edit a product (same rules as create; own rate changes recorded in tax_rate_changes; unit locked once stock moved; reactivation checks the plan limit) */
         put: operations["updateProduct"];
         post?: never;
-        /** Deactivate a product without stock movements history impact */
+        /** Delete a product that never had stock movements, labels or rate changes; otherwise 422 and the product is deactivated with updateProduct instead */
         delete: operations["deleteProduct"];
         options?: never;
         head?: never;
@@ -1826,7 +1843,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the ordered list of image file ids */
+        /** Set the ordered images (0-8 own product-image files; the first is the main image) */
         put: operations["setProductImages"];
         post?: never;
         delete?: never;
@@ -1842,7 +1859,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stock on hand per item, filter by stock type, paging, field selection */
+        /** Stock on hand per item of one stock type; `q` matches the master name or code */
         get: operations["listStockItems"];
         put?: never;
         post?: never;
@@ -1859,7 +1876,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Item stock with lots or batches (quantity, price, expiry) in FEFO order */
+        /** Item stock with its batches or lots (quantity, cost, selling price, MRP, dates) in FEFO order */
         get: operations["getStockItem"];
         put?: never;
         post?: never;
@@ -1876,7 +1893,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Movement ledger of an item (date range, paging) */
+        /** Movement ledger of an item, newest first (date range at most 366 days) */
         get: operations["listStockMovements"];
         put?: never;
         post?: never;
@@ -1893,9 +1910,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FEFO allocation preview for a quantity (read-only, no lock) */
+        /** FEFO allocation preview for a quantity (read-only, no lock; the posting decides) */
         get: operations["previewStockAllocation"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stock/items/{stockItemId}/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Minimum stock and reorder quantity of an item (unit decimals) */
+        put: operations["setStockThresholds"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1912,7 +1946,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Opening stock as lots or batches (Idempotency-Key required) */
+        /** Opening stock of one item as new batches (finished goods) or lots (others); allowed until the first other movement */
         post: operations["postOpeningStock"];
         delete?: never;
         options?: never;
@@ -1927,10 +1961,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Adjustments with status (pending approval, applied, rejected, failed) */
+        /** Adjustments and wastage entries, newest first */
         get: operations["listStockAdjustments"];
         put?: never;
-        /** Add or reduce stock with a reason; above the approval value it waits for the Company Admin (Idempotency-Key required) */
+        /** Add or reduce stock with a reason; by staff above the approval value it waits for the Company Admin (202) */
         post: operations["createStockAdjustment"];
         delete?: never;
         options?: never;
@@ -1945,7 +1979,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Approval inbox (pending first) */
+        /** Approval inbox, pending first (default status pending) */
         get: operations["listApprovals"];
         put?: never;
         post?: never;
@@ -1964,7 +1998,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve (runs the posting with a fresh stock check; Idempotency-Key required) */
+        /** Approve: the posting runs at once with a fresh lock and FEFO run; short of stock now the request fails (422) */
         post: operations["approveRequest"];
         delete?: never;
         options?: never;
@@ -1981,7 +2015,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject with a note */
+        /** Reject with a note (required) */
         post: operations["rejectRequest"];
         delete?: never;
         options?: never;
@@ -1996,10 +2030,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Raw material master with current stock */
+        /** Raw materials sorted by code, with stock on hand; `q` matches code or name */
         get: operations["listRawMaterials"];
         put?: never;
-        /** Create a raw material */
+        /** Create a raw material (creates its stock row, held in lots) */
         post: operations["createRawMaterial"];
         delete?: never;
         options?: never;
@@ -2015,7 +2049,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Edit a raw material */
+        /** Edit a raw material (unit locked once stock moved; inactive instead of delete) */
         put: operations["updateRawMaterial"];
         post?: never;
         delete?: never;
@@ -2031,7 +2065,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Price history with latest and quantity-weighted average price */
+        /** Price entries newest first, with the latest price and the quantity-weighted average over all entries */
         get: operations["getRawMaterialPriceHistory"];
         put?: never;
         post?: never;
@@ -2048,10 +2082,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Packing items with current stock */
+        /** Packing items sorted by name, with stock on hand */
         get: operations["listPackingItems"];
         put?: never;
-        /** Create a packing item */
+        /** Create a packing item (creates its stock row, held in lots) */
         post: operations["createPackingItem"];
         delete?: never;
         options?: never;
@@ -2083,10 +2117,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Label master (per product, size, language) with current stock */
+        /** Labels (per product, size, language) sorted by name, with stock on hand */
         get: operations["listLabels"];
         put?: never;
-        /** Create a label (price, design reference file) */
+        /** Create a label (product, size, language unique; design reference file of purpose label-design) */
         post: operations["createLabel"];
         delete?: never;
         options?: never;
@@ -2120,7 +2154,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Manual stock-in of raw material, packing or labels as a new priced lot (Idempotency-Key required) */
+        /** Manual stock-in of raw material, packing or labels as new priced lots (feeds the price history) */
         post: operations["postStockReceipt"];
         delete?: never;
         options?: never;
@@ -2135,10 +2169,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Wastage, spoilage and misprint list (date range, stock type, paging) */
+        /** Posted wastage, spoilage, misprint and damage, newest first (date range at most 366 days) */
         get: operations["listWastage"];
         put?: never;
-        /** Record wastage, spoilage or misprints (outbound FEFO posting; Idempotency-Key required) */
+        /** Record wastage, spoilage, misprint (labels) or damage: a reduce adjustment of kind wastage (FEFO, approval value as adjustments) */
         post: operations["recordWastage"];
         delete?: never;
         options?: never;
@@ -2153,7 +2187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Low-stock and expiry alerts (open first, paging) */
+        /** Low-stock and expiry alerts raised by the daily job, newest first (default: open) */
         get: operations["listAlerts"];
         put?: never;
         post?: never;
@@ -2172,25 +2206,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Acknowledge an alert */
+        /** Acknowledge an alert (idempotent; it stays until the condition ends) */
         post: operations["acknowledgeAlert"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/stock/items/{stockItemId}/thresholds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Minimum stock and reorder quantity of an item */
-        put: operations["setStockThresholds"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2204,7 +2221,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Batch-wise stock and expiry view (expiring within N days, paging) */
+        /** Batches and lots with stock expiring within N days (and expired ones), by expiry date */
         get: operations["listBatchExpiry"];
         put?: never;
         post?: never;
@@ -2221,7 +2238,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stock value at cost and at selling price per stock type and item (paging) */
+        /** Stock value at cost and at selling price (finished goods only; null for other types) per type and item */
         get: operations["getStockValuation"];
         put?: never;
         post?: never;
@@ -2238,7 +2255,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Barcode (Code 128) or QR image of a product (png or svg) */
+        /** Barcode or QR image of the product barcode (else its SKU); auto = EAN-13 for a valid 13-digit GS1 number, else Code 128 */
         get: operations["getProductBarcode"];
         put?: never;
         post?: never;
@@ -2257,7 +2274,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Printable PDF with N barcode/QR labels for one or more products */
+        /** Printable PDF of barcode or QR labels (1-500 per product, at most 1,000 in all); nothing is stored and label stock is unchanged */
         post: operations["printBarcodeLabels"];
         delete?: never;
         options?: never;
@@ -3718,6 +3735,648 @@ export interface components {
             };
             version: components["schemas"]["Version"];
         };
+        /**
+         * Format: double
+         * @description Rupees with at most 2 decimals
+         */
+        Money: number;
+        /**
+         * Format: double
+         * @description At most the decimals of the item's unit (0-3)
+         */
+        Quantity: number;
+        ProductDefaults: {
+            taxDefaultsConfigured: boolean;
+            defaultRates?: components["schemas"]["GstRates"] | null;
+            pricesIncludeTax: boolean;
+            fssaiLicenceConfigured: boolean;
+            /** @example 8 */
+            maxImages: number;
+            /** @example 2097152 */
+            maxImageBytes: number;
+        };
+        /** @description Exactly one of `categoryId` (own) and `globalCategoryId`. Taxable with `taxOnDefault` false needs `rates`; not taxable stores 0 rates. */
+        ProductWrite: {
+            name: string;
+            sku: string;
+            /** @description Printable ASCII; 8, 12, 13 or 14 digits need a valid GS1 check digit */
+            barcode?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** Format: uuid */
+            globalCategoryId?: string | null;
+            /** Format: uuid */
+            brandId?: string | null;
+            /** Format: uuid */
+            unitId: string;
+            description?: string | null;
+            /** @default true */
+            visibleOnWebsite: boolean;
+            /** @default true */
+            active: boolean;
+            mrp: components["schemas"]["Money"];
+            sellingPrice: components["schemas"]["Money"];
+            costPrice?: components["schemas"]["Money"] | null;
+            wholesalePrice?: components["schemas"]["Money"] | null;
+            hsnCode: string;
+            taxType: components["schemas"]["TaxType"];
+            taxOnDefault: boolean;
+            rates?: components["schemas"]["GstRates"] | null;
+            /** @description Field code of the category's compliance profile -> text (text 200, long-text 2,000 characters) */
+            compliance?: {
+                [key: string]: string;
+            };
+        };
+        ProductUpdate: components["schemas"]["ProductWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        ProductImage: {
+            /** Format: uuid */
+            fileId: string;
+            sortOrder: number;
+            contentType: string;
+        };
+        Product: components["schemas"]["ProductWrite"] & {
+            /** Format: uuid */
+            id: string;
+            categoryName: string;
+            categoryIsGlobal?: boolean;
+            /** @enum {string} */
+            profileCode: "food" | "packaged" | "other";
+            brandName?: string | null;
+            unitCode: string;
+            unitDecimals: number;
+            images: components["schemas"]["ProductImage"][];
+            /** Format: uuid */
+            stockItemId: string;
+            /** Format: double */
+            onHandQty: number;
+            /** @description True once the item has a stock movement */
+            unitLocked?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: components["schemas"]["Version"];
+        };
+        /** @description With `fields`, only the asked properties (and `id`) are present */
+        ProductSummary: {
+            /** Format: uuid */
+            id: string;
+            name?: string;
+            sku?: string;
+            barcode?: string | null;
+            categoryName?: string;
+            unitCode?: string;
+            /** Format: double */
+            mrp?: number;
+            /** Format: double */
+            sellingPrice?: number;
+            hsnCode?: string;
+            taxOnDefault?: boolean;
+            rates?: components["schemas"]["GstRates"];
+            /** Format: double */
+            onHandQty?: number;
+            active?: boolean;
+            visibleOnWebsite?: boolean;
+            /** Format: uuid */
+            mainImageFileId?: string | null;
+            /** Format: uuid */
+            stockItemId?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            version?: components["schemas"]["Version"];
+        };
+        PageProductSummary: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ProductSummary"][];
+        };
+        ProductImagesUpdate: {
+            fileIds: string[];
+            version: components["schemas"]["Version"];
+        };
+        /** @enum {string} */
+        StockItemType: "finished-good" | "raw-material" | "packing" | "label";
+        /**
+         * @description PH-1 writes opening, stock-in, adjustment and wastage; the others arrive with PH-2
+         * @enum {string}
+         */
+        MovementSource: "opening" | "stock-in" | "adjustment" | "wastage" | "purchase" | "sale" | "production" | "return" | "issue";
+        /** @description With `fields`, only the asked properties (and `id`) are present */
+        StockItemSummary: {
+            /** Format: uuid */
+            id: string;
+            itemType?: components["schemas"]["StockItemType"];
+            /**
+             * Format: uuid
+             * @description Product, raw material, packing item or label id
+             */
+            refId?: string;
+            name?: string;
+            /** @description SKU or code; packing and labels: null */
+            code?: string | null;
+            unitCode?: string;
+            unitDecimals?: number;
+            /** @enum {string} */
+            holdingKind?: "batch" | "lot";
+            /** Format: double */
+            onHandQty?: number;
+            /** Format: double */
+            minStockQty?: number;
+            /** Format: double */
+            reorderQty?: number;
+            belowMinimum?: boolean;
+            /** Format: date */
+            nearestExpiry?: string | null;
+            holdingCount?: number;
+            version?: components["schemas"]["Version"];
+        };
+        PageStockItemSummary: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["StockItemSummary"][];
+        };
+        StockHolding: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "batch" | "lot";
+            number: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitCost: number;
+            /** Format: double */
+            sellingPrice?: number | null;
+            /** Format: double */
+            mrp?: number | null;
+            /** Format: date */
+            manufacturedOn?: string | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            /** @description Negative when expired (company timezone) */
+            daysToExpiry?: number | null;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: uuid */
+            supplierId?: string | null;
+            supplierName?: string | null;
+            /** @enum {string} */
+            status: "available" | "blocked";
+        };
+        StockItemDetail: components["schemas"]["StockItemSummary"] & {
+            /** @description FEFO order */
+            holdings: components["schemas"]["StockHolding"][];
+        };
+        StockMovement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            source: components["schemas"]["MovementSource"];
+            /**
+             * Format: double
+             * @description Signed: + in, - out
+             */
+            quantity: number;
+            /**
+             * Format: double
+             * @description Item on hand after this movement
+             */
+            balanceAfter: number;
+            /** Format: uuid */
+            holdingId: string;
+            holdingNumber: string;
+            /** Format: double */
+            unitCost?: number | null;
+            reason?: string | null;
+            /** @example stock-adjustment */
+            sourceType?: string | null;
+            /** Format: uuid */
+            sourceId?: string | null;
+            createdByName?: string | null;
+        };
+        PageStockMovement: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["StockMovement"][];
+        };
+        AllocationPreview: {
+            /** Format: uuid */
+            stockItemId: string;
+            /** Format: double */
+            requested: number;
+            /** Format: double */
+            available: number;
+            sufficient: boolean;
+            /**
+             * Format: double
+             * @description Σ quantity × unit cost of the lines when sufficient
+             */
+            value?: number | null;
+            lines: {
+                /** Format: uuid */
+                holdingId: string;
+                number: string;
+                /** Format: date */
+                expiryDate?: string | null;
+                /** Format: double */
+                quantity: number;
+                /** Format: double */
+                unitCost: number;
+            }[];
+        };
+        /** @description One new batch (finished goods: expiryDate required; sellingPrice <= mrp, mrp defaults to the product) or lot (others: supplier and expiry optional) */
+        HoldingInput: {
+            /** @description Empty: B-/L-<yyMMdd>-<n> */
+            number?: string | null;
+            quantity: components["schemas"]["Quantity"];
+            /** Format: double */
+            unitCost: number;
+            /** Format: date */
+            manufacturedOn?: string | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            sellingPrice?: components["schemas"]["Money"] | null;
+            mrp?: components["schemas"]["Money"] | null;
+            /** Format: uuid */
+            supplierId?: string | null;
+        };
+        OpeningStockRequest: {
+            /** Format: uuid */
+            stockItemId: string;
+            lines: components["schemas"]["HoldingInput"][];
+        };
+        /** @description Raw material, packing or label items only */
+        StockReceiptRequest: {
+            /** Format: uuid */
+            stockItemId: string;
+            lines: components["schemas"]["HoldingInput"][];
+        };
+        StockPostingResult: {
+            /** Format: uuid */
+            stockItemId: string;
+            /** Format: double */
+            onHandQty: number;
+            movements: components["schemas"]["StockMovement"][];
+        };
+        /** @enum {string} */
+        AdjustmentStatus: "pending-approval" | "applied" | "rejected" | "failed";
+        /** @description add: `holdingId` (existing batch or lot) or `newHolding`; reduce: optional `holdingId` pins one holding, else FEFO */
+        StockAdjustmentRequest: {
+            /** Format: uuid */
+            stockItemId: string;
+            /** @enum {string} */
+            direction: "add" | "reduce";
+            quantity: components["schemas"]["Quantity"];
+            reason: string;
+            /** Format: uuid */
+            holdingId?: string | null;
+            newHolding?: components["schemas"]["HoldingInput"] | null;
+        };
+        /**
+         * @description misprint only for labels
+         * @enum {string}
+         */
+        WastageReason: "wastage" | "spoilage" | "misprint" | "damage";
+        WastageRequest: {
+            /** Format: uuid */
+            stockItemId: string;
+            reason: components["schemas"]["WastageReason"];
+            quantity: components["schemas"]["Quantity"];
+            note?: string | null;
+            /** Format: uuid */
+            holdingId?: string | null;
+        };
+        StockAdjustment: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "adjustment" | "wastage";
+            /** Format: uuid */
+            stockItemId: string;
+            itemType: components["schemas"]["StockItemType"];
+            itemName: string;
+            unitCode?: string;
+            /** @enum {string} */
+            direction: "add" | "reduce";
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            value: number;
+            /** @description Adjustment reason or wastage note */
+            reason?: string | null;
+            wastageReason?: components["schemas"]["WastageReason"] | null;
+            /** Format: uuid */
+            holdingId?: string | null;
+            status: components["schemas"]["AdjustmentStatus"];
+            /** Format: uuid */
+            approvalRequestId?: string | null;
+            failureReason?: string | null;
+            requestedByName?: string | null;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        PageStockAdjustment: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["StockAdjustment"][];
+        };
+        /** @description Note required (3-500) on reject, optional on approve */
+        ApprovalDecision: {
+            note?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        ApprovalRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            requestType: "stock-adjustment" | "stock-wastage";
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "failed";
+            /** Format: double */
+            amount: number;
+            adjustment: components["schemas"]["StockAdjustment"];
+            requestedByName?: string | null;
+            /** Format: date-time */
+            requestedAt: string;
+            decidedByName?: string | null;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            viaImpersonation?: boolean;
+            note?: string | null;
+            version: components["schemas"]["Version"];
+        };
+        PageApprovalRequest: components["schemas"]["PageMeta"] & {
+            /** @description Pending requests in all (menu badge) */
+            pendingCount?: number;
+            items: components["schemas"]["ApprovalRequest"][];
+        };
+        StockThresholdsUpdate: {
+            /** Format: double */
+            minStockQty: number;
+            /** Format: double */
+            reorderQty: number;
+            version: components["schemas"]["Version"];
+        };
+        RawMaterialWrite: {
+            code: string;
+            name: string;
+            /** Format: uuid */
+            unitId: string;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** Format: uuid */
+            defaultSupplierId?: string | null;
+            standardPrice?: components["schemas"]["Money"] | null;
+            /** @default true */
+            active: boolean;
+        };
+        RawMaterialUpdate: components["schemas"]["RawMaterialWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        RawMaterial: components["schemas"]["RawMaterialWrite"] & {
+            /** Format: uuid */
+            id: string;
+            unitCode: string;
+            categoryName?: string | null;
+            defaultSupplierName?: string | null;
+            /** Format: uuid */
+            stockItemId: string;
+            /** Format: double */
+            onHandQty: number;
+            unitLocked?: boolean;
+            version: components["schemas"]["Version"];
+        };
+        PageRawMaterial: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["RawMaterial"][];
+        };
+        /** @enum {string} */
+        PackingKind: "box" | "pouch" | "bottle" | "cap" | "carton" | "other";
+        PackingItemWrite: {
+            name: string;
+            kind: components["schemas"]["PackingKind"];
+            /** Format: uuid */
+            unitId: string;
+            price?: components["schemas"]["Money"] | null;
+            /** @default true */
+            active: boolean;
+        };
+        PackingItemUpdate: components["schemas"]["PackingItemWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        PackingItem: components["schemas"]["PackingItemWrite"] & {
+            /** Format: uuid */
+            id: string;
+            unitCode: string;
+            /** Format: uuid */
+            stockItemId: string;
+            /** Format: double */
+            onHandQty: number;
+            unitLocked?: boolean;
+            version: components["schemas"]["Version"];
+        };
+        PagePackingItem: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["PackingItem"][];
+        };
+        LabelWrite: {
+            name: string;
+            /** Format: uuid */
+            productId: string;
+            /** @example 50 x 25 mm */
+            size: string;
+            /** @example English */
+            language: string;
+            /** Format: uuid */
+            unitId: string;
+            price?: components["schemas"]["Money"] | null;
+            /**
+             * Format: uuid
+             * @description An own file of purpose label-design
+             */
+            designFileId?: string | null;
+            /** @default true */
+            active: boolean;
+        };
+        LabelUpdate: components["schemas"]["LabelWrite"] & {
+            version: components["schemas"]["Version"];
+        };
+        Label: components["schemas"]["LabelWrite"] & {
+            /** Format: uuid */
+            id: string;
+            productName: string;
+            unitCode: string;
+            designFile?: components["schemas"]["FileRef"] | null;
+            /** Format: uuid */
+            stockItemId: string;
+            /** Format: double */
+            onHandQty: number;
+            unitLocked?: boolean;
+            version: components["schemas"]["Version"];
+        };
+        PageLabel: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Label"][];
+        };
+        PriceHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            effectiveAt: string;
+            /** @enum {string} */
+            source: "opening" | "stock-in" | "purchase";
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            quantity: number;
+            lotNumber?: string | null;
+            supplierName?: string | null;
+        };
+        PriceHistory: components["schemas"]["PageMeta"] & {
+            /** Format: double */
+            latestPrice?: number | null;
+            /**
+             * Format: double
+             * @description Σ(price × quantity) ÷ Σ quantity over all entries, 4 decimals
+             */
+            averagePrice?: number | null;
+            /** Format: double */
+            totalQuantity: number;
+            items: components["schemas"]["PriceHistoryEntry"][];
+        };
+        WastageEntry: {
+            /** Format: uuid */
+            movementId: string;
+            /** Format: uuid */
+            adjustmentId?: string;
+            /** Format: date-time */
+            occurredAt: string;
+            itemType: components["schemas"]["StockItemType"];
+            itemName: string;
+            reason: components["schemas"]["WastageReason"];
+            /**
+             * Format: double
+             * @description Positive quantity removed
+             */
+            quantity: number;
+            unitCode: string;
+            /** Format: double */
+            unitCost?: number;
+            /** Format: double */
+            value: number;
+            holdingNumber?: string;
+            note?: string | null;
+            recordedByName?: string | null;
+        };
+        PageWastageEntry: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["WastageEntry"][];
+        };
+        StockAlert: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "low-stock" | "expiry";
+            /** @enum {string} */
+            status: "open" | "acknowledged" | "resolved";
+            /** Format: uuid */
+            stockItemId: string;
+            itemType: components["schemas"]["StockItemType"];
+            itemName: string;
+            /** Format: uuid */
+            holdingId?: string | null;
+            holdingNumber?: string | null;
+            /** @description Expiry: 30/15/7 (settings), 0 = expired */
+            thresholdDays?: number | null;
+            /**
+             * Format: double
+             * @description At the time it was raised
+             */
+            onHandQty?: number | null;
+            /** Format: double */
+            minStockQty?: number | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            /** Format: date-time */
+            raisedAt: string;
+            /** Format: date-time */
+            acknowledgedAt?: string | null;
+            acknowledgedByName?: string | null;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+        };
+        PageStockAlert: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["StockAlert"][];
+        };
+        ExpiryEntry: {
+            /** Format: uuid */
+            holdingId: string;
+            /** Format: uuid */
+            stockItemId: string;
+            itemType: components["schemas"]["StockItemType"];
+            itemName: string;
+            number: string;
+            /** Format: double */
+            quantity: number;
+            unitCode: string;
+            /** Format: date */
+            expiryDate: string;
+            daysToExpiry: number;
+            /** Format: double */
+            valueAtCost?: number;
+        };
+        PageExpiryEntry: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ExpiryEntry"][];
+        };
+        StockValuation: components["schemas"]["PageMeta"] & {
+            totals: {
+                itemType: components["schemas"]["StockItemType"];
+                /** Format: double */
+                valueAtCost: number;
+                /**
+                 * Format: double
+                 * @description Finished goods only (OQ-T9)
+                 */
+                valueAtSelling?: number | null;
+            }[];
+            /** Format: double */
+            totalAtCost: number;
+            /** Format: double */
+            totalAtSelling?: number | null;
+            items: {
+                /** Format: uuid */
+                stockItemId: string;
+                itemType: components["schemas"]["StockItemType"];
+                name: string;
+                /** Format: double */
+                onHandQty: number;
+                unitCode: string;
+                /** Format: double */
+                valueAtCost: number;
+                /** Format: double */
+                valueAtSelling?: number | null;
+            }[];
+        };
+        /**
+         * @default auto
+         * @enum {string}
+         */
+        Symbology: "auto" | "code128" | "ean13" | "qr";
+        BarcodeLabelRequest: {
+            /** @description At most 1,000 labels in all */
+            items: {
+                /** Format: uuid */
+                productId: string;
+                count: number;
+            }[];
+            /**
+             * @default a4-24
+             * @enum {string}
+             */
+            layout: "a4-24" | "roll-50x25";
+            symbology?: components["schemas"]["Symbology"];
+            /**
+             * @default mrp
+             * @enum {string}
+             */
+            price: "mrp" | "selling" | "none";
+            /** @default true */
+            showName: boolean;
+        };
     };
     responses: {
         /** @description `validation-failed` with field errors */
@@ -3777,6 +4436,25 @@ export interface components {
         };
         /** @description Response schemas defined at the milestone's G2; errors follow `Problem` */
         Outline: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `stock-busy` (the item is locked longer than 5 s; Retry-After 1; retry with the same Idempotency-Key), `holding-number-taken`, `idempotency-in-progress` */
+        StockConflict: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `insufficient-stock` with extensions `itemName`, `available`, `requested`, `unitCode` (nothing posted; on approve the request is now failed), `idempotency-key-reused` */
+        StockRefused: {
             headers: {
                 [name: string]: unknown;
             };
@@ -4271,7 +4949,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    purpose: "avatar" | "company-logo";
+                    purpose: "avatar" | "company-logo" | "product-image" | "label-design";
                 };
             };
         };
@@ -4306,11 +4984,24 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description `image-too-large` (more than 24 megapixels), `image-unreadable` (WB-1.4.1) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["Problem429"];
         };
     };
     getFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Rendition of a product image (WB-1.4.1); files without renditions return the original */
+                size?: "original" | "thumb" | "medium";
+            };
             header?: never;
             path: {
                 fileId: components["parameters"]["FileId"];
@@ -8441,6 +9132,28 @@ export interface operations {
             };
         };
     };
+    getProductDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDefaults"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
     listProducts: {
         parameters: {
             query?: {
@@ -8451,6 +9164,11 @@ export interface operations {
                 q?: components["parameters"]["Q"];
                 /** @description Comma-separated allow-listed field names to return (smaller mobile payloads) */
                 fields?: components["parameters"]["Fields"];
+                /** @description Own or global category id */
+                categoryId?: string;
+                active?: boolean;
+                visibleOnWebsite?: boolean;
+                sort?: "name" | "-name" | "sku" | "-updatedAt";
             };
             header?: never;
             path?: never;
@@ -8458,7 +9176,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Products */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageProductSummary"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createProduct: {
@@ -8471,9 +9200,44 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `sku-taken`, `barcode-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `price-above-mrp`, `tax-defaults-not-set`, `invalid-tax-split`, `rate-not-in-tax-master`, `plan-limit-reached` (limit products), `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getProduct: {
@@ -8487,7 +9251,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Product */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     updateProduct: {
@@ -8499,9 +9274,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Product */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `sku-taken`, `barcode-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `price-above-mrp`, `tax-defaults-not-set`, `invalid-tax-split`, `rate-not-in-tax-master`, `unit-locked`, `plan-limit-reached` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     deleteProduct: {
@@ -8515,7 +9324,25 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `product-in-use` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     setProductImages: {
@@ -8527,14 +9354,40 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductImagesUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Product */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `image-in-use` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listStockItems: {
         parameters: {
-            query?: {
+            query: {
+                itemType: components["schemas"]["StockItemType"];
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
@@ -8542,6 +9395,8 @@ export interface operations {
                 q?: components["parameters"]["Q"];
                 /** @description Comma-separated allow-listed field names to return (smaller mobile payloads) */
                 fields?: components["parameters"]["Fields"];
+                belowMinimum?: boolean;
+                sort?: "name" | "onHandQty" | "-onHandQty" | "nearestExpiry";
             };
             header?: never;
             path?: never;
@@ -8549,12 +9404,25 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageStockItemSummary"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     getStockItem: {
         parameters: {
-            query?: never;
+            query?: {
+                includeEmpty?: boolean;
+            };
             header?: never;
             path: {
                 stockItemId: components["parameters"]["StockItemId"];
@@ -8563,7 +9431,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemDetail"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listStockMovements: {
@@ -8576,6 +9455,7 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description Exclusive end (default now) */
                 to?: components["parameters"]["To"];
+                source?: components["schemas"]["MovementSource"];
             };
             header?: never;
             path: {
@@ -8585,10 +9465,52 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Movements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageStockMovement"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     previewStockAllocation: {
+        parameters: {
+            query: {
+                quantity: number;
+                /** @description Pin one batch or lot */
+                holdingId?: string;
+            };
+            header?: never;
+            path: {
+                stockItemId: components["parameters"]["StockItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allocation or shortfall */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationPreview"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    setStockThresholds: {
         parameters: {
             query?: never;
             header?: never;
@@ -8597,9 +9519,26 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockThresholdsUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemSummary"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
         };
     };
     postOpeningStock: {
@@ -8612,9 +9551,35 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningStockRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPostingResult"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            /** @description `opening-stock-closed`, `price-above-mrp` (batch), `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listStockAdjustments: {
@@ -8623,6 +9588,9 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                status?: components["schemas"]["AdjustmentStatus"];
+                kind?: "adjustment" | "wastage";
+                stockItemId?: string;
             };
             header?: never;
             path?: never;
@@ -8630,7 +9598,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Adjustments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageStockAdjustment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createStockAdjustment: {
@@ -8643,9 +9622,36 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Applied */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description Waiting for approval; stock unchanged */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["StockRefused"];
         };
     };
     listApprovals: {
@@ -8654,6 +9660,7 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                status?: "pending" | "approved" | "rejected" | "failed" | "all";
             };
             header?: never;
             path?: never;
@@ -8661,7 +9668,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageApprovalRequest"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     approveRequest: {
@@ -8676,9 +9694,35 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecision"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Approved and posted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequest"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `approval-already-decided`, `conflict-version`, `stock-busy` (Retry-After), `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["StockRefused"];
         };
     };
     rejectRequest: {
@@ -8690,9 +9734,34 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecision"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequest"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `approval-already-decided`, `conflict-version` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listRawMaterials: {
@@ -8703,6 +9772,7 @@ export interface operations {
                 pageSize?: components["parameters"]["PageSize"];
                 /** @description Case-insensitive search text */
                 q?: components["parameters"]["Q"];
+                active?: boolean;
             };
             header?: never;
             path?: never;
@@ -8710,7 +9780,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Raw materials */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRawMaterial"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createRawMaterial: {
@@ -8723,9 +9804,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RawMaterialWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RawMaterial"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `code-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateRawMaterial: {
@@ -8737,9 +9852,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RawMaterialUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Raw material */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RawMaterial"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `code-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unit-locked` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getRawMaterialPriceHistory: {
@@ -8757,7 +9906,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description History */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceHistory"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listPackingItems: {
@@ -8768,6 +9929,8 @@ export interface operations {
                 pageSize?: components["parameters"]["PageSize"];
                 /** @description Case-insensitive search text */
                 q?: components["parameters"]["Q"];
+                kind?: components["schemas"]["PackingKind"];
+                active?: boolean;
             };
             header?: never;
             path?: never;
@@ -8775,7 +9938,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Packing items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagePackingItem"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createPackingItem: {
@@ -8788,9 +9962,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingItemWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackingItem"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `name-taken`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updatePackingItem: {
@@ -8802,9 +10010,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackingItemUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Packing item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackingItem"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `name-taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unit-locked` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listLabels: {
@@ -8815,6 +10057,8 @@ export interface operations {
                 pageSize?: components["parameters"]["PageSize"];
                 /** @description Case-insensitive search text */
                 q?: components["parameters"]["Q"];
+                productId?: string;
+                active?: boolean;
             };
             header?: never;
             path?: never;
@@ -8822,7 +10066,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Labels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLabel"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     createLabel: {
@@ -8835,9 +10090,43 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelWrite"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `label-exists`, `idempotency-in-progress` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     updateLabel: {
@@ -8849,9 +10138,43 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelUpdate"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Label */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `conflict-version`, `label-exists` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unit-locked` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     postStockReceipt: {
@@ -8864,9 +10187,35 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockReceiptRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPostingResult"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            /** @description `item-type-not-allowed` (finished goods), `idempotency-key-reused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listWastage: {
@@ -8879,6 +10228,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description Exclusive end (default now) */
                 to?: components["parameters"]["To"];
+                itemType?: components["schemas"]["StockItemType"];
+                reason?: components["schemas"]["WastageReason"];
             };
             header?: never;
             path?: never;
@@ -8886,7 +10237,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageWastageEntry"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     recordWastage: {
@@ -8899,9 +10261,36 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WastageRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description Waiting for approval; stock unchanged */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["StockRefused"];
         };
     };
     listAlerts: {
@@ -8910,6 +10299,9 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                status?: "open" | "acknowledged" | "resolved" | "all";
+                kind?: "low-stock" | "expiry";
+                itemType?: components["schemas"]["StockItemType"];
             };
             header?: never;
             path?: never;
@@ -8917,7 +10309,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Alerts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageStockAlert"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     acknowledgeAlert: {
@@ -8931,21 +10334,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
-        };
-    };
-    setStockThresholds: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                stockItemId: components["parameters"]["StockItemId"];
+            /** @description Alert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAlert"];
+                };
             };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            default: components["responses"]["Outline"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     listBatchExpiry: {
@@ -8954,6 +10354,9 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                withinDays?: number;
+                includeExpired?: boolean;
+                itemType?: components["schemas"]["StockItemType"];
             };
             header?: never;
             path?: never;
@@ -8961,7 +10364,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageExpiryEntry"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     getStockValuation: {
@@ -8970,6 +10384,7 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
+                itemType?: components["schemas"]["StockItemType"];
             };
             header?: never;
             path?: never;
@@ -8977,12 +10392,28 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Valuation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockValuation"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     getProductBarcode: {
         parameters: {
-            query?: never;
+            query?: {
+                symbology?: components["schemas"]["Symbology"];
+                format?: "png" | "svg";
+                /** @description PNG module size in pixels */
+                scale?: number;
+            };
             header?: never;
             path: {
                 productId: components["parameters"]["ProductId"];
@@ -8991,7 +10422,29 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description Image (Cache-Control private, max-age=300) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/svg+xml": string;
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `barcode-not-encodable` (EAN-13 asked for a value that is not 13 valid digits) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     printBarcodeLabels: {
@@ -9001,9 +10454,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarcodeLabelRequest"];
+            };
+        };
         responses: {
-            default: components["responses"]["Outline"];
+            /** @description PDF (Content-Disposition attachment, `labels-<yyyyMMdd>.pdf`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description `barcode-not-encodable` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
 }

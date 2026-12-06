@@ -154,6 +154,14 @@ public sealed class OpenApiContractTests
         ("post", "/v1/import-jobs/{jobId}/revalidate"),
         ("post", "/v1/import-jobs/{jobId}/confirm"),
         ("get", "/v1/exports/{entity}"),
+        ("get", "/v1/products/defaults"),
+        ("get", "/v1/products"),
+        ("post", "/v1/products"),
+        ("get", "/v1/products/{productId}"),
+        ("put", "/v1/products/{productId}"),
+        ("delete", "/v1/products/{productId}"),
+        ("put", "/v1/products/{productId}/images"),
+        ("post", "/v1/company/tax-defaults/apply-to-products"),
     ];
 
     [Fact]

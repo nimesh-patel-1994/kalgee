@@ -30,13 +30,13 @@
                    "basis":  "weekly-share",
                    "batch_share_pct":  90,
                    "project_share_pct":  100,
-                   "stop_line":  90,
+                   "stop_line":  95,
                    "custom_batch_pct":  null
                },
     "mode":  "one-per-day",
     "calibration":  {
                         "points_per_batch_estimate":  6,
-                        "points_per_batch":  9.7,
+                        "points_per_batch":  12.1,
                         "usage_per_point":  null,
                         "recalibrate_after_batches":  3,
                         "history":  [
@@ -169,6 +169,16 @@
                                             "used":  9,
                                             "budget":  18,
                                             "points_per_full_budget":  10
+                                        },
+                                        {
+                                            "batch":  "WB-1.4.1",
+                                            "date":  "2026-12-06",
+                                            "window":  "seven_day",
+                                            "points_planned":  8,
+                                            "points_done":  8,
+                                            "used":  12,
+                                            "budget":  18,
+                                            "points_per_full_budget":  12
                                         }
                                     ]
                     }

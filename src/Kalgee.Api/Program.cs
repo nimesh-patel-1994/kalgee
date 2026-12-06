@@ -151,6 +151,7 @@ app.MapRoles();
 app.MapMasters();
 app.MapTax();
 app.MapImportExport();
+app.MapProducts();
 app.MapCompanySetup();
 app.MapStaff();
 app.MapAudit();

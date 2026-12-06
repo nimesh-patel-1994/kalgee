@@ -8,6 +8,7 @@ import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { FormNotice } from '@/shared/ui/form'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { ApplyDefaultDialog } from './ApplyDefaultDialog'
 import { useTaxDefaultsQuery, useTaxRatesQuery, useTaxSystemsQuery } from './api'
 import { HsnLookup } from './HsnLookup'
 import { RateHistory } from './RateHistory'
@@ -77,6 +78,7 @@ export default function TaxSettingsPage() {
             <ErrorWithRetry message={`The tax system could not be loaded. ${writeMessage(problemOf(systems.error))}`} onRetry={() => void systems.refetch()} />
           )}
           {form()}
+          {canSave && defaults.data && <ApplyDefaultDialog defaults={defaults.data} />}
           <HsnLookup />
         </TabsContent>
         <TabsContent value="history">

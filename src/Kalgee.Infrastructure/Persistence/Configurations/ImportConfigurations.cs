@@ -14,7 +14,7 @@ internal sealed class ImportJobConfiguration : IEntityTypeConfiguration<ImportJo
     {
         builder.ToTable("import_jobs", t =>
         {
-            t.HasCheckConstraint("ck_import_jobs_entity", "entity in ('categories', 'brands', 'units', 'suppliers')");
+            t.HasCheckConstraint("ck_import_jobs_entity", "entity in ('categories', 'brands', 'units', 'suppliers', 'products')");
             t.HasCheckConstraint("ck_import_jobs_format", "format in ('xlsx', 'csv')");
             t.HasCheckConstraint("ck_import_jobs_status", "status in ('validating', 'previewed', 'confirming', 'completed', 'failed')");
         });

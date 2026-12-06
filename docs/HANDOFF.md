@@ -4,6 +4,16 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-06 21:42: WB-1.4.1 DONE (CHG-097)
+- Tester PASS (docs/test-results/WB-1.4.1.md). Statuses and FEATURE.html done; secret scan clean. Calibration: 8 points for 12 weekly points (71% to 83%), rolling 12.1 points per batch; re-size of the batches not started proposed, NOT applied (waits for the developer). Timeline redated. Nothing committed; base f9f917d.
+- Next: WB-1.4.2 (stock engine) in a fresh session. Developer manual checks listed in the test report (use a throwaway database).
+
+## 2026-12-06 18:03: G2 approved for MS-1.4, WB-1.4.1 starting (CHG-093)
+- Specs and OQ defaults approved, re-size applied (8 / 7 / 8 / 6), approved contract replaced. Budget: weekly 71% to 89%, stop line 95%. Nothing committed; base f9f917d plus the uncommitted spec changes.
+- Next: build WB-1.4.1 (BE-050, BE-068, BE-069, BE-062; UI-044, UI-045, UI-059, UI-064).
+
+## 2026-12-06 18:00: MS-1.4 specs written, waiting for G2 (CHG-092)
+- Detailed specs for WB-1.4.1 to WB-1.4.4 in tech-spec, backend/ui scopes, security, api-contract.yaml and the batch files. Open: developer answers OQ-38 to OQ-54 and C-5 to C-7, decides the re-size (barcodes to WB-1.4.4), approves (G2) and copies api-contract.yaml over api-contract.approved.yaml. Before the build: lint the contract (`npm run gen:api` in apps/admin). Next after G2: `/batch next` (WB-1.4.1).
 ## 2026-12-06 17:30: MS-1.3 follow-ups closed (CHG-091)
 - Done: demo mail subject, audit 365/366 explained, npm audit 0 findings, plan re-size checked (not applied), test Postgres without disk flushes. Open: one clean full backend run (do it first thing, nothing else running; about 15 to 30 min). Next: WB-1.4.1 in a fresh session (`/batch next`).
 ## 2026-12-06 15:20: UI-043 Hallmark gates cleared (CHG-088)

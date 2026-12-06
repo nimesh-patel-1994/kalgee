@@ -1,6 +1,6 @@
 # MS-1.4: Products and the stock engine
 
-**Phase:** PH-1 | **Status:** PLANNED | **Week:** 4 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 29
+**Phase:** PH-1 | **Status:** PLANNED | **Week:** 4 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 29 (8 / 7 / 8 / 6, re-sized at G2 2026-12-06)
 
 ## Goal and end-of-week demo
 Products carry prices, tax, HSN and compliance fields; stock is held in lots and batches with FEFO, no negative stock, a movement ledger, adjustments with approval, alerts and valuation, for finished goods, raw material, packing and labels.
@@ -10,8 +10,8 @@ Products carry prices, tax, HSN and compliance fields; stock is held in lots and
 |------------|-------|------------|----------------------------|
 | WB-1.4.1 | Finished goods product master and product import | WB-1.3.2, WB-1.3.3, file storage from WB-1.2.3. | `products`, `product_images`, `product_compliance`. |
 | WB-1.4.2 | Stock engine: lots, batches, ledger, FEFO and no negative stock | WB-1.4.1. | `stock_items`, `inventory_lots`, `stock_batches`, `stock_movements`, `stock_adjustments`, `approval_requests`. |
-| WB-1.4.3 | Raw material, packing and label stock, alerts, valuation and barcodes | WB-1.4.2. | `raw_materials`, `packing_items`, `labels`, `price_history`, `alert_rules`, `alerts`. |
-| WB-1.4.4 | Integration: products and stock (milestone demo and phase gate) | WB-1.4.1 to WB-1.4.3. | Demo script and regression results |
+| WB-1.4.3 | Raw material, packing and label stock, alerts and valuation | WB-1.4.2. | `raw_materials`, `packing_items`, `labels`, `price_history`, `alerts`. |
+| WB-1.4.4 | Integration and barcodes: products and stock (milestone demo and phase gate) | WB-1.4.1 to WB-1.4.3. | Demo script and regression results |
 
 ```mermaid
 flowchart LR

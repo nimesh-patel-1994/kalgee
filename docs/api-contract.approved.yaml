@@ -7,7 +7,8 @@ info:
     Status per operation in `x-status`; requirements in `x-implements`; authorisation in `x-permission`
     (`<module>:<action>`) or `x-auth` (`anonymous`, `authenticated`, `company-admin`, `super-admin`,
     `impersonation`). Operations with `x-detail: outline` (MS-1.4) fix method, path and purpose now;
-    their schemas are written at that milestone's G2. MS-1.3 operations are detailed (G2 of 2026-12-05).
+    their schemas are written at that milestone's G2. MS-1.3 operations are detailed (G2 of 2026-12-05);
+    MS-1.4 operations are detailed since 2026-12-06 (waiting for G2), so no outline operation is left.
     Conventions (TS-001): all business routes under /v1; camelCase JSON; RFC 7807 problem details with
     `type: urn:kalgee:problem:<code>`; lists are paged (page, pageSize <= 100); creates accept `Idempotency-Key`;
     edits send `version` (409 on mismatch); times are server-stamped UTC (date-time), dates are `date`.
@@ -37,9 +38,10 @@ tags:
   - name: Masters
   - name: Tax
   - name: Import and export
-  - name: Products (outline)
-  - name: Stock (outline)
-  - name: Alerts (outline)
+  - name: Products
+  - name: Stock
+  - name: Stock masters
+  - name: Alerts and barcodes
 
 paths:
   # ------------------------------------------------------------------ WB-1.1.1
@@ -376,11 +378,11 @@ paths:
     post:
       tags: [Files]
       operationId: uploadFile
-      summary: Upload a file (PH-1 purposes avatar, company-logo; images up to 2 MB, PNG/JPEG/WebP by content)
+      summary: 'Upload a file (PH-1 purposes avatar, company-logo, product-image (WB-1.4.1), label-design (WB-1.4.3)); images up to 2 MB, PNG/JPEG/WebP by content; label-design also PDF up to 5 MB; a product-image gets 160 and 800 px renditions (24-megapixel decode limit)'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-001, REQ-005, REQ-126]
+      x-implements: [REQ-001, REQ-005, REQ-126, REQ-023, REQ-037]
       x-auth: authenticated
-      x-permission-note: company-logo needs super-admin (MS-1.1) or company-admin (WB-1.3.1); avatar any signed-in user
+      x-permission-note: 'company-logo needs super-admin (MS-1.1) or company-admin (WB-1.3.1); avatar any signed-in user; product-image needs products:create or products:edit; label-design needs labels:create or labels:edit. 429 rate-limited above 30 uploads a minute per user (WB-1.4.4)'
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -392,7 +394,7 @@ paths:
               required: [file, purpose]
               properties:
                 file: { type: string, format: binary }
-                purpose: { type: string, enum: [avatar, company-logo] }
+                purpose: { type: string, enum: [avatar, company-logo, product-image, label-design] }
       responses:
         "201":
           description: Stored
@@ -402,6 +404,12 @@ paths:
         "400": { $ref: '#/components/responses/ValidationProblem' }
         "401": { $ref: '#/components/responses/Problem401' }
         "403": { $ref: '#/components/responses/Problem403' }
+        "422":
+          description: '`image-too-large` (more than 24 megapixels), `image-unreadable` (WB-1.4.1)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "429": { $ref: '#/components/responses/Problem429' }
         "413":
           description: '`payload-too-large` with `maxBytes` in the problem body'
           content:
@@ -423,6 +431,7 @@ paths:
       x-auth: authenticated
       parameters:
         - $ref: '#/components/parameters/FileId'
+        - { name: size, in: query, description: 'Rendition of a product image (WB-1.4.1); files without renditions return the original', schema: { type: string, enum: [original, thumb, medium], default: original } }
       responses:
         "200":
           description: File content
@@ -3463,394 +3472,860 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
-  # ================================================================== MS-1.4 (outline)
+  # ================================================================== MS-1.4 (detailed 2026-12-06, waiting for G2)
+  /v1/products/defaults:
+    get:
+      tags: [Products]
+      operationId: getProductDefaults
+      summary: 'What a product form needs: the company tax default (getCompanyTaxDefaults is Company Admin only), whether the FSSAI licence number is set, image limits'
+      x-status: NEW 2026-12-06 18:00
+      x-implements: [REQ-023, REQ-062, REQ-083]
+      x-permission: products:view
+      responses:
+        "200": { description: 'Defaults', content: { application/json: { schema: { $ref: '#/components/schemas/ProductDefaults' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/products:
     get:
-      tags: [Products (outline)]
+      tags: [Products]
       operationId: listProducts
-      summary: Products (search, category filter, paging, field selection)
+      summary: 'Products; `q` matches name (contains), SKU or barcode (prefix); `fields` limits the returned properties'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-023]
       x-permission: products:view
-      x-detail: outline (WB-1.4.1)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' }, { $ref: '#/components/parameters/Fields' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { $ref: '#/components/parameters/Fields' }
+        - { name: categoryId, in: query, description: 'Own or global category id', schema: { type: string, format: uuid } }
+        - { name: active, in: query, schema: { type: boolean } }
+        - { name: visibleOnWebsite, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [name, -name, sku, -updatedAt], default: name } }
+      responses:
+        "200": { description: 'Products', content: { application/json: { schema: { $ref: '#/components/schemas/PageProductSummary' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Products (outline)]
+      tags: [Products]
       operationId: createProduct
-      summary: Create a product (prices, tax pre-filled from default, HSN >= 4 digits, compliance fields by profile)
+      summary: 'Create a product: prices (selling and wholesale <= MRP), HSN 4-8 digits, tax from the default or own rates, compliance fields of the category profile; creates its stock row; counts against the plan'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-023, REQ-083, REQ-084, REQ-062, REQ-010]
       x-permission: products:create
-      x-detail: outline (WB-1.4.1)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductWrite' }
+      responses:
+        "201":
+          description: 'Created'
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`sku-taken`, `barcode-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`price-above-mrp`, `tax-defaults-not-set`, `invalid-tax-split`, `rate-not-in-tax-master`, `plan-limit-reached` (limit products), `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/products/{productId}:
     get:
-      tags: [Products (outline)]
+      tags: [Products]
       operationId: getProduct
-      summary: One product with images and compliance fields
+      summary: 'One product with rates, compliance values, images and stock on hand'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-023, REQ-083]
+      x-implements: [REQ-023, REQ-083, REQ-126]
       x-permission: products:view
-      x-detail: outline (WB-1.4.1)
-      parameters: [ { $ref: '#/components/parameters/ProductId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/ProductId' }
+      responses:
+        "200": { description: 'Product', content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
     put:
-      tags: [Products (outline)]
+      tags: [Products]
       operationId: updateProduct
-      summary: Edit a product (selling price above MRP refused; tax changes audited)
+      summary: 'Edit a product (same rules as create; own rate changes recorded in tax_rate_changes; unit locked once stock moved; reactivation checks the plan limit)'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-023, REQ-062, REQ-083, REQ-084]
+      x-implements: [REQ-023, REQ-062, REQ-083, REQ-084, REQ-010]
       x-permission: products:edit
-      x-detail: outline (WB-1.4.1)
-      parameters: [ { $ref: '#/components/parameters/ProductId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/ProductId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUpdate' }
+      responses:
+        "200": { description: 'Product', content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `sku-taken`, `barcode-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`price-above-mrp`, `tax-defaults-not-set`, `invalid-tax-split`, `rate-not-in-tax-master`, `unit-locked`, `plan-limit-reached`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     delete:
-      tags: [Products (outline)]
+      tags: [Products]
       operationId: deleteProduct
-      summary: Deactivate a product without stock movements history impact
+      summary: 'Delete a product that never had stock movements, labels or rate changes; otherwise 422 and the product is deactivated with updateProduct instead'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-023]
       x-permission: products:delete
-      x-detail: outline (WB-1.4.1)
-      parameters: [ { $ref: '#/components/parameters/ProductId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/ProductId' }
+      responses:
+        "204": { description: 'Deleted' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`product-in-use`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/products/{productId}/images:
     put:
-      tags: [Products (outline)]
+      tags: [Products]
       operationId: setProductImages
-      summary: Set the ordered list of image file ids
+      summary: 'Set the ordered images (0-8 own product-image files; the first is the main image)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-023, REQ-126]
       x-permission: products:edit
-      x-detail: outline (WB-1.4.1)
-      parameters: [ { $ref: '#/components/parameters/ProductId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/ProductId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductImagesUpdate' }
+      responses:
+        "200": { description: 'Product', content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `image-in-use`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/stock/items:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: listStockItems
-      summary: Stock on hand per item, filter by stock type, paging, field selection
+      summary: 'Stock on hand per item of one stock type; `q` matches the master name or code'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-024, REQ-032]
+      x-implements: [REQ-024, REQ-032, REQ-027]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' }, { $ref: '#/components/parameters/Fields' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { name: itemType, in: query, required: true, schema: { $ref: '#/components/schemas/StockItemType' } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { $ref: '#/components/parameters/Fields' }
+        - { name: belowMinimum, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [name, onHandQty, -onHandQty, nearestExpiry], default: name } }
+      responses:
+        "200": { description: 'Items', content: { application/json: { schema: { $ref: '#/components/schemas/PageStockItemSummary' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/stock/items/{stockItemId}:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: getStockItem
-      summary: Item stock with lots or batches (quantity, price, expiry) in FEFO order
+      summary: 'Item stock with its batches or lots (quantity, cost, selling price, MRP, dates) in FEFO order'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-024, REQ-032, REQ-033]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/StockItemId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/StockItemId' }
+        - { name: includeEmpty, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200": { description: 'Item', content: { application/json: { schema: { $ref: '#/components/schemas/StockItemDetail' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/stock/items/{stockItemId}/movements:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: listStockMovements
-      summary: Movement ledger of an item (date range, paging)
+      summary: 'Movement ledger of an item, newest first (date range at most 366 days)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-024]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/StockItemId' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/StockItemId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: source, in: query, schema: { $ref: '#/components/schemas/MovementSource' } }
+      responses:
+        "200": { description: 'Movements', content: { application/json: { schema: { $ref: '#/components/schemas/PageStockMovement' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/stock/items/{stockItemId}/allocation-preview:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: previewStockAllocation
-      summary: FEFO allocation preview for a quantity (read-only, no lock)
+      summary: 'FEFO allocation preview for a quantity (read-only, no lock; the posting decides)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-033, REQ-025]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/StockItemId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/StockItemId' }
+        - { name: quantity, in: query, required: true, schema: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 9999999.999 } }
+        - { name: holdingId, in: query, description: 'Pin one batch or lot', schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: 'Allocation or shortfall', content: { application/json: { schema: { $ref: '#/components/schemas/AllocationPreview' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/stock/items/{stockItemId}/thresholds:
+    put:
+      tags: [Alerts and barcodes]
+      operationId: setStockThresholds
+      summary: 'Minimum stock and reorder quantity of an item (unit decimals)'
+      x-status: NEW 2026-11-14 11:00
+      x-implements: [REQ-027, REQ-037]
+      x-permission: stock:edit
+      parameters:
+        - { $ref: '#/components/parameters/StockItemId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockThresholdsUpdate' }
+      responses:
+        "200": { description: 'Item', content: { application/json: { schema: { $ref: '#/components/schemas/StockItemSummary' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
   /v1/stock/opening:
     post:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: postOpeningStock
-      summary: Opening stock as lots or batches (Idempotency-Key required)
+      summary: 'Opening stock of one item as new batches (finished goods) or lots (others); allowed until the first other movement'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-024, REQ-032]
       x-permission: stock:create
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKeyRequired' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpeningStockRequest' }
+      responses:
+        "201": { description: 'Posted', content: { application/json: { schema: { $ref: '#/components/schemas/StockPostingResult' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422":
+          description: '`opening-stock-closed`, `price-above-mrp` (batch), `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/stock/adjustments:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: listStockAdjustments
-      summary: Adjustments with status (pending approval, applied, rejected, failed)
+      summary: 'Adjustments and wastage entries, newest first'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-026]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/AdjustmentStatus' } }
+        - { name: kind, in: query, schema: { type: string, enum: [adjustment, wastage] } }
+        - { name: stockItemId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: 'Adjustments', content: { application/json: { schema: { $ref: '#/components/schemas/PageStockAdjustment' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: createStockAdjustment
-      summary: Add or reduce stock with a reason; above the approval value it waits for the Company Admin (Idempotency-Key required)
+      summary: 'Add or reduce stock with a reason; by staff above the approval value it waits for the Company Admin (202)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-026, REQ-025, REQ-033, REQ-NFR-009]
       x-permission: stock:edit
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKeyRequired' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockAdjustmentRequest' }
+      responses:
+        "201": { description: 'Applied', content: { application/json: { schema: { $ref: '#/components/schemas/StockAdjustment' } } } }
+        "202": { description: 'Waiting for approval; stock unchanged', content: { application/json: { schema: { $ref: '#/components/schemas/StockAdjustment' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/StockRefused' }
   /v1/approvals:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: listApprovals
-      summary: Approval inbox (pending first)
+      summary: 'Approval inbox, pending first (default status pending)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-026]
       x-auth: company-admin
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, failed, all], default: pending } }
+      responses:
+        "200": { description: 'Requests', content: { application/json: { schema: { $ref: '#/components/schemas/PageApprovalRequest' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/approvals/{approvalId}/approve:
     post:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: approveRequest
-      summary: Approve (runs the posting with a fresh stock check; Idempotency-Key required)
+      summary: 'Approve: the posting runs at once with a fresh lock and FEFO run; short of stock now the request fails (422)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-026]
       x-auth: company-admin
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/ApprovalId' }, { $ref: '#/components/parameters/IdempotencyKeyRequired' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/ApprovalId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalDecision' }
+      responses:
+        "200": { description: 'Approved and posted', content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalRequest' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`approval-already-decided`, `conflict-version`, `stock-busy` (Retry-After), `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422": { $ref: '#/components/responses/StockRefused' }
   /v1/approvals/{approvalId}/reject:
     post:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: rejectRequest
-      summary: Reject with a note
+      summary: 'Reject with a note (required)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-026]
       x-auth: company-admin
-      x-detail: outline (WB-1.4.2)
-      parameters: [ { $ref: '#/components/parameters/ApprovalId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/ApprovalId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalDecision' }
+      responses:
+        "200": { description: 'Rejected', content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalRequest' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`approval-already-decided`, `conflict-version`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/raw-materials:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: listRawMaterials
-      summary: Raw material master with current stock
+      summary: 'Raw materials sorted by code, with stock on hand; `q` matches code or name'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-031]
       x-permission: raw_materials:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        "200": { description: 'Raw materials', content: { application/json: { schema: { $ref: '#/components/schemas/PageRawMaterial' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: createRawMaterial
-      summary: Create a raw material
+      summary: 'Create a raw material (creates its stock row, held in lots)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-031]
       x-permission: raw_materials:create
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RawMaterialWrite' }
+      responses:
+        "201": { description: 'Created', content: { application/json: { schema: { $ref: '#/components/schemas/RawMaterial' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`code-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/raw-materials/{rawMaterialId}:
     put:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: updateRawMaterial
-      summary: Edit a raw material
+      summary: 'Edit a raw material (unit locked once stock moved; inactive instead of delete)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-031]
       x-permission: raw_materials:edit
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/RawMaterialId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/RawMaterialId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RawMaterialUpdate' }
+      responses:
+        "200": { description: 'Raw material', content: { application/json: { schema: { $ref: '#/components/schemas/RawMaterial' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `code-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`unit-locked`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/raw-materials/{rawMaterialId}/price-history:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: getRawMaterialPriceHistory
-      summary: Price history with latest and quantity-weighted average price
+      summary: 'Price entries newest first, with the latest price and the quantity-weighted average over all entries'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-031]
       x-permission: raw_materials:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/RawMaterialId' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/RawMaterialId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200": { description: 'History', content: { application/json: { schema: { $ref: '#/components/schemas/PriceHistory' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/packing-items:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: listPackingItems
-      summary: Packing items with current stock
+      summary: 'Packing items sorted by name, with stock on hand'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-037]
       x-permission: packing_items:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/PackingKind' } }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        "200": { description: 'Packing items', content: { application/json: { schema: { $ref: '#/components/schemas/PagePackingItem' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: createPackingItem
-      summary: Create a packing item
+      summary: 'Create a packing item (creates its stock row, held in lots)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-037]
       x-permission: packing_items:create
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackingItemWrite' }
+      responses:
+        "201": { description: 'Created', content: { application/json: { schema: { $ref: '#/components/schemas/PackingItem' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`name-taken`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/packing-items/{packingItemId}:
     put:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: updatePackingItem
-      summary: Edit a packing item
+      summary: 'Edit a packing item'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-037]
       x-permission: packing_items:edit
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/PackingItemId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/PackingItemId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackingItemUpdate' }
+      responses:
+        "200": { description: 'Packing item', content: { application/json: { schema: { $ref: '#/components/schemas/PackingItem' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `name-taken`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`unit-locked`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/labels:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: listLabels
-      summary: Label master (per product, size, language) with current stock
+      summary: 'Labels (per product, size, language) sorted by name, with stock on hand'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-037]
       x-permission: labels:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/Q' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: productId, in: query, schema: { type: string, format: uuid } }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        "200": { description: 'Labels', content: { application/json: { schema: { $ref: '#/components/schemas/PageLabel' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: createLabel
-      summary: Create a label (price, design reference file)
+      summary: 'Create a label (product, size, language unique; design reference file of purpose label-design)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-037]
       x-permission: labels:create
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LabelWrite' }
+      responses:
+        "201": { description: 'Created', content: { application/json: { schema: { $ref: '#/components/schemas/Label' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`label-exists`, `idempotency-in-progress`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/labels/{labelId}:
     put:
-      tags: [Stock (outline)]
+      tags: [Stock masters]
       operationId: updateLabel
-      summary: Edit a label
+      summary: 'Edit a label'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-037]
       x-permission: labels:edit
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/LabelId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/LabelId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LabelUpdate' }
+      responses:
+        "200": { description: 'Label', content: { application/json: { schema: { $ref: '#/components/schemas/Label' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409":
+          description: '`conflict-version`, `label-exists`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        "422":
+          description: '`unit-locked`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/stock/receipts:
     post:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: postStockReceipt
-      summary: Manual stock-in of raw material, packing or labels as a new priced lot (Idempotency-Key required)
+      summary: 'Manual stock-in of raw material, packing or labels as new priced lots (feeds the price history)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-031, REQ-037, REQ-032]
       x-permission: stock:create
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKeyRequired' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockReceiptRequest' }
+      responses:
+        "201": { description: 'Posted', content: { application/json: { schema: { $ref: '#/components/schemas/StockPostingResult' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422":
+          description: '`item-type-not-allowed` (finished goods), `idempotency-key-reused`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/stock/wastage:
     get:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: listWastage
-      summary: Wastage, spoilage and misprint list (date range, stock type, paging)
+      summary: 'Posted wastage, spoilage, misprint and damage, newest first (date range at most 366 days)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-031, REQ-037]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: itemType, in: query, schema: { $ref: '#/components/schemas/StockItemType' } }
+        - { name: reason, in: query, schema: { $ref: '#/components/schemas/WastageReason' } }
+      responses:
+        "200": { description: 'Entries', content: { application/json: { schema: { $ref: '#/components/schemas/PageWastageEntry' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
     post:
-      tags: [Stock (outline)]
+      tags: [Stock]
       operationId: recordWastage
-      summary: Record wastage, spoilage or misprints (outbound FEFO posting; Idempotency-Key required)
+      summary: 'Record wastage, spoilage, misprint (labels) or damage: a reduce adjustment of kind wastage (FEFO, approval value as adjustments)'
       x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-031, REQ-037]
+      x-implements: [REQ-031, REQ-037, REQ-026]
       x-permission: stock:edit
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKeyRequired' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WastageRequest' }
+      responses:
+        "201": { description: 'Posted', content: { application/json: { schema: { $ref: '#/components/schemas/StockAdjustment' } } } }
+        "202": { description: 'Waiting for approval; stock unchanged', content: { application/json: { schema: { $ref: '#/components/schemas/StockAdjustment' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/StockRefused' }
   /v1/alerts:
     get:
-      tags: [Alerts (outline)]
+      tags: [Alerts and barcodes]
       operationId: listAlerts
-      summary: Low-stock and expiry alerts (open first, paging)
+      summary: 'Low-stock and expiry alerts raised by the daily job, newest first (default: open)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-027, REQ-037]
       x-permission: alerts:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved, all], default: open } }
+        - { name: kind, in: query, schema: { type: string, enum: [low-stock, expiry] } }
+        - { name: itemType, in: query, schema: { $ref: '#/components/schemas/StockItemType' } }
+      responses:
+        "200": { description: 'Alerts', content: { application/json: { schema: { $ref: '#/components/schemas/PageStockAlert' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/alerts/{alertId}/acknowledge:
     post:
-      tags: [Alerts (outline)]
+      tags: [Alerts and barcodes]
       operationId: acknowledgeAlert
-      summary: Acknowledge an alert
+      summary: 'Acknowledge an alert (idempotent; it stays until the condition ends)'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-027]
       x-permission: alerts:edit
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/AlertId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
-  /v1/stock/items/{stockItemId}/thresholds:
-    put:
-      tags: [Alerts (outline)]
-      operationId: setStockThresholds
-      summary: Minimum stock and reorder quantity of an item
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-027, REQ-037]
-      x-permission: stock:edit
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/StockItemId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/AlertId' }
+      responses:
+        "200": { description: 'Alert', content: { application/json: { schema: { $ref: '#/components/schemas/StockAlert' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
   /v1/stock/expiry:
     get:
-      tags: [Alerts (outline)]
+      tags: [Alerts and barcodes]
       operationId: listBatchExpiry
-      summary: Batch-wise stock and expiry view (expiring within N days, paging)
+      summary: 'Batches and lots with stock expiring within N days (and expired ones), by expiry date'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-027]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: withinDays, in: query, schema: { type: integer, minimum: 1, maximum: 366, default: 30 } }
+        - { name: includeExpired, in: query, schema: { type: boolean, default: true } }
+        - { name: itemType, in: query, schema: { $ref: '#/components/schemas/StockItemType' } }
+      responses:
+        "200": { description: 'Entries', content: { application/json: { schema: { $ref: '#/components/schemas/PageExpiryEntry' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/stock/valuation:
     get:
-      tags: [Alerts (outline)]
+      tags: [Alerts and barcodes]
       operationId: getStockValuation
-      summary: Stock value at cost and at selling price per stock type and item (paging)
+      summary: 'Stock value at cost and at selling price (finished goods only; null for other types) per type and item'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-028, REQ-037]
       x-permission: stock:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: itemType, in: query, schema: { $ref: '#/components/schemas/StockItemType' } }
+      responses:
+        "200": { description: 'Valuation', content: { application/json: { schema: { $ref: '#/components/schemas/StockValuation' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
   /v1/products/{productId}/barcode:
     get:
-      tags: [Alerts (outline)]
+      tags: [Alerts and barcodes]
       operationId: getProductBarcode
-      summary: Barcode (Code 128) or QR image of a product (png or svg)
+      summary: 'Barcode or QR image of the product barcode (else its SKU); auto = EAN-13 for a valid 13-digit GS1 number, else Code 128'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-029]
       x-permission: products:view
-      x-detail: outline (WB-1.4.3)
-      parameters: [ { $ref: '#/components/parameters/ProductId' } ]
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      parameters:
+        - { $ref: '#/components/parameters/ProductId' }
+        - { name: symbology, in: query, schema: { $ref: '#/components/schemas/Symbology' } }
+        - { name: format, in: query, schema: { type: string, enum: [png, svg], default: png } }
+        - { name: scale, in: query, description: 'PNG module size in pixels', schema: { type: integer, minimum: 1, maximum: 8, default: 3 } }
+      responses:
+        "200":
+          description: 'Image (Cache-Control private, max-age=300)'
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/svg+xml:
+              schema: { type: string, format: binary }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`barcode-not-encodable` (EAN-13 asked for a value that is not 13 valid digits)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/barcode-labels/pdf:
     post:
-      tags: [Alerts (outline)]
+      tags: [Alerts and barcodes]
       operationId: printBarcodeLabels
-      summary: Printable PDF with N barcode/QR labels for one or more products
+      summary: 'Printable PDF of barcode or QR labels (1-500 per product, at most 1,000 in all); nothing is stored and label stock is unchanged'
       x-status: NEW 2026-11-14 11:00
       x-implements: [REQ-029]
       x-permission: products:view
-      x-detail: outline (WB-1.4.3)
-      responses: { default: { $ref: '#/components/responses/Outline' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BarcodeLabelRequest' }
+      responses:
+        "200":
+          description: 'PDF (Content-Disposition attachment, `labels-<yyyyMMdd>.pdf`)'
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422":
+          description: '`barcode-not-encodable`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
 components:
   securitySchemes:
@@ -3981,6 +4456,19 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Outline:
       description: Response schemas defined at the milestone's G2; errors follow `Problem`
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    StockConflict:
+      description: '`stock-busy` (the item is locked longer than 5 s; Retry-After 1; retry with the same Idempotency-Key), `holding-number-taken`, `idempotency-in-progress`'
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    StockRefused:
+      description: '`insufficient-stock` with extensions `itemName`, `available`, `requested`, `unitCode` (nothing posted; on approve the request is now failed), `idempotency-key-reused`'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -5768,3 +6256,675 @@ components:
           description: 'Column keys of the job; each value at most 1,000 characters'
           additionalProperties: { type: string, maxLength: 1000, nullable: true }
         version: { $ref: '#/components/schemas/Version' }
+
+    # ---------------------------------------------------------------- MS-1.4 (2026-12-06)
+    Money:
+      type: number
+      format: double
+      minimum: 0
+      maximum: 99999999.99
+      description: 'Rupees with at most 2 decimals'
+
+    Quantity:
+      type: number
+      format: double
+      exclusiveMinimum: true
+      minimum: 0
+      maximum: 9999999.999
+      description: 'At most the decimals of the item''s unit (0-3)'
+
+    ProductDefaults:
+      type: object
+      required: [taxDefaultsConfigured, pricesIncludeTax, fssaiLicenceConfigured, maxImages, maxImageBytes]
+      properties:
+        taxDefaultsConfigured: { type: boolean }
+        defaultRates: { nullable: true, allOf: [ { $ref: '#/components/schemas/GstRates' } ] }
+        pricesIncludeTax: { type: boolean }
+        fssaiLicenceConfigured: { type: boolean }
+        maxImages: { type: integer, example: 8 }
+        maxImageBytes: { type: integer, example: 2097152 }
+
+    ProductWrite:
+      type: object
+      description: 'Exactly one of `categoryId` (own) and `globalCategoryId`. Taxable with `taxOnDefault` false needs `rates`; not taxable stores 0 rates.'
+      required: [name, sku, unitId, mrp, sellingPrice, hsnCode, taxType, taxOnDefault]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        sku: { type: string, pattern: '^[A-Za-z0-9._/-]{1,40}$' }
+        barcode: { type: string, maxLength: 48, nullable: true, description: 'Printable ASCII; 8, 12, 13 or 14 digits need a valid GS1 check digit' }
+        categoryId: { type: string, format: uuid, nullable: true }
+        globalCategoryId: { type: string, format: uuid, nullable: true }
+        brandId: { type: string, format: uuid, nullable: true }
+        unitId: { type: string, format: uuid }
+        description: { type: string, maxLength: 4000, nullable: true }
+        visibleOnWebsite: { type: boolean, default: true }
+        active: { type: boolean, default: true }
+        mrp: { $ref: '#/components/schemas/Money' }
+        sellingPrice: { $ref: '#/components/schemas/Money' }
+        costPrice: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        wholesalePrice: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        hsnCode: { type: string, pattern: '^[0-9]{4,8}$' }
+        taxType: { $ref: '#/components/schemas/TaxType' }
+        taxOnDefault: { type: boolean }
+        rates: { nullable: true, allOf: [ { $ref: '#/components/schemas/GstRates' } ] }
+        compliance:
+          type: object
+          description: 'Field code of the category''s compliance profile -> text (text 200, long-text 2,000 characters)'
+          maxProperties: 30
+          additionalProperties: { type: string, maxLength: 2000 }
+
+    ProductUpdate:
+      allOf:
+        - $ref: '#/components/schemas/ProductWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    ProductImage:
+      type: object
+      required: [fileId, sortOrder, contentType]
+      properties:
+        fileId: { type: string, format: uuid }
+        sortOrder: { type: integer, minimum: 0, maximum: 7 }
+        contentType: { type: string }
+
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/ProductWrite'
+        - type: object
+          required: [id, categoryName, profileCode, unitCode, unitDecimals, rates, images, stockItemId, onHandQty, createdAt, updatedAt, version]
+          properties:
+            id: { type: string, format: uuid }
+            categoryName: { type: string }
+            categoryIsGlobal: { type: boolean }
+            profileCode: { type: string, enum: [food, packaged, other] }
+            brandName: { type: string, nullable: true }
+            unitCode: { type: string }
+            unitDecimals: { type: integer }
+            images: { type: array, items: { $ref: '#/components/schemas/ProductImage' } }
+            stockItemId: { type: string, format: uuid }
+            onHandQty: { type: number, format: double }
+            unitLocked: { type: boolean, description: 'True once the item has a stock movement' }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            version: { $ref: '#/components/schemas/Version' }
+
+    ProductSummary:
+      type: object
+      description: 'With `fields`, only the asked properties (and `id`) are present'
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        sku: { type: string }
+        barcode: { type: string, nullable: true }
+        categoryName: { type: string }
+        unitCode: { type: string }
+        mrp: { type: number, format: double }
+        sellingPrice: { type: number, format: double }
+        hsnCode: { type: string }
+        taxOnDefault: { type: boolean }
+        rates: { $ref: '#/components/schemas/GstRates' }
+        onHandQty: { type: number, format: double }
+        active: { type: boolean }
+        visibleOnWebsite: { type: boolean }
+        mainImageFileId: { type: string, format: uuid, nullable: true }
+        stockItemId: { type: string, format: uuid }
+        updatedAt: { type: string, format: date-time }
+        version: { $ref: '#/components/schemas/Version' }
+
+    PageProductSummary:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ProductSummary' } }
+
+    ProductImagesUpdate:
+      type: object
+      required: [fileIds, version]
+      properties:
+        fileIds: { type: array, maxItems: 8, uniqueItems: true, items: { type: string, format: uuid } }
+        version: { $ref: '#/components/schemas/Version' }
+
+    StockItemType:
+      type: string
+      enum: [finished-good, raw-material, packing, label]
+
+    MovementSource:
+      type: string
+      enum: [opening, stock-in, adjustment, wastage, purchase, sale, production, return, issue]
+      description: 'PH-1 writes opening, stock-in, adjustment and wastage; the others arrive with PH-2'
+
+    StockItemSummary:
+      type: object
+      description: 'With `fields`, only the asked properties (and `id`) are present'
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        itemType: { $ref: '#/components/schemas/StockItemType' }
+        refId: { type: string, format: uuid, description: 'Product, raw material, packing item or label id' }
+        name: { type: string }
+        code: { type: string, description: 'SKU or code; packing and labels: null', nullable: true }
+        unitCode: { type: string }
+        unitDecimals: { type: integer }
+        holdingKind: { type: string, enum: [batch, lot] }
+        onHandQty: { type: number, format: double }
+        minStockQty: { type: number, format: double }
+        reorderQty: { type: number, format: double }
+        belowMinimum: { type: boolean }
+        nearestExpiry: { type: string, format: date, nullable: true }
+        holdingCount: { type: integer }
+        version: { $ref: '#/components/schemas/Version' }
+
+    PageStockItemSummary:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/StockItemSummary' } }
+
+    StockHolding:
+      type: object
+      required: [id, kind, number, quantity, unitCost, receivedAt, status]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [batch, lot] }
+        number: { type: string }
+        quantity: { type: number, format: double }
+        unitCost: { type: number, format: double }
+        sellingPrice: { type: number, format: double, nullable: true }
+        mrp: { type: number, format: double, nullable: true }
+        manufacturedOn: { type: string, format: date, nullable: true }
+        expiryDate: { type: string, format: date, nullable: true }
+        daysToExpiry: { type: integer, nullable: true, description: 'Negative when expired (company timezone)' }
+        receivedAt: { type: string, format: date-time }
+        supplierId: { type: string, format: uuid, nullable: true }
+        supplierName: { type: string, nullable: true }
+        status: { type: string, enum: [available, blocked] }
+
+    StockItemDetail:
+      allOf:
+        - $ref: '#/components/schemas/StockItemSummary'
+        - type: object
+          required: [holdings]
+          properties:
+            holdings: { type: array, description: 'FEFO order', items: { $ref: '#/components/schemas/StockHolding' } }
+
+    StockMovement:
+      type: object
+      required: [id, occurredAt, source, quantity, balanceAfter, holdingId, holdingNumber]
+      properties:
+        id: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        source: { $ref: '#/components/schemas/MovementSource' }
+        quantity: { type: number, format: double, description: 'Signed: + in, - out' }
+        balanceAfter: { type: number, format: double, description: 'Item on hand after this movement' }
+        holdingId: { type: string, format: uuid }
+        holdingNumber: { type: string }
+        unitCost: { type: number, format: double, nullable: true }
+        reason: { type: string, nullable: true }
+        sourceType: { type: string, nullable: true, example: stock-adjustment }
+        sourceId: { type: string, format: uuid, nullable: true }
+        createdByName: { type: string, nullable: true }
+
+    PageStockMovement:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/StockMovement' } }
+
+    AllocationPreview:
+      type: object
+      required: [stockItemId, requested, available, sufficient, lines]
+      properties:
+        stockItemId: { type: string, format: uuid }
+        requested: { type: number, format: double }
+        available: { type: number, format: double }
+        sufficient: { type: boolean }
+        value: { type: number, format: double, nullable: true, description: 'Σ quantity × unit cost of the lines when sufficient' }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [holdingId, number, quantity, unitCost]
+            properties:
+              holdingId: { type: string, format: uuid }
+              number: { type: string }
+              expiryDate: { type: string, format: date, nullable: true }
+              quantity: { type: number, format: double }
+              unitCost: { type: number, format: double }
+
+    HoldingInput:
+      type: object
+      description: 'One new batch (finished goods: expiryDate required; sellingPrice <= mrp, mrp defaults to the product) or lot (others: supplier and expiry optional)'
+      required: [quantity, unitCost]
+      properties:
+        number: { type: string, pattern: '^[A-Za-z0-9._/-]{1,30}$', nullable: true, description: 'Empty: B-/L-<yyMMdd>-<n>' }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        unitCost: { type: number, format: double, minimum: 0, maximum: 99999999.9999 }
+        manufacturedOn: { type: string, format: date, nullable: true }
+        expiryDate: { type: string, format: date, nullable: true }
+        sellingPrice: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        mrp: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        supplierId: { type: string, format: uuid, nullable: true }
+
+    OpeningStockRequest:
+      type: object
+      required: [stockItemId, lines]
+      properties:
+        stockItemId: { type: string, format: uuid }
+        lines: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/HoldingInput' } }
+
+    StockReceiptRequest:
+      type: object
+      description: 'Raw material, packing or label items only'
+      required: [stockItemId, lines]
+      properties:
+        stockItemId: { type: string, format: uuid }
+        lines: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/HoldingInput' } }
+
+    StockPostingResult:
+      type: object
+      required: [stockItemId, onHandQty, movements]
+      properties:
+        stockItemId: { type: string, format: uuid }
+        onHandQty: { type: number, format: double }
+        movements: { type: array, items: { $ref: '#/components/schemas/StockMovement' } }
+
+    AdjustmentStatus:
+      type: string
+      enum: [pending-approval, applied, rejected, failed]
+
+    StockAdjustmentRequest:
+      type: object
+      description: 'add: `holdingId` (existing batch or lot) or `newHolding`; reduce: optional `holdingId` pins one holding, else FEFO'
+      required: [stockItemId, direction, quantity, reason]
+      properties:
+        stockItemId: { type: string, format: uuid }
+        direction: { type: string, enum: [add, reduce] }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        holdingId: { type: string, format: uuid, nullable: true }
+        newHolding: { nullable: true, allOf: [ { $ref: '#/components/schemas/HoldingInput' } ] }
+
+    WastageReason:
+      type: string
+      enum: [wastage, spoilage, misprint, damage]
+      description: 'misprint only for labels'
+
+    WastageRequest:
+      type: object
+      required: [stockItemId, reason, quantity]
+      properties:
+        stockItemId: { type: string, format: uuid }
+        reason: { $ref: '#/components/schemas/WastageReason' }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        note: { type: string, maxLength: 500, nullable: true }
+        holdingId: { type: string, format: uuid, nullable: true }
+
+    StockAdjustment:
+      type: object
+      required: [id, kind, stockItemId, itemType, itemName, direction, quantity, value, status, requestedAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [adjustment, wastage] }
+        stockItemId: { type: string, format: uuid }
+        itemType: { $ref: '#/components/schemas/StockItemType' }
+        itemName: { type: string }
+        unitCode: { type: string }
+        direction: { type: string, enum: [add, reduce] }
+        quantity: { type: number, format: double }
+        value: { type: number, format: double }
+        reason: { type: string, nullable: true, description: 'Adjustment reason or wastage note' }
+        wastageReason: { nullable: true, allOf: [ { $ref: '#/components/schemas/WastageReason' } ] }
+        holdingId: { type: string, format: uuid, nullable: true }
+        status: { $ref: '#/components/schemas/AdjustmentStatus' }
+        approvalRequestId: { type: string, format: uuid, nullable: true }
+        failureReason: { type: string, nullable: true }
+        requestedByName: { type: string, nullable: true }
+        requestedAt: { type: string, format: date-time }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    PageStockAdjustment:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/StockAdjustment' } }
+
+    ApprovalDecision:
+      type: object
+      description: 'Note required (3-500) on reject, optional on approve'
+      required: [version]
+      properties:
+        note: { type: string, maxLength: 500, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    ApprovalRequest:
+      type: object
+      required: [id, requestType, status, amount, adjustment, requestedAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        requestType: { type: string, enum: [stock-adjustment, stock-wastage] }
+        status: { type: string, enum: [pending, approved, rejected, failed] }
+        amount: { type: number, format: double }
+        adjustment: { $ref: '#/components/schemas/StockAdjustment' }
+        requestedByName: { type: string, nullable: true }
+        requestedAt: { type: string, format: date-time }
+        decidedByName: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        viaImpersonation: { type: boolean }
+        note: { type: string, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+
+    PageApprovalRequest:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            pendingCount: { type: integer, description: 'Pending requests in all (menu badge)' }
+            items: { type: array, items: { $ref: '#/components/schemas/ApprovalRequest' } }
+
+    StockThresholdsUpdate:
+      type: object
+      required: [minStockQty, reorderQty, version]
+      properties:
+        minStockQty: { type: number, format: double, minimum: 0, maximum: 9999999.999 }
+        reorderQty: { type: number, format: double, minimum: 0, maximum: 9999999.999 }
+        version: { $ref: '#/components/schemas/Version' }
+
+    RawMaterialWrite:
+      type: object
+      required: [code, name, unitId]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9._-]{1,30}$' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        unitId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid, nullable: true }
+        defaultSupplierId: { type: string, format: uuid, nullable: true }
+        standardPrice: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        active: { type: boolean, default: true }
+
+    RawMaterialUpdate:
+      allOf:
+        - $ref: '#/components/schemas/RawMaterialWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    RawMaterial:
+      allOf:
+        - $ref: '#/components/schemas/RawMaterialWrite'
+        - type: object
+          required: [id, unitCode, stockItemId, onHandQty, version]
+          properties:
+            id: { type: string, format: uuid }
+            unitCode: { type: string }
+            categoryName: { type: string, nullable: true }
+            defaultSupplierName: { type: string, nullable: true }
+            stockItemId: { type: string, format: uuid }
+            onHandQty: { type: number, format: double }
+            unitLocked: { type: boolean }
+            version: { $ref: '#/components/schemas/Version' }
+
+    PageRawMaterial:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/RawMaterial' } }
+
+    PackingKind:
+      type: string
+      enum: [box, pouch, bottle, cap, carton, other]
+
+    PackingItemWrite:
+      type: object
+      required: [name, kind, unitId]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        kind: { $ref: '#/components/schemas/PackingKind' }
+        unitId: { type: string, format: uuid }
+        price: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        active: { type: boolean, default: true }
+
+    PackingItemUpdate:
+      allOf:
+        - $ref: '#/components/schemas/PackingItemWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    PackingItem:
+      allOf:
+        - $ref: '#/components/schemas/PackingItemWrite'
+        - type: object
+          required: [id, unitCode, stockItemId, onHandQty, version]
+          properties:
+            id: { type: string, format: uuid }
+            unitCode: { type: string }
+            stockItemId: { type: string, format: uuid }
+            onHandQty: { type: number, format: double }
+            unitLocked: { type: boolean }
+            version: { $ref: '#/components/schemas/Version' }
+
+    PagePackingItem:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PackingItem' } }
+
+    LabelWrite:
+      type: object
+      required: [name, productId, size, language, unitId]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        productId: { type: string, format: uuid }
+        size: { type: string, minLength: 1, maxLength: 40, example: '50 x 25 mm' }
+        language: { type: string, minLength: 1, maxLength: 30, example: English }
+        unitId: { type: string, format: uuid }
+        price: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        designFileId: { type: string, format: uuid, nullable: true, description: 'An own file of purpose label-design' }
+        active: { type: boolean, default: true }
+
+    LabelUpdate:
+      allOf:
+        - $ref: '#/components/schemas/LabelWrite'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    Label:
+      allOf:
+        - $ref: '#/components/schemas/LabelWrite'
+        - type: object
+          required: [id, productName, unitCode, stockItemId, onHandQty, version]
+          properties:
+            id: { type: string, format: uuid }
+            productName: { type: string }
+            unitCode: { type: string }
+            designFile: { nullable: true, allOf: [ { $ref: '#/components/schemas/FileRef' } ] }
+            stockItemId: { type: string, format: uuid }
+            onHandQty: { type: number, format: double }
+            unitLocked: { type: boolean }
+            version: { $ref: '#/components/schemas/Version' }
+
+    PageLabel:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Label' } }
+
+    PriceHistoryEntry:
+      type: object
+      required: [id, effectiveAt, source, unitPrice, quantity]
+      properties:
+        id: { type: string, format: uuid }
+        effectiveAt: { type: string, format: date-time }
+        source: { type: string, enum: [opening, stock-in, purchase] }
+        unitPrice: { type: number, format: double }
+        quantity: { type: number, format: double }
+        lotNumber: { type: string, nullable: true }
+        supplierName: { type: string, nullable: true }
+
+    PriceHistory:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items, totalQuantity]
+          properties:
+            latestPrice: { type: number, format: double, nullable: true }
+            averagePrice: { type: number, format: double, nullable: true, description: 'Σ(price × quantity) ÷ Σ quantity over all entries, 4 decimals' }
+            totalQuantity: { type: number, format: double }
+            items: { type: array, items: { $ref: '#/components/schemas/PriceHistoryEntry' } }
+
+    WastageEntry:
+      type: object
+      required: [movementId, occurredAt, itemType, itemName, reason, quantity, unitCode, value]
+      properties:
+        movementId: { type: string, format: uuid }
+        adjustmentId: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        itemType: { $ref: '#/components/schemas/StockItemType' }
+        itemName: { type: string }
+        reason: { $ref: '#/components/schemas/WastageReason' }
+        quantity: { type: number, format: double, description: 'Positive quantity removed' }
+        unitCode: { type: string }
+        unitCost: { type: number, format: double }
+        value: { type: number, format: double }
+        holdingNumber: { type: string }
+        note: { type: string, nullable: true }
+        recordedByName: { type: string, nullable: true }
+
+    PageWastageEntry:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/WastageEntry' } }
+
+    StockAlert:
+      type: object
+      required: [id, kind, status, stockItemId, itemType, itemName, raisedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [low-stock, expiry] }
+        status: { type: string, enum: [open, acknowledged, resolved] }
+        stockItemId: { type: string, format: uuid }
+        itemType: { $ref: '#/components/schemas/StockItemType' }
+        itemName: { type: string }
+        holdingId: { type: string, format: uuid, nullable: true }
+        holdingNumber: { type: string, nullable: true }
+        thresholdDays: { type: integer, nullable: true, description: 'Expiry: 30/15/7 (settings), 0 = expired' }
+        onHandQty: { type: number, format: double, nullable: true, description: 'At the time it was raised' }
+        minStockQty: { type: number, format: double, nullable: true }
+        expiryDate: { type: string, format: date, nullable: true }
+        raisedAt: { type: string, format: date-time }
+        acknowledgedAt: { type: string, format: date-time, nullable: true }
+        acknowledgedByName: { type: string, nullable: true }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+
+    PageStockAlert:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/StockAlert' } }
+
+    ExpiryEntry:
+      type: object
+      required: [holdingId, stockItemId, itemType, itemName, number, quantity, unitCode, expiryDate, daysToExpiry]
+      properties:
+        holdingId: { type: string, format: uuid }
+        stockItemId: { type: string, format: uuid }
+        itemType: { $ref: '#/components/schemas/StockItemType' }
+        itemName: { type: string }
+        number: { type: string }
+        quantity: { type: number, format: double }
+        unitCode: { type: string }
+        expiryDate: { type: string, format: date }
+        daysToExpiry: { type: integer }
+        valueAtCost: { type: number, format: double }
+
+    PageExpiryEntry:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ExpiryEntry' } }
+
+    StockValuation:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [totals, totalAtCost, items]
+          properties:
+            totals:
+              type: array
+              items:
+                type: object
+                required: [itemType, valueAtCost]
+                properties:
+                  itemType: { $ref: '#/components/schemas/StockItemType' }
+                  valueAtCost: { type: number, format: double }
+                  valueAtSelling: { type: number, format: double, nullable: true, description: 'Finished goods only (OQ-T9)' }
+            totalAtCost: { type: number, format: double }
+            totalAtSelling: { type: number, format: double, nullable: true }
+            items:
+              type: array
+              items:
+                type: object
+                required: [stockItemId, itemType, name, onHandQty, unitCode, valueAtCost]
+                properties:
+                  stockItemId: { type: string, format: uuid }
+                  itemType: { $ref: '#/components/schemas/StockItemType' }
+                  name: { type: string }
+                  onHandQty: { type: number, format: double }
+                  unitCode: { type: string }
+                  valueAtCost: { type: number, format: double }
+                  valueAtSelling: { type: number, format: double, nullable: true }
+
+    Symbology:
+      type: string
+      enum: [auto, code128, ean13, qr]
+      default: auto
+
+    BarcodeLabelRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: 'At most 1,000 labels in all'
+          items:
+            type: object
+            required: [productId, count]
+            properties:
+              productId: { type: string, format: uuid }
+              count: { type: integer, minimum: 1, maximum: 500 }
+        layout: { type: string, enum: [a4-24, roll-50x25], default: a4-24 }
+        symbology: { $ref: '#/components/schemas/Symbology' }
+        price: { type: string, enum: [mrp, selling, none], default: mrp }
+        showName: { type: boolean, default: true }

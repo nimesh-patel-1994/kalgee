@@ -14,6 +14,12 @@ import { RowFixDialog } from './RowFixDialog'
 
 const ACTIONS = { create: 'new', update: 'update', unchanged: 'no change' }
 
+/** UI-059: the fixed columns of a product file; any other column holds a compliance field and is shown when a row fills it. */
+const PRODUCT_COLUMNS = new Set([
+  'sku', 'name', 'category', 'brand', 'unit', 'barcode', 'description', 'mrp', 'sellingPrice', 'costPrice', 'wholesalePrice',
+  'hsnCode', 'taxType', 'taxRate', 'visibleOnWebsite', 'active',
+])
+
 export function ImportPreview({
   job,
   revalidating,
@@ -37,6 +43,8 @@ export function ImportPreview({
   }
   const header = (key: string) => job.columns.find((column) => column.key === key)?.header ?? key
   const anyInvalid = list.data?.items.some((row) => row.status === 'invalid') ?? false
+  const filled = (key: string) => list.data?.items.some((row) => (row.values[key] ?? '') !== '') ?? false
+  const shownColumns = job.entity === 'products' ? job.columns.filter((column) => PRODUCT_COLUMNS.has(column.key) || filled(column.key)) : job.columns
 
   const columns: Columns<ImportRow> = [
     { id: 'row', header: 'Row', cell: ({ row }) => row.original.rowNumber },
@@ -90,10 +98,23 @@ export function ImportPreview({
           },
         ] satisfies Columns<ImportRow>)
       : []),
-    ...job.columns.map((column): Columns<ImportRow>[number] => ({
+    ...shownColumns.map((column): Columns<ImportRow>[number] => ({
       id: `value:${column.key}`,
       header: column.header,
-      cell: ({ row }) => <div className="w-max max-w-64 break-words whitespace-pre-wrap">{row.original.values[column.key]}</div>,
+      cell: ({ row }) => (
+        <div className="w-max max-w-64 break-words whitespace-pre-wrap">
+          {row.original.values[column.key]}
+          {/* Products: the error stands in the cell it belongs to, also when the cell is empty. */}
+          {job.entity === 'products' &&
+            row.original.errors
+              .filter((error) => error.column === column.key)
+              .map((error) => (
+                <span key={error.code} className="block text-xs text-destructive">
+                  {error.message}
+                </span>
+              ))}
+        </div>
+      ),
     })),
   ]
 

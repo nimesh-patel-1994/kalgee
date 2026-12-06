@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 
+using Kalgee.Application.Files;
 using Kalgee.Application.Platform.Offboarding;
 using Kalgee.Application.Secrets;
 using Kalgee.Infrastructure.Jobs;
@@ -20,6 +21,7 @@ namespace Kalgee.IntegrationTests.CompanySetup;
 [Trait("Batch", "WB-1.3.1")]
 [Trait("Batch", "WB-1.3.2")]
 [Trait("Batch", "WB-1.3.3")]
+[Trait("Batch", "WB-1.4.1")]
 [Trait("Scenario", "BE-T-148")]
 public sealed class CompanySetupOffboardingTests : CompanyTestBase
 {
@@ -32,7 +34,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
 
     private static readonly string[] NewTables =
         ["company_settings", "master_configuration", "units", "unit_conversions", "categories", "brands", "suppliers", "company_tax_defaults",
-        "tax_rate_changes", "import_jobs", "import_rows"];
+        "tax_rate_changes", "import_jobs", "import_rows", "products", "product_images", "product_compliance", "stock_items"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -82,8 +84,15 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
             Assert.DoesNotContain(CompanyB.ToString(), all, StringComparison.Ordinal);
         }
 
+        // The 160 and 800 wide versions of the product image are blobs of their own: they must be there now and gone after the purge.
+        var renditions = (await ListAsync($"select storage_key from files where company_id = '{CompanyA}' and has_renditions"))
+            .SelectMany(key => ImageRenditionService.RenditionKeys(key).Select(k => Path.Combine(Factory.StorageRoot, k))).ToList();
+        Assert.Equal(2, renditions.Count);
+        Assert.All(renditions, path => Assert.True(File.Exists(path), path));
+
         Factory.Clock.UtcNow += TimeSpan.FromDays(31);
         await RunAsync(OffboardingDeletionJob.JobName);
+        Assert.All(renditions, path => Assert.False(File.Exists(path), path));
 
         foreach (var table in NewTables)
         {
@@ -119,6 +128,14 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         await ExpectAsync(
             admin.PutAsJsonAsync("/v1/company/tax-defaults", new { cgstRate = 9, sgstRate = 9, igstRate = 18, pricesIncludeTax = false, version = 0 }),
             HttpStatusCode.OK);
+        // A product with an image: its rows, the links to the file and the stock row are exported and purged.
+        var productId = await CreateAsync(
+            admin, "/v1/products",
+            new { name = "Sample Product", sku = "OFF-1", categoryId = category, unitId = pcs, mrp = 100, sellingPrice = 95, hsnCode = "2106", taxType = "taxable", taxOnDefault = true });
+        using var photo = Upload(TestImages.Noise(40, 40), "photo.png", "product-image");
+        var fileId = (await ExpectAsync(admin.PostAsync("/v1/files", photo), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        var version = (await ExpectAsync(admin.GetAsync($"/v1/products/{productId}"), HttpStatusCode.OK)).GetProperty("version").GetInt64();
+        await ExpectAsync(admin.PutAsJsonAsync($"/v1/products/{productId}/images", new { fileIds = new[] { fileId }, version }), HttpStatusCode.OK);
         using var upload = new HttpRequestMessage(HttpMethod.Post, "/v1/imports/brands")
         {
             Content = new MultipartFormDataContent { { new ByteArrayContent("name\r\nImported Brand"u8.ToArray()), "file", "brands.csv" } },

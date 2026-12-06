@@ -4,7 +4,7 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 > Test names per work batch: `docs/test-results/WB-<id>.md` (section 3 maps every acceptance criterion and BE-T/UI-T scenario to a named test). Item status: TS-001, BE-001..005 and UI-002 are IMPLEMENTED (WB-1.1.1); BE-006 and UI-001 wait for two manual confirmations, so the REQ rows below stay NEW.
 > A requirement is IMPLEMENTED only when every linked item is IMPLEMENTED and tests pass.
 > Phase and work batch follow the plan in `Initial-Requirement/`; `backlog` = Release 2, no phase. Columns after "Work batch" stay "-" until specs exist.
-> PH-1 specs (CHG-002): "Scope items" lists BE items, then UI items. MS-1.1 items are in full detail; MS-1.2 to MS-1.4 items are item-level until their milestone G2. Mobile and cloud scopes are not applicable in PH-1.
+> PH-1 specs (CHG-002): "Scope items" lists BE items, then UI items. MS-1.1 items are in full detail; MS-1.2 to MS-1.4 items are item-level until their milestone G2 (MS-1.4 detail written 2026-12-06, CHG-092, waiting for G2). Mobile and cloud scopes are not applicable in PH-1.
 
 | REQ | Phase | Work batch | Tech spec | Scope items | Security | Code | Tests | Status |
 |-----|-------|------------|-----------|-------------|----------|------|-------|--------|
@@ -30,21 +30,21 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-020 | PH-1 | WB-1.3.1, WB-1.3.2 | TS-013 | BE-039, BE-040, BE-041, BE-042; UI-036, UI-037, UI-038, UI-039 | - | src/, apps/admin, tests/ | WB-1.3.1 part: docs/test-results/WB-1.3.1.md; WB-1.3.2 part: docs/test-results/WB-1.3.2.md §3 | IMPLEMENTED 2026-12-06 00:03 |
 | REQ-021 | PH-1 | WB-1.3.2 | TS-014 | BE-043; UI-040 | - | - | WB-1.3.2 part: docs/test-results/WB-1.3.2.md §3 | IMPLEMENTED 2026-12-06 00:03 |
 | REQ-022 | PH-1 | WB-1.3.3 | TS-015 | BE-046, BE-047, BE-048; UI-041, UI-042 | SEC-BE-014, SEC-BE-018, SEC-UI-008 | src/, apps/admin | BE-T-101, 102, 103, 146, 147, 149; UI-T-042, 043, 072; docs/test-results/WB-1.3.3.md §3 | IMPLEMENTED 2026-12-06 03:30 |
-| REQ-023 | PH-1 | WB-1.4.1 | TS-016 | BE-050; UI-044, UI-045 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-024 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-052, BE-053, BE-055; UI-046, UI-049 | SEC-BE-009 | - | - | NEW 2026-11-14 10:25 |
-| REQ-025 | PH-1 | WB-1.4.2 | TS-017 | BE-052; UI-047 | SEC-BE-009 | - | - | NEW 2026-11-14 10:25 |
-| REQ-026 | PH-1 | WB-1.4.2 | TS-017 | BE-054; UI-047, UI-048 | SEC-BE-006 | - | - | NEW 2026-11-14 10:25 |
-| REQ-027 | PH-1 | WB-1.4.3 | TS-019 | BE-059, BE-060; UI-053 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-028 | PH-1 | WB-1.4.3 | TS-019 | BE-060; UI-054 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-029 | PH-1 | WB-1.4.3 | TS-019 | BE-061; UI-055 | - | - | - | NEW 2026-11-14 10:25 |
+| REQ-023 | PH-1 | WB-1.4.1 | TS-016 | BE-050, BE-068, BE-069; UI-044, UI-045, UI-064 | SEC-BE-021, SEC-UI-009 | - | - | NEW 2026-11-14 10:25 |
+| REQ-024 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-052, BE-053, BE-055; UI-046, UI-049 | SEC-BE-009, SEC-BE-019, SEC-UI-009 | - | - | NEW 2026-11-14 10:25 |
+| REQ-025 | PH-1 | WB-1.4.2 | TS-017 | BE-052; UI-047 | SEC-BE-009, SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
+| REQ-026 | PH-1 | WB-1.4.2 | TS-017 | BE-054; UI-047, UI-048 | SEC-BE-006, SEC-BE-020 | - | - | NEW 2026-11-14 10:25 |
+| REQ-027 | PH-1 | WB-1.4.3 | TS-019 | BE-059, BE-060; UI-053 | SEC-BE-022 | - | - | NEW 2026-11-14 10:25 |
+| REQ-028 | PH-1 | WB-1.4.3 | TS-019 | BE-060; UI-054 | SEC-BE-022 | - | - | NEW 2026-11-14 10:25 |
+| REQ-029 | PH-1 | WB-1.4.3 | TS-019 | BE-061; UI-055 | SEC-BE-021 | - | - | NEW 2026-11-14 10:25 |
 | REQ-030 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-031 | PH-1 | WB-1.4.3 | TS-018 | BE-056, BE-058; UI-050, UI-052 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-032 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-053, BE-055; UI-046, UI-049 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-033 | PH-1 | WB-1.4.2 | TS-017 | BE-052, BE-055; UI-047, UI-049 | - | - | - | NEW 2026-11-14 10:25 |
+| REQ-031 | PH-1 | WB-1.4.3 | TS-018 | BE-056, BE-058; UI-050, UI-052 | SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
+| REQ-032 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-053, BE-055; UI-046, UI-049 | SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
+| REQ-033 | PH-1 | WB-1.4.2 | TS-017 | BE-052, BE-055; UI-047, UI-049 | SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
 | REQ-034 | PH-2 | WB-2.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-035 | PH-2 | WB-2.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-036 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-037 | PH-1 | WB-1.4.3 | TS-018, TS-019 | BE-057, BE-058, BE-059; UI-051, UI-052, UI-053 | - | - | - | NEW 2026-11-14 10:25 |
+| REQ-037 | PH-1 | WB-1.4.3 | TS-018, TS-019 | BE-057, BE-058, BE-059; UI-051, UI-052, UI-053 | SEC-BE-019, SEC-BE-020 | - | - | NEW 2026-11-14 10:25 |
 | REQ-038 | PH-2 | WB-2.1.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-039 | PH-2 | WB-2.1.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-040 | PH-2 | WB-2.1.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
@@ -90,8 +90,8 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-080 | PH-2 | WB-2.4.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-081 | PH-3 | WB-3.1.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-082 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-083 | PH-1 | WB-1.4.1 | TS-016 | BE-031, BE-050; UI-045 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-084 | PH-1 | WB-1.4.1 | TS-016, TS-019 | BE-050, BE-062; UI-045, UI-059 | - | - | - | NEW 2026-11-14 10:25 |
+| REQ-083 | PH-1 | WB-1.4.1 | TS-016 | BE-031, BE-050; UI-045 | SEC-BE-021 | - | - | IMPLEMENTED 2026-12-06 21:20 (WB-1.4.1, docs/test-results/WB-1.4.1.md) |
+| REQ-084 | PH-1 | WB-1.4.1 | TS-016, TS-019 | BE-050, BE-062, BE-068; UI-045, UI-059, UI-064 | SEC-BE-021 | - | - | IMPLEMENTED 2026-12-06 21:20 (WB-1.4.1, docs/test-results/WB-1.4.1.md) |
 | REQ-085 | PH-1 | WB-1.1.4, WB-1.3.2, WB-1.3.3 | TS-005, TS-013, TS-014 | BE-016, BE-019, BE-042, BE-045; UI-016, UI-039 | SEC-BE-007 | - | WB-1.3.2 and WB-1.3.3 parts: docs/test-results/WB-1.3.2.md §3, WB-1.3.3.md §3 | IN-PROGRESS 2026-12-06 03:30 |
 | REQ-086 | PH-3 | WB-3.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-087 | PH-3 | WB-3.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
@@ -133,7 +133,7 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-123 | PH-1 | WB-1.2.2 | TS-009 | BE-026; UI-022 | SEC-BE-016 | - | WB-1.2.2 part: docs/test-results/WB-1.2.2.md §3 (AC-1: UI-T-023, BE-T-128; AC-2: BE-T-081) | IN-PROGRESS 2026-11-29 21:43 |
 | REQ-124 | PH-5 | WB-5.2.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-125 | PH-5 | WB-5.2.4, WB-5.3.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-126 | PH-1 | WB-1.4.1 | TS-003, TS-016 | BE-015, BE-050; UI-012, UI-045 | SEC-BE-013 | - | - | NEW 2026-11-14 10:25 |
+| REQ-126 | PH-1 | WB-1.4.1 | TS-003, TS-016 | BE-015, BE-050, BE-069, BE-070; UI-012, UI-045 | SEC-BE-013, SEC-BE-021 | - | - | NEW 2026-11-14 10:25 |
 | REQ-127 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-128 | PH-4 | WB-4.1.2, WB-4.2.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-129 | PH-5 | WB-5.2.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |

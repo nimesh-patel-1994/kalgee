@@ -1,6 +1,7 @@
 using Kalgee.Api.Authorization;
 using Kalgee.Api.Filters;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.Products;
 using Kalgee.Application.Tax;
 using Kalgee.Domain.Access;
 
@@ -82,6 +83,21 @@ public static class TaxEndpoints
             .Produces<PlaceOfSupplyResultDto>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized);
+
+
+        v1.MapPost("company/tax-defaults/apply-to-products", async (ApplyTaxDefaultRequest request, ProductTaxService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.ApplyDefaultAsync(request.ProductIds, cancellationToken)))
+            .WithName("applyTaxDefaultToProducts")
+            .RequireCompanyAdmin()
+            .WithValidation<ApplyTaxDefaultRequest>()
+            .WithIdempotency()
+            .Produces<ApplyTaxDefaultResultDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status422UnprocessableEntity);
 
         return app;
     }

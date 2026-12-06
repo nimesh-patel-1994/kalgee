@@ -11,6 +11,7 @@ namespace Kalgee.Application.Masters;
 
 public static class BrandProblemCodes
 {
+    public const string BrandInUse = "brand-in-use";
     public const string BrandNameTaken = "brand-name-taken";
 }
 
@@ -88,11 +89,30 @@ public sealed class BrandService
         return ToDto(brand);
     }
 
-    /// <summary>Free until products exist (WB-1.4.1 refuses a used brand).</summary>
+    /// <summary>Refused while a product uses the brand (TS-016 step 10).</summary>
     public async Task DeleteAsync(Guid brandId, CancellationToken cancellationToken)
     {
-        _db.Brands.Remove(await FindAsync(brandId, cancellationToken));
-        await _db.SaveChangesAsync(cancellationToken);
+        var brand = await FindAsync(brandId, cancellationToken);
+        await ThrowIfInUseAsync(brandId, cancellationToken);
+        _db.Brands.Remove(brand);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex is not DbUpdateConcurrencyException)
+        {
+            // The foreign key of products is the real guard against a product made meanwhile.
+            await ThrowIfInUseAsync(brandId, cancellationToken);
+            throw;
+        }
+    }
+
+    private async Task ThrowIfInUseAsync(Guid brandId, CancellationToken cancellationToken)
+    {
+        if (await _db.Products.AnyAsync(p => p.BrandId == brandId, cancellationToken))
+        {
+            throw new BusinessRuleException(BrandProblemCodes.BrandInUse, "A product uses this brand. Change or remove it on the product first.");
+        }
     }
 
     /// <summary>The brands matching the <c>q</c> of the list; also what an export holds.</summary>

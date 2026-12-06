@@ -272,7 +272,7 @@ public sealed class ImportLifecycleTests : ImportTestBase
         await ExpectProblemAsync(SendFileAsync(admin, "brands", Csv("name", "A"), "brands.xlsx"), 415, "unsupported-media-type");
         await ExpectProblemAsync(SendFileAsync(admin, "brands", Csv("title", "A")), 422, "template-mismatch");
         await ExpectProblemAsync(SendFileAsync(admin, "brands", Csv("name")), 422, "import-empty");
-        await ExpectProblemAsync(SendFileAsync(admin, "products", Csv("name", "A")), 404, "not-found");
+        await ExpectProblemAsync(SendFileAsync(admin, "orders", Csv("name", "A")), 404, "not-found"); // products became an entity in WB-1.4.1
         var empty = await UploadFileAsync(admin, "brands", "name", new string('a', 1001));
         await ExpectProblemAsync(ConfirmAsync(admin, empty), 422, "import-has-no-valid-rows");
         Assert.Equal("1", await ScalarAsync("select count(*)::text from import_jobs"));

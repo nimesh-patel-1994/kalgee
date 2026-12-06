@@ -36,7 +36,7 @@ internal sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredF
     {
         builder.ToTable("files", t =>
         {
-            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo')");
+            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo', 'product-image', 'label-design')");
             t.HasCheckConstraint("ck_files_size", "size_bytes > 0");
         });
         builder.ConfigureEntity();
@@ -45,6 +45,7 @@ internal sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredF
         builder.Property(f => f.Sha256).IsRequired();
         builder.Property(f => f.StorageKey).IsRequired();
         builder.Property(f => f.OriginalName).HasMaxLength(255).IsRequired();
+        builder.Property(f => f.HasRenditions).HasDefaultValue(false);
         builder.HasOne<Company>().WithMany().HasForeignKey(f => f.CompanyId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(f => f.CompanyId).IncludeProperties(f => f.SizeBytes).HasDatabaseName("ix_files_company");
     }
