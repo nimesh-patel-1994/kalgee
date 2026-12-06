@@ -11,8 +11,10 @@ using Kalgee.Application.Companies;
 using Kalgee.Application.CompanySetup;
 using Kalgee.Application.Devices;
 using Kalgee.Application.Files;
+using Kalgee.Application.Imports;
 using Kalgee.Application.Limits;
 using Kalgee.Application.Masters;
+using Kalgee.Application.Masters.Imports;
 using Kalgee.Application.Notifications;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Platform.Offboarding;
@@ -21,11 +23,13 @@ using Kalgee.Application.Reference;
 using Kalgee.Application.Secrets;
 using Kalgee.Application.Staff;
 using Kalgee.Application.Subscriptions;
+using Kalgee.Application.Tax;
 using Kalgee.Application.Users;
 using Kalgee.Domain.CompanySetup;
 using Kalgee.Infrastructure.Email;
 using Kalgee.Infrastructure.Files;
 using Kalgee.Infrastructure.Idempotency;
+using Kalgee.Infrastructure.Imports;
 using Kalgee.Infrastructure.Jobs;
 using Kalgee.Infrastructure.Offboarding;
 using Kalgee.Infrastructure.Pdf;
@@ -34,6 +38,7 @@ using Kalgee.Infrastructure.Persistence.Interceptors;
 using Kalgee.Infrastructure.Razorpay;
 using Kalgee.Infrastructure.Security;
 using Kalgee.Infrastructure.Seed;
+using Kalgee.Infrastructure.Spreadsheets;
 using Kalgee.Infrastructure.Usage;
 
 using Microsoft.EntityFrameworkCore;
@@ -71,6 +76,7 @@ public static class InfrastructureServiceCollectionExtensions
         AddAccess(services, configuration);
         AddCompanies(services);
         AddCompanySetup(services);
+        AddImports(services);
         AddSubscriptions(services);
         AddNotifications(services);
         AddBilling(services, configuration);
@@ -107,6 +113,14 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IIdleTimeoutCache, MemoryIdleTimeoutCache>();
         services.AddScoped<IIdleTimeoutResolver, IdleTimeoutResolver>();
         services.AddScoped<UnitService>();
+        services.AddScoped<CategoryService>();
+        services.AddScoped<BrandService>();
+        services.AddScoped<SupplierService>();
+        services.AddScoped<TaxMasterService>();
+        services.AddScoped<CompanyTaxDefaultsService>();
+        services.AddScoped<TaxRateChangeService>();
+        services.AddScoped<IProductTaxRates, NoProductTaxRates>();
+        services.AddScoped<PlaceOfSupplyService>();
         services.AddScoped<MasterConfigurationService>();
         services.AddScoped<IFeatureGate, FeatureGate>();
         services.AddScoped<MySubscriptionService>();
@@ -124,6 +138,37 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<UnitWriteRequest>, UnitWriteRequestValidator>();
         services.AddScoped<IValidator<UnitUpdateRequest>, UnitUpdateRequestValidator>();
         services.AddScoped<IValidator<UnitConversionWriteRequest>, UnitConversionWriteRequestValidator>();
+        services.AddScoped<IValidator<CategoryWriteRequest>, CategoryWriteRequestValidator>();
+        services.AddScoped<IValidator<CategoryUpdateRequest>, CategoryUpdateRequestValidator>();
+        services.AddScoped<IValidator<BrandWriteRequest>, BrandWriteRequestValidator>();
+        services.AddScoped<IValidator<BrandUpdateRequest>, BrandUpdateRequestValidator>();
+        services.AddScoped<IValidator<SupplierWriteRequest>, SupplierWriteRequestValidator>();
+        services.AddScoped<IValidator<SupplierUpdateRequest>, SupplierUpdateRequestValidator>();
+        services.AddScoped<IValidator<CompanyTaxDefaultsUpdateRequest>, CompanyTaxDefaultsUpdateRequestValidator>();
+        services.AddScoped<IValidator<PlaceOfSupplyRequest>, PlaceOfSupplyRequestValidator>();
+    }
+
+    /// <summary>Import and export of the masters (TS-015).</summary>
+    private static void AddImports(IServiceCollection services)
+    {
+        services.AddScoped<IImportDefinition, CategoryImportDefinition>();
+        services.AddScoped<IImportDefinition, BrandImportDefinition>();
+        services.AddScoped<IImportDefinition, UnitImportDefinition>();
+        services.AddScoped<IImportDefinition, SupplierImportDefinition>();
+        services.AddScoped<ImportDefinitionRegistry>();
+        services.AddScoped<ImportRowRunner>();
+        services.AddScoped<ImportService>();
+        services.AddScoped<ImportProcessor>();
+        services.AddScoped<ImportMaintenance>();
+        services.AddScoped<ExportService>();
+        services.AddScoped<IScheduledJob, ImportCleanupJob>();
+        services.AddSingleton<ISpreadsheetReader, SpreadsheetReader>();
+        services.AddSingleton<ISpreadsheetWriter, SpreadsheetWriter>();
+        services.AddSingleton<ImportRunner>();
+        services.AddSingleton<ChannelImportDispatcher>();
+        services.AddSingleton<IImportDispatcher>(sp => sp.GetRequiredService<ChannelImportDispatcher>());
+        services.AddHostedService<ImportWorker>();
+        services.AddScoped<IValidator<ImportRowFixRequest>, ImportRowFixRequestValidator>();
     }
 
     /// <summary>Notifications, email preferences and the reminder job (TS-009).</summary>

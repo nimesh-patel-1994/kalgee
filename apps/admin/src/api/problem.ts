@@ -17,6 +17,8 @@ export interface AppProblem {
   fieldErrors: Record<string, string[]>
   /** The pairs of a 422 `permission-not-grantable` (contract extension `refused`). */
   refused?: { module: string; action: string }[]
+  /** The details of a refused import file (422 `template-mismatch`, `import-too-many-rows`). */
+  importFile?: { missingColumns: string[]; unknownColumns: string[]; maxRows?: number }
   /** The numbers of a 422 `plan-limit-reached` (TS-009). */
   planLimit?: { limit: string; used: number; max: number; upgradeHint: string }
 }
@@ -38,6 +40,11 @@ function isRefused(value: unknown): value is { module: string; action: string } 
 function toPlanLimit({ limit, used, max, upgradeHint }: Record<string, unknown>): AppProblem['planLimit'] {
   if (typeof limit !== 'string' || typeof used !== 'number' || typeof max !== 'number') return undefined
   return { limit, used, max, upgradeHint: str(upgradeHint) ?? '' }
+}
+
+function toImportFile({ missingColumns, unknownColumns, maxRows }: Record<string, unknown>): AppProblem['importFile'] {
+  const names = (value: unknown) => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [])
+  return { missingColumns: names(missingColumns), unknownColumns: names(unknownColumns), ...(typeof maxRows === 'number' && { maxRows }) }
 }
 
 /** Maps a problem+json body (or anything else, or nothing) and the HTTP status to an `AppProblem`. Never throws. */
@@ -64,6 +71,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
     traceId: str(b.traceId),
     fieldErrors,
     ...(planLimit && { planLimit }),
+    ...((code === 'template-mismatch' || code === 'import-too-many-rows') && { importFile: toImportFile(b) }),
     ...(Array.isArray(b.refused) && { refused: b.refused.filter(isRefused) }),
   }
 }

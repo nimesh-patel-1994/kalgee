@@ -2,6 +2,87 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-086 — 2026-12-06 09:04 — WB-1.3.4 integration batch: MS-1.3 journeys, demo script, fixes
+- BE-049: IMPLEMENTED (BE-T-104 company-setup journey, docs/demo/MS-1.3.md with 41 steps and data in docs/demo/data/MS-1.3). UI-043: IN-PROGRESS (J-7 mocked and live, 16 axe tests light/dark at 375 and 1280 px pass; Hallmark source gates 48 and 67 stay open, see HANDOFF decisions). TS-020 stays IN-PROGRESS (phase gate WB-1.4.4).
+- Fix: adding or removing staff marks the subscription page's staff meter stale (staff api invalidates myBillingKeys.subscription; test added).
+- Fix: "Confirm import" is disabled while a re-validation is on its way (dialog no longer vanishes on a quick click); test added.
+- Tests: J-7 specs wait for the list heading before Import and for the re-check to end; live J-7 waits for the global category list; J-6 live spec picks the invite mail among all mails (earlier milestone file). Test fixture only: connection timeout 60 s, retry of set-up connection, spare thread pool threads (TestThreadPool.cs).
+- docs/ui-scope.md J-7 wording: "Staff 0 of 5", then "Staff 1 of 5". Client guide docs/FEATURE.html refreshed.
+- Tester (docs/test-results/WB-1.3.4.md): backend 810/810 in the second full run (first run 526/529, three timeouts or transient job error, passed on rerun); admin 423 unit, lint, typecheck, 123 mocked browser; smoke PASS. After the fixes: live J-7 passed 3 of 3 on one throwaway stack (including a database that already had Food), live J-6 1/1; admin suites and e2e rerun green.
+- Open: intermittent full-run connection timeouts on this computer (cause not established); developer's manual checks listed in the test report; MS-1.3 acceptance #3 on real products waits for WB-1.4.1; Hallmark decision.
+## CHG-085 — 2026-12-06 03:30 — WB-1.3.3 DONE: tax default changes, place of supply, masters import and export
+- BE-045, BE-046, BE-047, BE-048, BE-066, UI-041, UI-042, UI-058, TS-015, SEC-BE-014, SEC-BE-018, SEC-UI-008, REQ-022: IMPLEMENTED. TS-014, REQ-062, REQ-085: IN-PROGRESS (products take part from WB-1.4.1; customer GSTINs with customers).
+- Review round 3 fixes (xlsx limits): a data validation counts every range in its list; column settings bounded to 500,000 columns, unreadable spans refused; hyperlink cap raised from 1,000 to 10,000 cells so a supplier file with email links in every row is read. Not reviewed again (3-round limit).
+- CORS now also exposes Content-Disposition, so the admin app can read download file names (done with review round 1).
+- Tester PASS (docs/test-results/WB-1.3.3.md): batch 71/71, admin 421 unit and 106 mocked browser, live walk on a throwaway database. Full integration run 501/528, the 27 failed passed on rerun (26 show Npgsql timeouts; causes not established). After the round 3 fixes: batch 76/76, unit 271/271, architecture 10/10.
+- Packages: ClosedXML 0.105.1 (MIT), CsvHelper 33.1.0 (MS-PL or Apache-2.0).
+- Open: smoke on the developer's apps; manual checks in the test report; acceptance criterion 1 on real products waits for WB-1.4.1.
+
+## CHG-084 — 2026-12-06 02:14 — WB-1.3.3 backend review fix round 2
+- BE-046 stays IN-PROGRESS (SEC-BE-014). No contract or schema change.
+- Files refused as unreadable before the workbook is loaded: array and data table formulas on any sheet; hyperlinks over 1,000 cells in total; table ranges over 100,000 rows in total; more than 10,000 defined names; more than 100,000 merged and data validation ranges; a hyperlink or table reference that cannot be read.
+- Running out of memory while the library reads a workbook now answers file-unreadable (that catch only; no test).
+- Confirm answers import-not-ready and a row fix import-not-editable without waiting for the lock of a job that is not in preview; both check again under the lock.
+- Builder: Release build with warnings as errors and format check pass; unit 266/266; architecture 10/10; integration (Batch=WB-1.3.3) 30/30.
+
+## CHG-083 — 2026-12-06 01:54 — WB-1.3.3 backend review fix round 1
+- BE-046, BE-047, BE-048 stay IN-PROGRESS. No contract or schema change.
+- Units import: changing or removing a saved conversion needs units:delete of the acting user, else the row is invalid (`forbidden` on convertsTo) at preview, fix and confirm.
+- Jobs: confirm and revalidate wait for the lock of the job; a row fix checks again that the job is still in preview; the worker queues a locked job again after 1 s.
+- Files: worksheets and shared strings are counted while streaming, before the workbook is loaded: 600,000 cells and 100,000 rows over all sheets; shared strings at most 600,000 of 32,767 characters; first sheet refused above twice the row limit (the exact 5,000 cap stays) or with a value beyond column 100. CSV records above 100 columns are unreadable. Unpacked limit stays 50 MB.
+- API: CORS exposes Content-Disposition (orchestrator change, kept).
+- Known shortcuts: shortcut(BE-046) validation holds row locks for the whole pass (about 20 s for 5,000 rows); shortcut(BE-046) one queue and worker for all companies, a per-company cap needs a problem code in the contract.
+- Builder: Release build with warnings as errors and format check pass; unit 258/258; architecture 10/10; integration (Batch=WB-1.3.3, permission and unit tests) 44/44.
+
+## CHG-082 — 2026-12-06 01:46 — WB-1.3.3 admin web: review fix round 1
+- UI-041, UI-042, UI-058 stay IN-PROGRESS.
+- DataTable calls the cell functions instead of mounting them, and keys rows by record id: a row button keeps focus after its dialog closes, and an open confirmation keeps its state. The data-fix focus workaround in ImportPreview was removed.
+- Import job: focus stays on the state region after Re-validate; unique keys for repeated row errors; a failed job no longer shows the error code, and `forbidden` says the permission is missing. Rate history asks for 360 days.
+- Builder: lint, typecheck and build pass; unit 421/421; whole mocked browser suite 106/106. Not run against the real API.
+
+## CHG-080 — 2026-12-06 01:34 — WB-1.3.3 backend (part): import and export framework; categories, brands, units, suppliers
+- BE-046, BE-047, BE-048: NEW → IN-PROGRESS. REQ-022 traceability row: NEW → IN-PROGRESS.
+- Built: downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport, exportEntity; background worker and the import-cleanup job; definitions that apply rows through the master services; permission by entity; SafeCsv moved to Application/Common; export, purge and grants for import_jobs and import_rows. Migration Ms13ImportExport removed and generated again with these two tables (it had not been applied to a developer database).
+- New packages (Infrastructure only): ClosedXML 0.105.1 (MIT), CsvHelper 33.1.0 (MS-PL or Apache-2.0; 34.x is a rewrite with another API and was not taken). Transitive: ClosedXML.Parser, DocumentFormat.OpenXml and .Framework, ExcelNumberFormat, RBush.Signed, System.IO.Packaging (MIT), SixLabors.Fonts 1.0.0 (Apache-2.0). No vulnerable package reported (OQ-34).
+- Known shortcut: shortcut(BE-046) one import worker inside the API process (SD-010).
+- Builder: Release build with warnings as errors and format check pass; Batch=WB-1.3.3 50/50, 0 skipped (architecture 1, unit 25, integration 24); unit 251/251; architecture 10/10. Full integration run 515/522: 1 failure in the extended permission test (fixed, class 11/11) and 6 from Npgsql connection timeouts or the 500s of those runs, all passed on rerun.
+
+## CHG-081 — 2026-12-06 00:36 — WB-1.3.3 admin web: default change dialog and rate history, import wizard, export menu
+- UI-041, UI-042, UI-058: NEW → IN-PROGRESS.
+- Built on the approved contract and mocks: /settings/tax gains Defaults and Rate history tabs and a confirmation for a changed default rate; routes /imports/new and /imports/:jobId; Import and Export on categories, brands, units and suppliers.
+- Known shortcut: shortcut(UI-058) rate history shows the last 12 months only.
+- Builder: lint, typecheck and build pass; unit 419/419 (imports 14/14 rerun after the last focus fix); mocked browser @WB-1.3.3 11/11 and whole mocked suite 106/106. Not run against the real API.
+
+## CHG-079 — 2026-12-06 00:24 — WB-1.3.3 backend (part): tax rate change record and history, place of supply
+- BE-045, BE-066: NEW → IN-PROGRESS.
+- Built: updateCompanyTaxDefaults records a change of the rates in tax_rate_changes (same transaction) and calls the port IProductTaxRates; listTaxRateChanges; calculatePlaceOfSupply; the Domain rules TaxDefaultPolicy and PlaceOfSupply; migration Ms13ImportExport (so far only tax_rate_changes, append-only for the application role; import_jobs and import_rows are added to it later); export, purge and grants for the new table. applyTaxDefaultToProducts stays unmapped (OQ-21).
+- Known shortcut: shortcut(BE-066) NoProductTaxRates, so productsUpdated is 0 until WB-1.4.1; shortcut(BE-044) removed.
+- Builder: Release build with warnings as errors and format check pass; unit 233/233; architecture 9/9; integration (Batch=WB-1.3.3, cross-tenant, contract, offboarding, tax, permission and persistence classes) 124/124. Full integration suite not run.
+
+## CHG-078 — 2026-12-06 00:03 — WB-1.3.2 DONE: categories, brands, suppliers, tax master, company tax defaults
+- BE-039, BE-040, BE-042, BE-043, BE-044, UI-036, UI-037, UI-039, UI-040, TS-013, REQ-020, REQ-021: IMPLEMENTED. TS-014, REQ-062, REQ-085: IN-PROGRESS (WB-1.3.3).
+- Admin review fixes (round 1): a saved sub-category keeps its own compliance profile until it is moved (new UI-T-069 case); UI-T-071 reopens with a new query cache.
+- Tester PASS (docs/test-results/WB-1.3.2.md): Done-when check passed; batch 30/30; unit 226/226; architecture 9/9; admin 398 unit plus the added case, 95 mocked browser; live walk on a throwaway stack. Full integration run 485/499, failed tests passed on rerun (11 show Npgsql connection timeouts; the cause of the other 3 is not established). Whole-assembly coverage not measured.
+- Open: smoke on the developer's apps; CA to confirm the seeded rates; low findings F3 to F5.
+- Decision taken for the developer (away): tax defaults stay Company Admin only, as the approved contract says; UI-040 text records the built behaviour.
+
+## CHG-077 — 2026-12-05 23:01 — WB-1.3.2 backend review fix round 1
+- Company tax defaults take CGST and SGST with 3 decimals (numeric(6,3), validator), so the seeded 0.25 % rate can be saved; IGST stays at 2. Changed inside the uncommitted migration Ms13CatalogueAndTax; a local database that already applied it must be recreated. TS-014 and data model text updated; the contract allows it.
+- A global category with company categories under it can no longer be moved under another one (422 category-in-use), enforced by database triggers in the same migration; no cross-tenant query. BE-T-140 and BE-T-143 extended.
+- Builder: Release build with warnings as errors and format check pass; WB-1.3.2 filter 30/30 (16 unit, 14 integration); unit 226/226; architecture 9/9; contract and cross-tenant 7/7; migration and database role classes 39/39; company setup, global category and offboarding classes 39/39. The full integration suite was not repeated after this round (last full run in CHG-075).
+
+## CHG-076 — 2026-12-05 22:49 — WB-1.3.2 admin screens: categories, brands, suppliers, tax settings
+- UI-036, UI-037, UI-039, UI-040: NEW → IN-PROGRESS. Traceability rows REQ-020, REQ-021, REQ-062, REQ-085 were already IN-PROGRESS.
+- Built (apps/admin): /masters/categories, /masters/brands, /masters/suppliers (list, new, edit) and /settings/tax (the Master Configuration link now opens it); menu entries Categories, Brands, Suppliers and Tax; types regenerated; MSW and browser mocks with dummy data.
+- Where the screens follow the approved contract instead of the screen scope (to decide): the company tax defaults read and save admit the Company Admin only, so staff with tax:view and a 'login as' session see a notice instead of a read-only form (UI-040, UI-T-071); tax defaults have no tax type; HSN results have no usual rate; brands have no active flag; a version conflict is 409, not 412.
+- Builder: lint, typecheck, build pass; unit 398/398; mocked browser @WB-1.3.2 10/10 and the full mocked run 95/95; secret scan clean. Not tested against the real API.
+
+## CHG-075 — 2026-12-05 22:03 — WB-1.3.2 backend: categories, brands, suppliers, tax master, company tax defaults
+- BE-039, BE-040, BE-042, BE-043, BE-044: NEW → IN-PROGRESS. REQ-021, REQ-062, REQ-085 traceability rows: NEW → IN-PROGRESS.
+- Built: category, brand and supplier routes; tax systems, rates and HSN reads; company tax defaults and TaxCalculator; compliance profile list for any signed-in user; migrations Ms13CatalogueAndTax and Ms13TaxSeed (seed rates still to be confirmed by the CA, OQ-31; HSN descriptions written for this product); export, purge and grants for the four new tenant tables; a global category with company categories under it cannot be deleted (422 category-in-use). The Master Configuration default_tax row now reflects the company tax defaults; shortcut(BE-037) removed.
+- Known shortcut: shortcut(BE-044) no rate change record and no product follows the default yet, so productsUpdated is 0 (BE-066, WB-1.4.1).
+- Builder: Release build with warnings as errors and format check pass; WB-1.3.2 filter 29/29; unit 226/226; architecture 9/9; TaxCalculator line and branch coverage 100%. Full integration run 477/498; of the 21 failures 5 were from this batch and are fixed (generated required fields of CompanyTaxDefaultsSaved; the cross-tenant suite needed the new modules in its plan and a higher company burst limit) and 16 passed on rerun (mostly Npgsql timeouts).
+
 ## CHG-074 — 2026-12-05 21:29 — Inactive feature message also says keys are needed (finding F1 of WB-1.3.1)
 - Developer decision. Admin app only: when a feature is inactive for missing details and a required key is also missing, the badge and messages say "Details and keys needed". No API or contract change. New UI-T-035 case; lint, typecheck, 366 unit, build, 85 mocked browser tests pass. REQ-060: IN-PROGRESS → IMPLEMENTED (the default tax rates shown in the table arrive with WB-1.3.2, shortcut(BE-037)).
 

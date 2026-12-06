@@ -1,13 +1,15 @@
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.CompanySetup;
 using Kalgee.Domain.Masters;
+using Kalgee.Domain.Platform;
+using Kalgee.Domain.Tax;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Kalgee.Infrastructure.Persistence.Configurations;
 
-// Tables and indexes of TS-012 and TS-013 (tech-spec section 3.6). The unique unit-code index is in SchemaSql.
+// Tables and indexes of TS-012 and TS-013 (tech-spec section 3.6). The unique expression indexes are in SchemaSql.
 
 internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
 {
@@ -38,6 +40,65 @@ internal sealed class UnitConversionConfiguration : IEntityTypeConfiguration<Uni
         builder.HasOne<Unit>().WithMany().HasForeignKey(c => c.ToUnitId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => new { c.CompanyId, c.FromUnitId }).IsUnique().HasDatabaseName("ux_unit_conversions_company_from");
         builder.HasIndex(c => new { c.CompanyId, c.ToUnitId }).HasDatabaseName("ix_unit_conversions_company_to");
+    }
+}
+
+internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
+{
+    public void Configure(EntityTypeBuilder<Category> builder)
+    {
+        builder.ToTable("categories", t =>
+        {
+            t.HasCheckConstraint("ck_categories_parent", "not (parent_id is not null and global_parent_id is not null)");
+            t.HasCheckConstraint("ck_categories_profile", "profile_code in ('food', 'packaged', 'other')");
+        });
+        builder.ConfigureEntity();
+        builder.Property(c => c.Name).HasMaxLength(Category.MaxNameLength).IsRequired();
+        builder.Property(c => c.ProfileCode).HasConversion(v => EnumText.ToDb(v), v => EnumText.Parse<ComplianceProfileCode>(v)).IsRequired();
+        builder.HasOne<Company>().WithMany().HasForeignKey(c => c.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        // NO ACTION, not RESTRICT: the offboarding purge removes parents and children in one statement.
+        builder.HasOne<Category>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<GlobalCategory>().WithMany().HasForeignKey(c => c.GlobalParentId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(c => new { c.CompanyId, c.ParentId }).HasFilter("parent_id is not null").HasDatabaseName("ix_categories_company_parent");
+        // company_id is not first: the platform delete of a global category checks the foreign key through it.
+        builder.HasIndex(c => c.GlobalParentId).HasFilter("global_parent_id is not null").HasDatabaseName("ix_categories_global_parent");
+    }
+}
+
+internal sealed class BrandConfiguration : IEntityTypeConfiguration<Brand>
+{
+    public void Configure(EntityTypeBuilder<Brand> builder)
+    {
+        builder.ToTable("brands");
+        builder.ConfigureEntity();
+        builder.Property(b => b.Name).HasMaxLength(Brand.MaxNameLength).IsRequired();
+        builder.HasOne<Company>().WithMany().HasForeignKey(b => b.CompanyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
+{
+    public void Configure(EntityTypeBuilder<Supplier> builder)
+    {
+        builder.ToTable("suppliers", t =>
+        {
+            t.HasCheckConstraint("ck_suppliers_pincode", "pincode ~ '^[1-9][0-9]{5}$'");
+            t.HasCheckConstraint("ck_suppliers_payment_terms", "payment_terms_days between 0 and 365");
+        });
+        builder.ConfigureEntity();
+        builder.Property(s => s.Name).HasMaxLength(Supplier.MaxNameLength).IsRequired();
+        builder.Property(s => s.ContactPerson).HasMaxLength(Supplier.MaxContactPersonLength);
+        builder.Property(s => s.Phone).HasMaxLength(Supplier.MaxPhoneLength);
+        builder.Property(s => s.Email).HasMaxLength(Supplier.MaxEmailLength);
+        builder.Property(s => s.AddressLine1).HasMaxLength(Supplier.MaxAddressLineLength);
+        builder.Property(s => s.AddressLine2).HasMaxLength(Supplier.MaxAddressLineLength);
+        builder.Property(s => s.City).HasMaxLength(Supplier.MaxCityLength);
+        builder.Property(s => s.Pincode).HasMaxLength(6);
+        builder.Property(s => s.StateCode).HasColumnType("character(2)").IsRequired();
+        builder.Property(s => s.Gstin).HasMaxLength(Gstin.Length);
+        builder.Property(s => s.PaymentTermsDays).HasColumnType("smallint");
+        builder.HasOne<Company>().WithMany().HasForeignKey(s => s.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<GstState>().WithMany().HasForeignKey(s => s.StateCode).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

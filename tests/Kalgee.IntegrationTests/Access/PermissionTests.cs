@@ -8,6 +8,7 @@ using Kalgee.Domain.Users;
 using Kalgee.IntegrationTests.TestSupport;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -122,19 +123,41 @@ public sealed class PermissionTests : AccessTestBase
                 continue;
             }
 
-            Assert.Equal(["perm:" + declared.Permission], policies);
-            if (!users.TryGetValue(declared.Permission, out var userId))
+            var permission = declared.Permission;
+            // Import and export: the module is the entity of the route, or of the job it names (SEC-BE-018).
+            if (permission.StartsWith('<'))
             {
-                var allButOne = ModuleCatalogue.Everything.Grants.Select(g => g.ToString()).Where(g => g != declared.Permission).ToArray();
-                var roleId = await AddRoleAsync(CompanyA, "Without " + declared.Permission, allButOne);
-                userId = users[declared.Permission] = await AddStaffAsync(CompanyA, "Lacks " + declared.Permission, roleId);
+                // The note after the action, as in 'create (and :edit when ...)', is not part of it.
+                var action = permission[(permission.IndexOf(':', StringComparison.Ordinal) + 1)..].Split(' ')[0];
+                Assert.Equal(["entity:" + action], policies);
+                if (!item.Path.Contains("{entity}", StringComparison.Ordinal))
+                {
+                    // A job that is not one's own is "not found"; BE-T-147 checks the right on an own job.
+                    continue;
+                }
+
+                permission = "brands:" + action;
+            }
+            else
+            {
+                Assert.Equal(["perm:" + permission], policies);
+            }
+
+            if (!users.TryGetValue(permission, out var userId))
+            {
+                var allButOne = ModuleCatalogue.Everything.Grants.Select(g => g.ToString()).Where(g => g != permission).ToArray();
+                var roleId = await AddRoleAsync(CompanyA, "Without " + permission, allButOne);
+                userId = users[permission] = await AddStaffAsync(CompanyA, "Lacks " + permission, roleId);
             }
 
             using var client = await AsAsync(userId);
-            var url = System.Text.RegularExpressions.Regex.Replace(item.Path, "{[^}]+}", Guid.NewGuid().ToString());
-            using var request = new HttpRequestMessage(new HttpMethod(item.Method!), url) { Content = JsonContent.Create(new { }) };
+            var url = System.Text.RegularExpressions.Regex.Replace(item.Path.Replace("{entity}", "brands", StringComparison.Ordinal), "{[^}]+}", Guid.NewGuid().ToString());
+            // An upload route matches multipart bodies only; any other body is a 415 before the right is asked.
+            var upload = item.Endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.ContentTypes.Contains("multipart/form-data") == true;
+            using HttpContent content = upload ? new MultipartFormDataContent { { new StringContent("x"), "file", "x.csv" } } : JsonContent.Create(new { });
+            using var request = new HttpRequestMessage(new HttpMethod(item.Method!), url) { Content = content };
             using var response = await client.SendAsync(request);
-            Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{name} without {declared.Permission}: {(int)response.StatusCode}.");
+            Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{name} without {permission}: {(int)response.StatusCode}.");
             checkedCount++;
         }
 

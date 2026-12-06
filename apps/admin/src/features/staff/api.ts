@@ -4,6 +4,7 @@ import { apiClient, unwrap } from '@/api/client'
 import { ProblemError } from '@/api/problem'
 import type { components, operations } from '@/api/schema'
 import { accessKeys } from '@/features/access/api'
+import { myBillingKeys } from '@/features/billing/company-api'
 
 export type Staff = components['schemas']['Staff']
 export type StaffSummary = components['schemas']['StaffSummary']
@@ -29,11 +30,15 @@ export function useStaffQuery(userId: string | undefined) {
   return useQuery({ queryKey: staffKeys.detail(userId ?? ''), queryFn: () => getStaff(userId ?? ''), enabled: Boolean(userId) })
 }
 
-/** Staff changes also change the user counts of roles. */
+/** Staff changes also change the user counts of roles and the staff meter of the subscription page. */
 function useInvalidateStaff() {
   const queryClient = useQueryClient()
   return () =>
-    Promise.all([queryClient.invalidateQueries({ queryKey: staffKeys.all }), queryClient.invalidateQueries({ queryKey: accessKeys.all })])
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: staffKeys.all }),
+      queryClient.invalidateQueries({ queryKey: accessKeys.all }),
+      queryClient.invalidateQueries({ queryKey: myBillingKeys.subscription }),
+    ])
 }
 
 export function useCreateStaffMutation() {

@@ -101,7 +101,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowCredentials()
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
     .WithHeaders("Authorization", "Content-Type", "Idempotency-Key", "X-Requested-With")
-    .WithExposedHeaders("Retry-After")));
+    .WithExposedHeaders("Retry-After", "Content-Disposition")));
 
 var app = builder.Build();
 
@@ -149,6 +149,8 @@ app.MapDevices();
 app.MapMe();
 app.MapRoles();
 app.MapMasters();
+app.MapTax();
+app.MapImportExport();
 app.MapCompanySetup();
 app.MapStaff();
 app.MapAudit();

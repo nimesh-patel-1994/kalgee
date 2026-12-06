@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Data.Common;
 using System.Text.Json.Serialization;
 
 using FluentValidation;
@@ -80,27 +80,14 @@ public sealed class GlobalCategoryUpdateRequestValidator : AbstractValidator<Glo
     }
 }
 
-/// <summary>The compliance profiles and the global category master (TS-011 step 6).</summary>
+/// <summary>The global category master (TS-011 step 6).</summary>
 public sealed class GlobalCategoryService
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
-
     private readonly IAppDbContext _db;
 
     public GlobalCategoryService(IAppDbContext db)
     {
         _db = db;
-    }
-
-    /// <summary>Food, packaged goods, other: a fixed list of three.</summary>
-    public async Task<PageResult<ComplianceProfileDto>> ListProfilesAsync(int? page, int? pageSize, CancellationToken cancellationToken)
-    {
-        var request = PageRequest.Create(page, pageSize);
-        var rows = await _db.ComplianceProfiles.AsNoTracking().ToListAsync(cancellationToken);
-        var items = rows.OrderBy(p => p.Code).Skip(request.Skip).Take(request.PageSize)
-            .Select(p => new ComplianceProfileDto(p.Code, p.Name, JsonSerializer.Deserialize<List<ComplianceFieldDto>>(p.Fields, Json)!))
-            .ToList();
-        return PageResult<ComplianceProfileDto>.From(items, request, rows.Count);
     }
 
     /// <summary>By name; <c>parentId</c> narrows the list to the sub-categories of one category.</summary>
@@ -143,39 +130,58 @@ public sealed class GlobalCategoryService
             cancellationToken);
     }
 
-    public Task<GlobalCategoryDto> UpdateAsync(Guid categoryId, GlobalCategoryUpdateRequest request, CancellationToken cancellationToken)
+    /// <summary>A category that a company has categories under cannot get a parent.</summary>
+    public async Task<GlobalCategoryDto> UpdateAsync(Guid categoryId, GlobalCategoryUpdateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return InLockAsync(
-            async () =>
-            {
-                var category = await FindAsync(categoryId, cancellationToken);
-                RowVersion.Ensure(category, request.Version);
-                category.Name = request.Name.Trim();
-                category.ParentId = request.ParentId;
-                category.ProfileCode = request.ProfileCode;
-                await EnsureParentAsync(category, cancellationToken);
-                await EnsureNameFreeAsync(category, cancellationToken);
-                return category;
-            },
-            cancellationToken);
+        try
+        {
+            return await InLockAsync(
+                async () =>
+                {
+                    var category = await FindAsync(categoryId, cancellationToken);
+                    RowVersion.Ensure(category, request.Version);
+                    category.Name = request.Name.Trim();
+                    category.ParentId = request.ParentId;
+                    category.ProfileCode = request.ProfileCode;
+                    await EnsureParentAsync(category, cancellationToken);
+                    await EnsureNameFreeAsync(category, cancellationToken);
+                    return category;
+                },
+                cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: "23001" })
+        {
+            // Raised by the trigger trg_global_categories_stays_top, so no company's rows are read here (TS-013 step 8).
+            throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "A company has categories under it, so it stays top-level.");
+        }
     }
 
-    /// <summary>Refused while it has sub-categories (and, from WB-1.3.2, while a company uses it).</summary>
-    public Task DeleteAsync(Guid categoryId, CancellationToken cancellationToken) =>
-        InLockAsync(
-            async () =>
-            {
-                var category = await FindAsync(categoryId, cancellationToken);
-                if (await _db.GlobalCategories.AnyAsync(c => c.ParentId == categoryId, cancellationToken))
+    /// <summary>Refused while it has sub-categories, or while a company has a category under it.</summary>
+    public async Task DeleteAsync(Guid categoryId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await InLockAsync(
+                async () =>
                 {
-                    throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "Delete or move its sub-categories first.");
-                }
+                    var category = await FindAsync(categoryId, cancellationToken);
+                    if (await _db.GlobalCategories.AnyAsync(c => c.ParentId == categoryId, cancellationToken))
+                    {
+                        throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "Delete or move its sub-categories first.");
+                    }
 
-                _db.GlobalCategories.Remove(category);
-                return category;
-            },
-            cancellationToken);
+                    _db.GlobalCategories.Remove(category);
+                    return category;
+                },
+                cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: "23503" })
+        {
+            // The foreign key of the companies' categories, so no company's rows are read here (TS-013 step 8).
+            throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "A company has categories under it.");
+        }
+    }
 
     /// <summary>One category write at a time, so that the checks on parents and names still hold when the row is saved.</summary>
     private async Task<GlobalCategoryDto> InLockAsync(Func<Task<GlobalCategory>> change, CancellationToken cancellationToken)

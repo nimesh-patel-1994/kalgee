@@ -1,6 +1,6 @@
 # WB-1.3.2: Catalogue masters, tax master and company tax defaults
 
-**Milestone:** MS-1.3 (Company setup and master data) | **Phase:** PH-1 | **Day:** 2 | **Status:** PLANNED | **Points planned:** 7 | **Budget:** 90% of the day
+**Milestone:** MS-1.3 (Company setup and master data) | **Phase:** PH-1 | **Day:** 2 | **Status:** DONE 2026-12-06 00:03 | **Points planned:** 7 | **Budget:** 90% of the day
 
 ## Goal
 Categories, brands and suppliers are maintained per company with global categories shared; the tax master and company tax defaults exist.

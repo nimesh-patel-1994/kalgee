@@ -1,6 +1,6 @@
 # WB-1.3.3: Tax default changes, place of supply and import/export
 
-**Milestone:** MS-1.3 (Company setup and master data) | **Phase:** PH-1 | **Day:** 3 | **Status:** PLANNED | **Points planned:** 7 | **Budget:** 90% of the day
+**Milestone:** MS-1.3 (Company setup and master data) | **Phase:** PH-1 | **Day:** 3 | **Status:** DONE 2026-12-06 03:30 | **Points planned:** 7 | **Budget:** 90% of the day
 
 ## Goal
 Tax default changes reach only the right products, place of supply is decided from state codes, and one import and export flow serves the masters.

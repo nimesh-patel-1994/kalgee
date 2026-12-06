@@ -140,9 +140,12 @@ async function acceptInvite(page: Page, to: string, password: string) {
     .poll(
       async () => {
         const found = (await (await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json()) as { messages: { ID: string }[] }
-        if (!found.messages.length) return false
-        const message = (await (await fetch(`${mailpit}/api/v1/message/${found.messages[0].ID}`)).json()) as { Text: string }
-        link = /https?:\/\/\S+\/reset-password\?token=[A-Za-z0-9_%-]+/.exec(message.Text)?.[0] ?? ''
+        // Newest first, and a later mail (for example "Payment received") may be newer than the invite.
+        for (const { ID } of found.messages) {
+          const message = (await (await fetch(`${mailpit}/api/v1/message/${ID}`)).json()) as { Text: string }
+          link = /https?:\/\/\S+\/reset-password\?token=[A-Za-z0-9_%-]+/.exec(message.Text)?.[0] ?? ''
+          if (link) break
+        }
         return link !== ''
       },
       { timeout: 20_000 },

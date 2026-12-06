@@ -25,18 +25,22 @@ public sealed class UnitService
     public async Task<PageResult<UnitDto>> ListAsync(int? page, int? pageSize, string? q, CancellationToken cancellationToken)
     {
         var request = PageRequest.Create(page, pageSize);
-        var units = _db.Units.AsNoTracking();
+        var units = Search(q);
 #pragma warning disable CA1304, CA1311, CA1862 // translated to SQL lower()
-        if (SearchTerm.Parse(q) is { } term)
-        {
-            units = units.Where(u => u.Code.ToLower().Contains(term) || u.Name.ToLower().Contains(term));
-        }
-
         var total = await units.LongCountAsync(cancellationToken);
         var paged = units.OrderBy(u => u.Code.ToLower()).ThenBy(u => u.Id).Skip(request.Skip).Take(request.PageSize);
 #pragma warning restore CA1304, CA1311, CA1862
         var items = await WithConversionsAsync(paged, cancellationToken);
         return PageResult<UnitDto>.From(items, request, total);
+    }
+
+    /// <summary>The units matching the <c>q</c> of the list; also what an export holds.</summary>
+    internal IQueryable<Unit> Search(string? q)
+    {
+        var units = _db.Units.AsNoTracking();
+#pragma warning disable CA1304, CA1311, CA1862 // translated to SQL lower()
+        return SearchTerm.Parse(q) is { } term ? units.Where(u => u.Code.ToLower().Contains(term) || u.Name.ToLower().Contains(term)) : units;
+#pragma warning restore CA1304, CA1311, CA1862
     }
 
     public async Task<UnitDto> CreateAsync(UnitWriteRequest request, CancellationToken cancellationToken)
@@ -102,7 +106,8 @@ public sealed class UnitService
         ArgumentNullException.ThrowIfNull(request);
         var companyId = _tenant.CompanyId ?? throw new ForbiddenException();
         // One at a time per company, so that two saves cannot build a chain that each check alone would refuse.
-        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        // An import runs inside its own transaction.
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         await _db.LockCompanyUnitsAsync(companyId, cancellationToken);
         var from = await FindAsync(request.FromUnitId, cancellationToken);
         var to = await FindAsync(request.ToUnitId, cancellationToken);
@@ -129,7 +134,11 @@ public sealed class UnitService
         var conversion = new UnitConversion { FromUnitId = from.Id, ToUnitId = to.Id, Factor = request.Factor };
         _db.UnitConversions.Add(conversion);
         await _db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         return new UnitConversionDto(conversion.Id, from.Id, from.Code, to.Id, to.Code, conversion.Factor);
     }
 

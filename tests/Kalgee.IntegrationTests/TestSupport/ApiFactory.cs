@@ -7,11 +7,14 @@ using Kalgee.Api.Endpoints;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Common;
+using Kalgee.Application.Imports;
 using Kalgee.Infrastructure;
+using Kalgee.Infrastructure.Imports;
 using Kalgee.Infrastructure.Jobs;
 using Kalgee.Infrastructure.Persistence;
 using Kalgee.Infrastructure.Persistence.Interceptors;
 using Kalgee.Infrastructure.Security;
+using Kalgee.Migrations.Seed;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -67,6 +70,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Extra configuration; set before the first client is created.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
 
+    /// <summary>Holds back the processing of import jobs (see <see cref="InlineImportDispatcher"/>).</summary>
+    public ImportSwitch Imports { get; } = new();
+
     public string ConnectionString => _connectionString;
 
     /// <summary>Everything the API logged (Serilog picks up registered sinks), as rendered text plus exception text.</summary>
@@ -91,7 +97,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .Append(SchemaSql.PlatformAdministrationGrants)
             .Append(SchemaSql.AuditPurgeDelete).Append(SchemaSql.OffboardingGrants)
             .Append(SchemaSql.UnitCodeIndex).Append(SchemaSql.CompanySetupGrants)
-            .Append(SchemaSql.CompanySettingsDefaults).Append(SchemaSql.MasterConfigurationSchema))
+            .Append(SchemaSql.CompanySettingsDefaults).Append(SchemaSql.MasterConfigurationSchema)
+            .Append(SchemaSql.CatalogueIndexes).Append(SchemaSql.CatalogueAndTaxGrants).Append(TaxSeed.Insert)
+            .Append(SchemaSql.CategoryDepthTriggers).Append(SchemaSql.TaxRateChangeGrants)
+            .Append(SchemaSql.ImportGrants))
         {
             await owner.Database.ExecuteSqlRawAsync(sql);
         }
@@ -163,6 +172,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             }
 
             services.AddSingleton<IPasswordHasher>(Hasher);
+            services.AddSingleton(Imports);
+            services.AddSingleton<IImportDispatcher, InlineImportDispatcher>();
+            services.Remove(services.Single(d => d.ImplementationType == typeof(ImportWorker)));
             services.AddDbContext<TestDbContext>(InfrastructureServiceCollectionExtensions.ConfigureDbContext);
             services.AddScoped<AppDbContext>(sp => sp.GetRequiredService<TestDbContext>());
             services.AddScoped<IValidator<CreateWidgetRequest>, CreateWidgetValidator>();

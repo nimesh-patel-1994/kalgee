@@ -18,6 +18,8 @@ namespace Kalgee.IntegrationTests.CompanySetup;
 
 /// <summary>Offboarding covers the tables and secrets of the company setup (TS-012 step 11, BE-T-148). Test data only.</summary>
 [Trait("Batch", "WB-1.3.1")]
+[Trait("Batch", "WB-1.3.2")]
+[Trait("Batch", "WB-1.3.3")]
 [Trait("Scenario", "BE-T-148")]
 public sealed class CompanySetupOffboardingTests : CompanyTestBase
 {
@@ -28,7 +30,9 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
     /// <summary>Tables with a company that are left out of the export: the record of the offboarding itself.</summary>
     private static readonly string[] LeftOut = ["offboarding_requests"];
 
-    private static readonly string[] NewTables = ["company_settings", "master_configuration", "units", "unit_conversions"];
+    private static readonly string[] NewTables =
+        ["company_settings", "master_configuration", "units", "unit_conversions", "categories", "brands", "suppliers", "company_tax_defaults",
+        "tax_rate_changes", "import_jobs", "import_rows"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -107,6 +111,20 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         var box = await CreateAsync(admin, "/v1/units", new { code = "box", name = "Box", decimals = 0 });
         var pcs = await CreateAsync(admin, "/v1/units", new { code = "pcs", name = "Pieces", decimals = 0 });
         await CreateAsync(admin, "/v1/unit-conversions", new { fromUnitId = box, toUnitId = pcs, factor = 12 });
+        // A parent and a child, so that the purge meets the reference between them.
+        var category = await CreateAsync(admin, "/v1/categories", new { name = "Tools", profileCode = "other" });
+        await CreateAsync(admin, "/v1/categories", new { name = "Drills", profileCode = "other", parentId = category });
+        await CreateAsync(admin, "/v1/brands", new { name = "Sample Brand" });
+        await CreateAsync(admin, "/v1/suppliers", new { name = "Sample Supplier", stateCode = "24" });
+        await ExpectAsync(
+            admin.PutAsJsonAsync("/v1/company/tax-defaults", new { cgstRate = 9, sgstRate = 9, igstRate = 18, pricesIncludeTax = false, version = 0 }),
+            HttpStatusCode.OK);
+        using var upload = new HttpRequestMessage(HttpMethod.Post, "/v1/imports/brands")
+        {
+            Content = new MultipartFormDataContent { { new ByteArrayContent("name\r\nImported Brand"u8.ToArray()), "file", "brands.csv" } },
+        };
+        upload.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        await ExpectAsync(admin.SendAsync(upload), HttpStatusCode.Created);
     }
 
     private static async Task<Guid> CreateAsync(HttpClient client, string url, object body)

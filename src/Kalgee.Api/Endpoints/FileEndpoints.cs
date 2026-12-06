@@ -6,7 +6,6 @@ using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Files;
 
 using Microsoft.AspNetCore.Http.Metadata;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 
 namespace Kalgee.Api.Endpoints;
@@ -14,9 +13,6 @@ namespace Kalgee.Api.Endpoints;
 /// <summary>Upload and download of files (TS-003 step 10).</summary>
 public static class FileEndpoints
 {
-    /// <summary>Room for the multipart boundaries and headers around the file.</summary>
-    private const int MultipartOverhead = 16 * 1024;
-
     public static IEndpointRouteBuilder MapFiles(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -33,7 +29,7 @@ public static class FileEndpoints
             })
             .WithName("uploadFile")
             .Accepts<UploadFileForm>("multipart/form-data")
-            .WithMetadata(new UploadSizeLimit(), new BufferedBodyLimit(FileService.MaxImageBytes + MultipartOverhead, FileService.MaxImageBytes))
+            .WithMetadata(new UploadSizeLimit(), new BufferedBodyLimit(FileService.MaxImageBytes + MultipartUpload.Overhead, FileService.MaxImageBytes))
             .WithIdempotency()
             .Produces<FileRefDto>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status400BadRequest)
@@ -61,57 +57,10 @@ public static class FileEndpoints
 
     private static async Task<(string Purpose, string FileName, byte[] Content)> ReadFormAsync(HttpRequest request, CancellationToken cancellationToken)
     {
-        if (request.ContentLength > FileService.MaxImageBytes + MultipartOverhead)
-        {
-            throw new PayloadTooLargeException(FileService.MaxImageBytes);
-        }
-
-        var boundary = MediaTypeHeaderValue.TryParse(request.ContentType, out var type) ? HeaderUtilities.RemoveQuotes(type.Boundary).Value : null;
-        if (string.IsNullOrEmpty(boundary) || boundary.Length > 70)
-        {
-            throw new ValidationFailedException("file", "Send the file as multipart/form-data.");
-        }
-
-        string? purpose = null;
-        string? fileName = null;
-        byte[]? content = null;
-        try
-        {
-            var reader = new MultipartReader(boundary, request.Body);
-            while (await reader.ReadNextSectionAsync(cancellationToken) is { } section)
-            {
-                if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition))
-                {
-                    continue;
-                }
-
-                var field = HeaderUtilities.RemoveQuotes(disposition.Name).Value;
-                if (field == "purpose" && purpose is null)
-                {
-                    var buffer = new char[64];
-                    using var text = new StreamReader(section.Body);
-                    purpose = new string(buffer, 0, await text.ReadBlockAsync(buffer, cancellationToken));
-                }
-                else if (field == "file" && content is null)
-                {
-                    fileName = disposition.FileNameStar.HasValue ? disposition.FileNameStar.Value : HeaderUtilities.RemoveQuotes(disposition.FileName).Value;
-                    content = await FileService.ReadWithinLimitAsync(section.Body, cancellationToken);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException && ex is not BadHttpRequestException)
-        {
-            throw new ValidationFailedException("file", "The multipart body could not be read.");
-        }
-
-        if (content is null)
-        {
-            throw new ValidationFailedException("file", "A file is required.");
-        }
-
-        return purpose is null
+        var form = await MultipartUpload.ReadAsync(request, FileService.MaxImageBytes, "purpose", cancellationToken);
+        return form.Text is null
             ? throw new ValidationFailedException("purpose", "purpose is required.")
-            : (purpose, fileName ?? string.Empty, content);
+            : (form.Text, form.FileName, form.Content);
     }
 
     /// <summary>Larger bodies are cut off by the server; up to here the answer names the file limit.</summary>

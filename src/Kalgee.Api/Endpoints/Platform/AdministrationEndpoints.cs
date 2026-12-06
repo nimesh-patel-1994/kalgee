@@ -4,6 +4,7 @@ using Kalgee.Application.Audit;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Platform.Offboarding;
+using Kalgee.Application.Reference;
 
 namespace Kalgee.Api.Endpoints.Platform;
 
@@ -144,8 +145,8 @@ public static class AdministrationEndpoints
 
     private static void MapCategories(RouteGroupBuilder platform)
     {
-        platform.MapGet("compliance-profiles", async (int? page, int? pageSize, GlobalCategoryService service, CancellationToken cancellationToken) =>
-                Results.Ok(await service.ListProfilesAsync(page, pageSize, cancellationToken)))
+        platform.MapGet("compliance-profiles", async (int? page, int? pageSize, ReferenceDataService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.ListComplianceProfilesAsync(page, pageSize, cancellationToken)))
             .WithName("listComplianceProfiles")
             .Produces<PageResult<ComplianceProfileDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)

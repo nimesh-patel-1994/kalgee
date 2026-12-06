@@ -6,7 +6,7 @@ import RouteError from '@/features/shell/RouteError'
 import ForbiddenPage from '@/features/shell/ForbiddenPage'
 import NotFoundPage from '@/features/shell/NotFoundPage'
 import { AppShell } from './AppShell'
-import { CompanyAdminRoute, CompanySetupRoute, OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } from './guards'
+import { CompanyAdminRoute, CompanySetupRoute, ImportRoute, OwnAccountRoute, PermissionRoute, ProtectedRoute, SuperAdminRoute } from './guards'
 import {
   AdminRoleFormPage,
   ActivityPage,
@@ -25,6 +25,13 @@ import {
   CompanySettingsPage,
   MasterConfigurationPage,
   UnitsPage,
+  BrandsPage,
+  CompanyCategoriesPage,
+  SupplierFormPage,
+  SuppliersPage,
+  TaxSettingsPage,
+  ImportJobPage,
+  ImportNewPage,
   DashboardPage,
   ForgotPasswordPage,
   LoginPage,
@@ -92,7 +99,16 @@ export const routes: RouteObject[] = [
           { path: 'settings/subscription', element: <CompanyAdminRoute><CompanySubscriptionPage /></CompanyAdminRoute> },
           companySetup('settings/company', <CompanySettingsPage />),
           companySetup('settings/master-configuration', <MasterConfigurationPage />),
+          permitted('settings/tax', 'tax', 'view', <TaxSettingsPage />),
+          permitted('masters/categories', 'categories', 'view', <CompanyCategoriesPage />),
+          permitted('masters/brands', 'brands', 'view', <BrandsPage />),
           permitted('masters/units', 'units', 'view', <UnitsPage />),
+          permitted('masters/suppliers', 'suppliers', 'view', <SuppliersPage />),
+          permitted('masters/suppliers/new', 'suppliers', 'create', <SupplierFormPage />),
+          permitted('masters/suppliers/:supplierId', 'suppliers', 'view', <SupplierFormPage />),
+          { path: 'imports/new', element: <ImportRoute><ImportNewPage /></ImportRoute> },
+          // The job names its entity, so the server decides who may read it.
+          { path: 'imports/:jobId', element: <ImportJobPage /> },
           { path: '403', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

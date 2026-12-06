@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetSession } from '@/api/session'
+import { myBillingKeys } from '@/features/billing/company-api'
 import type { components } from '@/api/schema'
 import { page, roleId, salesRole, staffId, staffMember, staffPermissions } from '@/test/access-fixtures'
 import { me, problem } from '@/test/handlers'
@@ -81,6 +82,15 @@ describe('UI-T-012: StaffForm and StaffList', () => {
     await fillNewStaff('meena@example.test')
     expect(await screen.findByText('Staff member added. We emailed them a link to set a password.')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/staff')
+  })
+
+  it('UI-043: adding a staff member marks the staff meter of the subscription page stale', async () => {
+    serveStaff()
+    server.use(http.post('*/v1/staff', () => HttpResponse.json(staffMember, { status: 201 })))
+    const { queryClient } = renderApp('/staff/new')
+    queryClient.setQueryData(myBillingKeys.subscription, {})
+    await fillNewStaff('meena@example.test')
+    await waitFor(() => expect(queryClient.getQueryState(myBillingKeys.subscription)?.isInvalidated).toBe(true))
   })
 
   it.each([true, false])('UI-T-012: the empty list offers "Add staff" only with staff:create (%s)', async (permitted) => {

@@ -4,6 +4,70 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-06 09:04: WB-1.3.4 DONE (CHG-086); MS-1.3 waits for the developer
+- Done-when passed (backend 810/810 full run, admin suites, e2e 123/123, live J-7 3/3 and J-6, smoke, demo steps covered). Nothing committed or pushed. Milestone MS-1.3 is NOT accepted: the developer walks docs/demo/MS-1.3.md and runs the manual checks in docs/test-results/WB-1.3.4.md.
+- Next: developer test of MS-1.3, then MS-1.4 (not started).
+## 2026-12-06 06:52: WB-1.3.4 built and reviewed; tester running
+- Built: BE-049 (journey test BE-T-104, docs/demo/MS-1.3.md and data), UI-043 (J-7 mocked and live, axe test, staff-meter fix). Review PASS with five minor findings, all fixed. Full backend runs: 498/529 then 521/529 (connection timeouts); test fixture changed since, tester is the first full run with it.
+- Next: tester verdict (docs/test-results/WB-1.3.4.md), fixes, Done-when, CHANGELOG, statuses, FEATURE.html, calibration, redate, push plan; leave MS-1.3 waiting for the developer. Weekly 63% (stop 90%).
+
+## 2026-12-06 05:21: WB-1.3.4 ACTIVE
+- Integration batch (BE-049, UI-043). Base 45f2839 plus the uncommitted WB-1.3.2 and WB-1.3.3 tree. Weekly 59% (stop 90%), 5-hour 0%.
+- Next: journey tests, demo script and data, then regression (the Done-when check needs the full backend suite green in one run), review, tester, close-out.
+
+## 2026-12-06 03:30: WB-1.3.3 DONE (CHG-085); ready for WB-1.3.4
+- Tester PASS (docs/test-results/WB-1.3.3.md): batch 71/71, admin 421 unit, 106 mocked browser, live walk on a throwaway database. Full integration run 501/528, the 27 failed passed on rerun (26 Npgsql timeouts; 1 DatabaseRoleGuard case with no exception; causes not established). After the tester: review round 3 xlsx fixes; batch 76/76, unit 271/271, architecture 10/10.
+- Calibration: 7 points for 11 weekly points; rolling 8.3. Usage 5-hour 77% (resets 05:10), weekly 59% (stop 90%). Nothing committed; base 45f2839.
+- Developer to check: smoke.cmd after stop.cmd and start.cmd (migration Ms13ImportExport; recreate a local database that applied an earlier version of it); manual checks in the test report; the integration suite's timeouts on this computer; commit and push when ready.
+- Follow-ups: WB-1.4.1 products (apply-to-selected, propagation, product import definition); audit log history uses 365 days against the server's 366 (same clock margin as the one fixed for tax history).
+- Next: WB-1.3.4 (integration batch) in its own session.
+
+## 2026-12-06 02:50: WB-1.3.3 review rounds 1 and 2 fixed (CHG-082 to CHG-084); round 3 review and tester running
+- Last builder results: unit 266/266, architecture 10/10, Batch=WB-1.3.3 integration 30/30, admin 421 unit and 106 mocked browser. Full backend suite not rerun since the fixes (tester does it). Report: docs/test-results/WB-1.3.3.md.
+- Next: close-out (statuses, changelog, calibration, FEATURE.html, TIMELINE, batch DONE). 5-hour 63% (resets about 05:10), weekly 58%.
+
+## 2026-12-06 01:36: WB-1.3.3 built; review round 1 running
+- Built: BE-045, BE-066 (CHG-079), BE-046 to BE-048 (CHG-080, migration Ms13ImportExport 20261205191554), UI-041, UI-042, UI-058 (CHG-081). CORS now exposes Content-Disposition (to log at close-out). Builder results: Batch=WB-1.3.3 50/50, unit 251/251, architecture 10/10, integration 515/522 (4 Npgsql timeouts, 2 slow 500s passed on rerun, 1 permission test fixed); admin 419 unit, 106 mocked browser.
+- Next: review fixes, tester (Done-when check, real-API wiring), close-out. 5-hour 40% (resets about 05:10), weekly 54%.
+- For the developer: a local database that applied an earlier Ms13ImportExport must be recreated.
+
+## 2026-12-06 00:15: WB-1.3.3 ACTIVE
+- Base 45f2839 plus the uncommitted WB-1.3.2 tree. Developer away: batch budget and one-per-day do not stop; weekly stop 90% (49% at start); 5-hour reset resumes by itself.
+- Building: backend unit A (BE-045, BE-066; CHG-079) and admin (UI-058, UI-041, UI-042; CHG-081); then backend unit B (BE-046, BE-048, BE-047; CHG-080). Then review, test with the Done-when check, close-out.
+
+## 2026-12-06 00:07: WB-1.3.3 session has go; waiting for the 5-hour reset
+- 5-hour 89% (resets 00:10), weekly 48% (stop 90%). Nothing of WB-1.3.3 built yet; resume scheduled 00:13. Next: open the batch (/batch next), then build, review, test, close-out.
+- tax_rate_changes rate columns must be numeric(6,3) like the CGST and SGST columns of WB-1.3.2.
+
+## 2026-12-06 00:06: WB-1.3.2 DONE (CHG-078); go sent to the WB-1.3.3 session
+- Tester PASS (docs/test-results/WB-1.3.2.md). Full integration run 485/499, failures passed on rerun (mostly Npgsql timeouts; 3 causes not established). Calibration: 7 points for 6 weekly points; rolling 7. Re-size of unstarted batches proposed by the tool, not applied. Usage 5-hour 88% (resets 00:10), weekly 48%. Nothing committed; base 45f2839.
+- Developer to check: smoke.cmd after stop.cmd and start.cmd (new migrations; recreate a local database that applied an earlier Ms13CatalogueAndTax); the manual look at the new screens; CA to confirm seeded GST rates; commit and push when ready.
+
+## Decisions taken for the developer
+- WB-1.3.4: side-menu group headings stay uppercase as in the approved mock-up; Hallmark source gate 67 (and gate 48 on the .dark token block, judged a tool false positive) therefore stay open. Say if the headings should lose the uppercase.
+- WB-1.3.4: test fixture only: connection timeout 60 s, retry of the set-up connection and more spare thread pool threads against the full-run timeouts on this computer.
+- WB-1.3.3: a units import that changes or removes a saved conversion needs `units:delete`; without it the row is invalid (`forbidden`).
+- WB-1.3.3: no per-company cap on the one import worker (needs a new problem code, so a contract change). Marked shortcut(BE-046). Validation of 5,000 rows also holds row locks for about 20 s.
+- WB-1.3.3: xlsx files with array or data table formulas (including Excel dynamic arrays), over 10,000 hyperlinked cells, or very large ranges, names or column spans are refused as unreadable. A worst-case file can still use a few hundred MB while read (estimate).
+- WB-1.3.3: first save of tax defaults and a change of only 'Prices include tax' save without the confirm dialog; rate history shows the last 360 days; export applies only the search text, not the category 'Show' or supplier 'Status' filters (contract has only q).
+- WB-1.3.3: place of supply without a rate returns no components; a column missing from an import file keeps the saved value, an empty cell clears it. CORS now exposes Content-Disposition. CsvHelper pinned at 33.1.0.
+- WB-1.3.3: the plan re-size proposed after calibration (rolling 8.3 points) is not applied; it waits for your OK.
+- WB-1.3.2: tax defaults stay Company Admin only (approved contract), no login-as; UI-040 text records it. Say if staff with tax:view should read it (contract change).
+- WB-1.3.2: CGST and SGST take 3 decimals so 0.25% can be a default. No tax type, HSN usual rate or brand active flag (not in the contract).
+
+## 2026-12-05 23:08: developer away; weekly stop 90%; sessions for WB-1.3.3 and WB-1.3.4
+- Developer, in chat: auto-resume after a 5-hour limit; finish WB-1.3.3 and WB-1.3.4 with full testing without stopping, each in a new session; take decisions yourself; work until the weekly limit reaches 90%, then stop.
+- Applied: delivery.json stop_line 90, project_share_pct 100. Order: this session closes WB-1.3.2, then sends go to local_86c73680-963a-4029-bb2a-d21ec319e05f (WB-1.3.3); when that is DONE, go to local_f2f68c34-f5ec-4b01-91d1-d34a6867de2f (WB-1.3.4). One writer at a time, same folder, nothing committed or pushed. Milestone acceptance stays with the developer.
+
+## 2026-12-05 23:03: WB-1.3.2 built and reviewed; tester running
+- Built (CHG-075, CHG-076), review round 1 fixed (CHG-077 backend; two admin fixes in CompanyCategoryDialog and tax-settings.test, log them at close-out). Tester running; report goes to docs/test-results/WB-1.3.2.md.
+- Usage 5-hour 79% (resets 00:10, resume scheduled 00:13), weekly 47%. Next: close-out, then WB-1.3.3.
+- For the developer: tax defaults company-admin only versus UI-040 read-only for tax:view (and no login-as); a local database that applied an earlier Ms13CatalogueAndTax must be recreated.
+
+## 2026-12-05 22:12: WB-1.3.2 ACTIVE; developer: continue until the limits
+- Developer, in chat: do not stop; continue while the weekly and 5-hour limits allow. Applied as: the batch budget (42% to 55% weekly) and the project share do not stop the run; the 95% stop line stays; if limits remain after WB-1.3.2, go on to WB-1.3.3 (MS-1.3 specs approved). Nothing committed or pushed; base 45f2839.
+- Running: be-builder (BE-039, 040, 042, 043, 044; CHG-075) and fe-builder (UI-036, 037, 039, 040; CHG-076). Then review, test with the Done-when check, close-out.
+
 ## 2026-12-05 21:29: F1 fixed (CHG-074)
 - Message now "Details and keys needed"; smoke passed on the developer's running app earlier (21:2x). Committed on the developer's request (base 2a0d181), not pushed. Next: developer pushes and checks GitHub CI, tries the screens, WB-1.3.2 in a fresh session.
 

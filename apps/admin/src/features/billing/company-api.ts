@@ -6,7 +6,7 @@ import { newIdempotencyKey } from '@/api/idempotency'
 import { invoiceFileName, saveFile } from '@/shared/lib/download'
 import type { Invoice } from './api'
 
-const myBillingKeys = {
+export const myBillingKeys = {
   subscription: ['billing', 'my-subscription'] as const,
   invoices: (params: { page: number; pageSize: number }) => ['billing', 'my-invoices', params] as const,
 }

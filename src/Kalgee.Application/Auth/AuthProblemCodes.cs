@@ -34,4 +34,5 @@ public static class SecurityEvents
     public const string ImpersonationEnd = "impersonation-end";
     public const string SecretSaved = "secret-saved"; // secret-scan:ignore (an event name)
     public const string SecretUsed = "secret-used"; // secret-scan:ignore (an event name)
+    public const string DataExport = "data-export";
 }

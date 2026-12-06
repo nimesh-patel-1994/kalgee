@@ -41,6 +41,14 @@ public sealed class CompanyExportReader : ICompanyExportReader
         ("master_configuration", "company_id", "id,company_id,feature_code,enabled,settings,created_at,updated_at"),
         ("units", "company_id", "id,company_id,code,name,decimals,created_at,updated_at"),
         ("unit_conversions", "company_id", "id,company_id,from_unit_id,to_unit_id,factor,created_at,updated_at"),
+        ("categories", "company_id", "id,company_id,name,parent_id,global_parent_id,profile_code,created_at,updated_at"),
+        ("brands", "company_id", "id,company_id,name,created_at,updated_at"),
+        ("suppliers", "company_id", "id,company_id,name,contact_person,phone,email,address_line1,address_line2,city,pincode,state_code,gstin,payment_terms_days,active,created_at,updated_at"),
+        ("company_tax_defaults", "company_id", "id,company_id,tax_system_id,cgst_rate,sgst_rate,igst_rate,prices_include_tax,created_at,updated_at"),
+        // The hash of the uploaded file is not data of the company.
+        ("import_jobs", "company_id", "id,company_id,entity,format,file_name,status,total_rows,valid_rows,invalid_rows,imported_rows,created_count,updated_count,unchanged_count,duplicate_of_job_id,error_code,confirmed_by,confirmed_at,confirmed_via_impersonation,completed_at,created_at,created_by,updated_at"),
+        ("import_rows", "company_id", "id,company_id,import_job_id,row_number,status,action,natural_key,values,errors,target_id"),
+        ("tax_rate_changes", "company_id", "id,company_id,scope,product_id,source,old_cgst,old_sgst,old_igst,new_cgst,new_sgst,new_igst,products_affected,changed_by,via_impersonation,changed_at"),
     ];
 
     private readonly AppDbContext _db;

@@ -27,9 +27,9 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-017 | PH-1 | WB-1.2.3 | TS-011 | BE-034; UI-031 | SEC-005, SEC-BE-015 | src/, apps/admin, tests/ | docs/test-results/WB-1.2.3.md §3 (AC-1 pass: BE-T-089, BE-T-133, UI-T-032) | IMPLEMENTED 2026-11-30 07:47 |
 | REQ-018 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-019 | PH-3 | WB-3.4.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-020 | PH-1 | WB-1.3.1, WB-1.3.2 | TS-013 | BE-039, BE-040, BE-041, BE-042; UI-036, UI-037, UI-038, UI-039 | - | src/, apps/admin, tests/ | WB-1.3.1 part: docs/test-results/WB-1.3.1.md | IN-PROGRESS 2026-12-05 20:31 |
-| REQ-021 | PH-1 | WB-1.3.2 | TS-014 | BE-043; UI-040 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-022 | PH-1 | WB-1.3.3 | TS-015 | BE-046, BE-047, BE-048; UI-041, UI-042 | SEC-BE-014, SEC-BE-018, SEC-UI-008 | - | - | NEW 2026-11-14 10:25 |
+| REQ-020 | PH-1 | WB-1.3.1, WB-1.3.2 | TS-013 | BE-039, BE-040, BE-041, BE-042; UI-036, UI-037, UI-038, UI-039 | - | src/, apps/admin, tests/ | WB-1.3.1 part: docs/test-results/WB-1.3.1.md; WB-1.3.2 part: docs/test-results/WB-1.3.2.md §3 | IMPLEMENTED 2026-12-06 00:03 |
+| REQ-021 | PH-1 | WB-1.3.2 | TS-014 | BE-043; UI-040 | - | - | WB-1.3.2 part: docs/test-results/WB-1.3.2.md §3 | IMPLEMENTED 2026-12-06 00:03 |
+| REQ-022 | PH-1 | WB-1.3.3 | TS-015 | BE-046, BE-047, BE-048; UI-041, UI-042 | SEC-BE-014, SEC-BE-018, SEC-UI-008 | src/, apps/admin | BE-T-101, 102, 103, 146, 147, 149; UI-T-042, 043, 072; docs/test-results/WB-1.3.3.md §3 | IMPLEMENTED 2026-12-06 03:30 |
 | REQ-023 | PH-1 | WB-1.4.1 | TS-016 | BE-050; UI-044, UI-045 | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-024 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-052, BE-053, BE-055; UI-046, UI-049 | SEC-BE-009 | - | - | NEW 2026-11-14 10:25 |
 | REQ-025 | PH-1 | WB-1.4.2 | TS-017 | BE-052; UI-047 | SEC-BE-009 | - | - | NEW 2026-11-14 10:25 |
@@ -69,7 +69,7 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-059 | PH-1 | WB-1.3.1 | TS-012 | BE-036, BE-038; UI-033, UI-035 | SEC-BE-012, SEC-BE-017 | src/, apps/admin, tests/ | WB-1.3.1 part: docs/test-results/WB-1.3.1.md | IMPLEMENTED 2026-12-05 20:31 |
 | REQ-060 | PH-1 | WB-1.3.1 | TS-012 | BE-037; UI-034 | SEC-007, SEC-BE-012, SEC-BE-017, SEC-UI-008 | src/, apps/admin, tests/ | WB-1.3.1 part: docs/test-results/WB-1.3.1.md | IMPLEMENTED 2026-12-05 21:29 |
 | REQ-061 | PH-5 | WB-5.2.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-062 | PH-1 | WB-1.3.2, WB-1.3.3 | TS-014 | BE-044, BE-062, BE-066; UI-040, UI-058 | SEC-005 | - | - | NEW 2026-11-14 10:25 |
+| REQ-062 | PH-1 | WB-1.3.2, WB-1.3.3 | TS-014 | BE-044, BE-062, BE-066; UI-040, UI-058 | SEC-005 | - | WB-1.3.2 and WB-1.3.3 parts: docs/test-results/WB-1.3.2.md §3, WB-1.3.3.md §3 | IN-PROGRESS 2026-12-06 03:30 |
 | REQ-063 | PH-3 | WB-3.4.2 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-064 | PH-3 | WB-3.4.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-065 | PH-3 | WB-3.4.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
@@ -92,7 +92,7 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-082 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-083 | PH-1 | WB-1.4.1 | TS-016 | BE-031, BE-050; UI-045 | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-084 | PH-1 | WB-1.4.1 | TS-016, TS-019 | BE-050, BE-062; UI-045, UI-059 | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-085 | PH-1 | WB-1.1.4, WB-1.3.2, WB-1.3.3 | TS-005, TS-013, TS-014 | BE-016, BE-019, BE-042, BE-045; UI-016, UI-039 | SEC-BE-007 | - | - | NEW 2026-11-14 10:25 |
+| REQ-085 | PH-1 | WB-1.1.4, WB-1.3.2, WB-1.3.3 | TS-005, TS-013, TS-014 | BE-016, BE-019, BE-042, BE-045; UI-016, UI-039 | SEC-BE-007 | - | WB-1.3.2 and WB-1.3.3 parts: docs/test-results/WB-1.3.2.md §3, WB-1.3.3.md §3 | IN-PROGRESS 2026-12-06 03:30 |
 | REQ-086 | PH-3 | WB-3.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-087 | PH-3 | WB-3.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-088 | PH-2 | WB-2.2.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |

@@ -1,4 +1,4 @@
-# UI Scope of Work — ERPKalagee
+﻿# UI Scope of Work — ERPKalagee
 
 > What the frontend builder must deliver. Stack comes from `SystemDesign.md` header.
 > Owned by the `ui-scope` skill.
@@ -249,42 +249,43 @@ Every item: app admin; new screens use theme roles and `src/shared/ui` (DES-014)
   - Uses API: listUnits, createUnit, updateUnit, deleteUnit, listUnitConversions, createUnitConversion, deleteUnitConversion, convertUnits
   - Behaviour: route `/masters/units`, permission `units:view` (create/edit/delete per action). Table of units (code, name, decimals, "1 box = 12 pcs" when it has a conversion); dialog form with code (required), name (required), decimals (0 to 3) and optional "Converts to" (base unit select listing only units without their own conversion, factor > 0). Delete with confirmation; 422 `unit-in-use` shown as a message. "Check a conversion" panel: quantity, from, to, result text (e.g. "2 box = 24 pcs") or "No conversion between these units".
   - Done when: UI-T-039 passes.
-- UI-036 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories (own editable, global read-only badge, compliance profile)
+- UI-036 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Categories (own editable, global read-only badge, compliance profile)
   - Implements: REQ-020, REQ-015, TS-013
   - Uses API: listCategories, createCategory, updateCategory, deleteCategory, listReferenceComplianceProfiles (replaces the Super Admin-only listComplianceProfiles for company users)
   - Behaviour: route `/masters/categories`, permission `categories:view`. Tree table (parent rows with indented children), filter Own / Global / All. Global rows show a "Global" badge and no edit or delete actions. Dialog form: name (required), parent (optional; top-level own and global categories), compliance profile (required for top-level, inherited and shown read-only for a child). Errors `category-name-taken` on the name field; `category-in-use` and `invalid-parent` as form messages.
   - Done when: UI-T-037 and UI-T-069 pass.
-- UI-037 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands
+- UI-037 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Brands
   - Implements: REQ-020, TS-013
   - Uses API: listBrands, createBrand, updateBrand, deleteBrand
   - Behaviour: route `/masters/brands`, permission `brands:view`; table with search; dialog with name (required) and active; delete with confirmation; `brand-name-taken` on the name field, `brand-in-use` as a message.
   - Done when: UI-T-038 passes.
-- UI-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers (GSTIN check, state derived, payment terms)
+- UI-039 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Suppliers (GSTIN check, state derived, payment terms)
   - Implements: REQ-020, REQ-085, TS-013
   - Uses API: listSuppliers, createSupplier, getSupplier, updateSupplier, listGstStates (existing)
   - Behaviour: routes `/masters/suppliers`, `/masters/suppliers/new`, `/masters/suppliers/:supplierId`; permission `suppliers:view`. List with search, Active filter, paging. Form: name (required), GSTIN (optional, checked with `lib/gstin.ts` on blur), state (required; filled and locked from a valid GSTIN), contact person, phone, email, address, payment terms in days (0 to 365), active. Invalid GSTIN blocks the submit with a field error; `supplier-gstin-taken` and `supplier-name-taken` on their fields. No delete (OQ-30); "Inactive" instead.
   - Done when: UI-T-040 and UI-T-070 pass.
-- UI-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Tax settings page
+- UI-040 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Tax settings page
   - Implements: REQ-021, REQ-062, TS-014
   - Uses API: listTaxSystems, listTaxRates, listHsnCodes, getCompanyTaxDefaults, updateCompanyTaxDefaults
   - Behaviour: route `/settings/tax`; view for `tax:view`, save for the Company Admin only (others read-only). Shows the tax system (India GST, INR). Form: tax type (required; regular, composition, exempt, nil), default rate (required, select from listTaxRates) which fills CGST / SGST / IGST read-only (12% → 6 / 6 / 12), "Prices include tax" switch. Empty state "Tax defaults not set" with the form. HSN lookup panel: search by code or words, paged results (code, short description, usual rate). A worked example line under the form ("Price 112 incl. tax → taxable 100.00 + CGST 6.00 + SGST 6.00") computed on the client for display only.
   - Done when: UI-T-071 passes.
-- UI-041 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import wizard (template, upload, preview grid with row errors, fix, re-validate, confirm)
+  - As built (CHG-078, decision taken for the developer): the contract admits only the Company Admin to the tax defaults read and save, so staff with `tax:view` and a 'login as' session see a notice with the tax system and HSN lookup instead of a read-only form; no tax type field; HSN results have no usual rate. UI-037 as built has no brand "active" flag.
+- UI-041 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Import wizard (template, upload, preview grid with row errors, fix, re-validate, confirm)
   - Implements: REQ-022, TS-015
   - Uses API: downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport
   - Behaviour: "Import" button on each master list (shown with `<entity>:create`) opens `/imports/new?entity=`; steps 1 Template (download xlsx or csv), 2 Upload (one file, `.xlsx`/`.csv`, 5 MB checked before sending; 413/415/422 messages shown), then `/imports/:jobId`: status polled every 2 s while `validating` or `confirming` (stops on leave or a final status). Preview: counts (valid / invalid), filter All / Invalid, paged grid with the job's columns, row number and error list; cell text rendered as plain text. Fix: row dialog with the columns as text inputs, saved with fixImportRow; "Re-validate" after fixes. Confirm: dialog "Import N valid rows; M invalid rows are skipped", sends one `Idempotency-Key` generated when the dialog opens and reused on retry; button disabled while pending and after success; result shows created and updated counts with a link back to the list. `import-not-editable` and `rows-changed` reload the job.
   - Done when: UI-T-042 and UI-T-072 pass.
-- UI-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export buttons on master lists (xlsx/csv, needs `export`)
+- UI-042 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Export buttons on master lists (xlsx/csv, needs `export`)
   - Implements: REQ-022, TS-015
   - Uses API: exportEntity
   - Behaviour: "Export" menu (Excel, CSV) on categories, brands, units and suppliers, shown with `<entity>:export`; applies the list's current search; downloads through `lib/download.ts` (blob, file name from the server); `export-too-large` shown as a message.
   - Done when: UI-T-043 passes.
-- UI-058 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Default change dialog and tax rate change history; the 'apply to selected' product picker is added in WB-1.4.1 with products (OQ-21)
+- UI-058 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Default change dialog and tax rate change history; the 'apply to selected' product picker is added in WB-1.4.1 with products (OQ-21)
   - Implements: REQ-062, TS-014
   - Uses API: updateCompanyTaxDefaults, listTaxRateChanges; applyTaxDefaultToProducts from WB-1.4.1
   - Behaviour: on `/settings/tax`, saving a changed default rate opens a confirmation showing old → new rate and "Products on the default rate follow it; products with their own rate keep it"; after saving shows `productsUpdated`. "Rate history" tab: paged table (date, who, old, new, scope, products affected), newest first.
   - Done when: UI-T-041 and UI-T-073 pass.
-- UI-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 MS-1.3 integration: journey J-7, Hallmark and axe pass
+- UI-043 [IN-PROGRESS 2026-12-06 09:04] @PH-1 @WB-1.3.4 MS-1.3 integration: journey J-7, Hallmark and axe pass
   - Implements: REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, REQ-085, TS-020
   - Uses API: those above
   - Behaviour: menu groups added (see section 2); J-7 as described in section 6.
@@ -461,7 +462,7 @@ E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links)
 - J-3 (WB-1.1.3) Company Admin creates a role "Viewer" with `staff:view`, creates a staff user, staff sets password from the invite, signs in and sees only permitted menu items without create/edit controls; Company Admin deactivates the staff user → sign-in refused.
 - J-4 (WB-1.1.4) Super Admin creates a company (invalid GSTIN refused, valid accepted, duplicate refused), creates its Company Admin, Admin sets password and signs in; Super Admin logs in as the company, edits a staff record, history shows the Super Admin and the company.
 - J-5 (WB-1.1.5) MS-1.1 milestone journey: Super Admin creates company → Company Admin signs in → creates a staff role and user → staff sees only the permitted menu; plus axe and Hallmark audit.
-- J-6 (WB-1.2.4) Super Admin creates a plan with 5 staff and assigns it; invoice issued and paid; the 6th staff user is refused; with the clock moved the company goes to grace (banner, reminder) and then suspended (sign-in refused); a recorded payment reactivates it. J-7 (WB-1.3.4) Company setup from zero including imports: the Super Admin creates a company with GSTIN 24… and a 5-staff plan; the Company Admin signs in, fills profile, bank (number then shown as last 4 only) and invoice settings; sees stock rules read-only; switches WhatsApp on without keys (inactive, "Keys needed"), adds keys (active, last 4); opens the subscription page ("Staff 1 of 5"); sets tax defaults 12% (6 / 6 / 12) and reopens them; imports units (one unknown-unit row fixed, re-validated, confirmed twice with one result), categories under global Food, brands and suppliers from `docs/demo/data/MS-1.3/`; checks 2 box = 24 pcs; changes the default to 18% and sees it in the rate history; exports suppliers; a staff user is refused Master Configuration. Mocked version tagged `@WB-1.3.4`; live run on a throwaway database. J-8 (WB-1.4.4) Product → opening stock → adjustment with approval → valuation → alerts.
+- J-6 (WB-1.2.4) Super Admin creates a plan with 5 staff and assigns it; invoice issued and paid; the 6th staff user is refused; with the clock moved the company goes to grace (banner, reminder) and then suspended (sign-in refused); a recorded payment reactivates it. J-7 (WB-1.3.4) Company setup from zero including imports: the Super Admin creates a company with GSTIN 24… and a 5-staff plan; the Company Admin signs in, fills profile, bank (number then shown as last 4 only) and invoice settings; sees stock rules read-only; switches WhatsApp on without keys (inactive, "Keys needed"), adds keys (active, last 4); opens the subscription page ("Staff 0 of 5", then "Staff 1 of 5" after the staff user is added); sets tax defaults 12% (6 / 6 / 12) and reopens them; imports units (one unknown-unit row fixed, re-validated, confirmed twice with one result), categories under global Food, brands and suppliers from `docs/demo/data/MS-1.3/`; checks 2 box = 24 pcs; changes the default to 18% and sees it in the rate history; exports suppliers; a staff user is refused Master Configuration. Mocked version tagged `@WB-1.3.4`; live run on a throwaway database. J-8 (WB-1.4.4) Product → opening stock → adjustment with approval → valuation → alerts.
 
 ## App: storefront (`apps/storefront`)
 Not in PH-1 (no `@PH-1` requirement uses it). Its scope is written at the start of PH-4 (UI-first, WB-4.2.1).

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { writeMessage } from '@/features/access/messages'
 import { usePermission } from '@/features/access/permissions'
 import { problemOf } from '@/features/auth/messages'
+import { ExportButton, ImportButton } from '@/features/imports/FileActions'
 import { ConfirmButton } from '@/shared/confirm-button'
 import { DataTable, type Columns } from '@/shared/data-table'
 import { formatQuantity } from '@/shared/lib/format'
@@ -110,11 +111,15 @@ export default function UnitsPage() {
   return (
     <>
       <PageHeader title="Units" crumbs={[{ label: 'Home', to: '/' }, { label: 'Units' }]}>
-        {canCreate && (
-          <Button type="button" disabled={!every.data} onClick={(event) => open(null, event.currentTarget)}>
-            New unit
-          </Button>
-        )}
+        <div className="flex flex-wrap items-start gap-2">
+          <ImportButton entity="units" />
+          <ExportButton entity="units" />
+          {canCreate && (
+            <Button type="button" disabled={!every.data} onClick={(event) => open(null, event.currentTarget)}>
+              New unit
+            </Button>
+          )}
+        </div>
       </PageHeader>
       <div className="space-y-6">
         {remove.isError && <FormError>{refusal()}</FormError>}

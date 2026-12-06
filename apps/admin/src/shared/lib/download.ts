@@ -9,4 +9,9 @@ export function saveFile(content: ArrayBuffer, type: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
+/** The file name the server chose (`Content-Disposition`), or the fallback. */
+export function serverFileName(response: Response, fallback: string) {
+  return /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1]?.trim() || fallback
+}
+
 export const invoiceFileName = (number: string) => `${number.replaceAll('/', '-')}.pdf`

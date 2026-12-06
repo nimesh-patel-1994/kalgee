@@ -1,6 +1,6 @@
 # WB-1.3.4: Integration: company setup and masters (milestone demo)
 
-**Milestone:** MS-1.3 (Company setup and master data) | **Phase:** PH-1 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 5 | **Budget:** 90% of the day
+**Milestone:** MS-1.3 (Company setup and master data) | **Phase:** PH-1 | **Day:** 4 | **Status:** DONE 2026-12-06 09:10 | **Points planned:** 5 | **Budget:** 90% of the day
 
 ## Goal
 A new company is fully set up from zero (settings, Master Configuration, tax, masters by import); regression and demo.

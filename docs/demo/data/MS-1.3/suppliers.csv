@@ -1,0 +1,7 @@
+name,gstin,stateCode,contactPerson,phone,email,addressLine1,addressLine2,city,pincode,paymentTermsDays,active
+Demo Grain Traders,24DEMOA1111D1ZG,24,Test Contact One,+919800000011,grain@example.test,11 Sample Market,,Ahmedabad,380001,30,yes
+Demo Spice House,27DEMOB2222E1Z1,27,Test Contact Two,+919800000012,spice@example.test,22 Trial Lane,,Pune,411001,15,yes
+Demo Pack Works,29DEMOC3333F1ZO,,Test Contact Three,+919800000013,packs@example.test,33 Mock Road,Unit 4,Bengaluru,560001,45,yes
+Demo Dairy Depot,24DEMOE4444G1ZO,,Test Contact Four,+919800000014,dairy@example.test,44 Example Street,,Vadodara,390001,7,yes
+Demo Farm Stall,,24,Test Contact Five,+919800000015,,55 Dummy Chowk,,Rajkot,360001,0,yes
+Demo Old Vendor,,27,,,,,,,,,no

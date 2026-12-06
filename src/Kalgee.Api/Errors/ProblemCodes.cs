@@ -2,9 +2,11 @@ using Kalgee.Application.Auth;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Companies;
 using Kalgee.Application.CompanySetup;
+using Kalgee.Application.Imports;
 using Kalgee.Application.Masters;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Subscriptions;
+using Kalgee.Application.Tax;
 
 namespace Kalgee.Api.Errors;
 
@@ -62,6 +64,20 @@ public static class ProblemCodes
     public const string ConversionExists = UnitProblemCodes.ConversionExists;
     public const string InvalidConversion = UnitProblemCodes.InvalidConversion;
     public const string NoConversion = UnitProblemCodes.NoConversion;
+    public const string GlobalCategoryReadOnly = CompanyCategoryProblemCodes.GlobalCategoryReadOnly;
+    public const string BrandNameTaken = BrandProblemCodes.BrandNameTaken;
+    public const string SupplierNameTaken = SupplierProblemCodes.SupplierNameTaken;
+    public const string SupplierGstinTaken = SupplierProblemCodes.SupplierGstinTaken;
+    public const string RateNotInTaxMaster = TaxProblemCodes.RateNotInTaxMaster;
+    public const string InvalidTaxSplit = TaxProblemCodes.InvalidTaxSplit;
+    public const string TemplateMismatch = ImportProblemCodes.TemplateMismatch;
+    public const string ImportEmpty = ImportProblemCodes.ImportEmpty;
+    public const string ImportTooManyRows = ImportProblemCodes.ImportTooManyRows;
+    public const string FileUnreadable = ImportProblemCodes.FileUnreadable;
+    public const string ImportNotEditable = ImportProblemCodes.ImportNotEditable;
+    public const string ImportNotReady = ImportProblemCodes.ImportNotReady;
+    public const string ImportHasNoValidRows = ImportProblemCodes.ImportHasNoValidRows;
+    public const string ExportTooLarge = ImportProblemCodes.ExportTooLarge;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

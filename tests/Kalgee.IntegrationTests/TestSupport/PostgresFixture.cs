@@ -95,16 +95,38 @@ public sealed class PostgresFixture : IAsyncLifetime
         NpgsqlConnection.ClearAllPools();
 
         var name = "kalgee_" + Guid.NewGuid().ToString("N");
-        await using (var connection = new NpgsqlConnection(_container.GetConnectionString()))
+        await using (var connection = await OpenAdminAsync())
         {
-            await connection.OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = $"CREATE DATABASE {name}";
             await command.ExecuteNonQueryAsync();
         }
 
-        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, MaxPoolSize = 50 };
+        // On Windows a new connection through Docker's port forwarding now and then takes longer than the 15 s default, which
+        // failed a different handful of tests on every full run.
+        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, MaxPoolSize = 50, Timeout = ConnectSeconds };
         return As(owned.ToString(), AppRole, AppPassword);
+    }
+
+    private const int ConnectSeconds = 60;
+
+    /// <summary>A stalled connection attempt may never complete, so the set-up connection is tried again on a new socket.</summary>
+    private async Task<NpgsqlConnection> OpenAdminAsync()
+    {
+        var admin = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Timeout = ConnectSeconds / 3 }.ToString();
+        for (var attempt = 1; ; attempt++)
+        {
+            var connection = new NpgsqlConnection(admin);
+            try
+            {
+                await connection.OpenAsync();
+                return connection;
+            }
+            catch (NpgsqlException) when (attempt < 4)
+            {
+                await connection.DisposeAsync();
+            }
+        }
     }
 
     private static string As(string connectionString, string role, string password) =>

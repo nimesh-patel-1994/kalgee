@@ -142,7 +142,14 @@ public sealed class AuditQueryService
 
     private IQueryable<AuditLogEntry> InRange(IQueryable<AuditLogEntry> log, DateTimeOffset? requestedFrom, DateTimeOffset? requestedTo)
     {
-        var now = _clock.UtcNow;
+        var (from, to) = Range(_clock.UtcNow, requestedFrom, requestedTo);
+        var entries = log.AsNoTracking().Where(a => a.OccurredAt >= from);
+        return to is { } end ? entries.Where(a => a.OccurredAt < end) : entries;
+    }
+
+    /// <summary>The date range of a log: from inclusive (default 30 days ago), to exclusive (open when not sent), at most 366 days.</summary>
+    internal static (DateTimeOffset From, DateTimeOffset? To) Range(DateTimeOffset now, DateTimeOffset? requestedFrom, DateTimeOffset? requestedTo)
+    {
         var from = (requestedFrom ?? now.AddDays(-DefaultRangeDays)).ToUniversalTime();
         var to = requestedTo?.ToUniversalTime();
         if (from >= (to ?? now))
@@ -155,8 +162,7 @@ public sealed class AuditQueryService
             throw new ValidationFailedException("from", $"The date range must not be longer than {MaxRangeDays} days.");
         }
 
-        var entries = log.AsNoTracking().Where(a => a.OccurredAt >= from);
-        return to is { } end ? entries.Where(a => a.OccurredAt < end) : entries;
+        return (from, to);
     }
 
     /// <param name="labelScope">The company whose records may be named; null for the platform log, which may name any.</param>

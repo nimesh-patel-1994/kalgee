@@ -77,6 +77,17 @@ public class LayerRulesTests
         Assert.True(result.IsSuccessful, Describe(result));
     }
 
+    [Fact]
+    [Trait("Batch", "WB-1.3.3")]
+    [Trait("Scenario", "BE-T-001")]
+    public void SpreadsheetLibraries_AreUsedByInfrastructureOnly()
+    {
+        foreach (var assembly in new[] { Domain, Application, Api })
+        {
+            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => a.Name is "ClosedXML" or "CsvHelper" or "DocumentFormat.OpenXml");
+        }
+    }
+
     private static string Describe(TestResult result) =>
         "Violations: " + string.Join(", ", result.FailingTypeNames ?? []);
 

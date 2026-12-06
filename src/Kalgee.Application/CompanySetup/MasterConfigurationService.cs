@@ -8,6 +8,7 @@ using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Limits;
 using Kalgee.Application.Secrets;
 using Kalgee.Domain.CompanySetup;
+using Kalgee.Domain.Tax;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -57,8 +58,9 @@ public sealed class MasterConfigurationService
         var rows = await _db.MasterConfiguration.AsNoTracking().ToDictionaryAsync(e => e.FeatureCode, cancellationToken);
         var secrets = await _secrets.ListAsync(SecretScopes.Company(companyId), cancellationToken);
         var ecommerce = await EcommerceInPlanAsync(companyId, cancellationToken);
+        var tax = await _db.CompanyTaxDefaults.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         return new MasterConfigurationDto(
-            [.. FeatureCatalogue.All.Select(f => ToDto(f, rows.GetValueOrDefault(f.Code), secrets, ecommerce))],
+            [.. FeatureCatalogue.All.Select(f => ToDto(f, rows.GetValueOrDefault(f.Code), secrets, ecommerce, tax))],
             _secrets.IsConfigured,
             ecommerce);
     }
@@ -180,7 +182,8 @@ public sealed class MasterConfigurationService
         await PlanLimitService.LatestOf(_db, companyId).Select(s => (bool?)s.Ecommerce).FirstOrDefaultAsync(cancellationToken) ?? true;
 
     private static MasterConfigurationFeatureDto ToDto(
-        FeatureDefinition feature, MasterConfigurationEntry? entry, IReadOnlyDictionary<string, string?> saved, bool ecommerceInPlan)
+        FeatureDefinition feature, MasterConfigurationEntry? entry, IReadOnlyDictionary<string, string?> saved, bool ecommerceInPlan,
+        CompanyTaxDefaults? tax)
     {
         var settings = entry is null
             ? new MasterConfigurationSettingsDto()
@@ -191,16 +194,23 @@ public sealed class MasterConfigurationService
             return new FeatureSecretStateDto(key, mask.Configured, Required: true) { Last4 = mask.Last4 };
         }).ToList();
         var enabled = entry?.Enabled ?? false;
-        // shortcut(BE-037): the default tax is always "not set" and shows no rates; upgrade with the tax defaults (WB-1.3.2).
+        var updatedAt = entry?.UpdatedAt;
+        // The default tax has no row of its own: its state and rates come from the tax defaults (OQ-22).
+        if (!feature.Editable)
+        {
+            settings = new MasterConfigurationSettingsDto { CgstRate = tax?.CgstRate, SgstRate = tax?.SgstRate, IgstRate = tax?.IgstRate };
+            updatedAt = tax?.UpdatedAt;
+        }
+
         var state = feature.Editable
             ? FeatureState.Evaluate(feature, enabled, ecommerceInPlan, settings.FilledFields(), [.. secrets.Where(s => s.Configured).Select(s => s.Name)])
-            : FeatureState.OfDefaultTax(defaultsSaved: false);
+            : FeatureState.OfDefaultTax(defaultsSaved: tax is not null);
         return new MasterConfigurationFeatureDto(
             feature.Code, feature.Group, feature.Name, enabled, state.Active, feature.Editable, settings, secrets, entry?.Version ?? 0)
         {
             InactiveReason = state.Reason,
             Missing = state.Missing,
-            UpdatedAt = entry?.UpdatedAt,
+            UpdatedAt = updatedAt,
         };
     }
 

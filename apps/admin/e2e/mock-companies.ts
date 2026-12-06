@@ -259,5 +259,7 @@ export function companyMock({ offboardingOpen = () => false }: { offboardingOpen
   /** The staff limit of the company's subscription; null or undefined is unlimited. */
   const staffLimit = (companyId: string) => subscriptions.latest(companyId)?.limits.maxStaff
 
-  return { setDaysToEnd, paid, staffLimit, admins, nameOf, suspend, handle, summaryOf, billingFacts, acceptInvite, impersonation: () => impersonation }
+  const recordOf = (companyId: string) => companies.find((c) => c.id === companyId)
+
+  return { setDaysToEnd, paid, staffLimit, admins, nameOf, recordOf, suspend, handle, summaryOf, billingFacts, acceptInvite, impersonation: () => impersonation }
 }

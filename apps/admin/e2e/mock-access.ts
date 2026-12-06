@@ -15,6 +15,10 @@ const modules: Schemas['Module'][] = [
   { code: 'audit', name: 'Audit trail', allowedActions: ['view', 'export'] },
   { code: 'products', name: 'Products', allowedActions: ['view', 'create', 'edit', 'delete', 'export'] },
   { code: 'units', name: 'Units', allowedActions: ['view', 'create', 'edit', 'delete', 'export'] },
+  { code: 'categories', name: 'Categories', allowedActions: ['view', 'create', 'edit', 'delete', 'export'] },
+  { code: 'brands', name: 'Brands', allowedActions: ['view', 'create', 'edit', 'delete', 'export'] },
+  { code: 'suppliers', name: 'Suppliers', allowedActions: ['view', 'create', 'edit', 'delete', 'export'] },
+  { code: 'tax', name: 'Tax', allowedActions: ['view', 'create', 'edit', 'delete'] },
 ]
 
 /** The Company Admin's role holds everything except `export`. */

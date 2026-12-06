@@ -193,56 +193,56 @@ Test classes carry the trait `Batch=WB-1.3.x` next to `Scenario=BE-T-...`; each 
   - Operations: listUnits, createUnit, updateUnit, deleteUnit, listUnitConversions, createUnitConversion, deleteUnitConversion, convertUnits.
   - Files/modules expected: `Domain/Masters/Unit.cs`, `UnitConversion.cs`, `UnitConverter.cs` (pure); `Application/Masters/UnitService.cs`, DTOs, validators; `Api/Endpoints/MasterEndpoints.cs` (units part); migration `Ms13CompanySetup` (part).
   - Done when: BE-T-096 and BE-T-139 pass.
-- BE-039 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Categories and sub-categories (own + global read-only, compliance profile) (`categories`); compliance profiles for company users; global-category delete refused while used
+- BE-039 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Categories and sub-categories (own + global read-only, compliance profile) (`categories`); compliance profiles for company users; global-category delete refused while used
   - Implements: REQ-020, REQ-015, TS-013 (steps 4 to 9)
   - Operations: listCategories, createCategory, updateCategory, deleteCategory, listReferenceComplianceProfiles; delta to deleteGlobalCategory (foreign-key violation → 422 `category-in-use`).
   - Files/modules expected: `Domain/Masters/Category.cs`; `Application/Masters/CategoryService.cs` (TS-013.Q1 union query), `ReferenceDataService` (profiles), `GlobalCategoryService.DeleteAsync` (FK mapping); endpoints; migration `Ms13CatalogueAndTax` (part).
   - Done when: BE-T-094 and BE-T-140 pass.
-- BE-040 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Brands (`brands`)
+- BE-040 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Brands (`brands`)
   - Implements: REQ-020, TS-013 (step 10)
   - Operations: listBrands, createBrand, updateBrand, deleteBrand.
   - Files/modules expected: `Domain/Masters/Brand.cs`, `Application/Masters/BrandService.cs`, endpoints, migration (part).
   - Done when: BE-T-095 passes.
-- BE-042 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Suppliers with GSTIN validation and state code (`suppliers`)
+- BE-042 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Suppliers with GSTIN validation and state code (`suppliers`)
   - Implements: REQ-020, REQ-085, TS-013 (step 11)
   - Operations: listSuppliers, createSupplier, getSupplier, updateSupplier.
   - Files/modules expected: `Domain/Masters/Supplier.cs` (uses `Gstin`), `Application/Masters/SupplierService.cs`, validators, endpoints, migration (part).
   - Done when: BE-T-097 and BE-T-141 pass.
-- BE-043 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Country-aware tax master with India GST seed (`tax_systems`, `tax_rates`, `hsn_codes`)
+- BE-043 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Country-aware tax master with India GST seed (`tax_systems`, `tax_rates`, `hsn_codes`)
   - Implements: REQ-021, REQ-084 (search aid), TS-014 (steps 1, 2)
   - Operations: listTaxSystems, listTaxRates, listHsnCodes.
   - Files/modules expected: `Domain/Tax/TaxSystem.cs`, `TaxRate.cs`, `HsnCode.cs`; `Application/Tax/TaxMasterService.cs`; `Api/Endpoints/TaxEndpoints.cs`; migrations `Ms13CatalogueAndTax` (tables, read-only grants) and `Ms13TaxSeed` (IN-GST, rates of OQ-31, `Seed/hsn-in.csv` with original short descriptions).
   - Done when: BE-T-098 passes.
-- BE-044 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.2 Company tax defaults, tax types and `TaxCalculator` (inclusive/exclusive)
+- BE-044 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 Company tax defaults, tax types and `TaxCalculator` (inclusive/exclusive)
   - Implements: REQ-062, TS-014 (steps 3, 4)
   - Operations: getCompanyTaxDefaults, updateCompanyTaxDefaults (without the rate change record, which BE-066 adds).
   - Files/modules expected: `Domain/Tax/TaxCalculator.cs`, `TaxType.cs`, `SupplyType.cs`, `GstSplit.cs`; `Application/Tax/CompanyTaxDefaultsService.cs`; endpoints; migration (part).
   - Done when: BE-T-099, BE-T-142 and BE-T-143 pass; `TaxCalculator` has 100% branch coverage.
-- BE-066 [NEW 2026-11-29 14:40] @PH-1 @WB-1.3.3 Tax default change: rule for products on the default, `tax_rate_changes` record and history; apply-to-selected and the database propagation are wired with products in WB-1.4.1 (OQ-21)
+- BE-066 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Tax default change: rule for products on the default, `tax_rate_changes` record and history; apply-to-selected and the database propagation are wired with products in WB-1.4.1 (OQ-21)
   - Implements: REQ-062, TS-014 (steps 5 to 7)
   - Operations: updateCompanyTaxDefaults (adds the record and the port call), listTaxRateChanges; applyTaxDefaultToProducts stays unmapped until WB-1.4.1.
   - Files/modules expected: `Domain/Tax/TaxDefaultPolicy.cs`, `TaxRateChange.cs`; `Application/Tax/TaxRateChangeService.cs`, port `IProductTaxRates` with `NoProductTaxRates`; endpoint; migration `Ms13ImportExport` (part: `tax_rate_changes`, append-only revoke, purge grant).
   - Done when: BE-T-144 and BE-T-145 pass.
-- BE-045 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Place-of-supply service (CGST+SGST vs IGST from state codes)
+- BE-045 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Place-of-supply service (CGST+SGST vs IGST from state codes)
   - Implements: REQ-085, REQ-062, TS-014 (step 8)
   - Operations: calculatePlaceOfSupply.
   - Files/modules expected: `Domain/Tax/PlaceOfSupply.cs`; `Application/Tax/PlaceOfSupplyService.cs` (uses `Gstin`, `gst_states`, `TaxCalculator`, company tax defaults); endpoint.
   - Done when: BE-T-100 passes.
-- BE-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import framework: template, upload, background validation, preview, row fix, re-validate, idempotent confirm, audit, cleanup (`import_jobs`, `import_rows`)
+- BE-046 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Import framework: template, upload, background validation, preview, row fix, re-validate, idempotent confirm, audit, cleanup (`import_jobs`, `import_rows`)
   - Implements: REQ-022, TS-015 (steps 1 to 7, 9)
   - Operations: downloadImportTemplate, uploadImport, getImportJob, listImportRows, fixImportRow, revalidateImport, confirmImport.
   - Files/modules expected: `Application/Imports/ImportService.cs`, `IImportDefinition.cs`, `ImportDefinitionRegistry.cs`, `IImportQueue.cs`, `ImportCleanupJob.cs`, `ISpreadsheetReader`/`ISpreadsheetWriter`; `Infrastructure/Spreadsheets/*` (ClosedXML, CsvHelper, zip limits; packages added to `Directory.Packages.props` with the licence check of OQ-34); `Infrastructure/Imports/ImportWorker.cs` (hosted service, restart recovery, advisory lock); `Api/Endpoints/ImportExportEndpoints.cs` (5 MB request limit on upload, dynamic `<entity>:create` check); test inline queue; migration `Ms13ImportExport` (part).
   - Done when: BE-T-101, BE-T-146, BE-T-147 and BE-T-149 pass.
-- BE-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Export framework (xlsx/csv, formula-safe, audited)
+- BE-047 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Export framework (xlsx/csv, formula-safe, audited)
   - Implements: REQ-022, TS-015 (step 8)
   - Operations: exportEntity.
   - Files/modules expected: `Application/Imports/ExportService.cs` (reuses `SafeCsv`, moved to `Application/Common/SafeCsv.cs` so offboarding and export share it), writer in Infrastructure, endpoint (`<entity>:export`), `data-export` security event.
   - Done when: BE-T-102 passes.
-- BE-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.3 Import/export definitions for categories, brands, units and suppliers
+- BE-048 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Import/export definitions for categories, brands, units and suppliers
   - Implements: REQ-022, REQ-020, REQ-085, TS-015 (step 1 table)
   - Files/modules expected: `Application/Masters/Imports/CategoryImportDefinition.cs`, `BrandImportDefinition.cs`, `UnitImportDefinition.cs` (`unknown-unit`), `SupplierImportDefinition.cs`; each calls the rules of its master service (no second copy, BE-REV-027).
   - Done when: BE-T-103 passes (and BE-T-101 for units).
-- BE-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.3.4 Milestone integration: company setup from zero incl. imports, MS-1.1/1.2 regression, cross-tenant re-run
+- BE-049 [IMPLEMENTED 2026-12-06 09:04] @PH-1 @WB-1.3.4 Milestone integration: company setup from zero incl. imports, MS-1.1/1.2 regression, cross-tenant re-run
   - Implements: REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, REQ-085, REQ-NFR-001, REQ-NFR-009, TS-020 (WB-1.3.4 detail)
   - Files/modules expected: `tests/Kalgee.IntegrationTests/Journeys/CompanySetupJourneyTests.cs`, `docs/demo/MS-1.3.md`, `docs/demo/data/MS-1.3/*.csv` (original dummy data); fixes found by the regression.
   - Done when: BE-T-104 passes and the whole suite passes, including BE-T-073 to BE-T-075 over the new routes.

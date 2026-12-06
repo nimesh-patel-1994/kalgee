@@ -8,11 +8,21 @@ type Schemas = components['schemas']
 
 const uuid = (n: number) => `0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f22${String(n).padStart(2, '0')}`
 
-export function setupMock() {
-  let profile = { ...companyProfile }
-  let settings = { ...companySettings }
-  const config = masterConfiguration()
-  let list = units()
+export interface SetupStart {
+  profile: () => Schemas['CompanyProfile']
+  settings: Schemas['CompanySettings']
+  config: Schemas['MasterConfiguration']
+  units: Schemas['Unit'][]
+  subscription: () => Schemas['MySubscription']
+}
+
+/** `start`: other data than the filled demo company (J-7 begins with a new one). */
+export function setupMock(start?: SetupStart) {
+  let saved: Schemas['CompanyProfile'] | undefined
+  const profileNow = () => (saved ??= start ? start.profile() : { ...companyProfile })
+  let settings = { ...(start?.settings ?? companySettings) }
+  const config = start?.config ?? masterConfiguration()
+  let list = start?.units ?? units()
   let sequence = 0
 
   const reply = (route: Route, status: number, body?: unknown) =>
@@ -45,9 +55,10 @@ export function setupMock() {
     const body = method === 'GET' || method === 'DELETE' ? {} : (request.postDataJSON() as Record<string, unknown>)
 
     if (path === 'company/profile') {
+      let profile = profileNow()
       if (method === 'PATCH') {
         if (body.version !== profile.version) return refuse(route, 409, 'conflict-version', 'Changed').then(() => true)
-        profile = { ...profile, ...(body as Partial<Schemas['CompanyProfile']>), version: profile.version + 1 }
+        profile = saved = { ...profile, ...(body as Partial<Schemas['CompanyProfile']>), version: profile.version + 1 }
       }
       await reply(route, 200, profile)
     } else if (path === 'company/settings') {
@@ -66,7 +77,7 @@ export function setupMock() {
       }
       await reply(route, 200, settings)
     } else if (path === 'company/subscription') {
-      await reply(route, 200, mySubscription)
+      await reply(route, 200, start ? start.subscription() : mySubscription)
     } else if (path === 'company/master-configuration') {
       await reply(route, 200, { ...config, features: config.features.map((f) => (f.editable ? evaluate(f, config.ecommerceInPlan) : f)) })
     } else if (path.startsWith('company/master-configuration/')) {
@@ -130,5 +141,15 @@ export function setupMock() {
     return true
   }
 
-  return { handle }
+  /** The rows of a completed units import: units first, then their conversions, so the base may come later in the file. */
+  function importUnits(rows: Record<string, string | null>[]) {
+    for (const row of rows) list.push({ id: uuid(++sequence), code: row.code ?? '', name: row.name ?? '', decimals: Number(row.decimals), conversion: null, version: 1 })
+    for (const row of rows) {
+      const from = list.find((u) => u.code === row.code)
+      const to = list.find((u) => u.code === row.convertsTo)
+      if (from && to) from.conversion = { id: uuid(++sequence), toUnitId: to.id, toUnitCode: to.code, factor: Number(row.factor) }
+    }
+  }
+
+  return { handle, importUnits }
 }

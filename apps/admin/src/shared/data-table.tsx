@@ -1,5 +1,5 @@
 // Data grid of the list screens: TanStack Table in manual (server) paging and sorting mode (SD-109, DES-040).
-import { tableFeatures, useTable, type ColumnDef, type PaginationState, type SortingState } from '@tanstack/react-table'
+import { tableFeatures, useTable, type CellContext, type ColumnDef, type PaginationState, type SortingState } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -27,7 +27,14 @@ interface Props<T extends object> {
 }
 
 export function DataTable<T extends object>({ label, columns, rows, totalCount, pagination, onPaginationChange, sorting = [], onSortingChange, sortable = [], focusable }: Props<T>) {
-  const table = useTable({ features, columns, data: rows })
+  // Rows are keyed by record, so a cell's button or open confirmation never passes to another record when the list changes.
+  const table = useTable({ features, columns, data: rows, getRowId: (row, index) => ('id' in row ? String(row.id) : String(index)) })
+  // Cell functions are called, not mounted as components (FlexRender): pages rebuild their columns on each render,
+  // which would remount every cell and drop its focus and state. So a cell function must not use hooks.
+  const content = (context: CellContext<typeof features, T, unknown>) => {
+    const { cell } = context.column.columnDef
+    return typeof cell === 'function' ? cell(context) : cell
+  }
   const { pageIndex, pageSize } = pagination
   const pages = Math.max(1, Math.ceil(totalCount / pageSize))
 
@@ -71,11 +78,9 @@ export function DataTable<T extends object>({ label, columns, rows, totalCount, 
                 {row.getAllCells().map((cell, index) => (
                   <TableCell key={cell.id} className={index === 0 ? 'sticky left-0 bg-background font-medium' : undefined}>
                     {index === 0 ? (
-                      <div className={PINNED_CELL}>
-                        <table.FlexRender cell={cell} />
-                      </div>
+                      <div className={PINNED_CELL}>{content(cell.getContext())}</div>
                     ) : (
-                      <table.FlexRender cell={cell} />
+                      content(cell.getContext())
                     )}
                   </TableCell>
                 ))}

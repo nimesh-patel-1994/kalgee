@@ -5,6 +5,9 @@ import type { components } from '../src/api/schema.ts'
 import { accessMock, INVITE_TOKEN, type StaffAccount } from './mock-access.ts'
 import { billingMock } from './mock-billing.ts'
 import { COMPANY_TOKEN, companyMock, OWNER } from './mock-companies.ts'
+import { importsMock } from './mock-imports.ts'
+import { mastersMock } from './mock-masters.ts'
+import { newCompanyMocks } from './mock-onboarding.ts'
 import { platformMock } from './mock-platform.ts'
 import { setupMock } from './mock-setup.ts'
 
@@ -57,7 +60,13 @@ export async function mockApi(
     role = 'company_admin',
     planExpiredAtStaffLimit = false,
     companyInvoice = false,
+    mayExport = false,
+    newCompany = false,
   }: {
+    /** The company a Super Admin creates starts empty, and its imports read the demo files of MS-1.3 (J-7). */
+    newCompany?: boolean
+    /** The signed-in user holds `export` on every module. */
+    mayExport?: boolean
     /** The Company Admin has an unpaid invoice and online payment is set up. */
     companyInvoice?: boolean
     signedIn?: boolean
@@ -68,8 +77,11 @@ export async function mockApi(
 ): Promise<MockApi> {
   const access = accessMock()
   const platform = platformMock()
-  const setup = setupMock()
   const companies = companyMock({ offboardingOpen: platform.openFor })
+  const fresh = newCompany ? newCompanyMocks({ access, companies, companyId: () => companyAdmin?.record.companyId ?? '' }) : undefined
+  const setup = fresh?.setup ?? setupMock()
+  const masters = fresh?.masters ?? mastersMock()
+  const imports = fresh?.imports ?? importsMock()
   const billing = billingMock({ companyFacts: companies.billingFacts, offboardingOpen: platform.openFor, onPaid: companies.paid })
   if (companyInvoice && me.company) billing.seedCompanyInvoice(me.company.id ?? '', me.company.name ?? '')
   /** The signed-in staff member; undefined while it is the account chosen with `role`. */
@@ -121,7 +133,9 @@ export async function mockApi(
     const path = new URL(request.url()).pathname
     const key = `${request.method()} ${path}`
     state.calls.push(key)
-    const body = (request.postDataJSON() ?? {}) as Record<string, string>
+    // An uploaded file is not JSON.
+    const upload = request.headers()['content-type']?.startsWith('multipart/')
+    const body = ((upload ? undefined : request.postDataJSON()) ?? {}) as Record<string, string>
     const authorization = request.headers()['authorization'] ?? ''
     // The 'login as' token works only while that session is open.
     const impersonation = authorization === `Bearer ${COMPANY_TOKEN}` ? companies.impersonation() : null
@@ -144,6 +158,7 @@ export async function mockApi(
           if (suspended(admin.record.companyId)) return problem(route, 403, 'company-suspended', 'Company suspended')
           role = 'company_admin'
           staffUser = undefined
+          if (newCompany) masters.state.actorName = admin.record.fullName
         } else if (member?.password === body.password) {
           if (member.record.status !== 'active') return problem(route, 403, 'account-inactive', 'Inactive')
           staffUser = member
@@ -194,6 +209,14 @@ export async function mockApi(
     const isCompanyAdmin = !staffUser && (Boolean(companyAdmin) || role === 'company_admin')
     const units = impersonation !== null || access.permissionsOf(staffUser ?? role).permissions.some((p) => p.module === 'units')
     if (await setup.handle(route, { company: isCompanyAdmin || impersonation !== null, grants: units })) return
+    const mine = impersonation ? access.everything : access.permissionsOf(staffUser ?? role)
+    const can = (module: string, action: Schemas['Action']) => mine.permissions.some((p) => p.module === module && p.actions.includes(action))
+    if (mayExport && key === 'GET /v1/me/permissions') {
+      const permissions = mine.permissions.map((p) => (p.actions.includes('export') ? p : { ...p, actions: [...p.actions, 'export' as const] }))
+      return json(route, 200, { ...mine, permissions } satisfies Schemas['MyPermissions'])
+    }
+    if (await imports.handle(route, { can: (module, action) => (mayExport && action === 'export') || can(module, action) })) return
+    if (await masters.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
     if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null, companyAdmin: isCompanyAdmin })) return
     if (await platform.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null }, companies)) return
     if (planExpiredAtStaffLimit && key === 'POST /v1/staff') {

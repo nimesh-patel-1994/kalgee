@@ -3334,7 +3334,7 @@ export interface components {
             subscription?: components["schemas"]["Subscription"] | null;
             /**
              * Format: date
-             * @description Day after the end date; null when it is cancelled at the end, paused or there is no subscription
+             * @description Day after the end date; null unless the status is trial, active or grace, when it is cancelled at the end, or there is no subscription
              */
             renewalDate?: string | null;
             usage: {

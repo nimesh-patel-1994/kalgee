@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using System.Text;
 
+using Kalgee.Application.Common;
+
 namespace Kalgee.Application.Platform.Offboarding;
 
 /// <summary>One CSV of the export. Every value is already text; null is an empty cell.</summary>
@@ -20,34 +22,6 @@ public interface ICompanyExportReader
     Task<CompanyExportData> ReadAsync(Guid companyId, CancellationToken cancellationToken);
 }
 
-/// <summary>CSV text that a spreadsheet does not run as a formula (SEC-BE-015).</summary>
-public static class SafeCsv
-{
-    private const string FormulaStarts = "=+-@\t\r\n";
-
-    public static string Cell(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        var safe = FormulaStarts.Contains(value[0], StringComparison.Ordinal) ? "'" + value : value;
-        return "\"" + safe.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
-    }
-
-    public static void Write(TextWriter writer, ExportTable table)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        ArgumentNullException.ThrowIfNull(table);
-        foreach (var row in table.Rows.Prepend(table.Columns))
-        {
-            writer.Write(string.Join(',', row.Select(Cell)));
-            writer.Write("\r\n");
-        }
-    }
-}
-
 /// <summary>The zip: one CSV per table and the uploaded files, named by their ids and never by what a user typed.</summary>
 public static class ExportArchive
 {
@@ -62,7 +36,7 @@ public static class ExportArchive
             {
                 // With a byte order mark, so that a spreadsheet reads the text as UTF-8.
                 await using var writer = new StreamWriter(await zip.CreateEntry($"{table.Name}.csv").OpenAsync(cancellationToken), new UTF8Encoding(true));
-                SafeCsv.Write(writer, table);
+                SafeCsv.Write(writer, table.Rows.Prepend(table.Columns));
             }
 
             foreach (var file in data.Files)

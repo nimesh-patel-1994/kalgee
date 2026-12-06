@@ -40,6 +40,13 @@ import '@/features/offboarding/OffboardingPage'
 import '@/features/company-settings/CompanySettingsPage'
 import '@/features/company-settings/MasterConfigurationPage'
 import '@/features/masters/UnitsPage'
+import '@/features/masters/CompanyCategoriesPage'
+import '@/features/masters/BrandsPage'
+import '@/features/masters/SuppliersPage'
+import '@/features/masters/SupplierFormPage'
+import '@/features/tax/TaxSettingsPage'
+import '@/features/imports/ImportNewPage'
+import '@/features/imports/ImportJobPage'
 
 /** `signedIn: true` starts with a session in memory; `false` lets the silent refresh decide (MSW default: no cookie). */
 export function renderApp(path = '/', { signedIn = true }: { signedIn?: boolean } = {}) {

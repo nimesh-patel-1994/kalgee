@@ -1,13 +1,15 @@
 // UI-003: route wrappers. UX only: the API authorises every request (SEC-UI-003).
 import type { ReactNode } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 import type { components } from '@/api/schema'
 import { useMyPermissionsQuery } from '@/features/access/api'
 import { isAllowed, type Access } from '@/features/access/permissions'
 import { signOut, useMeQuery, useSession } from '@/features/auth/api'
 import { rateLimitNote } from '@/features/auth/messages'
 import { useInactivityTimer } from '@/features/auth/use-inactivity-timer'
+import { isImportEntity } from '@/features/imports/entities'
 import ForbiddenPage from '@/features/shell/ForbiddenPage'
+import NotFoundPage from '@/features/shell/NotFoundPage'
 import { Button } from '@/shared/ui/button'
 import { Spinner } from '@/shared/ui/spinner'
 import { ContextSwitch } from './ContextSwitch'
@@ -75,6 +77,12 @@ export function PermissionRoute({ access, children }: { access: Access; children
     )
   }
   return isAllowed(mine.data, access) ? children : <ForbiddenPage />
+}
+
+/** The import wizard (UI-041): `<entity>:create` of the entity in the address; an unknown entity is no page. */
+export function ImportRoute({ children }: { children: ReactNode }) {
+  const entity = useSearchParams()[0].get('entity')
+  return isImportEntity(entity) ? <PermissionRoute access={{ module: entity, action: 'create' }}>{children}</PermissionRoute> : <NotFoundPage />
 }
 
 /** Platform pages: the Super Admin, and not while acting as a company. Use inside `ProtectedRoute`. */

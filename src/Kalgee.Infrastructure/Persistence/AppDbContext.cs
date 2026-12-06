@@ -6,6 +6,7 @@ using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.CompanySetup;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Importing;
 using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
@@ -48,6 +49,24 @@ public class AppDbContext : DbContext, IAppDbContext
 
     public Task LockCompanyUnitsAsync(Guid companyId, CancellationToken cancellationToken) =>
         LockAsync($"company-units:{companyId}", cancellationToken);
+
+    public Task LockCompanyCategoriesAsync(Guid companyId, CancellationToken cancellationToken) =>
+        LockAsync($"company-categories:{companyId}", cancellationToken);
+
+    public Task LockImportJobAsync(Guid jobId, CancellationToken cancellationToken) =>
+        LockAsync(ImportLockName(jobId), cancellationToken);
+
+    public async Task<bool> TryLockImportJobAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        var key = ImportLockName(jobId);
+        var locked = await Database
+            .SqlQuery<bool>($"select pg_try_advisory_xact_lock(hashtextextended({key}, 0)) as \"Value\"")
+            .ToListAsync(cancellationToken);
+        return locked[0];
+    }
+
+    private static string ImportLockName(Guid jobId) => $"kalgee:import:{jobId}";
 
     public async Task<int> NextDocumentNumberAsync(string scope, string financialYear, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -112,6 +131,26 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Unit> Units => Set<Unit>();
 
     public DbSet<UnitConversion> UnitConversions => Set<UnitConversion>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Brand> Brands => Set<Brand>();
+
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
+    public DbSet<TaxSystem> TaxSystems => Set<TaxSystem>();
+
+    public DbSet<TaxRate> TaxRates => Set<TaxRate>();
+
+    public DbSet<HsnCode> HsnCodes => Set<HsnCode>();
+
+    public DbSet<CompanyTaxDefaults> CompanyTaxDefaults => Set<CompanyTaxDefaults>();
+
+    public DbSet<TaxRateChange> TaxRateChanges => Set<TaxRateChange>();
+
+    public DbSet<ImportJob> ImportJobs => Set<ImportJob>();
+
+    public DbSet<ImportRow> ImportRows => Set<ImportRow>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 

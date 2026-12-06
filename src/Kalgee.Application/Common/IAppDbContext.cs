@@ -4,6 +4,7 @@ using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.CompanySetup;
 using Kalgee.Domain.Files;
+using Kalgee.Domain.Importing;
 using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
@@ -98,6 +99,30 @@ public interface IAppDbContext
 
     DbSet<UnitConversion> UnitConversions { get; }
 
+    /// <summary>The own categories of a company.</summary>
+    DbSet<Category> Categories { get; }
+
+    DbSet<Brand> Brands { get; }
+
+    DbSet<Supplier> Suppliers { get; }
+
+    /// <summary>Seeded reference data, like the two below.</summary>
+    DbSet<TaxSystem> TaxSystems { get; }
+
+    DbSet<TaxRate> TaxRates { get; }
+
+    DbSet<HsnCode> HsnCodes { get; }
+
+    DbSet<CompanyTaxDefaults> CompanyTaxDefaults { get; }
+
+    /// <summary>Only ever added to (TS-014 step 5).</summary>
+    DbSet<TaxRateChange> TaxRateChanges { get; }
+
+    DbSet<ImportJob> ImportJobs { get; }
+
+    /// <summary>Staging rows of the import jobs.</summary>
+    DbSet<ImportRow> ImportRows { get; }
+
     /// <summary>For dropping the pending changes of a write that lost a race, before it is run again.</summary>
     ChangeTracker ChangeTracker { get; }
 
@@ -115,6 +140,15 @@ public interface IAppDbContext
 
     /// <summary>Waits for the lock of the company's unit conversions and holds it until the current transaction ends.</summary>
     Task LockCompanyUnitsAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>Waits for the lock of the company's categories and holds it until the current transaction ends.</summary>
+    Task LockCompanyCategoriesAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>Waits for the lock of an import job and holds it until the current transaction ends.</summary>
+    Task LockImportJobAsync(Guid jobId, CancellationToken cancellationToken);
+
+    /// <summary>Takes the lock of an import job until the current transaction ends; false when another holds it.</summary>
+    Task<bool> TryLockImportJobAsync(Guid jobId, CancellationToken cancellationToken);
 
     /// <summary>
     /// The next number of a series in a financial year. The series row stays locked until the current transaction ends, and a

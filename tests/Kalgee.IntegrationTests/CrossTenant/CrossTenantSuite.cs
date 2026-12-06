@@ -31,12 +31,26 @@ public sealed class CrossTenantSuite : CompanyTestBase
     /// <summary>The test-only tenant table; it has no endpoint of the product.</summary>
     private const string TestTable = "widgets";
 
+    /// <summary>Seeded platform data with more rows than one page; no company writes to it.</summary>
+    private const string SeededList = "/v1/tax/hsn-codes";
+
+    /// <summary>The suite calls every route in a row; the fair use limit of a company has its own tests.</summary>
+    protected override void Configure(ApiFactory factory)
+    {
+        base.Configure(factory);
+        factory.Settings["CompanyRateLimit:Burst"] = "10000";
+    }
+
     /// <summary>The record each route parameter names, keyed by the route up to that parameter.</summary>
     private static readonly Dictionary<string, Func<Records, Guid>> RouteIds = new()
     {
         ["/v1/auth/sessions/{sessionId}"] = r => r.SessionId,
+        ["/v1/brands/{brandId}"] = r => r.BrandId,
+        ["/v1/categories/{categoryId}"] = r => r.OwnCategoryId,
         ["/v1/company/subscription/invoices/{invoiceId}"] = r => r.InvoiceId,
         ["/v1/files/{fileId}"] = r => r.FileId,
+        ["/v1/import-jobs/{jobId}"] = r => r.ImportJobId,
+        ["/v1/import-jobs/{jobId}/rows/{rowId}"] = r => r.ImportRowId,
         ["/v1/notifications/{notificationId}"] = r => r.NotificationId,
         ["/v1/platform/admin-roles/{roleId}"] = r => r.AdminRoleId,
         ["/v1/platform/announcements/{announcementId}"] = r => r.AnnouncementId,
@@ -47,6 +61,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/platform/subscription-invoices/{invoiceId}"] = r => r.InvoiceId,
         ["/v1/roles/{roleId}"] = r => r.RoleId,
         ["/v1/staff/{userId}"] = r => r.StaffId,
+        ["/v1/suppliers/{supplierId}"] = r => r.SupplierId,
         ["/v1/unit-conversions/{conversionId}"] = r => r.ConversionId,
         ["/v1/units/{unitId}"] = r => r.UnitId,
     };
@@ -54,6 +69,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
     /// <summary>A valid body for every id route that reads one, so that the refusal cannot be a validation error.</summary>
     private static readonly Dictionary<string, Func<Records, object>> RouteBodies = new()
     {
+        ["PATCH /v1/import-jobs/{jobId}/rows/{rowId}"] = _ => new { values = new { }, version = 0 },
+        ["POST /v1/import-jobs/{jobId}/confirm"] = _ => new { version = 0 },
         ["PATCH /v1/platform/companies/{companyId}"] = _ => new { version = 0, name = "Renamed Company" },
         ["PATCH /v1/platform/companies/{companyId}/admin"] = _ => new { version = 0, fullName = "Renamed Admin" },
         ["PATCH /v1/staff/{userId}"] = _ => new { version = 0, fullName = "Renamed Staff" },
@@ -73,6 +90,9 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/platform/admin-roles/{roleId}"] = _ => new { name = "Renamed admin role", permissions = EveryPermission(), version = 0 },
         ["PUT /v1/roles/{roleId}"] = _ => new { name = "Renamed role", permissions = Permissions("staff:view"), version = 0 },
         ["PUT /v1/units/{unitId}"] = _ => new { code = "ren", name = "Renamed unit", decimals = 0, version = 0 },
+        ["PUT /v1/brands/{brandId}"] = _ => new { name = "Renamed brand", version = 0 },
+        ["PUT /v1/categories/{categoryId}"] = _ => new { name = "Renamed category", profileCode = "other", version = 0 },
+        ["PUT /v1/suppliers/{supplierId}"] = _ => new { name = "Renamed supplier", stateCode = "24", version = 0 },
     };
 
     /// <summary>Every id a query or a body takes: what company A is answered when it sends the one of company B.</summary>
@@ -128,6 +148,14 @@ public sealed class CrossTenantSuite : CompanyTestBase
             Task.FromResult(Send(HttpMethod.Post, "/v1/unit-conversions", new { fromUnitId = other.UnitId, toUnitId = own.BaseUnitId, factor = 2 }))),
         ["POST /v1/unit-conversions body:toUnitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
             Task.FromResult(Send(HttpMethod.Post, "/v1/unit-conversions", new { fromUnitId = own.UnitId, toUnitId = other.BaseUnitId, factor = 2 }))),
+        ["GET /v1/categories query:parentId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/categories?parentId={other.OwnCategoryId}"))),
+        // The contract of the category writes has no 404: a parent that is neither one's own nor global is refused as a parent.
+        ["POST /v1/categories body:parentId"] = new(HttpStatusCode.UnprocessableEntity, (_, _, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/categories", new { name = "Child category", profileCode = "other", parentId = other.OwnCategoryId }))),
+        ["PUT /v1/categories/{categoryId} body:parentId"] = new(HttpStatusCode.UnprocessableEntity, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/categories/{own.SubCategoryId}", new { name = "Moved category", profileCode = "other", parentId = other.OwnCategoryId, version = await CategoryVersionAsync(caller, own.SubCategoryId) })),
+
         // The contract of the profile has no 404: a logo that is not the company's own is a field error.
         ["PATCH /v1/company/profile body:logoFileId"] = new(HttpStatusCode.BadRequest, async (caller, _, other) =>
             Send(HttpMethod.Patch, "/v1/company/profile", new { version = await VersionAsync(caller, "/v1/company/profile"), logoFileId = other.LogoFileId })),
@@ -152,7 +180,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     /// <summary>Company lists and records without an id parameter: company B must see itself there, company A must not see B.</summary>
     private static readonly HashSet<string> CompanyReads =
     [
-        "/v1/audit-log", "/v1/auth/sessions", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
+        "/v1/audit-log", "/v1/auth/sessions", "/v1/brands", "/v1/categories", "/v1/suppliers", "/v1/tax/rate-changes", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
         "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units",
     ];
 
@@ -160,11 +188,12 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static readonly HashSet<string> QueryOnlyReads = ["/v1/units/convert"];
 
     /// <summary>
-    /// Reads that hold no id of any company (the company settings and the Master Configuration have none; BE-T-135, BE-T-136 and
-    /// BE-T-138 check their isolation).
+    /// Reads that hold no id of any company (the company settings, the Master Configuration and the tax defaults have none; BE-T-135,
+    /// BE-T-136, BE-T-138 and BE-T-143 check their isolation; the rest is seeded reference data).
     /// </summary>
     private static readonly HashSet<string> ReferenceReads =
-        ["/health", "/v1/announcements/active", "/v1/company/master-configuration", "/v1/company/settings", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states"];
+        ["/health", "/v1/announcements/active", "/v1/company/master-configuration", "/v1/company/settings", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states",
+            "/v1/company/tax-defaults", "/v1/reference/compliance-profiles", SeededList, "/v1/tax/rates", "/v1/tax/systems"];
 
     public CrossTenantSuite(PostgresFixture postgres)
         : base(postgres)
@@ -181,7 +210,10 @@ public sealed class CrossTenantSuite : CompanyTestBase
         Assert.True(cases.Count >= 20, $"Only {cases.Count} routes with an id were found.");
         // The exemptions are pinned: a new one needs this list changed, so it is seen in review.
         Assert.Equal(
-            ["/v1/announcements/{announcementId}/dismiss", "/v1/company/master-configuration/{featureCode}", "/v1/platform/reports/{report}"],
+            [
+                "/v1/announcements/{announcementId}/dismiss", "/v1/company/master-configuration/{featureCode}", "/v1/exports/{entity}",
+                "/v1/imports/{entity}", "/v1/imports/{entity}/template", "/v1/platform/reports/{report}",
+            ],
             Routes().Where(r => r.Endpoint.Metadata.GetMetadata<CrossTenantExemptAttribute>() is not null)
                 .Select(r => r.Path)
                 .Where(path => !path.StartsWith("/openapi/", StringComparison.Ordinal))
@@ -292,7 +324,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
                 var body = await response.Content.ReadAsStringAsync();
                 Assert.True(response.StatusCode == expected, $"{name}: GET {path} answered {(int)response.StatusCode}, expected {(int)expected}. {body}");
                 Assert.All(idsOfB, id => Assert.False(body.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase), $"{name}: GET {path} shows {id} of company B."));
-                if (expected == HttpStatusCode.OK && JsonElement.Parse(body).TryGetProperty("totalCount", out var total))
+                if (expected == HttpStatusCode.OK && path != SeededList && JsonElement.Parse(body).TryGetProperty("totalCount", out var total))
                 {
                     // One page holds everything, so no row went unchecked.
                     Assert.True(total.GetInt64() <= 100, $"GET {path} has more rows than one page.");
@@ -418,7 +450,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         name,
         planType = "inventory",
         version,
-        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "products", "units" } } },
+        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "suppliers", "tax", "units" } } },
     };
 
     private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
@@ -553,6 +585,23 @@ public sealed class CrossTenantSuite : CompanyTestBase
         conversionRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         var conversionId = (await ExpectAsync(admin.SendAsync(conversionRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
+        var ownCategoryId = await CreateAsync(admin, "/v1/categories", new { name = $"{name} tools", profileCode = "other" });
+        var subCategoryId = await CreateAsync(admin, "/v1/categories", new { name = $"{name} drills", profileCode = "other", parentId = ownCategoryId });
+        var brandId = await CreateAsync(admin, "/v1/brands", new { name = $"{name} brand" });
+        var supplierId = await CreateAsync(admin, "/v1/suppliers", new { name = $"{name} supplier", stateCode = "24" });
+        await ExpectAsync(
+            admin.PutAsJsonAsync("/v1/company/tax-defaults", new { cgstRate = 9, sgstRate = 9, igstRate = 18, pricesIncludeTax = false, version = 0 }),
+            HttpStatusCode.OK);
+
+        var upload = new HttpRequestMessage(HttpMethod.Post, "/v1/imports/brands")
+        {
+            Content = new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes($"name\r\n{name} imported brand")), "file", "brands.csv" } },
+        };
+        upload.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var importJobId = (await ExpectAsync(admin.SendAsync(upload), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        var importRowId = (await ExpectAsync(admin.GetAsync($"/v1/import-jobs/{importJobId}/rows"), HttpStatusCode.OK))
+            .GetProperty("items")[0].GetProperty("id").GetGuid();
+
         // Platform records: no company owns them.
         var announcementId = (await ExpectAsync(
                 platform.PostAsJsonAsync("/v1/platform/announcements", new { kind = "maintenance", title = $"{name} notice", body = "Dummy text.", startsAt = "2026-01-05T00:00:00Z" }),
@@ -578,12 +627,28 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await db.SaveChangesAsync();
         }
 
-        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId), admin);
+        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId, ownCategoryId, subCategoryId, brandId, supplierId, importJobId, importRowId), admin);
     }
 
-    private static async Task<Guid> CreateUnitAsync(HttpClient admin, string code)
+    private static Task<Guid> CreateUnitAsync(HttpClient admin, string code) =>
+        CreateAsync(admin, "/v1/units", new { code, name = code, decimals = 0 });
+
+    /// <summary>The version of an own category as the list shows it, or 0 when the caller does not see it.</summary>
+    private static async Task<long> CategoryVersionAsync(HttpClient caller, Guid categoryId)
     {
-        using var request = Send(HttpMethod.Post, "/v1/units", new { code, name = code, decimals = 0 });
+        using var response = await caller.GetAsync("/v1/categories?scope=own&pageSize=100");
+        if (!response.IsSuccessStatusCode)
+        {
+            return 0;
+        }
+
+        var items = (await ReadJsonAsync(response)).GetProperty("items").EnumerateArray();
+        return items.Where(c => c.GetProperty("id").GetGuid() == categoryId).Select(c => c.GetProperty("version").GetInt64()).FirstOrDefault();
+    }
+
+    private static async Task<Guid> CreateAsync(HttpClient admin, string url, object body)
+    {
+        using var request = Send(HttpMethod.Post, url, body);
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         return (await ExpectAsync(admin.SendAsync(request), HttpStatusCode.Created)).GetProperty("id").GetGuid();
     }
@@ -758,7 +823,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
         new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
 
-    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId, Guid UnitId, Guid BaseUnitId, Guid ConversionId);
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId, Guid UnitId, Guid BaseUnitId, Guid ConversionId, Guid OwnCategoryId, Guid SubCategoryId, Guid BrandId, Guid SupplierId, Guid ImportJobId, Guid ImportRowId);
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
     {

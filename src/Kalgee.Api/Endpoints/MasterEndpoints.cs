@@ -6,7 +6,7 @@ using Kalgee.Domain.Access;
 
 namespace Kalgee.Api.Endpoints;
 
-/// <summary>Catalogue masters of a company (TS-013); units and conversions.</summary>
+/// <summary>Catalogue masters of a company (TS-013).</summary>
 public static class MasterEndpoints
 {
     public static IEndpointRouteBuilder MapMasters(this IEndpointRouteBuilder app)
@@ -112,6 +112,153 @@ public static class MasterEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status422UnprocessableEntity);
+
+        v1.MapGet("categories", async (int? page, int? pageSize, string? q, string? scope, Guid? parentId, bool? topLevelOnly, CategoryService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.ListAsync(new CategoryQuery(page, pageSize, q, scope, parentId, topLevelOnly), cancellationToken)))
+            .WithName("listCategories")
+            .RequirePermission(ModuleCatalogue.Categories, PermissionAction.View)
+            .Produces<PageResult<CategoryDto>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        v1.MapPost("categories", async (CategoryWriteRequest request, CategoryService service, CancellationToken cancellationToken) =>
+            {
+                var category = await service.CreateAsync(request, cancellationToken);
+                return Results.Created($"{V1RouteGroup.Prefix}/categories/{category.Id}", category);
+            })
+            .WithName("createCategory")
+            .RequirePermission(ModuleCatalogue.Categories, PermissionAction.Create)
+            .WithValidation<CategoryWriteRequest>()
+            .WithIdempotency()
+            .Produces<CategoryDto>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status422UnprocessableEntity);
+
+        v1.MapPut("categories/{categoryId:guid}", async (Guid categoryId, CategoryUpdateRequest request, CategoryService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.UpdateAsync(categoryId, request, cancellationToken)))
+            .WithName("updateCategory")
+            .RequirePermission(ModuleCatalogue.Categories, PermissionAction.Edit)
+            .WithValidation<CategoryUpdateRequest>()
+            .Produces<CategoryDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status422UnprocessableEntity);
+
+        v1.MapDelete("categories/{categoryId:guid}", async (Guid categoryId, CategoryService service, CancellationToken cancellationToken) =>
+            {
+                await service.DeleteAsync(categoryId, cancellationToken);
+                return Results.NoContent();
+            })
+            .WithName("deleteCategory")
+            .RequirePermission(ModuleCatalogue.Categories, PermissionAction.Delete)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status422UnprocessableEntity);
+
+        v1.MapGet("brands", async (int? page, int? pageSize, string? q, BrandService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.ListAsync(page, pageSize, q, cancellationToken)))
+            .WithName("listBrands")
+            .RequirePermission(ModuleCatalogue.Brands, PermissionAction.View)
+            .Produces<PageResult<BrandDto>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        v1.MapPost("brands", async (BrandWriteRequest request, BrandService service, CancellationToken cancellationToken) =>
+            {
+                var brand = await service.CreateAsync(request, cancellationToken);
+                return Results.Created($"{V1RouteGroup.Prefix}/brands/{brand.Id}", brand);
+            })
+            .WithName("createBrand")
+            .RequirePermission(ModuleCatalogue.Brands, PermissionAction.Create)
+            .WithValidation<BrandWriteRequest>()
+            .WithIdempotency()
+            .Produces<BrandDto>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status422UnprocessableEntity);
+
+        v1.MapPut("brands/{brandId:guid}", async (Guid brandId, BrandUpdateRequest request, BrandService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.UpdateAsync(brandId, request, cancellationToken)))
+            .WithName("updateBrand")
+            .RequirePermission(ModuleCatalogue.Brands, PermissionAction.Edit)
+            .WithValidation<BrandUpdateRequest>()
+            .Produces<BrandDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
+
+        v1.MapDelete("brands/{brandId:guid}", async (Guid brandId, BrandService service, CancellationToken cancellationToken) =>
+            {
+                await service.DeleteAsync(brandId, cancellationToken);
+                return Results.NoContent();
+            })
+            .WithName("deleteBrand")
+            .RequirePermission(ModuleCatalogue.Brands, PermissionAction.Delete)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status422UnprocessableEntity);
+
+        v1.MapGet("suppliers", async (int? page, int? pageSize, string? q, bool? active, SupplierService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.ListAsync(new SupplierQuery(page, pageSize, q, active), cancellationToken)))
+            .WithName("listSuppliers")
+            .RequirePermission(ModuleCatalogue.Suppliers, PermissionAction.View)
+            .Produces<PageResult<SupplierDto>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        v1.MapPost("suppliers", async (SupplierWriteRequest request, SupplierService service, CancellationToken cancellationToken) =>
+            {
+                var supplier = await service.CreateAsync(request, cancellationToken);
+                return Results.Created($"{V1RouteGroup.Prefix}/suppliers/{supplier.Id}", supplier);
+            })
+            .WithName("createSupplier")
+            .RequirePermission(ModuleCatalogue.Suppliers, PermissionAction.Create)
+            .WithValidation<SupplierWriteRequest>()
+            .WithIdempotency()
+            .Produces<SupplierDto>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status422UnprocessableEntity);
+
+        v1.MapGet("suppliers/{supplierId:guid}", async (Guid supplierId, SupplierService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.GetAsync(supplierId, cancellationToken)))
+            .WithName("getSupplier")
+            .RequirePermission(ModuleCatalogue.Suppliers, PermissionAction.View)
+            .Produces<SupplierDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+
+        v1.MapPut("suppliers/{supplierId:guid}", async (Guid supplierId, SupplierUpdateRequest request, SupplierService service, CancellationToken cancellationToken) =>
+                Results.Ok(await service.UpdateAsync(supplierId, request, cancellationToken)))
+            .WithName("updateSupplier")
+            .RequirePermission(ModuleCatalogue.Suppliers, PermissionAction.Edit)
+            .WithValidation<SupplierUpdateRequest>()
+            .Produces<SupplierDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
 
         return app;
     }

@@ -51,7 +51,7 @@ public sealed class FileService
     }
 
     /// <summary>Reads at most the limit; a longer body is refused (413) without being read to the end.</summary>
-    public static async Task<byte[]> ReadWithinLimitAsync(Stream content, CancellationToken cancellationToken)
+    public static async Task<byte[]> ReadWithinLimitAsync(Stream content, CancellationToken cancellationToken, int maxBytes = MaxImageBytes)
     {
         ArgumentNullException.ThrowIfNull(content);
         using var buffer = new MemoryStream();
@@ -59,9 +59,9 @@ public sealed class FileService
         int read;
         while ((read = await content.ReadAsync(chunk, cancellationToken)) > 0)
         {
-            if (buffer.Length + read > MaxImageBytes)
+            if (buffer.Length + read > maxBytes)
             {
-                throw new PayloadTooLargeException(MaxImageBytes);
+                throw new PayloadTooLargeException(maxBytes);
             }
 
             await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken);

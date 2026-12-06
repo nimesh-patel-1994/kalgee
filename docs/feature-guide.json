@@ -2,7 +2,7 @@
   "product": "Kalagee",
   "tagline": "Business management for your company, staff and stock",
   "version": "In development",
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "brand": {
     "primary": "#0F766E"
   },
@@ -257,7 +257,9 @@
           "how": [
             "Open Settings, then Subscription."
           ],
-          "notes": [],
+          "notes": [
+            "The staff count changes as soon as you add or remove a staff member."
+          ],
           "images": [],
           "since": "PH-1",
           "updated": "2026-12-05"
@@ -291,11 +293,95 @@
           "images": [],
           "since": "PH-1",
           "updated": "2026-12-05"
+        },
+        {
+          "req": "REQ-020",
+          "title": "Categories and sub-categories",
+          "what": "See the categories shared by the platform and keep your own beside them, with one level of sub-categories. Each category has a compliance profile. Shared categories cannot be changed by a company.",
+          "how": [
+            "Open Masters, then Categories.",
+            "Add a category, choosing a parent if it is a sub-category and the compliance profile that fits it."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-06"
+        },
+        {
+          "req": "REQ-020",
+          "title": "Brands",
+          "what": "Keep the list of brands you sell.",
+          "how": [
+            "Open Masters, then Brands.",
+            "Add, rename or delete a brand."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-06"
+        },
+        {
+          "req": "REQ-020",
+          "title": "Suppliers",
+          "what": "Keep your suppliers with contact details, address and payment terms. A GSTIN is checked as you type it, and the state is filled in from it. A supplier you no longer use is marked inactive.",
+          "how": [
+            "Open Masters, then Suppliers.",
+            "Add a supplier. Enter the GSTIN if there is one, otherwise choose the state."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-06"
+        },
+        {
+          "req": "REQ-021",
+          "title": "Tax settings",
+          "what": "India GST rates, HSN codes and rupees are ready for every company. The company administrator picks the default rate, which fills in CGST, SGST and IGST, and says whether prices include tax.",
+          "how": [
+            "Open Settings, then Tax.",
+            "Choose the default rate, set whether prices include tax, and save.",
+            "Use the HSN search to find a code by number or by words.",
+            "When you change the default rate, check the old and new rate and confirm. The Rate history tab shows who changed it and when."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-06"
+        },
+        {
+          "req": "REQ-022",
+          "title": "Import and export your lists",
+          "what": "Bring categories, brands, units and suppliers in from an Excel or CSV file, and download them again. Every row is checked before anything is saved, and a wrong row can be corrected on screen.",
+          "how": [
+            "Open one of those lists and choose Import.",
+            "Download the template, fill it in and upload it.",
+            "Look at the preview, correct any row marked as wrong, then confirm.",
+            "To download a list, choose Export and pick Excel or CSV."
+          ],
+          "notes": [
+            "A file can hold up to 5,000 rows and be up to 5 MB.",
+            "Confirming the same file twice does not create the records twice."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-06"
         }
       ]
     }
   ],
   "whats_new": [
+    {
+      "date": "2026-12-06",
+      "text": "Setting up a new company from the first sign-in to the first imports now works step by step as in the demo, and the staff count on the subscription page stays current."
+    },
+    {
+      "date": "2026-12-06",
+      "text": "Import and export of categories, brands, units and suppliers, and a history of default tax rate changes."
+    },
+    {
+      "date": "2026-12-06",
+      "text": "Categories, brands, suppliers and tax settings."
+    },
     {
       "date": "2026-12-05",
       "text": "New look with light and dark themes, and required fields marked with a red asterisk."

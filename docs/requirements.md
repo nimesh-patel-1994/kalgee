@@ -122,17 +122,17 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given sales bills totalling 1,000 today, when the Company Admin opens the dashboard, then today's sales show 1,000.
     - Given an exhibition dated next week, when the dashboard loads, then it is listed under upcoming exhibitions.
     - Given the trend chart, when the user switches between daily, weekly and monthly, then the chart regroups the same sales.
-- REQ-020 [IN-PROGRESS 2026-12-05 20:31] @PH-1 @WB-1.3.1 @WB-1.3.2 Each company maintains its catalogue masters: categories and sub-categories (its own plus the global ones, each with a compliance profile), brands, units of measure with conversions (kg/g, litre/ml, pcs/box), and suppliers with contact, payment terms and GSTIN.
+- REQ-020 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.1 @WB-1.3.2 Each company maintains its catalogue masters: categories and sub-categories (its own plus the global ones, each with a compliance profile), brands, units of measure with conversions (kg/g, litre/ml, pcs/box), and suppliers with contact, payment terms and GSTIN.
   - priority: Must · ref: §4.2, §9 #19
   - Acceptance criteria:
     - Given a global Food category, when a company lists categories, then it sees the global ones and its own, and cannot edit the global ones.
     - Given 1 box = 12 pcs, when 2 boxes are converted, then the result is 24 pcs.
-- REQ-021 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.2 A country-aware tax master holds tax rates and HSN codes; India GST and INR are delivered now, and other countries' tax systems can be added later without redesign.
+- REQ-021 [IMPLEMENTED 2026-12-06 00:03] @PH-1 @WB-1.3.2 A country-aware tax master holds tax rates and HSN codes; India GST and INR are delivered now, and other countries' tax systems can be added later without redesign.
   - priority: Must · ref: §4.2, §7, §11, §9 #5
   - Acceptance criteria:
     - Given a new company, when its tax settings open, then India GST rates, HSN codes and INR are available.
     - Given the tax master, when reviewed, then each rate belongs to a named tax system so a second system can be added beside GST without changing existing GST data.
-- REQ-022 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.3 Masters are imported and exported through Excel/CSV with one reusable flow: download template, upload, preview with row-level validation, fix and re-validate, confirm; imports are idempotent and audited.
+- REQ-022 [IMPLEMENTED 2026-12-06 03:30] @PH-1 @WB-1.3.3 Masters are imported and exported through Excel/CSV with one reusable flow: download template, upload, preview with row-level validation, fix and re-validate, confirm; imports are idempotent and audited.
   - priority: Must · ref: §4.2, §7
   - Acceptance criteria:
     - Given a file with one row naming an unknown unit, when it is previewed, then that row is marked with the error and the others are valid.
@@ -333,7 +333,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §4.16, §7
   - Acceptance criteria:
     - Given a Company Admin requests a data export, when it finishes, then a download with all the company's data is available to that Admin only.
-- REQ-062 [NEW 2026-11-14 10:25] @PH-1 @WB-1.3.2 @WB-1.3.3 The Company Admin sets default CGST, SGST and IGST rates once; new products are pre-filled with the default and can be overridden per product; tax type per product is taxable, nil-rated, exempt or zero-rated; prices are entered tax-inclusive or tax-exclusive as set per company; changing the default updates only products still on the default (with an option to apply it to selected products); every tax rate change is audited (who, when, old and new value).
+- REQ-062 [IN-PROGRESS 2026-12-06 00:03] @PH-1 @WB-1.3.2 @WB-1.3.3 The Company Admin sets default CGST, SGST and IGST rates once; new products are pre-filled with the default and can be overridden per product; tax type per product is taxable, nil-rated, exempt or zero-rated; prices are entered tax-inclusive or tax-exclusive as set per company; changing the default updates only products still on the default (with an option to apply it to selected products); every tax rate change is audited (who, when, old and new value).
   - priority: Must · ref: §4.17, §9 #12, §13
   - Acceptance criteria:
     - Given default 6% + 6% and a product overridden to 2.5% + 2.5%, when the default becomes 9% + 9%, then only products on the default change.
@@ -455,7 +455,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a 3-digit HSN, when saved, then it is refused.
     - Given an import row without HSN, when previewed, then it is marked invalid.
-- REQ-085 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.4 @WB-1.3.2 @WB-1.3.3 GSTINs of the company, customers and suppliers are format-checked, and the state code and place of supply are derived automatically: same state gives CGST + SGST, another state gives IGST.
+- REQ-085 [IN-PROGRESS 2026-12-06 00:03] @PH-1 @WB-1.1.4 @WB-1.3.2 @WB-1.3.3 GSTINs of the company, customers and suppliers are format-checked, and the state code and place of supply are derived automatically: same state gives CGST + SGST, another state gives IGST.
   - priority: Must · ref: §4.21, §3.1
   - Acceptance criteria:
     - Given an invalid GSTIN format, when the form is saved, then the field shows the error and nothing is saved.

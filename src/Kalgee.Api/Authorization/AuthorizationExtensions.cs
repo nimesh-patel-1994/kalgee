@@ -43,11 +43,19 @@ public static class AuthorizationExtensions
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => context.User.HasClaim(c => c.Type == JwtTokenService.ImpersonationClaim)
                     || context.User.HasClaim(JwtTokenService.RoleKindClaim, JwtTokenService.ToClaim(RoleKind.CompanyAdmin))))
+            // <entity>:create or <entity>:export, the entity read from the route or from the import job (TS-015, SEC-BE-018).
+            .AddPolicy(EntityPermissionRequirement.CreatePolicy, policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(new EntityPermissionRequirement(PermissionAction.Create)))
+            .AddPolicy(EntityPermissionRequirement.ExportPolicy, policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(new EntityPermissionRequirement(PermissionAction.Export)))
             .AddPolicy(CompanyAdminPolicy, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireClaim(JwtTokenService.RoleKindClaim, JwtTokenService.ToClaim(RoleKind.CompanyAdmin)));
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionRequirementHandler>();
+        services.AddScoped<IAuthorizationHandler, EntityPermissionHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditingAuthorizationResultHandler>();
         return services;
     }

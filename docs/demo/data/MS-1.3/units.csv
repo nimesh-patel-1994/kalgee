@@ -1,0 +1,8 @@
+code,name,decimals,convertsTo,factor
+pcs,Pieces,0,,
+box,Box,0,pcs,12
+kg,Kilogram,3,,
+g,Gram,0,kg,0.001
+l,Litre,3,,
+ml,Millilitre,0,l,0.001
+crate,Crate,0,pices,24

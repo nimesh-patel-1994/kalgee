@@ -25,7 +25,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <body data-paginate="true">
 <header class="top"><h1>Kalagee</h1>
 <p>Business management for your company, staff and stock</p>
-<p style="font-size:.85rem">Updated 2026-12-05 &middot; In development</p></header>
+<p style="font-size:.85rem">Updated 2026-12-06 &middot; In development</p></header>
 <div class="bar"><input id="q" type="search" placeholder="Search features..." aria-label="Search features"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
 <div class="layout"><nav class="toc" aria-label="Sections"><a href="#overview" data-page="overview">Overview</a>
 <a href="#sign-in" data-page="sign-in">Signing in</a>
@@ -39,7 +39,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 </nav><main id="main">
 <section class="page" id="overview" data-page="overview"><h2>Overview</h2>
 <p>Kalagee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.</p>
-<p class="summary">15 features across 6 area(s). Use the menu or the search box to find what you need.</p></section>
+<p class="summary">20 features across 6 area(s). Use the menu or the search box to find what you need.</p></section>
 <section class="page" id="sign-in" data-page="sign-in"><h2>Signing in</h2>
 <p class="summary">Getting into the admin panel and keeping your account safe.</p>
 <article class="feature" id="sign-in-sign-in-and-recover-your-password" data-req="REQ-002"><h3>Sign in and recover your password<span class="tag">PH-1</span></h3><p class="what">You sign in with your email address or mobile number and your password, and can set a new password if you forget it.</p>
@@ -189,6 +189,9 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <h4>How to use it</h4><ol>
 <li>Open Settings, then Subscription.</li>
 </ol>
+<h4>Good to know</h4><ul>
+<li>The staff count changes as soon as you add or remove a staff member.</li>
+</ul>
 </article>
 <article class="feature" id="company-setup-switches-and-service-keys" data-req="REQ-060"><h3>Switches and service keys<span class="tag">PH-1</span></h3><p class="what">The company administrator switches features on and off and saves the keys of outside services. A feature stays inactive until its details and keys are complete.</p>
 <h4>How to use it</h4><ol>
@@ -207,8 +210,49 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <li>Add a unit, and give it a conversion if it relates to another unit.</li>
 </ol>
 </article>
+<article class="feature" id="company-setup-categories-and-sub-categories" data-req="REQ-020"><h3>Categories and sub-categories<span class="tag">PH-1</span></h3><p class="what">See the categories shared by the platform and keep your own beside them, with one level of sub-categories. Each category has a compliance profile. Shared categories cannot be changed by a company.</p>
+<h4>How to use it</h4><ol>
+<li>Open Masters, then Categories.</li>
+<li>Add a category, choosing a parent if it is a sub-category and the compliance profile that fits it.</li>
+</ol>
+</article>
+<article class="feature" id="company-setup-brands" data-req="REQ-020"><h3>Brands<span class="tag">PH-1</span></h3><p class="what">Keep the list of brands you sell.</p>
+<h4>How to use it</h4><ol>
+<li>Open Masters, then Brands.</li>
+<li>Add, rename or delete a brand.</li>
+</ol>
+</article>
+<article class="feature" id="company-setup-suppliers" data-req="REQ-020"><h3>Suppliers<span class="tag">PH-1</span></h3><p class="what">Keep your suppliers with contact details, address and payment terms. A GSTIN is checked as you type it, and the state is filled in from it. A supplier you no longer use is marked inactive.</p>
+<h4>How to use it</h4><ol>
+<li>Open Masters, then Suppliers.</li>
+<li>Add a supplier. Enter the GSTIN if there is one, otherwise choose the state.</li>
+</ol>
+</article>
+<article class="feature" id="company-setup-tax-settings" data-req="REQ-021"><h3>Tax settings<span class="tag">PH-1</span></h3><p class="what">India GST rates, HSN codes and rupees are ready for every company. The company administrator picks the default rate, which fills in CGST, SGST and IGST, and says whether prices include tax.</p>
+<h4>How to use it</h4><ol>
+<li>Open Settings, then Tax.</li>
+<li>Choose the default rate, set whether prices include tax, and save.</li>
+<li>Use the HSN search to find a code by number or by words.</li>
+<li>When you change the default rate, check the old and new rate and confirm. The Rate history tab shows who changed it and when.</li>
+</ol>
+</article>
+<article class="feature" id="company-setup-import-and-export-your-lists" data-req="REQ-022"><h3>Import and export your lists<span class="tag">PH-1</span></h3><p class="what">Bring categories, brands, units and suppliers in from an Excel or CSV file, and download them again. Every row is checked before anything is saved, and a wrong row can be corrected on screen.</p>
+<h4>How to use it</h4><ol>
+<li>Open one of those lists and choose Import.</li>
+<li>Download the template, fill it in and upload it.</li>
+<li>Look at the preview, correct any row marked as wrong, then confirm.</li>
+<li>To download a list, choose Export and pick Excel or CSV.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>A file can hold up to 5,000 rows and be up to 5 MB.</li>
+<li>Confirming the same file twice does not create the records twice.</li>
+</ul>
+</article>
 </section>
 <section class="page" id="whats-new" data-page="whats-new"><h2>What's new</h2><ul>
+<li><strong>2026-12-06</strong> Setting up a new company from the first sign-in to the first imports now works step by step as in the demo, and the staff count on the subscription page stays current.</li>
+<li><strong>2026-12-06</strong> Import and export of categories, brands, units and suppliers, and a history of default tax rate changes.</li>
+<li><strong>2026-12-06</strong> Categories, brands, suppliers and tax settings.</li>
 <li><strong>2026-12-05</strong> New look with light and dark themes, and required fields marked with a red asterisk.</li>
 <li><strong></strong> </li>
 <li><strong></strong> </li>

@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The HSN headings of the tax seed, with short descriptions written for this product (OQ-31). -->
+    <EmbeddedResource Include="Seed\hsn-in.csv" LogicalName="hsn-in.csv" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Kalgee.Infrastructure\Kalgee.Infrastructure.csproj" />
   </ItemGroup>
 

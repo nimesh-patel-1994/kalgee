@@ -180,6 +180,74 @@ public static class SchemaSql
     /// <summary>Takes back the purge role's rights on the secrets; those on the dropped tables go with the tables.</summary>
     public const string RevokeCompanySecretPurge = "revoke select, delete on secret_values from kalgee_purge;";
 
+    /// <summary>
+    /// Category names are unique in a company under their parent, own or global, the top level included; brand and supplier names
+    /// are unique in the company; all without regard to case. A GSTIN names one supplier of a company (expression and partial indexes).
+    /// </summary>
+    public const string CatalogueIndexes = """
+        create unique index ux_categories_company_parent_name on categories (company_id, (coalesce(parent_id, global_parent_id)), lower(name))
+            nulls not distinct;
+        create unique index ux_brands_company_name on brands (company_id, lower(name));
+        create unique index ux_suppliers_company_name on suppliers (company_id, lower(name));
+        create unique index ux_suppliers_company_gstin on suppliers (company_id, gstin) where gstin is not null;
+        """;
+
+    /// <summary>
+    /// The tax master is seeded reference data the application role only reads; the purge role may read and delete the new tenant
+    /// tables.
+    /// </summary>
+    public const string CatalogueAndTaxGrants = """
+        revoke insert, update, delete, truncate on tax_systems, tax_rates, hsn_codes from kalgee_app;
+        grant select, delete on categories, brands, suppliers, company_tax_defaults to kalgee_purge;
+        """;
+
+    /// <summary>
+    /// Two levels across both category tables: a global category with company categories under it stays top-level, so no
+    /// application query reads across companies, and a company category sits only under a top-level global one. The share lock
+    /// makes a move and a new company category wait for each other.
+    /// </summary>
+    public const string CategoryDepthTriggers = """
+        create or replace function kalgee_global_category_stays_top() returns trigger language plpgsql as $$
+        begin
+            if exists (select 1 from categories where global_parent_id = new.id) then
+                raise exception 'companies have categories under this global category' using errcode = 'restrict_violation';
+            end if;
+            return new;
+        end
+        $$;
+        create trigger trg_global_categories_stays_top before update of parent_id on global_categories
+            for each row when (old.parent_id is null and new.parent_id is not null)
+            execute function kalgee_global_category_stays_top();
+        create or replace function kalgee_category_global_parent_is_top() returns trigger language plpgsql as $$
+        begin
+            perform 1 from global_categories where id = new.global_parent_id and parent_id is null for share;
+            if not found then
+                raise exception 'the global parent is not a top-level category' using errcode = 'foreign_key_violation';
+            end if;
+            return new;
+        end
+        $$;
+        create trigger trg_categories_global_parent_is_top before insert or update of global_parent_id on categories
+            for each row when (new.global_parent_id is not null)
+            execute function kalgee_category_global_parent_is_top();
+        """;
+
+    public const string DropCategoryDepthTriggers = """
+        drop function if exists kalgee_global_category_stays_top() cascade;
+        drop function if exists kalgee_category_global_parent_is_top() cascade;
+        """;
+
+    /// <summary>
+    /// The rate change history is append-only for the application role (TS-014 step 7); the purge role may read and delete it.
+    /// </summary>
+    public const string TaxRateChangeGrants = """
+        revoke update, delete, truncate on tax_rate_changes from kalgee_app;
+        grant select, delete on tax_rate_changes to kalgee_purge;
+        """;
+
+    /// <summary>The purge role may read and delete the import jobs and their rows (TS-015).</summary>
+    public const string ImportGrants = "grant select, delete on import_jobs, import_rows to kalgee_purge;";
+
     public const string RevokeLeastPrivilege = """
         alter default privileges in schema public revoke select, insert, update, delete on tables from kalgee_app;
         alter default privileges in schema public revoke usage, select on sequences from kalgee_app;
