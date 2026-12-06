@@ -2,6 +2,13 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-091 — 2026-12-06 17:30 — MS-1.3 follow-ups closed
+- Test database: Postgres of the test container runs with fsync, synchronous_commit and full_page_writes off (commit 3484bd0). Full backend run after it still to be done.
+- Demo scripts MS-1.1 and MS-1.2: mail subject corrected to "Set your Kalagee password".
+- Audit log history: the screen asks for 365 days and the API accepts up to 366 (AuditQueryService.MaxRangeDays); consistent by design (the extra day is room for a leap year), nothing to change.
+- npm audit (admin): `npm audit fix` cleared the 10 moderate findings (typescript-eslint, shadcn and ts-morph chain, development only; package-lock.json updated). Lint, typecheck, 423 unit tests and build pass.
+- Re-size of the plan: checked and not applied (README, Re-plans table). Acceptance of MS-1.3 on real products stays with WB-1.4.1.
+
 ## CHG-090 — 2026-12-06 16:50 — CI fix, second round: focus returns to the button on Cancel; test database host
 - CHG-089 moved the focus to the plan list on every dialog close, so Cancel/Escape no longer returned to "Archive Starter" (CI e2e subscriptions.spec.ts:126). ConfirmButton now moves the focus on only after Confirm. e2e subscriptions 5/5, plans and related unit tests 112/112, lint and typecheck pass.
 - Full backend run after CHG-089: 528/529; the one failure was again a database timeout while creating a test schema. Test fixture now connects to 127.0.0.1 instead of localhost (the container is published on IPv4 only). A new full run decides whether the timeouts are gone.

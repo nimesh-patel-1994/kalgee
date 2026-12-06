@@ -54,7 +54,7 @@ Running the demo again on the same database: a GSTIN, a PAN and an email can be 
 
 | # | Do | Expected |
 |---|----|----------|
-| 9 | In Mailpit, open the mail "Set your Kalgee password" to `kiran@sunrise.example.test` and click its link | Page "Set your password" |
+| 9 | In Mailpit, open the mail "Set your Kalagee password" to `kiran@sunrise.example.test` and click its link | Page "Set your password" |
 | 10 | Choose a password (8 characters or more) in **New password** and **Confirm new password**, click **Set password** | Sign-in page: "Password set. Please sign in." |
 | 11 | Sign in as `kiran@sunrise.example.test` | Dashboard. Top bar: "Sunrise Foods". Menu: Dashboard, Staff, Roles, Profile (no Companies) |
 | 12 | Menu **Roles**, then **Add role**; Name `Store assistant`; in the row "Staff" tick **View** only; click **Save role** | The list shows "Store assistant" |

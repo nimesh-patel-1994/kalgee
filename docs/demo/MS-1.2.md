@@ -53,7 +53,7 @@ Text in `<angle brackets>` is for you to replace. Never write a real password or
 
 | # | Do | Expected |
 |---|----|----------|
-| 10 | In Mailpit open "Set your Kalgee password" for Asha, set a password, sign in | Dashboard of Green Leaf Traders |
+| 10 | In Mailpit open "Set your Kalagee password" for Asha, set a password, sign in | Dashboard of Green Leaf Traders |
 | 11 | **Roles**, **Add role** `Store assistant` with **Staff: View**; **Save role** | Listed |
 | 12 | **Staff**, **Add staff** five times (`Staff 1` to `Staff 5`, emails `staff1@greenleaf.example.test` ...), role `Store assistant` | All five added |
 | 13 | Add a sixth | Refused: "5 in use, the plan allows 5. Upgrade the plan..." |

@@ -4,6 +4,8 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-06 17:30: MS-1.3 follow-ups closed (CHG-091)
+- Done: demo mail subject, audit 365/366 explained, npm audit 0 findings, plan re-size checked (not applied), test Postgres without disk flushes. Open: one clean full backend run (do it first thing, nothing else running; about 15 to 30 min). Next: WB-1.4.1 in a fresh session (`/batch next`).
 ## 2026-12-06 15:20: UI-043 Hallmark gates cleared (CHG-088)
 - Gates 48 and 67 fixed in code (see CHG-088). Open: F1 intermittent connection timeouts in full backend runs.
 ## 2026-12-06 14:44: MS-1.3 ACCEPTED by the developer (CHG-087)
