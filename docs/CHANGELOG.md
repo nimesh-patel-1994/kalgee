@@ -2,6 +2,11 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-088 — 2026-12-06 15:20 — UI-043: Hallmark floor gates 48 and 67 cleared
+- Dark theme tokens now sit under `[data-theme="dark"]` (theme.ts sets the attribute next to the `dark` class; check-tokens.mjs reads the new selector): gate 48 gone. Side-menu group headings are no longer uppercase: gate 67 gone. Visible change on the menu headings; developer may ask for caps back.
+- Hallmark `sloplint --scope app`: 0 FAIL, 1 REFLEX (advisory), 6 ANSWERED. Admin lint, typecheck, token contrast, 423 unit tests and 42 theme/a11y/company-setup browser tests pass. UI-043: IMPLEMENTED.
+- Still open: intermittent full-run connection timeouts (cause not established; a full backend run was started to observe it).
+
 ## CHG-087 — 2026-12-06 14:44 — MS-1.3 accepted by the developer
 - The developer walked docs/demo/MS-1.3.md on their own computer, found it working and accepted milestone MS-1.3 (told in chat). MS-1.3 status: DONE.
 - Committed as 9f9d13f (not pushed). Still open and carried forward: UI-043 Hallmark gates 48 and 67, intermittent full-run connection timeouts, acceptance #3 on real products (WB-1.4.1), plan re-size proposal (needs the developer's OK). MS-1.4 not started.

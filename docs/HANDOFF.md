@@ -4,6 +4,8 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-06 15:20: UI-043 Hallmark gates cleared (CHG-088)
+- Gates 48 and 67 fixed in code (see CHG-088). Open: F1 intermittent connection timeouts in full backend runs.
 ## 2026-12-06 14:44: MS-1.3 ACCEPTED by the developer (CHG-087)
 - Developer tested and accepted MS-1.3; committed as 9f9d13f, not pushed (developer pushes). Next: MS-1.4 (Products and the stock engine), start with `/batch next` in a fresh session.
 ## 2026-12-06 09:04: WB-1.3.4 DONE (CHG-086); MS-1.3 waits for the developer

@@ -22,7 +22,7 @@ export function SideMenu({ collapsed = false, onNavigate }: { collapsed?: boolea
       {items.map(({ group, to, label, icon: Icon }, index) => (
         <Fragment key={to}>
           {group !== items[index - 1]?.group && (
-            <p className={cn('px-3 pt-3 pb-1 text-xs font-medium tracking-wide text-sidebar-muted-foreground uppercase first:pt-0', collapsed && 'sr-only')}>{group}</p>
+            <p className={cn('px-3 pt-3 pb-1 text-xs font-medium text-sidebar-muted-foreground first:pt-0', collapsed && 'sr-only')}>{group}</p>
           )}
           <NavLink
             to={to}

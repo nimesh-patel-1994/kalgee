@@ -1,5 +1,5 @@
 // Design-token contrast check (SD-108 / REQ-NFR-004 #1; stands in for the unavailable "Hallmark lint").
-// Reads the role tokens of the `:root` (light) and `.dark` blocks in src/index.css and fails when a required pair misses
+// Reads the role tokens of the `:root` (light) and `[data-theme="dark"]` blocks in src/index.css and fails when a required pair misses
 // WCAG 2.2 AA in either theme (UI-060, UI-T-061).
 // Usage: node scripts/check-tokens.mjs [--table]   (--table prints a Markdown table)
 import { readFileSync } from 'node:fs'
@@ -8,10 +8,10 @@ const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
 
 /** The custom properties of every top-level block with this selector. */
 function rolesOf(selector) {
-  const blocks = [...css.matchAll(new RegExp(`^${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`, 'gm'))]
+  const blocks = [...css.matchAll(new RegExp(`^${selector.replace(/[.[\]]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'gm'))]
   return Object.fromEntries(blocks.flatMap((block) => [...block[1].matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])))
 }
-const themes = { light: rolesOf(':root'), dark: rolesOf('.dark') }
+const themes = { light: rolesOf(':root'), dark: rolesOf('[data-theme="dark"]') }
 
 /** A role's hex value, following `var(--other)`. */
 function resolve(theme, name) {

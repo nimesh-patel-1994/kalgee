@@ -17,7 +17,7 @@
    `.dark`, plus the type scale of section 3. Components use the roles, never literals or palette steps. Contrast of both
    themes is checked by `npm run lint:tokens` (scripts/check-tokens.mjs reads the two blocks below). */
 
-/* The `dark` class is set on the root element by src/shared/theme.ts. */
+/* The `dark` class and the `data-theme` attribute are set on the root element by src/shared/theme.ts. */
 @custom-variant dark (&:is(.dark, .dark *));
 
 @theme {
@@ -143,7 +143,7 @@
     --overlay: rgb(0 0 0 / 0.2);
 }
 
-.dark {
+[data-theme="dark"] {
     color-scheme: dark;
     --background: #111413;
     --foreground: #E7ECEA;

@@ -285,7 +285,7 @@ Every item: app admin; new screens use theme roles and `src/shared/ui` (DES-014)
   - Uses API: updateCompanyTaxDefaults, listTaxRateChanges; applyTaxDefaultToProducts from WB-1.4.1
   - Behaviour: on `/settings/tax`, saving a changed default rate opens a confirmation showing old → new rate and "Products on the default rate follow it; products with their own rate keep it"; after saving shows `productsUpdated`. "Rate history" tab: paged table (date, who, old, new, scope, products affected), newest first.
   - Done when: UI-T-041 and UI-T-073 pass.
-- UI-043 [IN-PROGRESS 2026-12-06 09:04] @PH-1 @WB-1.3.4 MS-1.3 integration: journey J-7, Hallmark and axe pass
+- UI-043 [IMPLEMENTED 2026-12-06 15:20] @PH-1 @WB-1.3.4 MS-1.3 integration: journey J-7, Hallmark and axe pass
   - Implements: REQ-059, REQ-060, REQ-020 to REQ-022, REQ-062, REQ-085, TS-020
   - Uses API: those above
   - Behaviour: menu groups added (see section 2); J-7 as described in section 6.

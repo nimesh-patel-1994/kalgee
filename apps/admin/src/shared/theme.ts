@@ -26,6 +26,7 @@ const resolved = (): Theme => (preference === 'system' ? (device()?.matches ? 'd
 
 function apply() {
   document.documentElement.classList.toggle('dark', resolved() === 'dark')
+  document.documentElement.dataset.theme = resolved()
   for (const notify of listeners) notify()
 }
 
