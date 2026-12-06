@@ -2,6 +2,10 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-090 — 2026-12-06 16:50 — CI fix, second round: focus returns to the button on Cancel; test database host
+- CHG-089 moved the focus to the plan list on every dialog close, so Cancel/Escape no longer returned to "Archive Starter" (CI e2e subscriptions.spec.ts:126). ConfirmButton now moves the focus on only after Confirm. e2e subscriptions 5/5, plans and related unit tests 112/112, lint and typecheck pass.
+- Full backend run after CHG-089: 528/529; the one failure was again a database timeout while creating a test schema. Test fixture now connects to 127.0.0.1 instead of localhost (the container is published on IPv4 only). A new full run decides whether the timeouts are gone.
+
 ## CHG-089 — 2026-12-06 17:00 — CI fix: archive-plan focus race; test database command timeout
 - CI admin job failed at plans.test.tsx:235 (focus after archive). The dialog's own focus return to the Archive button could land after the list took focus. ConfirmButton takes `focusAfterClose`; PlansPage passes its results region. 12 plan tests, 423 admin unit tests, lint and typecheck pass.
 - Full backend run (concurrent with other work): 4 of 529 integration tests failed in schema creation with a command timeout (Npgsql default 30 s). Test fixture now sets CommandTimeout 120 s; the four classes pass (26/26). Cause of the earlier "connection timeouts" is most likely this command timeout under load; a clean full run is still to be seen.

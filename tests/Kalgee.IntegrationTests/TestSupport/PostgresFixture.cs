@@ -104,7 +104,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         // On Windows a new connection through Docker's port forwarding now and then takes longer than the 15 s default, which
         // failed a different handful of tests on every full run.
-        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, MaxPoolSize = 50, Timeout = ConnectSeconds, CommandTimeout = ConnectSeconds * 2 };
+        var owned = new NpgsqlConnectionStringBuilder(ContainerConnectionString()) { Database = name, MaxPoolSize = 50, Timeout = ConnectSeconds, CommandTimeout = ConnectSeconds * 2 };
         return As(owned.ToString(), AppRole, AppPassword);
     }
 
@@ -112,10 +112,14 @@ public sealed class PostgresFixture : IAsyncLifetime
     // Npgsql, which failed four tests in the full run.
     private const int ConnectSeconds = 60;
 
+    /// <summary>The container is published on 127.0.0.1 only: a host name of <c>localhost</c> makes Windows try IPv6 first and wait for it to fail on every new connection.</summary>
+    private string ContainerConnectionString() =>
+        new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Host = "127.0.0.1" }.ToString();
+
     /// <summary>A stalled connection attempt may never complete, so the set-up connection is tried again on a new socket.</summary>
     private async Task<NpgsqlConnection> OpenAdminAsync()
     {
-        var admin = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Timeout = ConnectSeconds / 3 }.ToString();
+        var admin = new NpgsqlConnectionStringBuilder(ContainerConnectionString()) { Timeout = ConnectSeconds / 3 }.ToString();
         for (var attempt = 1; ; attempt++)
         {
             var connection = new NpgsqlConnection(admin);
