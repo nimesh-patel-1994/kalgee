@@ -4,6 +4,8 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-06 14:44: MS-1.3 ACCEPTED by the developer (CHG-087)
+- Developer tested and accepted MS-1.3; committed as 9f9d13f, not pushed (developer pushes). Next: MS-1.4 (Products and the stock engine), start with `/batch next` in a fresh session.
 ## 2026-12-06 09:04: WB-1.3.4 DONE (CHG-086); MS-1.3 waits for the developer
 - Done-when passed (backend 810/810 full run, admin suites, e2e 123/123, live J-7 3/3 and J-6, smoke, demo steps covered). Nothing committed or pushed. Milestone MS-1.3 is NOT accepted: the developer walks docs/demo/MS-1.3.md and runs the manual checks in docs/test-results/WB-1.3.4.md.
 - Next: developer test of MS-1.3, then MS-1.4 (not started).

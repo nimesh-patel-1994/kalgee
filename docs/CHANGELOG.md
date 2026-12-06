@@ -2,6 +2,10 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-087 — 2026-12-06 14:44 — MS-1.3 accepted by the developer
+- The developer walked docs/demo/MS-1.3.md on their own computer, found it working and accepted milestone MS-1.3 (told in chat). MS-1.3 status: DONE.
+- Committed as 9f9d13f (not pushed). Still open and carried forward: UI-043 Hallmark gates 48 and 67, intermittent full-run connection timeouts, acceptance #3 on real products (WB-1.4.1), plan re-size proposal (needs the developer's OK). MS-1.4 not started.
+
 ## CHG-086 — 2026-12-06 09:04 — WB-1.3.4 integration batch: MS-1.3 journeys, demo script, fixes
 - BE-049: IMPLEMENTED (BE-T-104 company-setup journey, docs/demo/MS-1.3.md with 41 steps and data in docs/demo/data/MS-1.3). UI-043: IN-PROGRESS (J-7 mocked and live, 16 axe tests light/dark at 375 and 1280 px pass; Hallmark source gates 48 and 67 stay open, see HANDOFF decisions). TS-020 stays IN-PROGRESS (phase gate WB-1.4.4).
 - Fix: adding or removing staff marks the subscription page's staff meter stale (staff api invalidates myBillingKeys.subscription; test added).

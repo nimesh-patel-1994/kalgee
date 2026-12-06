@@ -1,6 +1,6 @@
 # MS-1.3: Company setup and master data
 
-**Phase:** PH-1 | **Status:** PLANNED | **Week:** 3 | **Work batches:** 5 (WB-1.3.0 added 2026-12-05) | **Points planned:** 33
+**Phase:** PH-1 | **Status:** DONE 2026-12-06 14:44 (accepted by the developer) | **Week:** 3 | **Work batches:** 5 (WB-1.3.0 added 2026-12-05) | **Points planned:** 33
 
 ## Goal and end-of-week demo
 A Company Admin configures the company (profile, Master Configuration with keys, tax defaults) and maintains every master, including bulk import and export.
