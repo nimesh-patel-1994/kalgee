@@ -1,4 +1,6 @@
 // A button whose action always asks first (ui-scope section 3: destructive actions confirm in an alert dialog).
+import type { RefObject } from 'react'
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +22,7 @@ export function ConfirmButton({
   confirmLabel,
   destructive = false,
   disabled,
+  focusAfterClose,
   onConfirm,
 }: {
   label: string
@@ -30,6 +33,8 @@ export function ConfirmButton({
   confirmLabel: string
   destructive?: boolean
   disabled?: boolean
+  /** Where the focus goes when the dialog closes, for a row that is replaced after the action (otherwise it returns to this button). */
+  focusAfterClose?: RefObject<HTMLElement | null>
   onConfirm: () => void
 }) {
   return (
@@ -39,7 +44,13 @@ export function ConfirmButton({
           {label}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          if (!focusAfterClose?.current) return
+          event.preventDefault()
+          focusAfterClose.current.focus()
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

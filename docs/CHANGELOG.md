@@ -2,6 +2,10 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-089 — 2026-12-06 17:00 — CI fix: archive-plan focus race; test database command timeout
+- CI admin job failed at plans.test.tsx:235 (focus after archive). The dialog's own focus return to the Archive button could land after the list took focus. ConfirmButton takes `focusAfterClose`; PlansPage passes its results region. 12 plan tests, 423 admin unit tests, lint and typecheck pass.
+- Full backend run (concurrent with other work): 4 of 529 integration tests failed in schema creation with a command timeout (Npgsql default 30 s). Test fixture now sets CommandTimeout 120 s; the four classes pass (26/26). Cause of the earlier "connection timeouts" is most likely this command timeout under load; a clean full run is still to be seen.
+
 ## CHG-088 — 2026-12-06 15:20 — UI-043: Hallmark floor gates 48 and 67 cleared
 - Dark theme tokens now sit under `[data-theme="dark"]` (theme.ts sets the attribute next to the `dark` class; check-tokens.mjs reads the new selector): gate 48 gone. Side-menu group headings are no longer uppercase: gate 67 gone. Visible change on the menu headings; developer may ask for caps back.
 - Hallmark `sloplint --scope app`: 0 FAIL, 1 REFLEX (advisory), 6 ANSWERED. Admin lint, typecheck, token contrast, 423 unit tests and 42 theme/a11y/company-setup browser tests pass. UI-043: IMPLEMENTED.

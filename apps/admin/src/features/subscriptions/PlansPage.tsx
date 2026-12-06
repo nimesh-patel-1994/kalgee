@@ -95,6 +95,7 @@ export default function PlansPage() {
             confirmLabel="Archive plan"
             destructive
             disabled={archive.isPending}
+            focusAfterClose={results}
             onConfirm={() =>
               archive.mutate(plan, {
                 onSuccess: () => toast.success(`${plan.name} was archived.`),

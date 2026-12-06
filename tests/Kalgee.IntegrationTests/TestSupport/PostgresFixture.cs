@@ -104,10 +104,12 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         // On Windows a new connection through Docker's port forwarding now and then takes longer than the 15 s default, which
         // failed a different handful of tests on every full run.
-        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, MaxPoolSize = 50, Timeout = ConnectSeconds };
+        var owned = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, MaxPoolSize = 50, Timeout = ConnectSeconds, CommandTimeout = ConnectSeconds * 2 };
         return As(owned.ToString(), AppRole, AppPassword);
     }
 
+    // The schema of a new database is created with one command per table; on a busy computer that passed the 30 s default of
+    // Npgsql, which failed four tests in the full run.
     private const int ConnectSeconds = 60;
 
     /// <summary>A stalled connection attempt may never complete, so the set-up connection is tried again on a new socket.</summary>
