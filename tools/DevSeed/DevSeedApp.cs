@@ -1,3 +1,4 @@
+using Kalgee.Application.Common.Idempotency;
 using Kalgee.Infrastructure;
 
 using Microsoft.Extensions.Configuration;
@@ -39,6 +40,8 @@ public static class DevSeedApp
         }
 
         builder.Services.AddInfrastructure(builder.Configuration);
+        // Outside a request there is no Idempotency-Key, so the posting services (opening stock, adjustments, approvals) store nothing.
+        builder.Services.AddScoped<IIdempotencyContext, NoIdempotencyContext>();
         builder.Services.AddSingleton<DemoSeeder>();
         // The host is never started, so none of the background services of the API runs here.
         using var host = builder.Build();
@@ -60,5 +63,12 @@ public static class DevSeedApp
 
         await output.WriteLineAsync(created.Count == 0 ? "The demo companies are already there." : "Sign in with the password you set in DevSeed__Password.");
         return 0;
+    }
+
+    private sealed class NoIdempotencyContext : IIdempotencyContext
+    {
+        public Task CompleteInTransactionAsync(int status, object? body, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task CompleteWithProblemInTransactionAsync(Exception refusal, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

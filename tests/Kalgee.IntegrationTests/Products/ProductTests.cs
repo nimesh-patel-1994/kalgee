@@ -289,8 +289,8 @@ public sealed class ProductTests : ProductTestBase
         await ExpectProblemAsync(admin.DeleteAsync($"{Products}/{IdOf(withChange)}"), 422, "product-in-use");
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"{Products}/{IdOf(withChange)}")).StatusCode);
 
-        // A product with stock on hand is kept too (stock movements arrive with WB-1.4.2).
-        await Factory.ExecuteAsOwnerAsync($"update stock_items set on_hand_qty = 5 where ref_id = '{IdOf(b)}'");
+        // A product that has moved stock is kept too, and its unit is locked (BE-T-159 closes shortcut(BE-050)).
+        await PostOpeningAsync(admin, await GetProductAsync(admin, IdOf(b)), 5m);
         await ExpectProblemAsync(admin.DeleteAsync($"{Products}/{IdOf(b)}"), 422, "product-in-use");
         var stocked = await GetProductAsync(admin, IdOf(b));
         Assert.Equal((5m, true), (stocked.GetProperty("onHandQty").GetDecimal(), stocked.GetProperty("unitLocked").GetBoolean()));

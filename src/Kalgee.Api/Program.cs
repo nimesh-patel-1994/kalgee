@@ -44,6 +44,8 @@ builder.Services.AddKalgeeAuthentication();
 builder.Services.AddKalgeeAuthorization();
 builder.Services.AddAuthRateLimits();
 builder.Services.AddCompanyRateLimit();
+builder.Services.AddScoped<Kalgee.Api.Filters.IdempotencyContext>();
+builder.Services.AddScoped<Kalgee.Application.Common.Idempotency.IIdempotencyContext>(sp => sp.GetRequiredService<Kalgee.Api.Filters.IdempotencyContext>());
 
 // Contract enums are snake_case text (role_kind "super_admin"); enum numbers and quoted numbers are refused.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -152,6 +154,7 @@ app.MapMasters();
 app.MapTax();
 app.MapImportExport();
 app.MapProducts();
+app.MapStock();
 app.MapCompanySetup();
 app.MapStaff();
 app.MapAudit();

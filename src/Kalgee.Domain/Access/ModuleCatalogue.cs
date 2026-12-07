@@ -29,6 +29,7 @@ public static class ModuleCatalogue
     public const string Suppliers = "suppliers";
     public const string Tax = "tax";
     public const string Products = "products";
+    public const string Stock = "stock";
 
     /// <summary>
     /// Enabled whatever the plan says (TS-009 step 2); <c>dashboard</c> and <c>settings</c> are too, but have no permissions.
@@ -47,7 +48,7 @@ public static class ModuleCatalogue
         Module(7, "suppliers", "Suppliers", View, Create, Edit, Delete, Export),
         Module(8, "tax", "Tax", View, Create, Edit, Delete),
         Module(9, "products", "Products", View, Create, Edit, Delete, Export),
-        Module(10, "stock", "Stock", View, Create, Edit, Export),
+        Module(10, Stock, "Stock", View, Create, Edit, Export),
         Module(11, "raw_materials", "Raw materials", View, Create, Edit, Delete, Export),
         Module(12, "packing_items", "Packing items", View, Create, Edit, Delete, Export),
         Module(13, "labels", "Labels", View, Create, Edit, Delete, Export),

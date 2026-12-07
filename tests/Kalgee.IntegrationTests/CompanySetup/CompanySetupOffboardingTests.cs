@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using Kalgee.Application.Files;
 using Kalgee.Application.Platform.Offboarding;
 using Kalgee.Application.Secrets;
+using Kalgee.Domain.Stock;
 using Kalgee.Infrastructure.Jobs;
 using Kalgee.Infrastructure.Offboarding;
 using Kalgee.IntegrationTests.Companies;
@@ -22,6 +23,7 @@ namespace Kalgee.IntegrationTests.CompanySetup;
 [Trait("Batch", "WB-1.3.2")]
 [Trait("Batch", "WB-1.3.3")]
 [Trait("Batch", "WB-1.4.1")]
+[Trait("Batch", "WB-1.4.2")]
 [Trait("Scenario", "BE-T-148")]
 public sealed class CompanySetupOffboardingTests : CompanyTestBase
 {
@@ -34,7 +36,8 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
 
     private static readonly string[] NewTables =
         ["company_settings", "master_configuration", "units", "unit_conversions", "categories", "brands", "suppliers", "company_tax_defaults",
-        "tax_rate_changes", "import_jobs", "import_rows", "products", "product_images", "product_compliance", "stock_items"];
+        "tax_rate_changes", "import_jobs", "import_rows", "products", "product_images", "product_compliance", "stock_items",
+        "inventory_lots", "stock_batches", "stock_movements", "stock_adjustments", "approval_requests"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -52,8 +55,8 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
     [Fact]
     public async Task ExportHoldsTheSetupWithoutSecrets_AndThePurgeRemovesItWithTheSecrets_OfThatCompanyOnly()
     {
-        await SeedAsync(await AsAsync(AshaId));
-        await SeedAsync(await AsAsync(ChitraId));
+        await SeedAsync(await AsAsync(AshaId), CompanyA);
+        await SeedAsync(await AsAsync(ChitraId), CompanyB);
         var platformScope = SecretScopes.Platform;
         await InScopeAsync(async services =>
         {
@@ -111,7 +114,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
     }
 
     /// <summary>A row in every new table and the secrets (bank number and a key), made through the API.</summary>
-    private static async Task SeedAsync(HttpClient admin)
+    private async Task SeedAsync(HttpClient admin, Guid companyId)
     {
         await ExpectAsync(admin.PatchAsJsonAsync("/v1/company/settings", new { version = 0, bankAccountNumber = AccountNumber }), HttpStatusCode.OK);
         await ExpectAsync(
@@ -124,7 +127,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         var category = await CreateAsync(admin, "/v1/categories", new { name = "Tools", profileCode = "other" });
         await CreateAsync(admin, "/v1/categories", new { name = "Drills", profileCode = "other", parentId = category });
         await CreateAsync(admin, "/v1/brands", new { name = "Sample Brand" });
-        await CreateAsync(admin, "/v1/suppliers", new { name = "Sample Supplier", stateCode = "24" });
+        var supplierId = await CreateAsync(admin, "/v1/suppliers", new { name = "Sample Supplier", stateCode = "24" });
         await ExpectAsync(
             admin.PutAsJsonAsync("/v1/company/tax-defaults", new { cgstRate = 9, sgstRate = 9, igstRate = 18, pricesIncludeTax = false, version = 0 }),
             HttpStatusCode.OK);
@@ -142,6 +145,35 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         };
         upload.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         await ExpectAsync(admin.SendAsync(upload), HttpStatusCode.Created);
+
+        // Stock (WB-1.4.2): a batch and a lot with their ledger rows, and a staff adjustment waiting for approval.
+        var stockItemId = (await ExpectAsync(admin.GetAsync($"/v1/products/{productId}"), HttpStatusCode.OK)).GetProperty("stockItemId").GetGuid();
+        await CreateStockAsync(admin, new { stockItemId, lines = new[] { new { quantity = 100, unitCost = 100, expiryDate = "2030-12-31" } } });
+        Guid rawMaterialId;
+        await using (var db = Factory.CreateDbContext(companyId))
+        {
+            var rawMaterial = new StockItem { ItemType = StockItemType.RawMaterial, RefId = Guid.NewGuid(), UnitId = pcs, HoldingKind = HoldingKind.Lot };
+            db.StockItems.Add(rawMaterial);
+            await db.SaveChangesAsync();
+            rawMaterialId = rawMaterial.Id;
+        }
+
+        await CreateStockAsync(admin, new { stockItemId = rawMaterialId, lines = new[] { new { quantity = 10, unitCost = 5, supplierId } } });
+        var role = await AddRoleAsync(companyId, "Stock clerk", "stock:view", "stock:edit");
+        var clerk = await AsAsync(await AddStaffAsync(companyId, $"Clerk {companyId:N}", role));
+        using var adjustment = new HttpRequestMessage(HttpMethod.Post, "/v1/stock/adjustments")
+        {
+            Content = JsonContent.Create(new { stockItemId, direction = "reduce", quantity = 60, reason = "Damaged in store" }),
+        };
+        adjustment.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        await ExpectAsync(clerk.SendAsync(adjustment), HttpStatusCode.Accepted);
+    }
+
+    private static async Task CreateStockAsync(HttpClient client, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/stock/opening") { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        await ExpectAsync(client.SendAsync(request), HttpStatusCode.Created);
     }
 
     private static async Task<Guid> CreateAsync(HttpClient client, string url, object body)

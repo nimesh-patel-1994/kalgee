@@ -11,6 +11,7 @@ import { newCompanyMocks } from './mock-onboarding.ts'
 import { productsMock } from './mock-products.ts'
 import { platformMock } from './mock-platform.ts'
 import { setupMock } from './mock-setup.ts'
+import { stockMock } from './mock-stock.ts'
 
 // Contract guard for the mock: these bodies are typed by the types generated from docs/api-contract.yaml (the API is
 // compared with the same file by BE-T-012), so `npm run typecheck` fails when the mock drifts from the contract.
@@ -63,7 +64,10 @@ export async function mockApi(
     companyInvoice = false,
     mayExport = false,
     newCompany = false,
+    stockStaff = false,
   }: {
+    /** The staff member's role (Sales) may also view and adjust stock (WB-1.4.2). */
+    stockStaff?: boolean
     /** The company a Super Admin creates starts empty, and its imports read the demo files of MS-1.3 (J-7). */
     newCompany?: boolean
     /** The signed-in user holds `export` on every module. */
@@ -76,7 +80,7 @@ export async function mockApi(
     planExpiredAtStaffLimit?: boolean
   } = {},
 ): Promise<MockApi> {
-  const access = accessMock()
+  const access = accessMock({ salesStock: stockStaff })
   const platform = platformMock()
   const companies = companyMock({ offboardingOpen: platform.openFor })
   const fresh = newCompany ? newCompanyMocks({ access, companies, companyId: () => companyAdmin?.record.companyId ?? '' }) : undefined
@@ -84,6 +88,7 @@ export async function mockApi(
   const masters = fresh?.masters ?? mastersMock()
   const imports = fresh?.imports ?? importsMock()
   const products = productsMock(() => masters.state.defaults)
+  const stock = stockMock()
   const billing = billingMock({ companyFacts: companies.billingFacts, offboardingOpen: platform.openFor, onPaid: companies.paid })
   if (companyInvoice && me.company) billing.seedCompanyInvoice(me.company.id ?? '', me.company.name ?? '')
   /** The signed-in staff member; undefined while it is the account chosen with `role`. */
@@ -219,6 +224,7 @@ export async function mockApi(
     }
     if (await imports.handle(route, { can: (module, action) => (mayExport && action === 'export') || can(module, action) })) return
     if (await products.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
+    if (await stock.handle(route, { companyAdmin: isCompanyAdmin || impersonation !== null, can, name: impersonation ? OWNER.fullName : profile().fullName })) return
     if (await masters.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
     if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null, companyAdmin: isCompanyAdmin })) return
     if (await platform.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null }, companies)) return

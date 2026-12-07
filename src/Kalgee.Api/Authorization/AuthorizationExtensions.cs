@@ -83,7 +83,7 @@ public static class AuthorizationExtensions
         where TBuilder : IEndpointConventionBuilder =>
         builder.RequireAuthorization(CompanySetupPolicy);
 
-    /// <summary>For the Company Admin alone, never through a 'login as' token (the company's subscription billing, approvals).</summary>
+    /// <summary>For the Company Admin alone, never through a 'login as' token (the company's subscription billing).</summary>
     public static TBuilder RequireCompanyAdmin<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
         builder.RequireAuthorization(CompanyAdminPolicy);

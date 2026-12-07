@@ -111,6 +111,10 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
         {
             httpContext.Response.Headers.RetryAfter = throttled.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
         }
+        else if (exception is ConflictException { RetryAfterSeconds: { } retryAfter })
+        {
+            httpContext.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
+        }
 
         httpContext.Response.StatusCode = problem.Status ?? 500;
         return await _problems.TryWriteAsync(new ProblemDetailsContext
@@ -119,6 +123,15 @@ public sealed partial class ProblemDetailsExceptionHandler : IExceptionHandler
             ProblemDetails = problem,
             Exception = exception,
         });
+    }
+
+    /// <summary>The problem body the handler writes for <paramref name="exception"/>, for a response stored with an Idempotency-Key.</summary>
+    internal static ProblemDetails ToProblem(Exception exception, string traceId)
+    {
+        var problem = Map(exception);
+        problem.Type = ProblemCodes.TypePrefix + problem.Extensions["code"];
+        problem.Extensions["traceId"] = traceId;
+        return problem;
     }
 
     private static ProblemDetails Map(Exception exception) => exception switch

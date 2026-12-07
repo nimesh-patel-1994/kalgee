@@ -1,4 +1,5 @@
 using Kalgee.Domain.Access;
+using Kalgee.Domain.Approvals;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
@@ -112,8 +113,19 @@ public interface IAppDbContext
 
     DbSet<ProductCompliance> ProductCompliances { get; }
 
-    /// <summary>The stock row of each stockable item; only the row exists before the stock engine (WB-1.4.2).</summary>
+    /// <summary>The stock row of each stockable item; its quantity is written by the stock engine only (SD-106).</summary>
     DbSet<StockItem> StockItems { get; }
+
+    DbSet<InventoryLot> InventoryLots { get; }
+
+    DbSet<StockBatch> StockBatches { get; }
+
+    /// <summary>Append-only ledger (TS-017); rows are added by the stock engine only.</summary>
+    DbSet<StockMovement> StockMovements { get; }
+
+    DbSet<StockAdjustment> StockAdjustments { get; }
+
+    DbSet<ApprovalRequest> ApprovalRequests { get; }
 
     DbSet<Supplier> Suppliers { get; }
 
@@ -154,6 +166,12 @@ public interface IAppDbContext
 
     /// <summary>Waits for the lock of the company's categories and holds it until the current transaction ends.</summary>
     Task LockCompanyCategoriesAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// TS-017.Q4: locks the company's stock rows of <paramref name="stockItemIds"/> in id order (<c>FOR UPDATE</c>, waiting at most
+    /// 5 s, then the database error <c>55P03</c>) until the current transaction ends; returns the ids found.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> LockStockItemsAsync(Guid companyId, IReadOnlyCollection<Guid> stockItemIds, CancellationToken cancellationToken);
 
     /// <summary>Waits for the lock of an import job and holds it until the current transaction ends.</summary>
     Task LockImportJobAsync(Guid jobId, CancellationToken cancellationToken);

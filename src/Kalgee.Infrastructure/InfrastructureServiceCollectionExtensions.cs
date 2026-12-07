@@ -1,6 +1,7 @@
 using FluentValidation;
 
 using Kalgee.Application.Access;
+using Kalgee.Application.Approvals;
 using Kalgee.Application.Audit;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Auth.Dtos;
@@ -24,6 +25,7 @@ using Kalgee.Application.Profile;
 using Kalgee.Application.Reference;
 using Kalgee.Application.Secrets;
 using Kalgee.Application.Staff;
+using Kalgee.Application.Stock;
 using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Tax;
 using Kalgee.Application.Users;
@@ -79,6 +81,7 @@ public static class InfrastructureServiceCollectionExtensions
         AddCompanies(services);
         AddCompanySetup(services);
         AddProducts(services);
+        AddStock(services);
         AddImports(services);
         AddSubscriptions(services);
         AddNotifications(services);
@@ -165,6 +168,20 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IValidator<ProductUpdateRequest>, ProductUpdateRequestValidator>();
         services.AddScoped<IValidator<ProductImagesUpdateRequest>, ProductImagesUpdateRequestValidator>();
         services.AddScoped<IValidator<ApplyTaxDefaultRequest>, ApplyTaxDefaultRequestValidator>();
+    }
+
+    /// <summary>The stock engine, opening stock, adjustments and approvals (TS-017).</summary>
+    private static void AddStock(IServiceCollection services)
+    {
+        services.AddScoped<StockPostingService>();
+        services.AddScoped<StockQueryService>();
+        services.AddScoped<OpeningStockService>();
+        services.AddScoped<AdjustmentService>();
+        services.AddScoped<ApprovalService>();
+        services.AddScoped<IPriceHistoryWriter, NoPriceHistoryWriter>();
+        services.AddScoped<IValidator<OpeningStockRequest>, OpeningStockRequestValidator>();
+        services.AddScoped<IValidator<StockAdjustmentRequest>, StockAdjustmentRequestValidator>();
+        services.AddScoped<IValidator<ApprovalDecision>, ApprovalDecisionValidator>();
     }
 
     /// <summary>Import and export of the masters (TS-015).</summary>

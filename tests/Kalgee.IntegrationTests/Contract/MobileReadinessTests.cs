@@ -47,6 +47,7 @@ public sealed class MobileReadinessTests : IDisposable
     }
 
     [Fact]
+    [Trait("Batch", "WB-1.4.2")]
     [Trait("Scenario", "BE-T-074")]
     public void Lists_UseThePageEnvelopeAndTakePageAndPageSize()
     {
@@ -69,7 +70,7 @@ public sealed class MobileReadinessTests : IDisposable
                 }
 
                 lists++;
-                if (!schema.TryGetProperty("$ref", out var reference) || !reference.GetString()!.StartsWith("#/components/schemas/Page", StringComparison.Ordinal))
+                if (!IsPageEnvelope(schema, body))
                 {
                     problems.Add($"{operation.Id}: the list is not a Page* envelope.");
                 }
@@ -156,6 +157,26 @@ public sealed class MobileReadinessTests : IDisposable
         Assert.Contains(BuiltEndpoints(), e => string.Equals(e.Method, method, StringComparison.OrdinalIgnoreCase) && e.Path == path);
     }
 
+    /// <summary>
+    /// Stock postings (TS-017 MS-1.4 step 8, SEC-BE-019): a mobile retry must never post twice, so the key is required in the contract
+    /// and in the API, and the posting completes it in its own transaction.
+    /// </summary>
+    [Theory]
+    [Trait("Batch", "WB-1.4.2")]
+    [Trait("Scenario", "BE-T-074")]
+    [InlineData("postOpeningStock", "POST", "/v1/stock/opening")]
+    [InlineData("createStockAdjustment", "POST", "/v1/stock/adjustments")]
+    [InlineData("approveRequest", "POST", "/v1/approvals/{approvalId}/approve")]
+    public void PostingRoutes_RequireTheKey(string operationId, string method, string path)
+    {
+        var operation = DetailedOperations().Single(o => o.Id == operationId);
+        var key = Parameters(operation.Node).Single(p => p.GetProperty("name").GetString() == IdempotencyFilter.HeaderName);
+        Assert.True(key.TryGetProperty("required", out var required) && string.Equals(required.ToString(), "true", StringComparison.OrdinalIgnoreCase), $"{operationId}: the contract must require Idempotency-Key.");
+
+        var accepted = BuiltEndpoints().Single(e => e.Method == method && e.Path == path).Endpoint.Metadata.GetMetadata<IdempotencyKeyAccepted>();
+        Assert.Equal(new IdempotencyKeyAccepted(Required: true, CompletesInTransaction: true), accepted);
+    }
+
     private IEnumerable<(string Method, string Path, RouteEndpoint Endpoint)> BuiltEndpoints() =>
         ApiRoutes.Of(_factory.Services.GetRequiredService<EndpointDataSource>().Endpoints);
 
@@ -186,6 +207,12 @@ public sealed class MobileReadinessTests : IDisposable
     private static bool IsArray(JsonElement schema) => schema.TryGetProperty("type", out var type) && type.GetString() == "array";
 
     /// <summary>An object with an <c>items</c> array, also inside <c>allOf</c> (the shape of a page).</summary>
+    /// <summary>A Page* schema, or one built on PageMeta with its own items and totals (a report: price history, valuation).</summary>
+    private static bool IsPageEnvelope(JsonElement schema, JsonElement resolved) =>
+        (schema.TryGetProperty("$ref", out var reference) && reference.GetString()!.StartsWith("#/components/schemas/Page", StringComparison.Ordinal))
+        || (resolved.TryGetProperty("allOf", out var allOf) && allOf.EnumerateArray().Any(part =>
+            part.TryGetProperty("$ref", out var partRef) && partRef.GetString() == "#/components/schemas/PageMeta"));
+
     private static bool HasItems(JsonElement schema) =>
         (schema.TryGetProperty("properties", out var properties) && properties.TryGetProperty("items", out var items) && IsArray(Resolve(items)))
         || (schema.TryGetProperty("allOf", out var allOf) && allOf.EnumerateArray().Any(part => HasItems(Resolve(part))));

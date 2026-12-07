@@ -39,3 +39,8 @@ export const ActivityPage = lazy(() => import('@/features/activity/ActivityPage'
 export const OffboardingPage = lazy(() => import('@/features/offboarding/OffboardingPage'))
 export const ProductsPage = lazy(() => import('@/features/products/ProductsPage'))
 export const ProductFormPage = lazy(() => import('@/features/products/ProductFormPage'))
+export const StockPage = lazy(() => import('@/features/stock/StockPage'))
+export const StockDetailPage = lazy(() => import('@/features/stock/StockDetailPage'))
+export const OpeningStockPage = lazy(() => import('@/features/stock/OpeningStockPage'))
+export const AdjustmentsPage = lazy(() => import('@/features/stock/AdjustmentsPage'))
+export const ApprovalsPage = lazy(() => import('@/features/approvals/ApprovalsPage'))

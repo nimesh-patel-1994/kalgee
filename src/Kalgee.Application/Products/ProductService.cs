@@ -82,8 +82,7 @@ public sealed class ProductService
         RowVersion.Ensure(product, request.Version);
         var resolved = await ResolveAsync(request, cancellationToken);
         var stock = await StockOfAsync(productId, cancellationToken);
-        // shortcut(BE-050): no stock movement exists before WB-1.4.2, so stock on hand stands for "has moved"; upgrade there.
-        if (request.UnitId != product.UnitId && stock.OnHandQty != 0)
+        if (request.UnitId != product.UnitId && await HasMovedAsync(stock.Id, cancellationToken))
         {
             throw new BusinessRuleException(ProductProblemCodes.UnitLocked, "The unit cannot change once the product has had stock movements.");
         }
@@ -125,8 +124,8 @@ public sealed class ProductService
     {
         var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == productId, cancellationToken) ?? throw new NotFoundException();
         var stock = await StockOfAsync(productId, cancellationToken);
-        // shortcut(BE-050): stock movements (WB-1.4.2) and labels (WB-1.4.3) do not exist yet; stock on hand stands in for them.
-        if (stock.OnHandQty != 0 || await _db.TaxRateChanges.AnyAsync(c => c.ProductId == productId, cancellationToken))
+        // shortcut(BE-050): labels arrive with WB-1.4.3; a product with labels is not seen as in use until then.
+        if (await HasMovedAsync(stock.Id, cancellationToken) || await _db.TaxRateChanges.AnyAsync(c => c.ProductId == productId, cancellationToken))
         {
             throw InUse();
         }
@@ -221,6 +220,10 @@ public sealed class ProductService
 
     private async Task<StockItem> StockOfAsync(Guid productId, CancellationToken cancellationToken) =>
         await _db.StockItems.FirstAsync(s => s.ItemType == StockItemType.FinishedGood && s.RefId == productId, cancellationToken);
+
+    /// <summary>A product has moved once its stock item has a ledger row (TS-016; unit lock and in-use).</summary>
+    private Task<bool> HasMovedAsync(Guid stockItemId, CancellationToken cancellationToken) =>
+        _db.StockMovements.AnyAsync(m => m.StockItemId == stockItemId, cancellationToken);
 
     /// <summary>The transaction of this write, or null when the caller (an import) has one already; the plan limit needs it either way.</summary>
     private async Task<IDbContextTransaction?> BeginAsync(CancellationToken cancellationToken) =>

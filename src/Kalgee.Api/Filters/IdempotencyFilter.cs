@@ -30,9 +30,10 @@ public sealed class IdempotencyFilter : IEndpointFilter
         var http = context.HttpContext;
         var services = http.RequestServices;
         var user = services.GetRequiredService<ICurrentUser>();
+        var accepted = http.GetEndpoint()?.Metadata.GetMetadata<IdempotencyKeyAccepted>();
         if (!http.Request.Headers.TryGetValue(HeaderName, out var header) || user.UserId is not { } userId)
         {
-            return user.UserId is not null && http.GetEndpoint()?.Metadata.GetMetadata<IdempotencyKeyAccepted>() is { Required: true }
+            return user.UserId is not null && accepted is { Required: true }
                 ? throw new ValidationFailedException(HeaderName, "Idempotency-Key is required.")
                 : await next(context);
         }
@@ -50,6 +51,7 @@ public sealed class IdempotencyFilter : IEndpointFilter
             http.Request.Method,
             http.Request.Path.Value + http.Request.QueryString.Value,
             await HashRequestAsync(http.Request, http.RequestAborted),
+            accepted?.CompletesInTransaction ?? false,
             http.RequestAborted);
 
         switch (decision.Outcome)
@@ -57,11 +59,17 @@ public sealed class IdempotencyFilter : IEndpointFilter
             case IdempotencyOutcome.Replay:
                 return decision.ResponseBody is null
                     ? Results.StatusCode(decision.ResponseStatus ?? StatusCodes.Status200OK)
-                    : Results.Text(decision.ResponseBody, "application/json", statusCode: decision.ResponseStatus);
+                    : Results.Text(decision.ResponseBody, decision.ResponseStatus >= 400 ? "application/problem+json" : "application/json", statusCode: decision.ResponseStatus);
             case IdempotencyOutcome.InProgress:
                 throw new ConflictException(Errors.ProblemCodes.IdempotencyInProgress, "A request with this Idempotency-Key is still running.");
             case IdempotencyOutcome.Mismatch:
                 throw new BusinessRuleException(Errors.ProblemCodes.IdempotencyKeyReused, "This Idempotency-Key was already used for a different request.");
+        }
+
+        var inTransaction = services.GetRequiredService<IdempotencyContext>();
+        if (accepted is { CompletesInTransaction: true })
+        {
+            inTransaction.Start(decision.RecordId, decision.Lease, System.Diagnostics.Activity.Current?.Id ?? http.TraceIdentifier);
         }
 
         object? result;
@@ -71,13 +79,19 @@ public sealed class IdempotencyFilter : IEndpointFilter
         }
         catch
         {
-            await store.ReleaseAsync(decision.RecordId, CancellationToken.None);
+            // A record the posting completed and committed is kept; an unfinished one is removed.
+            await store.ReleaseAsync(decision.RecordId, decision.Lease, CancellationToken.None);
             throw;
+        }
+
+        if (inTransaction.Completed)
+        {
+            return result;
         }
 
         if (result is IResult and not IStatusCodeHttpResult)
         {
-            await store.ReleaseAsync(decision.RecordId, CancellationToken.None);
+            await store.ReleaseAsync(decision.RecordId, decision.Lease, CancellationToken.None);
             throw new InvalidOperationException("An endpoint with WithIdempotency must return a result that has a status code.");
         }
 
@@ -92,11 +106,11 @@ public sealed class IdempotencyFilter : IEndpointFilter
                 body = JsonSerializer.Serialize(payload, payload.GetType(), json);
             }
 
-            await store.CompleteAsync(decision.RecordId, statusCode, body, CancellationToken.None);
+            await store.CompleteAsync(decision.RecordId, decision.Lease, statusCode, body, CancellationToken.None);
         }
         else
         {
-            await store.ReleaseAsync(decision.RecordId, CancellationToken.None);
+            await store.ReleaseAsync(decision.RecordId, decision.Lease, CancellationToken.None);
         }
 
         return result;
@@ -122,7 +136,18 @@ public static class IdempotencyFilterExtensions
         ArgumentNullException.ThrowIfNull(builder);
         return builder.WithMetadata(new IdempotencyKeyAccepted(required)).AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
     }
+
+    /// <summary>
+    /// A stock posting: the key is required, the service completes it in its transaction (<c>IIdempotencyContext</c>) and a stale
+    /// unfinished record of the same request may be taken over (TS-017 MS-1.4 step 8, SEC-BE-019).
+    /// </summary>
+    public static RouteHandlerBuilder WithPostingIdempotency(this RouteHandlerBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.WithMetadata(new IdempotencyKeyAccepted(Required: true, CompletesInTransaction: true))
+            .AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
+    }
 }
 
 /// <summary>Endpoint metadata of a create that accepts <c>Idempotency-Key</c>; the mobile-readiness check reads it (TS-007).</summary>
-public sealed record IdempotencyKeyAccepted(bool Required = false);
+public sealed record IdempotencyKeyAccepted(bool Required = false, bool CompletesInTransaction = false);

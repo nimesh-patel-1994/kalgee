@@ -7,6 +7,7 @@ using Kalgee.Application.Imports;
 using Kalgee.Application.Masters;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Products;
+using Kalgee.Application.Stock;
 using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Tax;
 
@@ -76,6 +77,12 @@ public static class ProblemCodes
     public const string UnitLocked = ProductProblemCodes.UnitLocked;
     public const string ProductInUse = ProductProblemCodes.ProductInUse;
     public const string ImageInUse = ProductProblemCodes.ImageInUse;
+    public const string InsufficientStock = StockProblemCodes.InsufficientStock;
+    public const string StockBusy = StockProblemCodes.StockBusy;
+    public const string OpeningStockClosed = StockProblemCodes.OpeningStockClosed;
+    public const string HoldingNumberTaken = StockProblemCodes.HoldingNumberTaken;
+    public const string ApprovalAlreadyDecided = StockProblemCodes.ApprovalAlreadyDecided;
+    public const string ApprovalFailed = StockProblemCodes.ApprovalFailed;
     public const string ImageTooLarge = ImageRenditionService.TooLarge;
     public const string ImageUnreadable = ImageRenditionService.Unreadable;
     public const string SupplierNameTaken = SupplierProblemCodes.SupplierNameTaken;

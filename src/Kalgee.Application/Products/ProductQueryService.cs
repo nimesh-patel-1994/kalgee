@@ -87,6 +87,7 @@ public sealed class ProductQueryService
         var product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId, cancellationToken) ?? throw new NotFoundException();
         var unit = await _db.Units.AsNoTracking().FirstAsync(u => u.Id == product.UnitId, cancellationToken);
         var stock = await _db.StockItems.AsNoTracking().FirstAsync(s => s.ItemType == StockItemType.FinishedGood && s.RefId == productId, cancellationToken);
+        var moved = await _db.StockMovements.AnyAsync(m => m.StockItemId == stock.Id, cancellationToken);
         var category = await CategoryOfAsync(product, cancellationToken);
         var brandName = product.BrandId is { } brandId
             ? await _db.Brands.AsNoTracking().Where(b => b.Id == brandId).Select(b => b.Name).FirstOrDefaultAsync(cancellationToken)
@@ -115,8 +116,7 @@ public sealed class ProductQueryService
             Compliance = values is null ? new Dictionary<string, string>() : JsonSerializer.Deserialize<Dictionary<string, string>>(values),
             CategoryIsGlobal = product.GlobalCategoryId is not null,
             BrandName = brandName,
-            // shortcut(BE-050): no stock movement exists before WB-1.4.2, so stock on hand stands for "has moved"; upgrade there.
-            UnitLocked = stock.OnHandQty != 0,
+            UnitLocked = moved,
         };
     }
 

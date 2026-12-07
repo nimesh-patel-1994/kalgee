@@ -4,6 +4,16 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-07 19:15: WB-1.4.2 DONE (CHG-102)
+- Done-when PASS; tester PASS after one test-fix round (docs/test-results/WB-1.4.2.md, 6 manual checks on a throwaway database). Review: 2 rounds (round 1 major double-posting on idempotency takeover, fixed). Calibration 7 points for 15 weekly points; rolling 11.4. Usage: 5-hour 84%, 7-day 15%. Nothing committed; base 2749aa0.
+- Waiting for the developer: approval notifications (contract change, BE-054 stays IN-PROGRESS); contract text for 422 `approval-failed`; re-size of the batches not started (proposal: no move inside MS-1.4, WB-1.4.3 at 8 points fits 11.4 and WB-1.4.4 is integration; apply the measured figure at the Phase 2 re-plan); commit and push.
+- Next: WB-1.4.3 (raw material, packing and label stock, alerts, valuation) in a fresh session, `/batch next`.
+
+## 2026-12-07 17:00: WB-1.4.2 ACTIVE (stock engine)
+- Items: BE-051 to BE-055, UI-046 to UI-049, SEC-BE-019, SEC-BE-020, SEC-UI-009; migration Ms14StockEngine. Base 2749aa0 (WB-1.4.1 committed). Budget: weekly window reset, 0% to 18% (developer reported about 0%, 5-hour 0%).
+- Re-size proposal from CHG-097 (rolling 12.1 points per batch) is still waiting for the developer; WB-1.4.2 runs as planned (7 points).
+- Next: backend and admin builders, review, tester, Done-when, close-out.
+
 ## 2026-12-06 21:42: WB-1.4.1 DONE (CHG-097)
 - Tester PASS (docs/test-results/WB-1.4.1.md). Statuses and FEATURE.html done; secret scan clean. Calibration: 8 points for 12 weekly points (71% to 83%), rolling 12.1 points per batch; re-size of the batches not started proposed, NOT applied (waits for the developer). Timeline redated. Nothing committed; base f9f917d.
 - Next: WB-1.4.2 (stock engine) in a fresh session. Developer manual checks listed in the test report (use a throwaway database).

@@ -27,6 +27,9 @@ public sealed class ConflictException : AppException
         : base(code, message)
     {
     }
+
+    /// <summary>Sent as <c>Retry-After</c> when the client may simply try again (<c>stock-busy</c>).</summary>
+    public int? RetryAfterSeconds { get; init; }
 }
 
 public sealed class BusinessRuleException : AppException

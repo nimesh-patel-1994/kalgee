@@ -259,6 +259,34 @@ public static class SchemaSql
     /// <summary>The purge role may read and delete the product tables (offboarding, TS-011 step 8).</summary>
     public const string ProductGrants = "grant select, delete on products, product_images, product_compliance, stock_items to kalgee_purge;";
 
+    /// <summary>
+    /// The stock engine (TS-017, tech spec 3.3): the FEFO indexes of the holdings (expiry with none last, only holdings with stock), the
+    /// ledger append-only for every role but the purge role (as <c>audit_log</c>), the application role without update, delete and
+    /// truncate on it, and the purge role's rights on the new tenant tables.
+    /// </summary>
+    public const string StockEngine = """
+        create index ix_inventory_lots_fefo on inventory_lots (company_id, stock_item_id, expiry_date nulls last, received_at, id)
+            where qty_on_hand > 0;
+        create index ix_stock_batches_fefo on stock_batches (company_id, stock_item_id, expiry_date nulls last, received_at, id)
+            where qty_on_hand > 0;
+        create or replace function kalgee_stock_movements_append_only() returns trigger language plpgsql as $$
+        begin
+            if tg_op = 'DELETE' and current_user = 'kalgee_purge' then
+                return old;
+            end if;
+            raise exception 'stock_movements is append-only';
+        end
+        $$;
+        create trigger trg_stock_movements_append_only before update or delete on stock_movements
+            for each row execute function kalgee_stock_movements_append_only();
+        create trigger trg_stock_movements_no_truncate before truncate on stock_movements
+            for each statement execute function kalgee_stock_movements_append_only();
+        revoke update, delete, truncate on stock_movements from kalgee_app;
+        grant select, delete on inventory_lots, stock_batches, stock_movements, stock_adjustments, approval_requests to kalgee_purge;
+        """;
+
+    public const string DropStockEngineFunction = "drop function if exists kalgee_stock_movements_append_only() cascade;";
+
     public const string RevokeLeastPrivilege = """
         alter default privileges in schema public revoke select, insert, update, delete on tables from kalgee_app;
         alter default privileges in schema public revoke usage, select on sequences from kalgee_app;

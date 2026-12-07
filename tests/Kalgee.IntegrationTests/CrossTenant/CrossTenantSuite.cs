@@ -7,6 +7,7 @@ using Kalgee.Domain.Access;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
+using Kalgee.Domain.Stock;
 using Kalgee.Domain.Usage;
 using Kalgee.IntegrationTests.Companies;
 using Kalgee.IntegrationTests.TestSupport;
@@ -65,6 +66,14 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/suppliers/{supplierId}"] = r => r.SupplierId,
         ["/v1/unit-conversions/{conversionId}"] = r => r.ConversionId,
         ["/v1/units/{unitId}"] = r => r.UnitId,
+        ["/v1/stock/items/{stockItemId}"] = r => r.StockItemId,
+        ["/v1/approvals/{approvalId}"] = r => r.ApprovalId,
+    };
+
+    /// <summary>A query a route needs besides its ids, so that the refusal cannot be a binding error.</summary>
+    private static readonly Dictionary<string, string> RouteQueries = new()
+    {
+        ["GET /v1/stock/items/{stockItemId}/allocation-preview"] = "?quantity=1",
     };
 
     /// <summary>A valid body for every id route that reads one, so that the refusal cannot be a validation error.</summary>
@@ -96,6 +105,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/suppliers/{supplierId}"] = _ => new { name = "Renamed supplier", stateCode = "24", version = 0 },
         ["PUT /v1/products/{productId}"] = r => new { name = "Renamed product", sku = $"REN-{r.ProductId:N}", categoryId = r.OwnCategoryId, unitId = r.BaseUnitId, mrp = 100, sellingPrice = 95, hsnCode = "2106", taxType = "exempt", taxOnDefault = false, version = 0 },
         ["PUT /v1/products/{productId}/images"] = _ => new { fileIds = Array.Empty<Guid>(), version = 0 },
+        ["POST /v1/approvals/{approvalId}/approve"] = _ => new { version = 0 },
+        ["POST /v1/approvals/{approvalId}/reject"] = _ => new { version = 0, note = "Checked by the cross-tenant suite" },
     };
 
     /// <summary>Every id a query or a body takes: what company A is answered when it sends the one of company B.</summary>
@@ -187,6 +198,22 @@ public sealed class CrossTenantSuite : CompanyTestBase
             RefusedWhenActingAs = true,
         },
 
+        // Stock (WB-1.4.2): items, holdings and suppliers are the company's own; a filter by another company's item matches nothing.
+        ["GET /v1/stock/items/{stockItemId}/allocation-preview query:holdingId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Get($"/v1/stock/items/{own.StockItemId}/allocation-preview?quantity=1&holdingId={other.BatchId}"))),
+        ["GET /v1/stock/adjustments query:stockItemId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/stock/adjustments?stockItemId={other.StockItemId}"))),
+        ["POST /v1/stock/opening body:stockItemId"] = new(HttpStatusCode.NotFound, (_, _, other) =>
+            Task.FromResult(Posting("/v1/stock/opening", new { stockItemId = other.StockItemId, lines = new[] { new { quantity = 1, unitCost = 1, expiryDate = "2030-12-31" } } }))),
+        ["POST /v1/stock/opening body:lines.supplierId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/stock/opening", new { stockItemId = own.LotItemId, lines = new[] { new { quantity = 1, unitCost = 1, supplierId = other.SupplierId } } }))),
+        ["POST /v1/stock/adjustments body:stockItemId"] = new(HttpStatusCode.NotFound, (_, _, other) =>
+            Task.FromResult(Posting("/v1/stock/adjustments", new { stockItemId = other.StockItemId, direction = "add", quantity = 1, reason = "Cross-tenant check", holdingId = other.BatchId }))),
+        ["POST /v1/stock/adjustments body:holdingId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/stock/adjustments", new { stockItemId = own.StockItemId, direction = "add", quantity = 1, reason = "Cross-tenant check", holdingId = other.BatchId }))),
+        ["POST /v1/stock/adjustments body:newHolding.supplierId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/stock/adjustments", new { stockItemId = own.LotItemId, direction = "add", quantity = 1, reason = "Cross-tenant check", newHolding = new { quantity = 1, unitCost = 1, supplierId = other.SupplierId } }))),
+
         // The contract of the profile has no 404: a logo that is not the company's own is a field error.
         ["PATCH /v1/company/profile body:logoFileId"] = new(HttpStatusCode.BadRequest, async (caller, _, other) =>
             Send(HttpMethod.Patch, "/v1/company/profile", new { version = await VersionAsync(caller, "/v1/company/profile"), logoFileId = other.LogoFileId })),
@@ -212,11 +239,16 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static readonly HashSet<string> CompanyReads =
     [
         "/v1/audit-log", "/v1/auth/sessions", "/v1/brands", "/v1/categories", "/v1/suppliers", "/v1/tax/rate-changes", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
-        "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units",
+        "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units", "/v1/stock/adjustments", "/v1/approvals",
     ];
 
-    /// <summary>Reads without a route parameter that need ids in the query; the cases of <see cref="ForeignIds"/> cover them.</summary>
-    private static readonly HashSet<string> QueryOnlyReads = ["/v1/units/convert"];
+    /// <summary>
+    /// Reads without a route parameter that need a query: the cases of <see cref="ForeignIds"/> cover the unit conversion, and
+    /// <see cref="ReadsWithoutAnId_NeverShowAnotherCompany"/> reads the stock list with its required <c>itemType</c>.
+    /// </summary>
+    private static readonly HashSet<string> QueryOnlyReads = ["/v1/units/convert", StockItems];
+
+    private const string StockItems = "/v1/stock/items";
 
     /// <summary>
     /// Reads that hold no id of any company (the company settings, the Master Configuration and the tax defaults have none; BE-T-135,
@@ -370,6 +402,21 @@ public sealed class CrossTenantSuite : CompanyTestBase
                 Assert.True(idsOfA.Any(id => mine.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)), $"GET {path} shows nothing of company A.");
             }
         }
+
+        // The stock list needs its item type (TS-017.Q1); every type is read.
+        foreach (var itemType in new[] { "finished-good", "raw-material" })
+        {
+            var url = $"{StockItems}?itemType={itemType}&pageSize=100";
+            Guid ItemOf(Records company) => itemType == "finished-good" ? company.StockItemId : company.LotItemId;
+            foreach (var (name, caller, _) in world.CallersOfA)
+            {
+                var body = (await ExpectAsync(caller.GetAsync(url), HttpStatusCode.OK)).GetRawText();
+                Assert.All(idsOfB, id => Assert.False(body.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase), $"{name}: GET {url} shows {id} of company B."));
+                Assert.Contains(ItemOf(world.A).ToString(), body, StringComparison.OrdinalIgnoreCase);
+            }
+
+            Assert.Contains(ItemOf(world.B).ToString(), await world.AdminB.GetStringAsync(url), StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>A new tenant table has to be given a record here, or the checks above would pass on empty answers.</summary>
@@ -474,6 +521,14 @@ public sealed class CrossTenantSuite : CompanyTestBase
 
     private static HttpRequestMessage Send(HttpMethod method, string url, object body) => new(method, url) { Content = JsonContent.Create(body) };
 
+    /// <summary>A POST to a stock posting route, which requires an Idempotency-Key.</summary>
+    private static HttpRequestMessage Posting(string url, object body)
+    {
+        var request = Send(HttpMethod.Post, url, body);
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return request;
+    }
+
     private static string NewEmail() => $"cross.{Guid.NewGuid():N}@example.test";
 
     private static object PlanBody(string name, long version = 0) => new
@@ -481,7 +536,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         name,
         planType = "inventory",
         version,
-        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "suppliers", "tax", "units" } } },
+        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "stock", "suppliers", "tax", "units" } } },
     };
 
     private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
@@ -666,7 +721,37 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await db.SaveChangesAsync();
         }
 
-        return (new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId, ownCategoryId, subCategoryId, brandId, supplierId, importJobId, importRowId, productId, imageFileId), admin);
+        // Stock (WB-1.4.2): a batch of the product, a lot of a raw material (its master arrives with WB-1.4.3, so its stock row is
+        // written directly) and a staff adjustment above the approval value, which waits as an approval request.
+        var stockItemId = (await ExpectAsync(admin.GetAsync($"/v1/products/{productId}"), HttpStatusCode.OK)).GetProperty("stockItemId").GetGuid();
+        var batchId = await OpenStockAsync(admin, new { stockItemId, lines = new[] { new { quantity = 100, unitCost = 100, expiryDate = "2030-12-31" } } });
+        var lotItem = new StockItem { ItemType = StockItemType.RawMaterial, RefId = Guid.NewGuid(), UnitId = baseUnitId, HoldingKind = HoldingKind.Lot };
+        await using (var db = Factory.CreateDbContext(companyId))
+        {
+            db.StockItems.Add(lotItem);
+            await db.SaveChangesAsync();
+        }
+
+        await OpenStockAsync(admin, new { stockItemId = lotItem.Id, lines = new[] { new { quantity = 10, unitCost = 5, supplierId } } });
+        var clerk = await AsAsync(await AddStaffAsync(companyId, $"{name} Clerk", await AddRoleAsync(companyId, $"{name} stock clerk", "stock:view", "stock:edit")));
+        using var adjustment = Posting("/v1/stock/adjustments", new { stockItemId, direction = "reduce", quantity = 60, reason = "Damaged in store" });
+        var approvalId = (await ExpectAsync(clerk.SendAsync(adjustment), HttpStatusCode.Accepted)).GetProperty("approvalRequestId").GetGuid();
+
+        var records = new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId, ownCategoryId, subCategoryId, brandId, supplierId, importJobId, importRowId, productId, imageFileId)
+        {
+            StockItemId = stockItemId,
+            BatchId = batchId,
+            LotItemId = lotItem.Id,
+            ApprovalId = approvalId,
+        };
+        return (records, admin);
+    }
+
+    /// <summary>Opening stock of one line; the id of the batch or lot it made.</summary>
+    private static async Task<Guid> OpenStockAsync(HttpClient admin, object body)
+    {
+        using var request = Posting("/v1/stock/opening", body);
+        return (await ExpectAsync(admin.SendAsync(request), HttpStatusCode.Created)).GetProperty("movements")[0].GetProperty("holdingId").GetGuid();
     }
 
     /// <summary>A valid product that needs no tax default; its SKU is new every time.</summary>
@@ -902,7 +987,18 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static IEnumerable<JsonElement> Parts(JsonElement schema) =>
         new[] { "allOf", "oneOf", "anyOf" }.SelectMany(key => schema.TryGetProperty(key, out var parts) ? parts.EnumerateArray() : Enumerable.Empty<JsonElement>());
 
-    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId, Guid UnitId, Guid BaseUnitId, Guid ConversionId, Guid OwnCategoryId, Guid SubCategoryId, Guid BrandId, Guid SupplierId, Guid ImportJobId, Guid ImportRowId, Guid ProductId, Guid ProductImageFileId);
+    private sealed record Records(Guid CompanyId, Guid AdminId, Guid AdminRoleId, Guid LogoFileId, Guid RoleId, Guid FileId, Guid StaffId, Guid SessionId, Guid PlanId, Guid NotificationId, Guid InvoiceId, Guid AnnouncementId, Guid CategoryId, Guid OffboardingId, Guid UnitId, Guid BaseUnitId, Guid ConversionId, Guid OwnCategoryId, Guid SubCategoryId, Guid BrandId, Guid SupplierId, Guid ImportJobId, Guid ImportRowId, Guid ProductId, Guid ProductImageFileId)
+    {
+        /// <summary>The product's stock item, held in batches.</summary>
+        public Guid StockItemId { get; init; }
+
+        public Guid BatchId { get; init; }
+
+        /// <summary>A raw material's stock item, held in lots.</summary>
+        public Guid LotItemId { get; init; }
+
+        public Guid ApprovalId { get; init; }
+    }
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
     {
@@ -917,7 +1013,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
         /// <summary>The route with every parameter naming the company's record, and its body.</summary>
         public HttpRequestMessage Request(Records company)
         {
-            var url = System.Text.RegularExpressions.Regex.Replace(Path, @"\{\w+\}", match => RouteIds[UpTo(Path, match.Value[1..^1])](company).ToString());
+            var url = System.Text.RegularExpressions.Regex.Replace(Path, @"\{\w+\}", match => RouteIds[UpTo(Path, match.Value[1..^1])](company).ToString())
+                + RouteQueries.GetValueOrDefault(Key, string.Empty);
             var request = new HttpRequestMessage(new HttpMethod(Method), url);
             // Required on payments, accepted on other creates.
             if (Method == "POST")

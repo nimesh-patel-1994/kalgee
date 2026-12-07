@@ -162,6 +162,16 @@ public sealed class OpenApiContractTests
         ("delete", "/v1/products/{productId}"),
         ("put", "/v1/products/{productId}/images"),
         ("post", "/v1/company/tax-defaults/apply-to-products"),
+        ("get", "/v1/stock/items"),
+        ("get", "/v1/stock/items/{stockItemId}"),
+        ("get", "/v1/stock/items/{stockItemId}/movements"),
+        ("get", "/v1/stock/items/{stockItemId}/allocation-preview"),
+        ("post", "/v1/stock/opening"),
+        ("get", "/v1/stock/adjustments"),
+        ("post", "/v1/stock/adjustments"),
+        ("get", "/v1/approvals"),
+        ("post", "/v1/approvals/{approvalId}/approve"),
+        ("post", "/v1/approvals/{approvalId}/reject"),
     ];
 
     [Fact]

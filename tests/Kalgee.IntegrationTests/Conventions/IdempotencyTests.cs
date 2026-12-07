@@ -270,7 +270,7 @@ public sealed class IdempotencyTests : ApiTestBase
         var options = Microsoft.Extensions.Options.Options.Create(new Kalgee.Application.Common.Idempotency.IdempotencyOptions());
         await using (var winnerDb = Factory.CreateDbContext(null))
         {
-            var winner = await new IdempotencyStore(winnerDb, Factory.Clock, options).BeginAsync(userId, CompanyA, key, "POST", Url, hash, CancellationToken.None);
+            var winner = await new IdempotencyStore(winnerDb, Factory.Clock, options).BeginAsync(userId, CompanyA, key, "POST", Url, hash, allowTakeover: false, CancellationToken.None);
             Assert.Equal(Kalgee.Application.Common.Idempotency.IdempotencyOutcome.Started, winner.Outcome);
         }
 
@@ -283,7 +283,7 @@ public sealed class IdempotencyTests : ApiTestBase
             .Options;
         await using var loserDb = new TestDbContext(dbOptions, new Kalgee.Application.Common.RequestContext());
 
-        var decision = await new IdempotencyStore(loserDb, Factory.Clock, options).BeginAsync(userId, CompanyA, key, "POST", Url, hash, CancellationToken.None);
+        var decision = await new IdempotencyStore(loserDb, Factory.Clock, options).BeginAsync(userId, CompanyA, key, "POST", Url, hash, allowTakeover: false, CancellationToken.None);
 
         Assert.True(releaser.Fired);
         Assert.Equal(Kalgee.Application.Common.Idempotency.IdempotencyOutcome.Started, decision.Outcome);

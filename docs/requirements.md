@@ -143,17 +143,17 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given MRP 100 and selling price 105, when saved, then it is refused.
     - Given a product marked hidden, when the company's website lists products, then it is not shown.
-- REQ-024 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock is held per item (and per lot or batch) with opening stock entry and a stock movement ledger recording every in and out with its source (purchase, sale, production, return, adjustment, issue).
+- REQ-024 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock is held per item (and per lot or batch) with opening stock entry and a stock movement ledger recording every in and out with its source (purchase, sale, production, return, adjustment, issue).
   - priority: Must · ref: §4.3, §4.4, §4.5
   - Acceptance criteria:
     - Given an opening stock entry of 50 units, when the ledger is opened, then it shows an opening movement of 50 and stock on hand is 50.
     - Given any sequence of movements, when the ledger is summed, then the total equals stock on hand.
-- REQ-025 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Negative stock is never allowed: any sale, production or issue that exceeds available stock is blocked with a clear message, also when requests arrive at the same time.
+- REQ-025 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Negative stock is never allowed: any sale, production or issue that exceeds available stock is blocked with a clear message, also when requests arrive at the same time.
   - priority: Must · ref: §4.3, §9 #8
   - Acceptance criteria:
     - Given 3 units on hand, when two requests for 2 units arrive at the same time, then exactly one succeeds.
     - Given 3 units on hand, when an issue of 4 units is tried, then it is blocked with a message naming the item and the available quantity.
-- REQ-026 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock adjustments (add or reduce) need a reason; adjustments above a set value need Company Admin approval before stock changes.
+- REQ-026 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock adjustments (add or reduce) need a reason; adjustments above a set value need Company Admin approval before stock changes.
   - priority: Must · ref: §4.3, §4.20
   - Acceptance criteria:
     - Given an adjustment above the approval value, when it is saved, then stock changes only after the Admin approves it.
@@ -180,12 +180,12 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given purchases at 50 and 60, when the price history is shown, then latest is 60 and average follows the quantities.
     - Given 5 kg recorded as spoilage, when saved, then stock falls by 5 kg and the ledger shows a wastage movement.
-- REQ-032 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock is tracked lot by lot and batch by batch: each raw material opening-stock or purchase entry is an inventory lot (lot number, quantity, price per unit, supplier, expiry date); each finished-goods batch has batch number, manufacturing date, expiry date, quantity, cost per unit and selling price, with batch-wise stock on hand and price.
+- REQ-032 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock is tracked lot by lot and batch by batch: each raw material opening-stock or purchase entry is an inventory lot (lot number, quantity, price per unit, supplier, expiry date); each finished-goods batch has batch number, manufacturing date, expiry date, quantity, cost per unit and selling price, with batch-wise stock on hand and price.
   - priority: Must · ref: §4.4, §4.5, §4.18
   - Acceptance criteria:
     - Given an opening stock entry for a raw material, when saved, then a lot with its own number, quantity, price, supplier and expiry date exists.
     - Given two batches of one product, when stock on hand is viewed, then quantity and price are shown per batch.
-- REQ-033 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.2 Stock is always consumed First Expired, First Out (FEFO): the batch or lot closest to expiry is used first for sales, exhibition issues and production.
+- REQ-033 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock is always consumed First Expired, First Out (FEFO): the batch or lot closest to expiry is used first for sales, exhibition issues and production.
   - priority: Must · ref: §4.5, §9 #8
   - Acceptance criteria:
     - Given batches expiring 10 Jan and 20 Jan, when 5 units are allocated, then the 10 Jan batch is used first.

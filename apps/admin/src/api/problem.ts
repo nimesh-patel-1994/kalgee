@@ -21,6 +21,8 @@ export interface AppProblem {
   importFile?: { missingColumns: string[]; unknownColumns: string[]; maxRows?: number }
   /** The numbers of a 422 `plan-limit-reached` (TS-009). */
   planLimit?: { limit: string; used: number; max: number; upgradeHint: string }
+  /** The numbers of a 422 `insufficient-stock` (TS-017): nothing was posted. */
+  shortage?: { itemName: string; available: number; requested: number; unitCode: string }
 }
 
 const GENERIC_TITLE = 'Something went wrong. Please try again.'
@@ -40,6 +42,11 @@ function isRefused(value: unknown): value is { module: string; action: string } 
 function toPlanLimit({ limit, used, max, upgradeHint }: Record<string, unknown>): AppProblem['planLimit'] {
   if (typeof limit !== 'string' || typeof used !== 'number' || typeof max !== 'number') return undefined
   return { limit, used, max, upgradeHint: str(upgradeHint) ?? '' }
+}
+
+function toShortage({ itemName, available, requested, unitCode }: Record<string, unknown>): AppProblem['shortage'] {
+  if (typeof available !== 'number' || typeof requested !== 'number') return undefined
+  return { itemName: str(itemName) ?? '', available, requested, unitCode: str(unitCode) ?? '' }
 }
 
 function toImportFile({ missingColumns, unknownColumns, maxRows }: Record<string, unknown>): AppProblem['importFile'] {
@@ -62,6 +69,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
     }
   }
   const planLimit = code === 'plan-limit-reached' ? toPlanLimit(b) : undefined
+  const shortage = code === 'insufficient-stock' ? toShortage(b) : undefined
   return {
     status: typeof b.status === 'number' ? b.status : status,
     code,
@@ -71,6 +79,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
     traceId: str(b.traceId),
     fieldErrors,
     ...(planLimit && { planLimit }),
+    ...(shortage && { shortage }),
     ...((code === 'template-mismatch' || code === 'import-too-many-rows') && { importFile: toImportFile(b) }),
     ...(Array.isArray(b.refused) && { refused: b.refused.filter(isRefused) }),
   }

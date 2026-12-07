@@ -179,8 +179,9 @@ const supplierKeys = {
   one: (supplierId: string) => ['suppliers', 'one', supplierId] as const,
 }
 
-export function useSuppliersQuery(params: SupplierListParams) {
+export function useSuppliersQuery(params: SupplierListParams, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: supplierKeys.list(params),
     queryFn: () => unwrap(apiClient.GET('/v1/suppliers', { params: { query: params } })),
     placeholderData: keepPreviousData,

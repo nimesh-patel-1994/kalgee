@@ -69,6 +69,14 @@ public abstract class ProductTestBase : ImportTestBase
 
     protected static Task<JsonElement> CreateProductAsync(HttpClient admin, Dictionary<string, object?> body) => CreateAsync(admin, Products, body);
 
+    /// <summary>Opening stock of one batch of the product's stock item (TS-017 step 4); dummy cost and expiry.</summary>
+    protected static Task<JsonElement> PostOpeningAsync(HttpClient admin, JsonElement product, decimal quantity, decimal unitCost = 10m) =>
+        CreateAsync(admin, "/v1/stock/opening", new
+        {
+            stockItemId = product.GetProperty("stockItemId").GetGuid(),
+            lines = new[] { new { quantity, unitCost, expiryDate = "2030-12-31" } },
+        });
+
     protected static Task<JsonElement> GetProductAsync(HttpClient client, Guid productId) =>
         ExpectAsync(client.GetAsync($"{Products}/{productId}"), HttpStatusCode.OK);
 

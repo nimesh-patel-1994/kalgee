@@ -47,6 +47,11 @@ public sealed class CompanyExportReader : ICompanyExportReader
         ("product_images", "company_id", "id,company_id,product_id,file_id,sort_order,created_at"),
         ("product_compliance", "company_id", "product_id,company_id,profile_code,values,created_at,updated_at"),
         ("stock_items", "company_id", "id,company_id,item_type,ref_id,unit_id,holding_kind,on_hand_qty,min_stock_qty,reorder_qty,created_at,updated_at"),
+        ("inventory_lots", "company_id", "id,company_id,stock_item_id,lot_number,supplier_id,qty_received,qty_on_hand,unit_cost,expiry_date,received_at,status,source_type,source_id,created_at,updated_at"),
+        ("stock_batches", "company_id", "id,company_id,stock_item_id,batch_number,manufactured_on,expiry_date,qty_on_hand,unit_cost,selling_price,mrp,received_at,status,source_type,source_id,created_at,updated_at"),
+        ("stock_movements", "company_id", "id,company_id,stock_item_id,inventory_lot_id,stock_batch_id,movement_source,qty_delta,unit_cost,balance_after,reason,source_type,source_id,occurred_at,device_created_at,created_by"),
+        ("stock_adjustments", "company_id", "id,company_id,kind,stock_item_id,direction,quantity,unit_cost,value,reason,wastage_reason,holding_id,pinned_holding_id,new_holding,status,approval_request_id,failure_reason,decided_at,created_at,created_by,updated_at"),
+        ("approval_requests", "company_id", "id,company_id,request_type,entity_id,amount,requested_by,requested_at,status,decided_by,decided_at,via_impersonation,note,created_at,updated_at"),
         ("suppliers", "company_id", "id,company_id,name,contact_person,phone,email,address_line1,address_line2,city,pincode,state_code,gstin,payment_terms_days,active,created_at,updated_at"),
         ("company_tax_defaults", "company_id", "id,company_id,tax_system_id,cgst_rate,sgst_rate,igst_rate,prices_include_tax,created_at,updated_at"),
         // The hash of the uploaded file is not data of the company.

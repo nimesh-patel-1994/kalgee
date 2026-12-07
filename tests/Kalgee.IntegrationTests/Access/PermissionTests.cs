@@ -19,9 +19,12 @@ namespace Kalgee.IntegrationTests.Access;
 
 public sealed class PermissionTests : AccessTestBase
 {
-    /// <summary>The company-admin routes that a 'login as' token may use too (TS-012 step 9).</summary>
+    /// <summary>The company-admin routes that a 'login as' token may use too (TS-012 step 9; approvals: TS-017 step 6, SEC-BE-020).</summary>
     private static readonly string[] CompanySetupRoutes =
-        ["/v1/company/profile", "/v1/company/settings", "/v1/company/master-configuration", "/v1/company/master-configuration/{featureCode}"];
+    [
+        "/v1/company/profile", "/v1/company/settings", "/v1/company/master-configuration", "/v1/company/master-configuration/{featureCode}",
+        "/v1/approvals", "/v1/approvals/{approvalId}/approve", "/v1/approvals/{approvalId}/reject",
+    ];
 
     public PermissionTests(PostgresFixture postgres)
         : base(postgres)

@@ -1,7 +1,9 @@
-import { Activity, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowUpDown, Boxes, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import type { ComponentType } from 'react'
 import type { Access } from '@/features/access/permissions'
+import { PendingBadge } from '@/features/approvals/PendingBadge'
 
-export type MenuGroup = 'Workspace' | 'Masters' | 'Team' | 'Settings' | 'Platform' | 'Your account'
+export type MenuGroup = 'Workspace' | 'Stock' | 'Masters' | 'Team' | 'Settings' | 'Platform' | 'Your account'
 
 export interface MenuItem {
   /** The heading the entry sits under; entries of a group follow each other. */
@@ -13,12 +15,17 @@ export interface MenuItem {
   access?: Access
   /** The signed-in person's own account: hidden while acting as a company (UI-018). */
   ownAccount?: boolean
+  /** Shown after the label, e.g. a count (UI-048). */
+  badge?: ComponentType
 }
 
 // Menu entries are added by the feature that owns the route, with the same rule as the route guard (UI-009).
 export const menuItems: MenuItem[] = [
   { group: 'Workspace', to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { group: 'Workspace', to: '/products', label: 'Products', icon: Package, access: { module: 'products', action: 'view' } },
+  { group: 'Stock', to: '/stock', label: 'Stock on hand', icon: Boxes, access: { module: 'stock', action: 'view' } },
+  { group: 'Stock', to: '/stock/adjustments', label: 'Adjustments', icon: ArrowUpDown, access: { module: 'stock', action: 'view' } },
+  { group: 'Stock', to: '/approvals', label: 'Approvals', icon: ClipboardCheck, access: 'company-setup', badge: PendingBadge },
   { group: 'Masters', to: '/masters/categories', label: 'Categories', icon: Shapes, access: { module: 'categories', action: 'view' } },
   { group: 'Masters', to: '/masters/brands', label: 'Brands', icon: Tag, access: { module: 'brands', action: 'view' } },
   { group: 'Masters', to: '/masters/units', label: 'Units', icon: Ruler, access: { module: 'units', action: 'view' } },

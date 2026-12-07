@@ -311,19 +311,19 @@ Every item: app admin; conventions of the MS-1.3 section (theme roles, `FormFiel
   - Implements: REQ-062, TS-016 (step 5); Uses API: listProducts, applyTaxDefaultToProducts
   - Behaviour: Company Admin only, on `/settings/tax`; "Apply default to products…" opens a dialog listing products with their rates and an "on default" badge, search and multi-select (≤ 500), confirm shows the count; result "N products updated"; `tax-defaults-not-set` disables the action.
   - Done when: UI-T-078 passes.
-- UI-046 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock entry (batches for finished goods, lots for raw material, packing and labels)
+- UI-046 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Opening stock entry (batches for finished goods, lots for raw material, packing and labels)
   - Implements: REQ-024, REQ-032, TS-017; Uses API: postOpeningStock, getStockItem, listSuppliers
   - Behaviour: route `/stock/opening?stockItemId=` (from the stock detail, `stock:create`); line editor (1–50): batches: number (blank = automatic), manufacturing date, expiry date*, quantity*, unit cost*, selling price, MRP (pre-filled from the product); lots: number, quantity*, unit cost*, supplier, expiry date. Client checks expiry ≥ manufacturing and decimals; `opening-stock-closed` shows "Opening stock is closed for this item; use an adjustment" with a link.
   - Done when: UI-T-047 and UI-T-079 pass.
-- UI-047 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustment form (add/reduce, reason required, FEFO preview or chosen holding, "needs approval" notice) and adjustment list
+- UI-047 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Adjustment form (add/reduce, reason required, FEFO preview or chosen holding, "needs approval" notice) and adjustment list
   - Implements: REQ-026, REQ-025, REQ-033, TS-017; Uses API: createStockAdjustment, previewStockAllocation, getStockItem, listStockAdjustments (the approval value is not read by the form; the server decides and answers 202)
   - Behaviour: dialog from the stock detail (`stock:edit`); direction, quantity*, reason*, holding (reduce: "FEFO (recommended)" or a chosen batch/lot; add: an existing holding or "New batch/lot" with the opening fields). Reduce shows the FEFO preview (which holdings, how much, value) after quantity entry. 201 → "Stock adjusted"; 202 → "Sent for approval; stock changes after the Company Admin approves"; 422 `insufficient-stock` → "Only 3 pcs of Masala Mix available" (item, available, unit); 409 `stock-busy` → retry button with the same key. Route `/stock/adjustments`: list with status filter (pending approval, applied, rejected, failed) and failure reasons.
   - Done when: UI-T-048 and UI-T-082 pass.
-- UI-048 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Approval inbox (Company Admin)
+- UI-048 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Approval inbox (Company Admin)
   - Implements: REQ-026, TS-017; Uses API: listApprovals, approveRequest, rejectRequest
   - Behaviour: route `/approvals`, Company Admin only (menu entry with the pending count; staff see 403); list pending first (item, direction, quantity, value, reason, who, when); Approve (confirm, key per decision) and Reject (note required); `approval-already-decided` reloads; 422 on approve shows "Not enough stock now; the request failed" and the row moves to failed.
   - Done when: UI-T-049 and UI-T-080 pass.
-- UI-049 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock on hand by item and batch/lot, and the movement ledger
+- UI-049 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock on hand by item and batch/lot, and the movement ledger
   - Implements: REQ-024, REQ-032, REQ-033, TS-017; Uses API: listStockItems, getStockItem, listStockMovements
   - Behaviour: route `/stock?type=` (tabs Finished goods, Raw material, Packing, Labels; `stock:view`), list with on hand, unit, minimum, below-minimum badge, nearest expiry; `/stock/:stockItemId`: summary, holdings table in FEFO order (number, quantity, unit cost, selling price, MRP, manufactured, expiry with days left, supplier; "Show empty" toggle), actions Opening stock, Adjust; Ledger tab with date range (default 30 days), source filter, paging (date, source, quantity ±, balance, holding, reason, user).
   - Done when: UI-T-050 and UI-T-081 pass.

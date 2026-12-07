@@ -30,6 +30,12 @@ public sealed class CompanyPurger : ICompanyPurger
         "delete from tax_rate_changes where company_id = @company",
         "delete from product_images where company_id = @company",
         "delete from product_compliance where company_id = @company",
+        // The ledger and the adjustments point at the holdings and the stock rows; the adjustments at their approval requests.
+        "delete from stock_movements where company_id = @company",
+        "delete from stock_adjustments where company_id = @company",
+        "delete from approval_requests where company_id = @company",
+        "delete from inventory_lots where company_id = @company",
+        "delete from stock_batches where company_id = @company",
         "delete from stock_items where company_id = @company",
         "delete from products where company_id = @company",
         "delete from unit_conversions where company_id = @company",

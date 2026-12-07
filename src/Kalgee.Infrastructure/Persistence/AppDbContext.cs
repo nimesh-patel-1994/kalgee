@@ -1,6 +1,7 @@
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Domain.Access;
+using Kalgee.Domain.Approvals;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
@@ -66,6 +67,17 @@ public class AppDbContext : DbContext, IAppDbContext
             .SqlQuery<bool>($"select pg_try_advisory_xact_lock(hashtextextended({key}, 0)) as \"Value\"")
             .ToListAsync(cancellationToken);
         return locked[0];
+    }
+
+    public async Task<IReadOnlyList<Guid>> LockStockItemsAsync(Guid companyId, IReadOnlyCollection<Guid> stockItemIds, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        var ids = stockItemIds.ToArray();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        // In id order, so two postings of the same items always lock them in the same order and cannot deadlock (TS-017).
+        return await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from stock_items where company_id = {companyId} and id = any({ids}) order by id for update")
+            .ToListAsync(cancellationToken);
     }
 
     private static string ImportLockName(Guid jobId) => $"kalgee:import:{jobId}";
@@ -145,6 +157,16 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<ProductCompliance> ProductCompliances => Set<ProductCompliance>();
 
     public DbSet<StockItem> StockItems => Set<StockItem>();
+
+    public DbSet<InventoryLot> InventoryLots => Set<InventoryLot>();
+
+    public DbSet<StockBatch> StockBatches => Set<StockBatch>();
+
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
+    public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+
+    public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 

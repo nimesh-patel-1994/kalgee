@@ -19,14 +19,15 @@ export function SideMenu({ collapsed = false, onNavigate }: { collapsed?: boolea
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 p-3">
-      {items.map(({ group, to, label, icon: Icon }, index) => (
+      {items.map(({ group, to, label, icon: Icon, badge: Badge }, index) => (
         <Fragment key={to}>
           {group !== items[index - 1]?.group && (
             <p className={cn('px-3 pt-3 pb-1 text-xs font-medium text-sidebar-muted-foreground first:pt-0', collapsed && 'sr-only')}>{group}</p>
           )}
           <NavLink
             to={to}
-            end={to === '/'}
+            // An entry whose address starts another entry's (Stock on hand, Adjustments) is active on its own address only.
+            end={to === '/' || menuItems.some((other) => other.to.startsWith(`${to}/`))}
             onClick={onNavigate}
             title={collapsed ? label : undefined}
             className={({ isActive }) =>
@@ -39,6 +40,7 @@ export function SideMenu({ collapsed = false, onNavigate }: { collapsed?: boolea
           >
             <Icon aria-hidden="true" className="size-5 shrink-0" />
             <span className={cn(collapsed && 'sr-only')}>{label}</span>
+            {Badge && <Badge />}
           </NavLink>
         </Fragment>
       ))}

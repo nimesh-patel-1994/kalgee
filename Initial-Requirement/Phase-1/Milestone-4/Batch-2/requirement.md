@@ -1,6 +1,6 @@
 # WB-1.4.2: Stock engine: lots, batches, ledger, FEFO and no negative stock
 
-**Milestone:** MS-1.4 (Products and the stock engine) | **Phase:** PH-1 | **Day:** 2 | **Status:** PLANNED | **Points planned:** 7 | **Budget:** 90% of the day
+**Milestone:** MS-1.4 (Products and the stock engine) | **Phase:** PH-1 | **Day:** 2 | **Status:** DONE 2026-12-07 19:15 | **Points planned:** 7 | **Budget:** 90% of the day
 
 ## Goal
 One stock engine for every stock type: lots and batches, a movement ledger, FEFO allocation and a concurrency-safe no-negative-stock rule, with opening stock and adjustments.

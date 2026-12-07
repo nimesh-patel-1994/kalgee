@@ -270,25 +270,25 @@ Conventions as for MS-1.3 (trait `Batch=WB-1.4.x` next to `Scenario=BE-T-...`; r
   - Operations: downloadImportTemplate, uploadImport, exportEntity and the job operations for `entity=products` (no contract change).
   - Files/modules expected: `Application/Products/Imports/ProductImportDefinition.cs` (calls `ProductService`, never writes tables, BE-REV-027), registry entry, examples of original dummy data.
   - Done when: BE-T-121 and BE-T-155 pass.
-- BE-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock schema migration: `inventory_lots`, `stock_batches`, `stock_movements` (append-only trigger and revoke), `stock_adjustments` (kind, value, pinned and new holding), `approval_requests`, CHECK constraints and the TS-017 indexes (`stock_items` exists from WB-1.4.1, C-5)
+- BE-051 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock schema migration: `inventory_lots`, `stock_batches`, `stock_movements` (append-only trigger and revoke), `stock_adjustments` (kind, value, pinned and new holding), `approval_requests`, CHECK constraints and the TS-017 indexes (`stock_items` exists from WB-1.4.1, C-5)
   - Implements: REQ-024, REQ-032, TS-017, tech spec 3.3 and 3.7
   - Files/modules expected: `Domain/Stock/*` entities; EF configurations; migration `Ms14StockEngine` (raw SQL only for CHECKs, partial indexes, trigger, grants); offboarding lists; architecture test that quantity setters are `internal` and called only from `StockPosting`.
   - Done when: BE-T-106 and BE-T-148 (stock tables) pass.
-- BE-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 `StockPostingService` + `FefoAllocator`: ordered `FOR UPDATE` item locks, lock timeout, all-or-nothing postings, ledger with `balance_after`, error mapping (`insufficient-stock`, `stock-busy`), idempotency completed in the posting transaction
+- BE-052 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 `StockPostingService` + `FefoAllocator`: ordered `FOR UPDATE` item locks, lock timeout, all-or-nothing postings, ledger with `balance_after`, error mapping (`insufficient-stock`, `stock-busy`), idempotency completed in the posting transaction
   - Implements: REQ-024, REQ-025, REQ-033, TS-017 (design and MS-1.4 steps 1 to 3, 8, 9)
   - Files/modules expected: `Domain/Stock/FefoAllocator.cs` (pure, 100% branch coverage), `StockPosting.cs`; `Application/Stock/StockPostingService.cs` (lock query TS-017.Q4 via `FromSql`, `SET LOCAL lock_timeout`), `HoldingNumberGenerator`; `Application/Common/Idempotency/IIdempotencyContext` with `CompleteInTransaction` and the 60 s takeover in `IdempotencyStore` (upgrade of shortcut(BE-005) for posting routes); problem codes.
   - Done when: BE-T-107 to BE-T-111, BE-T-158 and BE-T-159 pass.
-- BE-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Opening stock (lots and batches, Idempotency-Key required)
+- BE-053 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Opening stock (lots and batches, Idempotency-Key required)
   - Implements: REQ-024, REQ-032, TS-017 (MS-1.4 step 4)
   - Operations: postOpeningStock.
   - Files/modules expected: `Application/Stock/OpeningStockService.cs`, DTOs, validator (unit decimals), endpoint; price history rows for lots arrive with BE-056 (the call is a port `IPriceHistoryWriter` with a no-op until WB-1.4.3).
   - Done when: BE-T-112 passes.
-- BE-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Adjustments with reason and approval value; approval inbox (approve runs the posting with a fresh check, reject); notifications
+- BE-054 [IN-PROGRESS 2026-12-07 17:08] @PH-1 @WB-1.4.2 Adjustments with reason and approval value; approval inbox (approve runs the posting with a fresh check, reject); notifications
   - Implements: REQ-026, REQ-025, TS-017 (MS-1.4 steps 5, 6)
   - Operations: createStockAdjustment, listStockAdjustments, listApprovals, approveRequest, rejectRequest.
   - Files/modules expected: `Application/Stock/AdjustmentService.cs`, `Application/Approvals/ApprovalService.cs` (conditional status update with `version`), notification templates `approval-requested` and `approval-decided`; endpoints (`RequireCompanyAdmin` on approvals).
   - Done when: BE-T-113 and BE-T-157 pass.
-- BE-055 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.2 Stock queries: on hand per item and per lot/batch, ledger, FEFO allocation preview
+- BE-055 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock queries: on hand per item and per lot/batch, ledger, FEFO allocation preview
   - Implements: REQ-024, REQ-032, REQ-033, TS-017 (MS-1.4 step 7)
   - Operations: listStockItems, getStockItem, listStockMovements, previewStockAllocation.
   - Files/modules expected: `Application/Stock/StockQueryService.cs` (TS-017.Q1 to Q3; finished goods only until WB-1.4.3 adds the other masters to the Q2 join), DTOs, endpoints.
