@@ -4,6 +4,7 @@ using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Idempotency;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.Notifications;
 using Kalgee.Domain.Approvals;
 using Kalgee.Domain.Stock;
 using Kalgee.Domain.Users;
@@ -32,14 +33,17 @@ public sealed class AdjustmentService
     private readonly RequestContext _request;
     private readonly IClock _clock;
     private readonly IIdempotencyContext _idempotency;
+    private readonly INotificationService _notifications;
 
-    public AdjustmentService(IAppDbContext db, StockPostingService posting, RequestContext request, IClock clock, IIdempotencyContext idempotency)
+    public AdjustmentService(
+        IAppDbContext db, StockPostingService posting, RequestContext request, IClock clock, IIdempotencyContext idempotency, INotificationService notifications)
     {
         _db = db;
         _posting = posting;
         _request = request;
         _clock = clock;
         _idempotency = idempotency;
+        _notifications = notifications;
     }
 
     /// <returns>The adjustment and the status of the answer: 201 applied, 202 waiting for approval.</returns>
@@ -68,6 +72,7 @@ public sealed class AdjustmentService
             Status = waits ? AdjustmentStatus.PendingApproval : AdjustmentStatus.Applied,
         };
 
+        IReadOnlyList<EmailMessage> emails = [];
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         _db.StockAdjustments.Add(adjustment);
         if (waits)
@@ -82,8 +87,7 @@ public sealed class AdjustmentService
             };
             _db.ApprovalRequests.Add(approval);
             adjustment.ApprovalRequestId = approval.Id;
-            // shortcut(BE-054): the in-app notification "approval-requested" to the Company Admins is not sent, because the contract's
-            // NotificationType has no such value yet; upgrade when the contract adds approval-requested and approval-decided.
+            emails = await NotifyRequestedAsync(approval, adjustment, info, cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
         }
         else
@@ -95,6 +99,7 @@ public sealed class AdjustmentService
         var status = waits ? 202 : 201;
         await _idempotency.CompleteInTransactionAsync(status, dto, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await _notifications.SendEmailsAsync(emails, CancellationToken.None); // after the commit: the answer stands even if the client has gone
         return (dto, status);
     }
 
@@ -160,6 +165,10 @@ public sealed class AdjustmentService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>What the approval notifications say about an adjustment (TS-017 MS-1.4 step 6a).</summary>
+    internal static AdjustmentSummary Summary(StockAdjustment adjustment, StockItemInfo info) =>
+        new(adjustment.Direction, adjustment.Quantity, info.UnitCode, info.Name, adjustment.Value);
+
     /// <summary>The contract shape of adjustments, with item names and who asked, one query per table.</summary>
     internal static async Task<List<StockAdjustmentDto>> ToDtosAsync(IAppDbContext db, IReadOnlyList<StockAdjustment> adjustments, CancellationToken cancellationToken)
     {
@@ -181,6 +190,20 @@ public sealed class AdjustmentService
             RequestedByName = a.CreatedBy is { } id ? names.GetValueOrDefault(id) : null,
             DecidedAt = a.DecidedAt,
         })];
+    }
+
+    /// <summary>
+    /// <c>approval-requested</c> to the active or invited Company Admins of the caller's company (SEC-BE-020), added to the context
+    /// before the request's save; the returned emails go out after the commit.
+    /// </summary>
+    private async Task<IReadOnlyList<EmailMessage>> NotifyRequestedAsync(
+        ApprovalRequest approval, StockAdjustment adjustment, StockItemInfo info, CancellationToken cancellationToken)
+    {
+        var companyId = _request.CompanyId ?? throw new ForbiddenException();
+        var requesterId = _request.UserId;
+        var requester = await _db.Users.AsNoTracking().Where(u => u.Id == requesterId).Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+        var admins = await _notifications.CompanyAdminsAsync(companyId, cancellationToken);
+        return await _notifications.NotifyAsync(admins, NotificationTemplates.ApprovalRequested(approval.Id, requester, Summary(adjustment, info)), cancellationToken);
     }
 
     /// <summary>The cost per unit (add) and the value to compare with the approval value, in paise.</summary>

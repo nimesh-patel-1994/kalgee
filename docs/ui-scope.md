@@ -156,11 +156,12 @@ Every item: App admin; states loading, empty, error, success and permission deni
   - Uses API: getCompanySubscription, applySubscriptionAction, listSubscriptionEvents, listPlans
   - Behaviour: current plan, status badge, dates, grace and limits; only the actions valid for the status, each with a dialog and required reason; history list; "No plan" state with Assign.
   - Done when: UI-T-022 passes.
-- UI-022 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Notification bell, list and preferences
-  - Implements: REQ-123, TS-009
+- UI-022 [IMPLEMENTED 2026-12-07 23:30] @PH-1 @WB-1.2.2 Notification bell, list and preferences
+  - Implements: REQ-123, TS-009; REQ-026, TS-017 MS-1.4 step 6a (CHG-103)
   - Uses API: listNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, getNotificationPreferences, updateNotificationPreferences
   - Behaviour: bell with unread count (refreshed every 60 s and on focus); panel with newest first, mark one or all read, link to the target; email switches on the profile; hidden during login-as and for the Super Admin.
-  - Done when: UI-T-023 passes.
+  - Changed (CHG-103, follow-up of WB-1.4.2): types `approval-requested` ("Approval requests") and `approval-decided` ("Approval decisions") in the panel and on the preferences list (labels in `NotificationPreferences.tsx`; the switch shows the server's value, so `approval-decided` starts off); opening one goes to its `link` (`/approvals`, or `/stock/adjustments?status=…`); an unknown future type is shown plain, not as an error. Regenerated `src/api/schema.ts`; fixtures in `src/test/` gain the two types. No new screen; existing panel and list patterns.
+  - Done when: UI-T-023 and UI-T-086 pass.
 - UI-023 [IMPLEMENTED 2026-11-29 21:43] @PH-1 @WB-1.2.2 Plan-limit messages, module gating of the menu and expiry banner
   - Implements: REQ-010, REQ-009, TS-009
   - Uses API: getMyPermissions, createStaff, activateStaff, getCompanyUsage
@@ -315,10 +316,11 @@ Every item: app admin; conventions of the MS-1.3 section (theme roles, `FormFiel
   - Implements: REQ-024, REQ-032, TS-017; Uses API: postOpeningStock, getStockItem, listSuppliers
   - Behaviour: route `/stock/opening?stockItemId=` (from the stock detail, `stock:create`); line editor (1–50): batches: number (blank = automatic), manufacturing date, expiry date*, quantity*, unit cost*, selling price, MRP (pre-filled from the product); lots: number, quantity*, unit cost*, supplier, expiry date. Client checks expiry ≥ manufacturing and decimals; `opening-stock-closed` shows "Opening stock is closed for this item; use an adjustment" with a link.
   - Done when: UI-T-047 and UI-T-079 pass.
-- UI-047 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Adjustment form (add/reduce, reason required, FEFO preview or chosen holding, "needs approval" notice) and adjustment list
+- UI-047 [IMPLEMENTED 2026-12-07 23:30] @PH-1 @WB-1.4.2 Adjustment form (add/reduce, reason required, FEFO preview or chosen holding, "needs approval" notice) and adjustment list
+  - Changed (CHG-103): `/stock/adjustments` takes its status filter from `?status=` (a valid `AdjustmentStatus`, else "All statuses") and keeps the URL in step when the filter changes, so an `approval-decided` link opens the list on the requester's outcome (UI-T-086).
   - Implements: REQ-026, REQ-025, REQ-033, TS-017; Uses API: createStockAdjustment, previewStockAllocation, getStockItem, listStockAdjustments (the approval value is not read by the form; the server decides and answers 202)
   - Behaviour: dialog from the stock detail (`stock:edit`); direction, quantity*, reason*, holding (reduce: "FEFO (recommended)" or a chosen batch/lot; add: an existing holding or "New batch/lot" with the opening fields). Reduce shows the FEFO preview (which holdings, how much, value) after quantity entry. 201 → "Stock adjusted"; 202 → "Sent for approval; stock changes after the Company Admin approves"; 422 `insufficient-stock` → "Only 3 pcs of Masala Mix available" (item, available, unit); 409 `stock-busy` → retry button with the same key. Route `/stock/adjustments`: list with status filter (pending approval, applied, rejected, failed) and failure reasons.
-  - Done when: UI-T-048 and UI-T-082 pass.
+  - Done when: UI-T-048, UI-T-082 and UI-T-086 pass.
 - UI-048 [IMPLEMENTED 2026-12-07 19:10] @PH-1 @WB-1.4.2 Approval inbox (Company Admin)
   - Implements: REQ-026, TS-017; Uses API: listApprovals, approveRequest, rejectRequest
   - Behaviour: route `/approvals`, Company Admin only (menu entry with the pending count; staff see 403); list pending first (item, direction, quantity, value, reason, who, when); Approve (confirm, key per decision) and Reject (note required); `approval-already-decided` reloads; 422 on approve shows "Not enough stock now; the request failed" and the row moves to failed.
@@ -522,6 +524,7 @@ Menu order (Company users): Dashboard, Products, Stock (Stock on hand, Adjustmen
 | UI-T-083 | Stock masters forms | raw material code taken; label exists; label design PDF; stock-in pre-fill | field errors from 409s; PDF accepted, shown as a download; unit cost = standard price | UI-050, UI-052 |
 | UI-T-084 | ExpiryView | within 15 days with one expired lot | expired row marked "Expired" with text, sorted by date | UI-053 |
 | UI-T-085 | ThresholdsDialog | minimum 2.5 for pcs; save | field error; `version` sent; below-minimum badge updates from the response | UI-053 |
+| UI-T-086 | Approval notifications (CHG-103) | MSW: one unread `approval-requested` and one `approval-decided` (rejected); open each; preferences without rows; switch "Approval decisions" on; open `/stock/adjustments?status=rejected`; `?status=bogus` | both listed with title and body, unread count 2 → read on open; links go to `/approvals` and `/stock/adjustments?status=rejected`; preferences list "Approval requests" on and "Approval decisions" off, PUT sends `{type: approval-decided, email: true}`; the list opens filtered on Rejected; bogus shows All statuses (AC REQ-026 #3) | UI-022, UI-047 |
 
 E2E journeys (Playwright, run by the tester; Mailpit API used for emailed links):
 - J-1 (WB-1.1.1) Shell smoke: start page loads, menu opens on a phone viewport.

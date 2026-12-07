@@ -136,12 +136,16 @@ public sealed class NotificationInboxService
     public async Task<NotificationPreferencesDto> GetPreferencesAsync(CancellationToken cancellationToken)
     {
         var userId = UserId;
-        var off = _tenant.CompanyId is null
-            ? []
-            : await _db.NotificationPreferences.Where(p => p.UserId == userId && !p.EmailEnabled).Select(p => p.Type).ToListAsync(cancellationToken);
+        var saved = _tenant.CompanyId is null
+            ? new Dictionary<NotificationType, bool>()
+            : await _db.NotificationPreferences.Where(p => p.UserId == userId).ToDictionaryAsync(p => p.Type, p => p.EmailEnabled, cancellationToken);
         return new NotificationPreferencesDto
         {
-            Preferences = [.. Enum.GetValues<NotificationType>().Select(t => new NotificationPreferenceDto { Type = t, Email = !off.Contains(t) })],
+            Preferences = [.. Enum.GetValues<NotificationType>().Select(t => new NotificationPreferenceDto
+            {
+                Type = t,
+                Email = saved.GetValueOrDefault(t, NotificationTypes.EmailDefault(t)),
+            })],
         };
     }
 

@@ -4,9 +4,11 @@ using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Idempotency;
 using Kalgee.Application.Common.Paging;
+using Kalgee.Application.Notifications;
 using Kalgee.Application.Stock;
 using Kalgee.Domain.Approvals;
 using Kalgee.Domain.Stock;
+using Kalgee.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -27,14 +29,17 @@ public sealed class ApprovalService
     private readonly RequestContext _request;
     private readonly IClock _clock;
     private readonly IIdempotencyContext _idempotency;
+    private readonly INotificationService _notifications;
 
-    public ApprovalService(IAppDbContext db, AdjustmentService adjustments, RequestContext request, IClock clock, IIdempotencyContext idempotency)
+    public ApprovalService(
+        IAppDbContext db, AdjustmentService adjustments, RequestContext request, IClock clock, IIdempotencyContext idempotency, INotificationService notifications)
     {
         _db = db;
         _adjustments = adjustments;
         _request = request;
         _clock = clock;
         _idempotency = idempotency;
+        _notifications = notifications;
     }
 
     /// <summary>TS-017.Q6: pending first (the default), newest first.</summary>
@@ -81,10 +86,13 @@ public sealed class ApprovalService
             adjustment.Status = AdjustmentStatus.Failed;
             adjustment.FailureReason = reason;
             adjustment.DecidedAt = _clock.UtcNow;
+            // Added after the rollback to the savepoint, so the failure's notification is committed with it.
+            var failureEmails = await NotifyDecidedAsync(request, adjustment, reason, cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
             var refusal = ex is BusinessRuleException { Code: StockProblemCodes.InsufficientStock } ? ex : new BusinessRuleException(StockProblemCodes.ApprovalFailed, reason);
             await _idempotency.CompleteWithProblemInTransactionAsync(refusal, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            await _notifications.SendEmailsAsync(failureEmails, CancellationToken.None); // after the commit: the answer stands even if the client has gone
             if (ReferenceEquals(refusal, ex))
             {
                 throw;
@@ -93,9 +101,12 @@ public sealed class ApprovalService
             throw refusal;
         }
 
+        var emails = await NotifyDecidedAsync(request, adjustment, null, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
         var dto = (await ToDtosAsync([request], cancellationToken))[0];
         await _idempotency.CompleteInTransactionAsync(200, dto, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await _notifications.SendEmailsAsync(emails, CancellationToken.None); // after the commit: the answer stands even if the client has gone
         return dto;
     }
 
@@ -112,8 +123,10 @@ public sealed class ApprovalService
         var (request, adjustment) = await DecideAsync(approvalId, decision, ApprovalStatus.Rejected, note, cancellationToken);
         adjustment.Status = AdjustmentStatus.Rejected;
         adjustment.DecidedAt = request.DecidedAt;
+        var emails = await NotifyDecidedAsync(request, adjustment, note, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await _notifications.SendEmailsAsync(emails, CancellationToken.None); // after the commit: the answer stands even if the client has gone
         return (await ToDtosAsync([request], cancellationToken))[0];
     }
 
@@ -143,6 +156,30 @@ public sealed class ApprovalService
 
         var adjustment = await _db.StockAdjustments.FirstAsync(a => a.Id == request.EntityId, cancellationToken);
         return (request, adjustment);
+    }
+
+    /// <summary>
+    /// <c>approval-decided</c> to the requester while still active or invited in the request's company, else nobody (SEC-BE-020); added
+    /// to the context before the decision's save, the returned emails go out after the commit. <paramref name="detail"/> is the
+    /// rejection note or the failure reason.
+    /// </summary>
+    private async Task<IReadOnlyList<EmailMessage>> NotifyDecidedAsync(
+        ApprovalRequest request, StockAdjustment adjustment, string? detail, CancellationToken cancellationToken)
+    {
+        var requesterId = request.RequestedBy;
+        var companyId = request.CompanyId;
+        var requester = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == requesterId && u.CompanyId == companyId && (u.Status == UserStatus.Active || u.Status == UserStatus.Invited))
+            .ToListAsync(cancellationToken);
+        if (requester.Count == 0)
+        {
+            return [];
+        }
+
+        var item = await _db.StockItems.AsNoTracking().FirstAsync(i => i.Id == adjustment.StockItemId, cancellationToken);
+        var info = await StockItemNames.ReadAsync(_db, item, cancellationToken);
+        var content = NotificationTemplates.ApprovalDecided(request.Id, adjustment.Status, AdjustmentService.Summary(adjustment, info), detail);
+        return await _notifications.NotifyAsync(requester, content, cancellationToken);
     }
 
     /// <summary>Why an approved request cannot be posted now, or null for a failure that leaves the request pending (busy, conflict).</summary>

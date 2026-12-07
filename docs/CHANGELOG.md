@@ -2,6 +2,47 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-105 — 2026-12-07 22:09 — Approval notifications: backend (BE-054, TS-009 step 5, TS-017 MS-1.4 step 6a)
+- Domain: `NotificationType` += `ApprovalRequested`, `ApprovalDecided` (contract spellings); `NotificationTypes.EmailDefault` (on, off only for `approval-decided`) is used by `NotificationService.NotifyAsync` and `NotificationInboxService.GetPreferencesAsync` (which lists every type). `NotificationContent` gains `Link`, stored by `NotifyAsync`.
+- `NotificationTemplates.ApprovalRequested` (link `/approvals`, key `approval:{id}:requested`) and `ApprovalDecided` (approved / rejected with the note / failed with the reason; link `/stock/adjustments?status=applied|rejected|failed`; key `approval:{id}:decided`); plain text, item name, note and body cut to the columns.
+- `AdjustmentService` (202 path): `approval-requested` to `CompanyAdminsAsync` of the caller's company before the request's save, emails after the commit. `ApprovalService`: approve (after the posting), reject, and both failure kinds (after the rollback to the savepoint, so the rows are committed with the failure) notify the requester when still active or invited in the request's company; emails after the commit; stock-busy and other rollbacks notify nobody. shortcut(BE-054) removed.
+- Migration `20261207162600_Ms14ApprovalNotifications`: replaces `ck_notifications_type` and `ck_notification_preferences_type` with the five types.
+- Tests: BE-T-157 extended (`StockWorkflowTests`: recipients, link, body, email defaults and the switched-on email, replay and 409 add nothing, rejected note, `insufficient-stock` and `approval-failed` notified and committed, stock-busy rollback notifies nobody, invited admin notified, deactivated admin and deactivated requester not); BE-T-081 preference list follows the two new types.
+- Checks: build -warnaserror and format clean; scenarios BE-T-157/113/081/128/012 13/13; Batch=WB-1.4.2 22 integration + 34 unit + 3 architecture; MigrationTests and Notification tests 10/10; architecture 13/13; unit 359/359; ManualPayment, CrossTenant, Offboarding and Stock suites 61/61.
+- BE-054 stays IN-PROGRESS (built and tested; IMPLEMENTED is for the orchestrator).
+
+## CHG-107 — 2026-12-07 23:30 — Approval notifications: review fixes, close-out
+- Review round 1 PASS WITH FINDINGS (4 minor), fixed: migration `Ms14ApprovalNotifications.Down` deletes approval-type rows before restoring the old CHECKs; emails after the commit use `CancellationToken.None` (AdjustmentService, ApprovalService); `AdjustmentsPage` keeps the page per status, so a link that changes `?status=` starts on page 1 (new UI-T-086 test); docs/backend-scope.md BE-T-157 setup corrected (one Company Admin per company, `ux_users_company_admin`).
+- Tester PASS (docs/test-results/WB-1.4.2-approval-notifications.md): Done-when scenarios 13/13, Batch=WB-1.4.2 59/59, admin 488 unit, full e2e 134/134; full backend run 937 of 939 with 2 Npgsql timeouts that passed on rerun; vulnerability checks and secret scan clean.
+- IMPLEMENTED: BE-054, REQ-026, TS-009, UI-022, UI-047 (traceability row updated). shortcut(BE-054) closed. SEC-BE-020 and TS-017 stay as they are (shared with WB-1.4.3). docs/FEATURE.html: notifications line on the Stock page and a What's new entry.
+- Known gap, not a failure: no test rolls back an approval request to show it notifies nobody (the rows are in the request's transaction by design).
+
+## CHG-106 — 2026-12-07 22:02 — Approval notifications: admin app (UI-022, UI-047)
+- apps/admin `src/api/schema.ts` regenerated (`npm run gen:api`): `NotificationType` gains `approval-requested` and `approval-decided`.
+- UI-022: `NotificationPreferences.tsx` labels "Approval requests" and "Approval decisions" (the switch shows the server's value). The bell already follows an app-relative `link` and shows any type plain; no change there.
+- UI-047: `AdjustmentsPage.tsx` reads the status filter from `?status=` (a valid `AdjustmentStatus`, else All statuses) and writes it back when the filter changes.
+- Tests: UI-T-086 new (`notifications.test.tsx`: both types listed and opened to `/approvals` and `/stock/adjustments?status=rejected`, unknown type shown plain, default preferences and the PUT; `stock.test.tsx`: `?status=rejected` and `?status=bogus`); UI-T-023 preference assertion follows the fixture. Fixtures `src/test/billing-fixtures.ts` and e2e `mock-billing.ts` list the two types; the @WB-1.2.2 billing journey checks their defaults on the profile.
+- Checks: lint and typecheck clean; vitest 48 files, 487 tests passed; e2e @WB-1.2.2, @WB-1.4.2 and @WB-1.2.4 13/13 passed.
+- UI-022: CHANGED → IN-PROGRESS (built and tested; IMPLEMENTED is for the orchestrator)
+- UI-047: CHANGED → IN-PROGRESS (built and tested; IMPLEMENTED is for the orchestrator)
+
+## CHG-104 — 2026-12-07 — Approval notifications: G2 approved
+- Developer approved the CHG-103 specs with the four proposed defaults (decision link `/stock/adjustments?status=...`; a deactivated requester gets no `approval-decided`; a 2-point follow-up of WB-1.4.2, not a new batch; REQ-026 stays IN-PROGRESS). docs/api-contract.approved.yaml replaced by docs/api-contract.yaml.
+
+## CHG-103 — 2026-12-07 19:30 — Approval notifications: specs, waiting for G2
+- G1 passed ("proceed") for a small feature completing BE-054 / REQ-026 / SEC-BE-020 (shortcut(BE-054) of CHG-098). Documents only; no code.
+- docs/requirements.md REQ-026: acceptance criterion 3 added (notifications); tag stays IN-PROGRESS (IN-PROGRESS → CHANGED is not an allowed transition).
+- docs/api-contract.yaml: `NotificationType` += `approval-requested`, `approval-decided` (values only ever added in v1; clients show unknown types plain); `NotificationPreferences` describes per-type defaults; `StockRefused` lists 422 `approval-failed`; x-status CHANGED 2026-12-07 19:30 on listNotifications, getNotificationPreferences, updateNotificationPreferences, approveRequest. `api-contract.approved.yaml` not touched (G2).
+- docs/tech-spec.md: TS-009 step 5 (types, per-type email default, link stored); TS-017 MS-1.4 step 6 (`approval-failed`), new step 6a (approval notifications), step 9, failure table.
+- docs/backend-scope.md: BE-054 remaining work and Done when; BE-T-157 notification cases; BE-REV-029 line.
+- docs/ui-scope.md: UI-022 and UI-047 changed; UI-T-086 new.
+- docs/security.md SEC-BE-020: notification recipients, content and transaction line (tag unchanged).
+- docs/traceability.md REQ-026 row; Initial-Requirement: follow-up in `Phase-1/Milestone-4/Batch-2/requirement.md` (batch stays DONE) and a Re-plans row in `README.md`.
+- TS-009: IMPLEMENTED → CHANGED (approval types, email defaults, link)
+- UI-022: IMPLEMENTED → CHANGED (two approval types in the bell and the preferences)
+- UI-047: IMPLEMENTED → CHANGED (Adjustments list takes `?status=` from the link)
+- BE-054, SEC-BE-020, REQ-026 stay IN-PROGRESS; TS-017 stays NEW (definition extended).
+
 ## CHG-102 — 2026-12-07 19:15 — WB-1.4.2 close-out: test fixes, statuses, guide, calibration
 - Tester (docs/test-results/WB-1.4.2.md): Done-when PASS (Batch=WB-1.4.2 56/56, scenarios 17/17, architecture 13/13, FefoAllocator 100% branch, admin 482 unit, e2e @WB-1.4.2 5/5, lint, typecheck); full backend run 920 of 924 with 3 real failures, fixed in test-fix round 1: `PermissionTests` lists the three approval routes as 'login as' company-admin routes (BE-T-045); `tools/DevSeed/DevSeedApp.cs` registers a no-key `IIdempotencyContext` (DevSeedTests). Rerun 27/27; build and format clean.
 - IMPLEMENTED: BE-051, BE-052, BE-053, BE-055; UI-046 to UI-049; SEC-UI-009. IN-PROGRESS: BE-054 (approval notifications need a contract decision: `NotificationType` has no approval values; shortcut(BE-054)); SEC-BE-019 and SEC-BE-020 (shared with WB-1.4.3); REQ-024, REQ-025, REQ-026, REQ-032, REQ-033 (purchase, sale and production postings come in Phase 2; REQ-026 waits for BE-054).

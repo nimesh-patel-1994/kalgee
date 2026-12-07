@@ -11,7 +11,7 @@ namespace Kalgee.Infrastructure.Persistence.Configurations;
 
 internal static class NotificationTypeText
 {
-    public const string Check = "type in ('subscription-expiring', 'subscription-expired', 'payment-received')";
+    public const string Check = "type in ('subscription-expiring', 'subscription-expired', 'payment-received', 'approval-requested', 'approval-decided')";
 
     public static string ToDb(NotificationType value) => EnumText.ToDb(value).Replace('_', '-');
 

@@ -41,6 +41,9 @@ Docker running. `dotnet test Kalgee.sln --filter "Batch=WB-1.4.2"` runs at least
 ## Size note
 Fits the 7 points; the engine design was fixed at the PH-1 G2.
 
+## Follow-up after DONE (CHG-103, 2026-12-07 19:30, G2 approved 2026-12-07, CHG-104)
+Approval notifications (closes shortcut(BE-054); REQ-026 AC 3): about 2 points, run as its own small item before WB-1.4.3; this batch stays DONE. Scope: BE-054 (stays IN-PROGRESS), UI-022 and UI-047 (CHANGED), TS-017 MS-1.4 steps 6a and 9, TS-009 step 5, SEC-BE-020; contract `NotificationType` and the 422 `approval-failed` text. Done when: `dotnet test Kalgee.sln --filter "Scenario=BE-T-157|Scenario=BE-T-113|Scenario=BE-T-081|Scenario=BE-T-128|Scenario=BE-T-012"` passes with 0 failed and 0 skipped (BE-T-157 includes the notification cases); in `apps/admin` `npm test -- --run` (UI-T-023, UI-T-086, UI-T-048), `npm run lint` and `npm run typecheck` pass.
+
 ## Out of scope (moves to a later batch)
 - Purchases, sales and production postings (Phase 2)
 

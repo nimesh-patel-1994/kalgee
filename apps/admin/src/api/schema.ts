@@ -1998,7 +1998,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve: the posting runs at once with a fresh lock and FEFO run; short of stock now the request fails (422) */
+        /** Approve: the posting runs at once with a fresh lock and FEFO run; short of stock now, or no longer postable as asked, the request fails (422) */
         post: operations["approveRequest"];
         delete?: never;
         options?: never;
@@ -2850,8 +2850,14 @@ export interface components {
         PageSubscriptionEvent: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SubscriptionEvent"][];
         };
-        /** @enum {string} */
-        NotificationType: "subscription-expiring" | "subscription-expired" | "payment-received";
+        /**
+         * @description CHANGED 2026-12-07 19:30 (CHG-103, REQ-026, TS-017 MS-1.4 step 6a): `approval-requested` (to every active or invited
+         *     Company Admin of the company, link `/approvals`; email on by default) and `approval-decided` (to the requester on
+         *     approved, rejected or failed, link `/stock/adjustments?status=applied|rejected|failed`, the adjustment's new status; email off by default) added.
+         *     Values are only ever added inside v1: clients show an unknown type as a plain notification (title, body, link).
+         * @enum {string}
+         */
+        NotificationType: "subscription-expiring" | "subscription-expired" | "payment-received" | "approval-requested" | "approval-decided";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -2874,6 +2880,7 @@ export interface components {
             type: components["schemas"]["NotificationType"];
             email: boolean;
         };
+        /** @description GET lists every `NotificationType` with its effective value (stored, else the type default: on, except `approval-decided` off). PUT may send a subset; types not sent keep their value. (CHANGED 2026-12-07 19:30, CHG-103) */
         NotificationPreferences: {
             preferences: components["schemas"]["NotificationPreference"][];
         };
@@ -4453,7 +4460,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description `insufficient-stock` with extensions `itemName`, `available`, `requested`, `unitCode` (nothing posted; on approve the request is now failed), `idempotency-key-reused` */
+        /** @description `insufficient-stock` with extensions `itemName`, `available`, `requested`, `unitCode` (nothing posted; on approve the request is now failed), `approval-failed` (approve only: the request can no longer be posted as asked, for example its supplier is inactive or its batch or lot number is taken; it is now failed and `detail` says why), `idempotency-key-reused` */
         StockRefused: {
             headers: {
                 [name: string]: unknown;

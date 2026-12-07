@@ -1,15 +1,26 @@
 using System.Globalization;
 
 using Kalgee.Domain.Notifications;
+using Kalgee.Domain.Stock;
 
 namespace Kalgee.Application.Notifications;
 
 /// <summary>What one notification says. Built by <see cref="NotificationTemplates"/> only (SEC-BE-016).</summary>
-public sealed record NotificationContent(NotificationType Type, string Title, string Body, string DedupeKey);
+public sealed record NotificationContent(NotificationType Type, string Title, string Body, string DedupeKey)
+{
+    /// <summary>An app-relative path, stored on the notification.</summary>
+    public string? Link { get; init; }
+}
+
+/// <summary>The stock adjustment an approval notification is about (SEC-BE-020: no holding costs).</summary>
+public sealed record AdjustmentSummary(AdjustmentDirection Direction, decimal Quantity, string UnitCode, string ItemName, decimal Value);
 
 /// <summary>The fixed texts of every notification type, in plain text.</summary>
 public static class NotificationTemplates
 {
+    /// <summary>The length of <c>notifications.body</c>; titles here are fixed and short.</summary>
+    private const int MaxBodyLength = 1000;
+
     public static NotificationContent SubscriptionExpiring(Guid subscriptionId, string planName, DateOnly endDate, int days) => new(
         NotificationType.SubscriptionExpiring,
         days == 1 ? "Your subscription ends in 1 day" : string.Create(CultureInfo.InvariantCulture, $"Your subscription ends in {days} days"),
@@ -28,6 +39,53 @@ public static class NotificationTemplates
         "Payment received",
         string.Create(CultureInfo.InvariantCulture, $"We received INR {amount:0.00} for invoice {invoiceNumber}."),
         $"payment:{paymentId}");
+
+    /// <summary>To the Company Admins when a staff adjustment waits for approval (TS-017 MS-1.4 step 6a).</summary>
+    public static NotificationContent ApprovalRequested(Guid requestId, string requesterName, AdjustmentSummary adjustment)
+    {
+        ArgumentNullException.ThrowIfNull(adjustment);
+        return new(
+            NotificationType.ApprovalRequested,
+            "Stock adjustment waiting for approval",
+            Cut($"{Cut(requesterName, 100)} asks to {Describe(adjustment)}.", MaxBodyLength),
+            $"approval:{requestId}:requested")
+        {
+            Link = "/approvals",
+        };
+    }
+
+    /// <summary>
+    /// To the requester when the request is decided: <paramref name="outcome"/> is the adjustment's new status (applied, rejected or
+    /// failed), <paramref name="detail"/> the rejection note or the failure reason.
+    /// </summary>
+    public static NotificationContent ApprovalDecided(Guid requestId, AdjustmentStatus outcome, AdjustmentSummary adjustment, string? detail)
+    {
+        ArgumentNullException.ThrowIfNull(adjustment);
+        var (status, word, label) = outcome switch
+        {
+            AdjustmentStatus.Applied => ("applied", "approved", null),
+            AdjustmentStatus.Rejected => ("rejected", "rejected", "Note"),
+            AdjustmentStatus.Failed => ("failed", "failed", "Reason"),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only a decided adjustment is notified."),
+        };
+        var body = $"Your request to {Describe(adjustment)} was {(outcome == AdjustmentStatus.Failed ? "approved but could not be posted" : word)}.";
+        if (label is not null && !string.IsNullOrWhiteSpace(detail))
+        {
+            body += $" {label}: {Cut(detail, 500)}";
+        }
+
+        return new(NotificationType.ApprovalDecided, $"Stock adjustment {word}", Cut(body, MaxBodyLength), $"approval:{requestId}:decided")
+        {
+            Link = "/stock/adjustments?status=" + status,
+        };
+    }
+
+    private static string Describe(AdjustmentSummary a) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{(a.Direction == AdjustmentDirection.Add ? "add" : "reduce")} {a.Quantity:0.###} {a.UnitCode} of {Cut(a.ItemName, 200)} (value ₹{a.Value:#,##0.00})");
+
+    /// <summary>Plain text cut to fit a column, marked with an ellipsis.</summary>
+    private static string Cut(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 
     private static string Date(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
 }

@@ -55,6 +55,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 93 work batches (abou
 | 2026-11-29 | MS-1.4 | Product import moved to WB-1.4.1; stock engine stays 7 points (WB-1.4.2); alerts, valuation and barcodes joined WB-1.4.3 (9 points); integration and phase gate is WB-1.4.4 |
 | 2026-12-05 | Developer asked for a new look before the MS-1.3 screens | WB-1.3.0 added (Slate theme, light and dark, required fields, 7 points) |
 | 2026-12-06 | MS-1.3 close-out check of the rolling 9.7 points per batch | Nothing moved. The last five batches finished their 5 to 7 planned points and used 4 to 14% of the 18% budget, so there is room, but MS-1.4 holds the stock engine (concurrency, FEFO) where a larger batch is a risk. Planned 8, 7, 9 and 5 points stay; check again at the close of WB-1.4.2 and re-size the rest of PH-1 and PH-2 with the developer's OK |
+| 2026-12-07 | WB-1.4.2 close-out left the approval notifications open (shortcut(BE-054), CHG-102) | Follow-up of WB-1.4.2 (about 2 points) before WB-1.4.3, recorded in `Phase-1/Milestone-4/Batch-2/requirement.md`; WB-1.4.2 stays DONE; no batch added to `delivery.json` (CHG-103, waiting for G2) |
 | 2026-11-29 | WB-1.2.1 budget | Developer raised the weekly stop for this batch only from 55% to 95%; nothing moved, 10 points used |
 
 ## ERP Mobile App (PH-6) and mobile-ready APIs

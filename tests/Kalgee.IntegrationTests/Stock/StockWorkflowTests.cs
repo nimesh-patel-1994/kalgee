@@ -2,7 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Kalgee.Application.Common;
+using Kalgee.Domain.Notifications;
 using Kalgee.IntegrationTests.TestSupport;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
 
 namespace Kalgee.IntegrationTests.Stock;
 
@@ -178,6 +185,145 @@ public sealed class StockWorkflowTests : StockTestBase
     }
 
     [Fact]
+    [Trait("Scenario", "BE-T-157")]
+    public async Task ApprovalNotifications_ReachTheCompanyAdminsOnce_AndTellTheRequesterTheOutcome()
+    {
+        var (admin, _, itemId) = await ProductAsync();
+        await OpenAsync(admin, itemId, Batch(200, unitCost: 100));
+        var staffId = await AddStaffAsync(CompanyA, "Sita Staff", await AddRoleAsync(CompanyA, "Stock keeper", "stock:view", "stock:edit"));
+        var staff = await AsAsync(staffId);
+        var staffEmail = (await UserRowAsync(staffId)).Email!;
+
+        // Without preference rows both new types are listed: approval-requested by email, approval-decided not.
+        var defaults = await ExpectAsync(staff.GetAsync(NotificationPreferences), HttpStatusCode.OK);
+        Assert.Equal(
+            [("approval-requested", true), ("approval-decided", false)],
+            defaults.GetProperty("preferences").EnumerateArray().Select(p => (Str(p, "type")!, p.GetProperty("email").GetBoolean())).Where(p => p.Item1.StartsWith("approval-", StringComparison.Ordinal)));
+
+        // Staff above the value: to the Company Admin of company A (in-app and email by default), not to the admin of company B.
+        await ExpectAsync(AdjustAsync(staff, itemId, "reduce", 60), HttpStatusCode.Accepted);
+        var request = await PendingAsync(admin);
+        var requested = Assert.Single(await NotificationsAsync($"approval:{IdOf(request)}:requested"));
+        Assert.Equal(
+            (AshaId, NotificationType.ApprovalRequested, CompanyA, "Stock adjustment waiting for approval", "/approvals", "Sita Staff asks to reduce 60 u0 of Item SKU-1 (value ₹6,000.00)."),
+            (requested.UserId, requested.Type, requested.CompanyId, requested.Title, requested.Link, requested.Body));
+        var adminMail = Assert.Single(Factory.Emails.Sent, m => m.Subject == "Stock adjustment waiting for approval");
+        Assert.Equal((EmailA, requested.Body), (adminMail.To, adminMail.Text));
+        Assert.DoesNotContain(await NotificationsAsync("approval:"), n => n.UserId == ChitraId);
+
+        // The Company Admin's own adjustment above the value posts at once and notifies nobody.
+        var count = (await NotificationsAsync("approval:")).Count;
+        await ExpectAsync(AdjustAsync(admin, itemId, "reduce", 60), HttpStatusCode.Created);
+        Assert.Equal(count, (await NotificationsAsync("approval:")).Count);
+
+        // Approve, the replay and the 409: the requester gets approval-decided once, in-app only (email off by default).
+        var key = Guid.NewGuid();
+        var approveUrl = $"{Approvals}/{IdOf(request)}/approve";
+        var approved = await ExpectAsync(SendWithKeyAsync(admin, approveUrl, new { version = VersionOf(request) }, key), HttpStatusCode.OK);
+        await ExpectAsync(SendWithKeyAsync(admin, approveUrl, new { version = VersionOf(request) }, key), HttpStatusCode.OK);
+        await ExpectProblemAsync(PostAsync(admin, approveUrl, new { version = VersionOf(approved) }), 409, "approval-already-decided");
+        var decided = Assert.Single(await NotificationsAsync($"approval:{IdOf(request)}:decided"));
+        Assert.Equal(
+            (staffId, NotificationType.ApprovalDecided, "Stock adjustment approved", "/stock/adjustments?status=applied"),
+            (decided.UserId, decided.Type, decided.Title, decided.Link));
+        Assert.Equal("Your request to reduce 60 u0 of Item SKU-1 (value ₹6,000.00) was approved.", decided.Body);
+        Assert.Single(await NotificationsAsync($"approval:{IdOf(request)}:requested"));
+        Assert.Empty(MailsTo(staffEmail));
+
+        // The requester switches the email on: a rejection carries the note, in-app and by email.
+        await ExpectAsync(staff.PutAsJsonAsync(NotificationPreferences, new { preferences = new[] { new { type = "approval-decided", email = true } } }), HttpStatusCode.OK);
+        await ExpectAsync(AdjustAsync(staff, itemId, "reduce", 60), HttpStatusCode.Accepted);
+        var toReject = await PendingAsync(admin);
+        await ExpectAsync(admin.PostAsJsonAsync($"{Approvals}/{IdOf(toReject)}/reject", new { version = VersionOf(toReject), note = "Count again first" }), HttpStatusCode.OK);
+        var rejected = Assert.Single(await NotificationsAsync($"approval:{IdOf(toReject)}:decided"));
+        Assert.Equal(("Stock adjustment rejected", "/stock/adjustments?status=rejected"), (rejected.Title, rejected.Link));
+        Assert.EndsWith(" Note: Count again first", rejected.Body, StringComparison.Ordinal);
+        var mail = Assert.Single(MailsTo(staffEmail));
+        Assert.Equal((rejected.Title, rejected.Body), (mail.Subject, mail.Text));
+
+        // The stock is gone before the approval: failed and committed, and the requester is told why.
+        await ExpectAsync(AdjustAsync(staff, itemId, "reduce", 60), HttpStatusCode.Accepted);
+        var toFail = await PendingAsync(admin);
+        await ExpectAsync(AdjustAsync(admin, itemId, "reduce", 50), HttpStatusCode.Created);
+        await ExpectProblemAsync(PostAsync(admin, $"{Approvals}/{IdOf(toFail)}/approve", new { version = VersionOf(toFail) }), 422, "insufficient-stock");
+        var failed = Assert.Single(await NotificationsAsync($"approval:{IdOf(toFail)}:decided"));
+        Assert.Equal(("Stock adjustment failed", "/stock/adjustments?status=failed"), (failed.Title, failed.Link));
+        Assert.Contains(" Reason: Not enough stock at approval", failed.Body, StringComparison.Ordinal);
+        Assert.Equal(2, MailsTo(staffEmail).Count);
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-157")]
+    public async Task ApprovalRequested_ReachesAnInvitedCompanyAdmin_ButNotADeactivatedOne()
+    {
+        // A company has one Company Admin (ux_users_company_admin), so its status is changed between the requests.
+        var (admin, _, itemId) = await ProductAsync();
+        await OpenAsync(admin, itemId, Batch(200, unitCost: 100));
+        var staff = await StaffWithAsync("stock:view", "stock:edit");
+
+        await Factory.ExecuteAsOwnerAsync($"update users set status = 'invited' where id = '{AshaId}'");
+        var invited = await ExpectAsync(AdjustAsync(staff, itemId, "reduce", 60), HttpStatusCode.Accepted);
+        Assert.Equal(AshaId, Assert.Single(await NotificationsAsync($"approval:{Str(invited, "approvalRequestId")}:requested")).UserId);
+
+        await Factory.ExecuteAsOwnerAsync($"update users set status = 'inactive' where id = '{AshaId}'");
+        var deactivated = await ExpectAsync(AdjustAsync(staff, itemId, "reduce", 60), HttpStatusCode.Accepted);
+        Assert.Empty(await NotificationsAsync($"approval:{Str(deactivated, "approvalRequestId")}:requested"));
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-157")]
+    public async Task ApprovalDecisions_NotifyOnlyACurrentRequester_AndARolledBackApproveNobody()
+    {
+        var admin = await AsAsync(AshaId);
+        var supplier = IdOf(await CreateAsync(admin, "/v1/suppliers", new { name = "Sample Mills", stateCode = "24" }));
+        var itemId = await RawMaterialAsync(admin, CompanyA);
+        var staffId = await AddStaffAsync(CompanyA, "Sita Staff", await AddRoleAsync(CompanyA, "Stock keeper", "stock:view", "stock:edit"));
+        var staff = await AsAsync(staffId);
+
+        // 100 × 60 = 6,000 above the default 5,000: waits.
+        await ExpectAsync(AdjustAsync(staff, itemId, "add", 100, newHolding: new { number = "LOT-GONE", quantity = 100, unitCost = 60, supplierId = supplier }), HttpStatusCode.Accepted);
+        var request = await PendingAsync(admin);
+        var decidedKey = $"approval:{IdOf(request)}:decided";
+
+        // An approve rolled back by stock-busy notifies nobody, and the request still waits.
+        var mails = Factory.Emails.Sent.Count;
+        await using (var holder = new NpgsqlConnection(PostgresFixture.AsOwner(Factory.ConnectionString)))
+        {
+            await holder.OpenAsync();
+            await using var transaction = await holder.BeginTransactionAsync();
+            await using (var lockRow = new NpgsqlCommand($"select id from stock_items where id = '{itemId}' for update", holder, transaction))
+            {
+                await lockRow.ExecuteScalarAsync();
+            }
+
+            await ExpectProblemAsync(PostAsync(admin, $"{Approvals}/{IdOf(request)}/approve", new { version = VersionOf(request) }), 409, "stock-busy");
+            await transaction.RollbackAsync();
+        }
+
+        Assert.Empty(await NotificationsAsync(decidedKey));
+        Assert.Equal(mails, Factory.Emails.Sent.Count);
+        request = await PendingAsync(admin);
+
+        // The supplier is deactivated: approval-failed is committed with the requester's notification saying why.
+        await Factory.ExecuteAsOwnerAsync($"update suppliers set active = false where id = '{supplier}'");
+        await ExpectProblemAsync(PostAsync(admin, $"{Approvals}/{IdOf(request)}/approve", new { version = VersionOf(request) }), 422, "approval-failed");
+        var failed = Assert.Single(await NotificationsAsync(decidedKey));
+        Assert.Equal((staffId, "Stock adjustment failed", "/stock/adjustments?status=failed"), (failed.UserId, failed.Title, failed.Link));
+        Assert.StartsWith("Your request to add 100 u3 of ", failed.Body, StringComparison.Ordinal);
+        Assert.EndsWith(
+            " (value ₹6,000.00) was approved but could not be posted. Reason: The batch, lot or supplier of the request is no longer available.",
+            failed.Body,
+            StringComparison.Ordinal);
+
+        // A requester deactivated before the decision gets nothing.
+        await ExpectAsync(AdjustAsync(staff, itemId, "add", 100, newHolding: new { number = "LOT-LATER", quantity = 100, unitCost = 60 }), HttpStatusCode.Accepted);
+        var later = await PendingAsync(admin);
+        await ChangeUserAsync(staffId, u => u.Deactivate());
+        await ExpectAsync(admin.PostAsJsonAsync($"{Approvals}/{IdOf(later)}/reject", new { version = VersionOf(later), note = "Not needed now" }), HttpStatusCode.OK);
+        Assert.Empty(await NotificationsAsync($"approval:{IdOf(later)}:decided"));
+    }
+
+    [Fact]
     [Trait("Scenario", "BE-T-114")]
     public async Task TheQueries_ShowBatchesInFefoOrder_AndThePreviewMatchesTheAllocator()
     {
@@ -216,6 +362,16 @@ public sealed class StockWorkflowTests : StockTestBase
         Assert.Equal(("applied", "Asha Admin"), (Str(adjustments[0], "status"), Str(adjustments[0], "requestedByName")));
     }
 
+    private const string NotificationPreferences = "/v1/me/notification-preferences";
+
     private static async Task<JsonElement> PendingAsync(HttpClient admin) =>
         Assert.Single(await ItemsAsync(admin, $"{Approvals}?status=pending"));
+
+    /// <summary>The notification rows whose dedupe key starts with <paramref name="keyPrefix"/>, of every company.</summary>
+    private Task<List<Notification>> NotificationsAsync(string keyPrefix) => InScopeAsync(services =>
+        services.GetRequiredService<TestDbContext>().Notifications.IgnoreQueryFilters().AsNoTracking()
+            .Where(n => EF.Functions.Like(n.DedupeKey!, keyPrefix + "%")).OrderBy(n => n.UserId).ToListAsync());
+
+    private List<EmailMessage> MailsTo(string email) =>
+        [.. Factory.Emails.Sent.Where(m => string.Equals(m.To, email, StringComparison.OrdinalIgnoreCase))];
 }

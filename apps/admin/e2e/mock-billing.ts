@@ -42,6 +42,8 @@ export function billingMock({
     { type: 'subscription-expiring', email: true },
     { type: 'subscription-expired', email: true },
     { type: 'payment-received', email: false },
+    { type: 'approval-requested', email: true },
+    { type: 'approval-decided', email: false },
   ]
 
   /** Razorpay order id to the invoice it pays. */

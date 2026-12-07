@@ -59,10 +59,10 @@ public sealed partial class NotificationService : INotificationService
             .Where(n => ids.Contains(n.UserId) && n.DedupeKey == content.DedupeKey)
             .Select(n => n.UserId)
             .ToListAsync(cancellationToken);
-        var emailOff = await _db.NotificationPreferences.IgnoreQueryFilters()
-            .Where(p => ids.Contains(p.UserId) && p.Type == content.Type && !p.EmailEnabled)
-            .Select(p => p.UserId)
-            .ToListAsync(cancellationToken);
+        var preferences = await _db.NotificationPreferences.IgnoreQueryFilters()
+            .Where(p => ids.Contains(p.UserId) && p.Type == content.Type)
+            .ToDictionaryAsync(p => p.UserId, p => p.EmailEnabled, cancellationToken);
+        var emailDefault = NotificationTypes.EmailDefault(content.Type);
 
         var emails = new List<EmailMessage>();
         foreach (var user in users.Where(u => !notified.Contains(u.Id)))
@@ -74,9 +74,10 @@ public sealed partial class NotificationService : INotificationService
                 Type = content.Type,
                 Title = content.Title,
                 Body = content.Body,
+                Link = content.Link,
                 DedupeKey = content.DedupeKey,
             });
-            if (!emailOff.Contains(user.Id) && !string.IsNullOrEmpty(user.Email))
+            if (preferences.GetValueOrDefault(user.Id, emailDefault) && !string.IsNullOrEmpty(user.Email))
             {
                 var app = _options.AdminBaseUrl ?? throw new InvalidOperationException("Auth:AdminBaseUrl is not configured.");
                 emails.Add(new EmailMessage(user.Email, user.FullName, EmailTemplate.Notification, app)

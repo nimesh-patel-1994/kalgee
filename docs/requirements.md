@@ -153,11 +153,12 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given 3 units on hand, when two requests for 2 units arrive at the same time, then exactly one succeeds.
     - Given 3 units on hand, when an issue of 4 units is tried, then it is blocked with a message naming the item and the available quantity.
-- REQ-026 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock adjustments (add or reduce) need a reason; adjustments above a set value need Company Admin approval before stock changes.
+- REQ-026 [IMPLEMENTED 2026-12-07 23:30] @PH-1 @WB-1.4.2 Stock adjustments (add or reduce) need a reason; adjustments above a set value need Company Admin approval before stock changes.
   - priority: Must · ref: §4.3, §4.20
   - Acceptance criteria:
     - Given an adjustment above the approval value, when it is saved, then stock changes only after the Admin approves it.
     - Given an adjustment without a reason, when it is saved, then it is refused.
+    - (added 2026-12-07 19:30, CHG-103) Given a staff adjustment above the approval value, when it is saved, then every active or invited Company Admin of that company gets one `approval-requested` notification (item, quantity, add or reduce, value, requester; link to Approvals), and when it is approved, rejected or fails, the requester gets one `approval-decided` notification (outcome, and the note or the reason; link to Adjustments); in-app always, email per the user's preference (default on for requested, off for decided); a rolled-back request or decision notifies nobody.
 - REQ-027 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Every stock type (finished goods, raw material, packing, labels) has minimum stock and reorder alerts, and batches and lots raise expiry alerts at 30, 15 and 7 days (configurable), with a batch-wise stock and expiry view.
   - priority: Must · ref: §4.3, §4.4, §4.5, §4.7, §4.8
   - Acceptance criteria:

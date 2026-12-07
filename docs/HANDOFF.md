@@ -4,6 +4,14 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-07 23:30: Approval notifications DONE (CHG-107)
+- Built, reviewed (4 minor findings fixed), tester PASS. BE-054, REQ-026, TS-009, UI-022, UI-047 IMPLEMENTED. Nothing committed; base 05d1749. Manual checks in docs/test-results/WB-1.4.2-approval-notifications.md (throwaway database).
+- Next: developer commits and pushes; then WB-1.4.3 in a fresh session (`/batch next`).
+
+## 2026-12-07 19:35: Approval notifications: G1 passed, specs written, waiting for G2 (CHG-103)
+- Follow-up of WB-1.4.2 (about 2 points, before WB-1.4.3): NotificationType += approval-requested, approval-decided; notification links stored; per-type email defaults; StockRefused lists 422 approval-failed. Changed: REQ-026 criterion 3, TS-009, TS-017 steps 6/6a/9, BE-054, BE-T-157, UI-022, UI-047 (`?status=` filter), UI-T-086, SEC-BE-020, traceability. api-contract.approved.yaml not replaced yet.
+- Open: developer approves G2 and the 4 defaults (decision link `/stock/adjustments?status=...`; deactivated requester gets nothing; follow-up not a new batch; REQ-026 tag stays IN-PROGRESS). Then copy api-contract.yaml over api-contract.approved.yaml and build (be-builder, fe-builder), review, test.
+
 ## 2026-12-07 19:15: WB-1.4.2 DONE (CHG-102)
 - Done-when PASS; tester PASS after one test-fix round (docs/test-results/WB-1.4.2.md, 6 manual checks on a throwaway database). Review: 2 rounds (round 1 major double-posting on idempotency takeover, fixed). Calibration 7 points for 15 weekly points; rolling 11.4. Usage: 5-hour 84%, 7-day 15%. Nothing committed; base 2749aa0.
 - Waiting for the developer: approval notifications (contract change, BE-054 stays IN-PROGRESS); contract text for 422 `approval-failed`; re-size of the batches not started (proposal: no move inside MS-1.4, WB-1.4.3 at 8 points fits 11.4 and WB-1.4.4 is integration; apply the measured figure at the Phase 2 re-plan); commit and push.

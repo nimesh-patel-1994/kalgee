@@ -15,6 +15,19 @@ public enum NotificationType
 
     [JsonStringEnumMemberName("payment-received")]
     PaymentReceived,
+
+    [JsonStringEnumMemberName("approval-requested")]
+    ApprovalRequested,
+
+    [JsonStringEnumMemberName("approval-decided")]
+    ApprovalDecided,
+}
+
+/// <summary>Rules per notification type (TS-009 step 5).</summary>
+public static class NotificationTypes
+{
+    /// <summary>Whether a user without a preference row for the type gets it by email: yes, except <c>approval-decided</c>.</summary>
+    public static bool EmailDefault(NotificationType type) => type != NotificationType.ApprovalDecided;
 }
 
 /// <summary>
@@ -42,7 +55,7 @@ public sealed class Notification : AuditedEntity
     public DateTimeOffset? ReadAt { get; set; }
 }
 
-/// <summary>Whether a user wants a type by email; without a row, yes. In-app notifications cannot be switched off.</summary>
+/// <summary>Whether a user wants a type by email; without a row, <see cref="NotificationTypes.EmailDefault"/> decides. In-app notifications cannot be switched off.</summary>
 public sealed class NotificationPreference : AuditedEntity
 {
     public Guid CompanyId { get; set; }

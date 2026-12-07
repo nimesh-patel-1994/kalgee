@@ -1505,8 +1505,8 @@ paths:
       tags: [Notifications]
       operationId: listNotifications
       summary: 'Own notifications, newest first'
-      x-status: NEW 2026-11-29 14:40
-      x-implements: [REQ-123]
+      x-status: CHANGED 2026-12-07 19:30   # NotificationType gains approval-requested, approval-decided (CHG-103)
+      x-implements: [REQ-123, REQ-026]
       x-auth: authenticated
       parameters:
         - { $ref: '#/components/parameters/Page' }
@@ -1573,8 +1573,8 @@ paths:
       tags: [Notifications]
       operationId: getNotificationPreferences
       summary: 'Own email preferences per notification type'
-      x-status: NEW 2026-11-29 14:40
-      x-implements: [REQ-123]
+      x-status: CHANGED 2026-12-07 19:30   # two approval types; per-type defaults (CHG-103)
+      x-implements: [REQ-123, REQ-026]
       x-auth: authenticated
       responses:
         "200":
@@ -1588,8 +1588,8 @@ paths:
       tags: [Notifications]
       operationId: updateNotificationPreferences
       summary: 'Change own email preferences (in-app is always on)'
-      x-status: NEW 2026-11-29 14:40
-      x-implements: [REQ-123]
+      x-status: CHANGED 2026-12-07 19:30   # two approval types (CHG-103)
+      x-implements: [REQ-123, REQ-026]
       x-auth: authenticated
       requestBody:
         required: true
@@ -3821,8 +3821,8 @@ paths:
     post:
       tags: [Stock]
       operationId: approveRequest
-      summary: 'Approve: the posting runs at once with a fresh lock and FEFO run; short of stock now the request fails (422)'
-      x-status: NEW 2026-11-14 11:00
+      summary: 'Approve: the posting runs at once with a fresh lock and FEFO run; short of stock now, or no longer postable as asked, the request fails (422)'
+      x-status: CHANGED 2026-12-07 19:30   # 422 approval-failed documented; decision notifies the requester (CHG-103)
       x-implements: [REQ-026]
       x-auth: company-admin
       parameters:
@@ -4468,7 +4468,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     StockRefused:
-      description: '`insufficient-stock` with extensions `itemName`, `available`, `requested`, `unitCode` (nothing posted; on approve the request is now failed), `idempotency-key-reused`'
+      description: '`insufficient-stock` with extensions `itemName`, `available`, `requested`, `unitCode` (nothing posted; on approve the request is now failed), `approval-failed` (approve only: the request can no longer be posted as asked, for example its supplier is inactive or its batch or lot number is taken; it is now failed and `detail` says why), `idempotency-key-reused`'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -5201,7 +5201,14 @@ components:
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/SubscriptionEvent' } }
 
-    NotificationType: { type: string, enum: [subscription-expiring, subscription-expired, payment-received] }
+    NotificationType:
+      type: string
+      description: |
+        CHANGED 2026-12-07 19:30 (CHG-103, REQ-026, TS-017 MS-1.4 step 6a): `approval-requested` (to every active or invited
+        Company Admin of the company, link `/approvals`; email on by default) and `approval-decided` (to the requester on
+        approved, rejected or failed, link `/stock/adjustments?status=applied|rejected|failed`, the adjustment's new status; email off by default) added.
+        Values are only ever added inside v1: clients show an unknown type as a plain notification (title, body, link).
+      enum: [subscription-expiring, subscription-expired, payment-received, approval-requested, approval-decided]
 
     Notification:
       type: object
@@ -5238,6 +5245,7 @@ components:
 
     NotificationPreferences:
       type: object
+      description: 'GET lists every `NotificationType` with its effective value (stored, else the type default: on, except `approval-decided` off). PUT may send a subset; types not sent keep their value. (CHANGED 2026-12-07 19:30, CHG-103)'
       required: [preferences]
       properties:
         preferences: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/NotificationPreference' } }

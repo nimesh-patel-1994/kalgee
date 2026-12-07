@@ -144,6 +144,9 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeFocused()
 
     await page.goto('/profile')
+    // CHG-103: the approval types are listed with their defaults.
+    await expect(page.getByRole('checkbox', { name: 'Approval requests' })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Approval decisions' })).not.toBeChecked()
     const email = page.getByRole('checkbox', { name: 'Payment received' })
     await email.click()
     await expect(page.getByText('Email settings saved.')).toBeVisible()

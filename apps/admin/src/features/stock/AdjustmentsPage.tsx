@@ -1,5 +1,7 @@
 // UI-047: the adjustments of the company, newest first, with a status filter and the failure reasons.
+// The filter lives in `?status=`, so an `approval-decided` notification link opens the list on its outcome (CHG-103).
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { writeMessage } from '@/features/access/messages'
 import { problemOf } from '@/features/auth/messages'
 import { DataTable, type Columns } from '@/shared/data-table'
@@ -20,6 +22,8 @@ const ADJUSTMENT_STATUS: [AdjustmentStatus, string][] = [
   ['failed', 'Failed'],
 ]
 
+const isAdjustmentStatus = (value: string | null): value is AdjustmentStatus => ADJUSTMENT_STATUS.some(([code]) => code === value)
+
 const statusBadge = (status: AdjustmentStatus) => (
   <Badge variant={status === 'failed' || status === 'rejected' ? 'destructive' : status === 'applied' ? 'secondary' : 'outline'}>
     {ADJUSTMENT_STATUS.find(([code]) => code === status)?.[1] ?? status}
@@ -27,9 +31,15 @@ const statusBadge = (status: AdjustmentStatus) => (
 )
 
 export default function AdjustmentsPage() {
-  const [status, setStatus] = useState(ALL)
-  const [pagination, setPagination] = useState(FIRST_PAGE)
-  const list = useStockAdjustmentsQuery({ ...toPageParams(pagination), ...(status !== ALL && { status: status as AdjustmentStatus }) })
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('status')
+  const status = isAdjustmentStatus(requested) ? requested : ALL
+  // The page belongs to the status it was chosen for, so a link that changes ?status= starts on the first page (UI-047).
+  const [paging, setPaging] = useState({ status, pagination: FIRST_PAGE })
+  const pagination = paging.status === status ? paging.pagination : FIRST_PAGE
+  const setPagination = (next: typeof FIRST_PAGE | ((previous: typeof FIRST_PAGE) => typeof FIRST_PAGE)) =>
+    setPaging({ status, pagination: typeof next === 'function' ? next(pagination) : next })
+  const list = useStockAdjustmentsQuery({ ...toPageParams(pagination), ...(status !== ALL && { status }) })
   const total = list.data?.totalCount ?? 0
 
   const columns: Columns<StockAdjustment> = [
@@ -70,7 +80,7 @@ export default function AdjustmentsPage() {
           label="Status"
           value={status}
           onChange={(value) => {
-            setStatus(value)
+            setParams(value === ALL ? {} : { status: value })
             setPagination(FIRST_PAGE)
           }}
           options={[[ALL, 'All statuses'], ...ADJUSTMENT_STATUS]}

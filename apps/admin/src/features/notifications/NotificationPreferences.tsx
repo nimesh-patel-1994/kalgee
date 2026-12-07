@@ -13,6 +13,8 @@ const TYPES: Record<NotificationType, string> = {
   'subscription-expiring': 'Subscription ending soon',
   'subscription-expired': 'Subscription ended',
   'payment-received': 'Payment received',
+  'approval-requested': 'Approval requests',
+  'approval-decided': 'Approval decisions',
 }
 
 function Switches() {

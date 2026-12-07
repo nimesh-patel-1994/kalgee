@@ -33,7 +33,7 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-023 | PH-1 | WB-1.4.1 | TS-016 | BE-050, BE-068, BE-069; UI-044, UI-045, UI-064 | SEC-BE-021, SEC-UI-009 | - | - | NEW 2026-11-14 10:25 |
 | REQ-024 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-052, BE-053, BE-055; UI-046, UI-049 | SEC-BE-009, SEC-BE-019, SEC-UI-009 | - | - | NEW 2026-11-14 10:25 |
 | REQ-025 | PH-1 | WB-1.4.2 | TS-017 | BE-052; UI-047 | SEC-BE-009, SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
-| REQ-026 | PH-1 | WB-1.4.2 | TS-017 | BE-054; UI-047, UI-048 | SEC-BE-006, SEC-BE-020 | - | - | NEW 2026-11-14 10:25 |
+| REQ-026 | PH-1 | WB-1.4.2 (+ approval-notification follow-up, CHG-103) | TS-017 (MS-1.4 steps 6, 6a, 9), TS-009 | BE-054; UI-022, UI-047, UI-048 | SEC-BE-006, SEC-BE-020 | - | AC-3 (notifications): BE-T-157, UI-T-086 | IMPLEMENTED 2026-12-07 23:30 |
 | REQ-027 | PH-1 | WB-1.4.3 | TS-019 | BE-059, BE-060; UI-053 | SEC-BE-022 | - | - | NEW 2026-11-14 10:25 |
 | REQ-028 | PH-1 | WB-1.4.3 | TS-019 | BE-060; UI-054 | SEC-BE-022 | - | - | NEW 2026-11-14 10:25 |
 | REQ-029 | PH-1 | WB-1.4.3 | TS-019 | BE-061; UI-055 | SEC-BE-021 | - | - | NEW 2026-11-14 10:25 |

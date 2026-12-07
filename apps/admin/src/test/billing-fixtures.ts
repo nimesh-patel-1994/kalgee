@@ -64,5 +64,39 @@ export const preferences: Schemas['NotificationPreferences'] = {
     { type: 'subscription-expiring', email: true },
     { type: 'subscription-expired', email: true },
     { type: 'payment-received', email: false },
+    { type: 'approval-requested', email: true },
+    { type: 'approval-decided', email: false },
+  ],
+}
+
+/** CHG-103: a request waiting for the Company Admin, and the requester's outcome. */
+export const approvalRequested: Schemas['Notification'] = {
+  id: id(11),
+  type: 'approval-requested',
+  title: 'Approval needed: stock adjustment',
+  body: 'Asha Rao asked to reduce Masala Mix by 40 pcs (₹6,000.00).',
+  link: '/approvals',
+  createdAt: '2026-12-07T09:30:00Z',
+  readAt: null,
+}
+
+export const approvalDecided: Schemas['Notification'] = {
+  id: id(12),
+  type: 'approval-decided',
+  title: 'Stock adjustment rejected',
+  body: 'Your request to reduce Masala Mix by 40 pcs was rejected: count again before writing off.',
+  link: '/stock/adjustments?status=rejected',
+  createdAt: '2026-12-07T09:00:00Z',
+  readAt: null,
+}
+
+/** As GET answers for a user without stored rows: every type at its default (on, except approval decisions). */
+export const defaultPreferences: Schemas['NotificationPreferences'] = {
+  preferences: [
+    { type: 'subscription-expiring', email: true },
+    { type: 'subscription-expired', email: true },
+    { type: 'payment-received', email: true },
+    { type: 'approval-requested', email: true },
+    { type: 'approval-decided', email: false },
   ],
 }

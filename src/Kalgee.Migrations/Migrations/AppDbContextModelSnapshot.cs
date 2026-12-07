@@ -2601,7 +2601,7 @@ namespace Kalgee.Migrations.Migrations
 
                     b.ToTable("notifications", null, t =>
                         {
-                            t.HasCheckConstraint("ck_notifications_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received')");
+                            t.HasCheckConstraint("ck_notifications_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received', 'approval-requested', 'approval-decided')");
                         });
                 });
 
@@ -2662,7 +2662,7 @@ namespace Kalgee.Migrations.Migrations
 
                     b.ToTable("notification_preferences", null, t =>
                         {
-                            t.HasCheckConstraint("ck_notification_preferences_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received')");
+                            t.HasCheckConstraint("ck_notification_preferences_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received', 'approval-requested', 'approval-decided')");
                         });
                 });
 

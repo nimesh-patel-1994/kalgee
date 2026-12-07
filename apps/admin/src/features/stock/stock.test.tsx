@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -347,5 +347,67 @@ describe('UI-047: adjustment list', () => {
     await choose('Status', 'Applied')
     expect(await screen.findByText('No adjustments with this status.')).toBeInTheDocument()
     expect(api.calls.at(-1)?.query.get('status')).toBe('applied')
+  })
+})
+
+describe('UI-T-086: adjustment list status from the address (CHG-103)', () => {
+  const adjustment = (n: number, status: 'applied' | 'rejected', itemName: string) => ({
+    id: `0b0f6f5e-1f3a-4a57-9a51-00550000010${n}`,
+    kind: 'adjustment' as const,
+    stockItemId: MASALA,
+    itemType: 'finished-good' as const,
+    itemName,
+    unitCode: 'pcs',
+    direction: 'reduce' as const,
+    quantity: 40,
+    value: 6000,
+    reason: 'Write-off after count',
+    status,
+    failureReason: null,
+    requestedByName: 'Ravi Kumar',
+    requestedAt: '2026-12-07T08:00:00Z',
+    version: 2,
+  })
+
+  const lastListStatus = (api: ReturnType<typeof serveStock>) => api.calls.filter((entry) => entry.call === 'GET /v1/stock/adjustments').at(-1)?.query.get('status')
+
+  it('UI-T-086: ?status=rejected opens the list filtered on Rejected and the filter keeps the address in step', async () => {
+    const api = serveStock()
+    api.stock.adjustments.push(adjustment(1, 'rejected', 'Rejected Masala Mix'), adjustment(2, 'applied', 'Applied Masala Mix'))
+    const { router } = renderApp('/stock/adjustments?status=rejected')
+    expect(await screen.findByRole('row', { name: /Rejected Masala Mix/ })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /Applied Masala Mix/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Rejected')
+    expect(lastListStatus(api)).toBe('rejected')
+
+    await choose('Status', 'All statuses')
+    expect(await screen.findByRole('row', { name: /Applied Masala Mix/ })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('')
+    await choose('Status', 'Applied')
+    await waitFor(() => expect(router.state.location.search).toBe('?status=applied'))
+    expect(lastListStatus(api)).toBe('applied')
+  })
+
+  it('UI-T-086: a link that changes ?status= starts on the first page', async () => {
+    const api = serveStock()
+    for (let n = 0; n < 30; n += 1) api.stock.adjustments.push({ ...adjustment(1, 'applied', `Applied item ${n}`), id: `0b0f6f5e-1f3a-4a57-9a51-0055000002${String(n).padStart(2, '0')}` })
+    const { router } = renderApp('/stock/adjustments?status=applied')
+    expect(await screen.findByRole('row', { name: /Applied item 0\b/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /next/i }))
+    await waitFor(() => expect(api.calls.filter((entry) => entry.call === 'GET /v1/stock/adjustments').at(-1)?.query.get('page')).toBe('2'))
+
+    await act(() => router.navigate('/stock/adjustments?status=rejected'))
+    await waitFor(() => expect(lastListStatus(api)).toBe('rejected'))
+    expect(api.calls.filter((entry) => entry.call === 'GET /v1/stock/adjustments').at(-1)?.query.get('page')).toBe('1')
+  })
+
+  it('UI-T-086: an unknown ?status= shows All statuses', async () => {
+    const api = serveStock()
+    api.stock.adjustments.push(adjustment(1, 'rejected', 'Rejected Masala Mix'), adjustment(2, 'applied', 'Applied Masala Mix'))
+    renderApp('/stock/adjustments?status=bogus')
+    expect(await screen.findByRole('row', { name: /Applied Masala Mix/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Rejected Masala Mix/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('All statuses')
+    expect(lastListStatus(api)).toBeNull()
   })
 })
