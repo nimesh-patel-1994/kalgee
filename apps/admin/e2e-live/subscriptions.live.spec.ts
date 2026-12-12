@@ -54,7 +54,7 @@ const healthy = () => fetch(`${API}/health`).then((r) => r.ok, () => false)
 async function startApi() {
   expect(await healthy(), `another API already answers at ${API}; stop it first`).toBe(false)
   const dll = env('LIVE_API_DLL')
-  api = spawn('dotnet', [dll], { cwd: dirname(dll), env: { ...process.env, ASPNETCORE_URLS: API }, stdio: 'ignore' })
+  api = spawn('dotnet', [dll], { cwd: dirname(dll), env: { ...process.env, ASPNETCORE_URLS: API, ASPNETCORE_ENVIRONMENT: 'Development' }, stdio: 'ignore' })
   await expect.poll(healthy, { timeout: 60_000, message: 'the API did not become healthy' }).toBe(true)
 }
 

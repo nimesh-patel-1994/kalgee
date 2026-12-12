@@ -73,6 +73,7 @@ public static class ProblemCodes
     public const string BrandInUse = BrandProblemCodes.BrandInUse;
     public const string SkuTaken = ProductProblemCodes.SkuTaken;
     public const string BarcodeTaken = ProductProblemCodes.BarcodeTaken;
+    public const string BarcodeNotEncodable = ProductProblemCodes.BarcodeNotEncodable;
     public const string PriceAboveMrp = ProductProblemCodes.PriceAboveMrp;
     public const string TaxDefaultsNotSet = ProductProblemCodes.TaxDefaultsNotSet;
     public const string UnitLocked = ProductProblemCodes.UnitLocked;

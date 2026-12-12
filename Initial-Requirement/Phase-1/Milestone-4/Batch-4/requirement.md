@@ -1,6 +1,6 @@
 # WB-1.4.4: Integration: products and stock (milestone demo and phase gate)
 
-**Milestone:** MS-1.4 (Products and the stock engine) | **Phase:** PH-1 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-1.4 (Products and the stock engine) | **Phase:** PH-1 | **Day:** 4 | **Status:** DONE 2026-12-12 13:50 | **Points planned:** 6 | **Budget:** 90% of the day
 
 ## Goal
 Products and stock work as one journey; Phase 1 is demonstrated and accepted at gate G-P; Phase 2 is re-planned with the measured points per batch.

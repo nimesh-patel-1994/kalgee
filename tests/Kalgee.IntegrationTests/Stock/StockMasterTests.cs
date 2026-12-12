@@ -310,7 +310,7 @@ public sealed class StockMasterTests : StockTestBase
         await RunAlertsAsync();
         Assert.Equal(first, await ScalarAsync(notices));
 
-        var acknowledged =await ExpectAsync(admin.PostAsync($"{Alerts}/{IdOf(low)}/acknowledge", null), HttpStatusCode.OK);
+        var acknowledged = await ExpectAsync(admin.PostAsync($"{Alerts}/{IdOf(low)}/acknowledge", null), HttpStatusCode.OK);
         Assert.Equal(("acknowledged", "Asha Admin"), (Str(acknowledged, "status"), Str(acknowledged, "acknowledgedByName")));
         await ExpectAsync(admin.PostAsync($"{Alerts}/{IdOf(low)}/acknowledge", null), HttpStatusCode.OK);
         Assert.Single(await ItemsAsync(admin, Alerts));

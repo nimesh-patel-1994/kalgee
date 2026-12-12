@@ -38,9 +38,25 @@ builder.Services.AddSerilog((services, logger) => logger
     .Filter.ByExcluding(ExpectedRefusalLogFilter.IsExpectedRefusal)
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
 
+// Request size (SEC-014): 1 MB unless the endpoint raises it (uploads, imports).
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = RequestBufferingMiddleware.MaxBodyBytes);
+builder.Services.AddKalgeeRequestTimeouts();
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
+
 builder.Services.AddInfrastructure(builder.Configuration);
+// Before the role guard: a connection string without TLS is refused before anything connects (SEC-002).
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Services.AddHostedService<DatabaseSslGuard>();
+}
+
 builder.Services.AddDatabaseRoleGuard();
 builder.Services.AddKalgeeAuthentication();
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddDevelopmentSigningKey();
+}
+
 builder.Services.AddKalgeeAuthorization();
 builder.Services.AddAuthRateLimits();
 builder.Services.AddCompanyRateLimit();
@@ -51,6 +67,7 @@ builder.Services.AddScoped<Kalgee.Application.Common.Idempotency.IIdempotencyCon
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    options.SerializerOptions.MaxDepth = 32;
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
 });
 
@@ -130,6 +147,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseRateLimiter();
+app.UseRequestTimeouts();
 app.UseMiddleware<RequestBufferingMiddleware>();
 app.UseMiddleware<EndedSessionCookieMiddleware>();
 app.UseAuthentication();
@@ -156,6 +174,7 @@ app.MapImportExport();
 app.MapProducts();
 app.MapStock();
 app.MapStockMasters();
+app.MapBarcodes();
 app.MapCompanySetup();
 app.MapStaff();
 app.MapAudit();

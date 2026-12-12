@@ -25,6 +25,10 @@
     <!-- Product image renditions (TS-016 step 7, OQ-39), used by Infrastructure only: MIT licence. The Linux native library has no system dependencies. -->
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+    <!-- Barcodes and QR codes (TS-019 step 6, OQ-43), used by Infrastructure only: Apache-2.0 -->
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
+    <!-- Outbound HTTP timeouts and retries (SEC-014), used by Infrastructure only: MIT, Microsoft -->
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
     <!-- Data access (SD-103, TS-001) -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />

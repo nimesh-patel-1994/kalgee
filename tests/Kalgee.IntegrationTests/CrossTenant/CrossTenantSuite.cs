@@ -198,6 +198,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await ProductUpdateAsync(caller, own, brandId: other.BrandId)),
         ["PUT /v1/products/{productId} body:unitId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
             await ProductUpdateAsync(caller, own, unitId: other.UnitId)),
+        ["POST /v1/barcode-labels/pdf body:items.productId"] = new(HttpStatusCode.NotFound, (_, _, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/barcode-labels/pdf", new { items = new[] { new { productId = other.ProductId, count = 1 } } }))),
         ["PUT /v1/products/{productId}/images body:fileIds"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
             Send(HttpMethod.Put, $"/v1/products/{own.ProductId}/images", new { fileIds = new[] { other.ProductImageFileId }, version = await VersionAsync(caller, $"/v1/products/{own.ProductId}") })),
         // Only the Company Admin applies the default; a 'login as' token is refused before the ids are read.

@@ -350,6 +350,33 @@ describe('UI-047: adjustment list', () => {
   })
 })
 
+describe('UI-047: wastage requests in the adjustment list', () => {
+  it('UI-047: a wastage waiting for approval is listed with its type, also from the status link', async () => {
+    const api = serveStock()
+    const base = {
+      stockItemId: MASALA,
+      itemType: 'finished-good' as const,
+      unitCode: 'pcs',
+      direction: 'reduce' as const,
+      quantity: 55,
+      value: 5500,
+      status: 'pending-approval' as const,
+      requestedByName: 'Ravi Kumar',
+      requestedAt: '2026-12-07T08:00:00Z',
+      version: 1,
+    }
+    api.stock.adjustments.push(
+      { ...base, id: '0b0f6f5e-1f3a-4a57-9a51-005500000301', kind: 'wastage', itemName: 'Wasted Masala Mix', wastageReason: 'damage', reason: 'Cartons wet' },
+      { ...base, id: '0b0f6f5e-1f3a-4a57-9a51-005500000302', kind: 'adjustment', itemName: 'Counted Masala Mix', reason: 'Count correction' },
+    )
+    renderApp('/stock/adjustments?status=pending-approval')
+    const wasted = await screen.findByRole('row', { name: /Wasted Masala Mix/ })
+    expect(wasted).toHaveTextContent('Wastage')
+    expect(wasted).toHaveTextContent('Damage: Cartons wet')
+    expect(screen.getByRole('row', { name: /Counted Masala Mix/ })).toHaveTextContent('Adjustment')
+  })
+})
+
 describe('UI-T-086: adjustment list status from the address (CHG-103)', () => {
   const adjustment = (n: number, status: 'applied' | 'rejected', itemName: string) => ({
     id: `0b0f6f5e-1f3a-4a57-9a51-00550000010${n}`,

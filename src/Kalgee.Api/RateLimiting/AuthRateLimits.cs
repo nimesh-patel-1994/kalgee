@@ -23,11 +23,14 @@ public static class AuthRateLimits
     public const string Forgot = "forgot";
     public const string Reset = "reset";
     public const string RazorpayWebhook = "razorpay-webhook";
+    public const string Health = "health";
+    public const int HealthPerMinute = 300;
 
     public static IServiceCollection AddAuthRateLimits(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<ForgotIdentifierLimiter>();
+        services.AddSingleton<UploadRateLimiter>();
         return services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -43,6 +46,8 @@ public static class AuthRateLimits
             AddPerIp(options, Reset, 10, TimeSpan.FromHours(1));
             // Generous: the gateway sends from few addresses and repeats what was refused.
             AddPerIp(options, RazorpayWebhook, 120, TimeSpan.FromMinutes(1));
+            // Start and smoke scripts poll about once a second, container probes every few seconds (SEC-013).
+            AddPerIp(options, Health, HealthPerMinute, TimeSpan.FromMinutes(1));
         });
     }
 

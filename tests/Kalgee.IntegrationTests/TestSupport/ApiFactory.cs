@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using FluentValidation;
 
 using Kalgee.Api.Endpoints;
+using Kalgee.Api.Startup;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Common;
@@ -66,6 +67,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// client is created.
     /// </summary>
     public bool RunJobScheduler { get; set; }
+
+    /// <summary>
+    /// The TLS check of the database connection outside Development (SEC-002); off, because the test PostgreSQL has no TLS.
+    /// Set before the first client is created.
+    /// </summary>
+    public bool KeepDatabaseSslGuard { get; set; }
 
     /// <summary>Extra configuration; set before the first client is created.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
@@ -163,6 +170,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<IPaymentGateway>(Gateway);
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
+            if (!KeepDatabaseSslGuard && services.SingleOrDefault(d => d.ImplementationType == typeof(DatabaseSslGuard)) is { } sslGuard)
+            {
+                services.Remove(sslGuard);
+            }
+
             if (!RunJobScheduler)
             {
                 services.Remove(services.Single(d => d.ImplementationType == typeof(JobSchedulerService)));

@@ -1,4 +1,4 @@
-// UI-047: the adjustments of the company, newest first, with a status filter and the failure reasons.
+// UI-047: the adjustments and wastage entries of the company, newest first, with a status filter and the failure reasons.
 // The filter lives in `?status=`, so an `approval-decided` notification link opens the list on its outcome (CHG-103).
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -13,6 +13,7 @@ import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { Badge } from '@/shared/ui/badge'
 import { TextLink } from '@/shared/ui/text-link'
 import { useStockAdjustmentsQuery, type AdjustmentStatus, type StockAdjustment } from './api'
+import { wastageReasonLabel } from './values'
 
 const ALL = 'all'
 const ADJUSTMENT_STATUS: [AdjustmentStatus, string][] = [
@@ -44,6 +45,7 @@ export default function AdjustmentsPage() {
 
   const columns: Columns<StockAdjustment> = [
     { id: 'when', header: 'Requested', cell: ({ row }) => formatDateTime(row.original.requestedAt) },
+    { id: 'type', header: 'Type', cell: ({ row }) => (row.original.kind === 'wastage' ? 'Wastage' : 'Adjustment') },
     { id: 'item', header: 'Item', cell: ({ row }) => <TextLink to={`/stock/${row.original.stockItemId}`}>{row.original.itemName}</TextLink> },
     {
       id: 'quantity',
@@ -51,7 +53,11 @@ export default function AdjustmentsPage() {
       cell: ({ row: { original } }) => `${original.direction === 'add' ? '+' : '−'}${formatQuantity(original.quantity)} ${original.unitCode ?? ''}`,
     },
     { id: 'value', header: 'Value', cell: ({ row }) => formatMoney(row.original.value) },
-    { id: 'reason', header: 'Reason', cell: ({ row }) => row.original.reason ?? '' },
+    {
+      id: 'reason',
+      header: 'Reason',
+      cell: ({ row: { original } }) => [original.wastageReason && wastageReasonLabel(original.wastageReason), original.reason].filter(Boolean).join(': '),
+    },
     {
       id: 'status',
       header: 'Status',

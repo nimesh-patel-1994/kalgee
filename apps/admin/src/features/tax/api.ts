@@ -76,8 +76,9 @@ export function useSaveTaxDefaultsMutation() {
     mutationFn: (body: TaxDefaultsUpdate) => unwrap(apiClient.PUT('/v1/company/tax-defaults', { body })),
     onSuccess: (saved) => {
       queryClient.setQueryData<TaxDefaults>(taxKeys.defaults, saved)
-      // The history gains a row; Master Configuration shows whether the default tax is set.
+      // The history gains a row; Master Configuration shows whether the default tax is set; products on the default follow it.
       return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['products'] }),
         queryClient.invalidateQueries({ queryKey: taxKeys.changes }),
         queryClient.invalidateQueries({ queryKey: companySetupKeys.masterConfiguration }),
       ])

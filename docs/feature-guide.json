@@ -2,13 +2,13 @@
   "product": "Kalagee",
   "tagline": "Business management for your company, staff and stock",
   "version": "In development",
-  "updated": "2026-12-06",
+  "updated": "2026-12-12",
   "brand": {
     "primary": "#0F766E"
   },
   "intro": "Kalagee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.",
   "paginate": "auto",
-  "include_roadmap": true,
+  "include_roadmap": false,
   "sections": [
     {
       "id": "sign-in",
@@ -111,6 +111,20 @@
           "images": [],
           "since": "PH-1",
           "updated": "2026-11-29"
+        },
+        {
+          "req": "REQ-006",
+          "title": "One GSTIN and PAN per company",
+          "what": "Each company has its own GSTIN and PAN, and no two companies can share one.",
+          "how": [
+            "Enter the GSTIN and PAN when the company is created."
+          ],
+          "notes": [
+            "Only the platform administrator can correct them, and the change is recorded."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
         }
       ]
     },
@@ -226,6 +240,19 @@
           "images": [],
           "since": "PH-1",
           "updated": "2026-11-30"
+        },
+        {
+          "req": "REQ-015",
+          "title": "Global categories",
+          "what": "The platform administrator keeps categories that every company can use, each deciding which label details its products need.",
+          "how": [
+            "Open Global categories under Platform.",
+            "Add a category and choose Food, Packaged goods or Other."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
         }
       ]
     },
@@ -234,6 +261,23 @@
       "title": "Company setup",
       "summary": "For the company administrator who sets up the company.",
       "features": [
+        {
+          "req": "REQ-001",
+          "title": "Staff and roles",
+          "what": "Add your staff and decide, role by role, what each person can see and do.",
+          "how": [
+            "Open Roles under Team and create a role, ticking view, create, edit, delete or export for each area.",
+            "Open Staff, add a person and give them a role.",
+            "Deactivate a person to stop them signing in."
+          ],
+          "notes": [
+            "You can only give rights that you have yourself.",
+            "To add or change products, a role also needs view access to categories and units."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
+        },
         {
           "req": "REQ-059",
           "title": "Company settings",
@@ -349,6 +393,23 @@
           "updated": "2026-12-06"
         },
         {
+          "req": "REQ-062",
+          "title": "Default tax rates and price type",
+          "what": "Set your usual CGST, SGST and IGST once. New products start with it, and you can override it for any product.",
+          "how": [
+            "Open Tax under Settings.",
+            "Set the default rates and whether your prices include tax.",
+            "Change a product’s own rate on its form if it differs."
+          ],
+          "notes": [
+            "Changing the default only changes products still using it.",
+            "Every rate change is recorded with who made it and when."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
+        },
+        {
           "req": "REQ-022",
           "title": "Import and export your lists",
           "what": "Bring categories, brands, units and suppliers in from an Excel or CSV file, and download them again. Every row is checked before anything is saved, and a wrong row can be corrected on screen.",
@@ -410,11 +471,106 @@
           "images": [],
           "since": "PH-1",
           "updated": "2026-12-06"
+        },
+        {
+          "req": "REQ-029",
+          "title": "Print barcode and QR labels",
+          "what": "Print labels with a barcode or QR code for your products, on an A4 sheet of 24 or on a small label roll.",
+          "how": [
+            "Open Products and tick the products you want, or open one product.",
+            "Choose Print labels.",
+            "Set the number of labels, the layout, the code type and which price to show.",
+            "Choose Print to get the PDF, then print it at 100% size."
+          ],
+          "notes": [
+            "Up to 20 products at once, 500 labels of one product and 1,000 labels in all."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "id": "stock",
+      "title": "Stock",
+      "summary": "What you have, what it is worth and what needs attention.",
+      "features": [
+        {
+          "req": "REQ-031",
+          "title": "Raw materials",
+          "what": "Keep a list of raw materials with their stock, supplier and purchase price history.",
+          "how": [
+            "Open Raw materials from the menu.",
+            "Add an item, then add its stock."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
+        },
+        {
+          "req": "REQ-037",
+          "title": "Packing items and labels",
+          "what": "Keep your boxes, pouches, bottles and printed labels, with their stock and prices, and record misprinted or damaged labels.",
+          "how": [
+            "Open Packing or Labels from the menu.",
+            "Add an item, then add its stock."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
+        },
+        {
+          "req": "REQ-026",
+          "title": "Stock adjustments with approval",
+          "what": "Add or reduce stock with a reason. Large adjustments wait for the Company Admin to approve them.",
+          "how": [
+            "Open Stock on hand and choose the item.",
+            "Enter the adjustment and the reason.",
+            "A Company Admin approves or rejects the waiting requests under Adjustments."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
+        },
+        {
+          "req": "REQ-027",
+          "title": "Low-stock and expiry alerts",
+          "what": "You are told when stock falls below its minimum or a batch is close to expiry.",
+          "how": [
+            "Set a minimum stock for an item.",
+            "Open Alerts to see and acknowledge what needs attention."
+          ],
+          "notes": [
+            "Alerts are checked once a day."
+          ],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
+        },
+        {
+          "req": "REQ-028",
+          "title": "Stock valuation",
+          "what": "See what your stock is worth at cost and at selling price.",
+          "how": [
+            "Open Valuation under Stock in the menu."
+          ],
+          "notes": [],
+          "images": [],
+          "since": "PH-1",
+          "updated": "2026-12-12"
         }
       ]
     }
   ],
   "whats_new": [
+    {
+      "date": "2026-12-12",
+      "text": "Stock: raw materials, packing and labels, adjustments with approval, alerts, valuation, and printing barcode or QR labels for products."
+    },
     {
       "date": "2026-12-06",
       "text": "Products: add and edit products with prices, tax code, photos and the compliance fields for their category, import them from a spreadsheet and apply the company tax rate to chosen products."
@@ -441,11 +597,6 @@
     "2026-11-29: Company management for the platform administrator.",
     "2026-11-29: First version of this guide: sign-in, password recovery and signed-in devices."
   ],
-  "roadmap": [
-    {
-      "title": "Products and stock with alerts",
-      "what": "Products and stock with alerts."
-    }
-  ],
+  "roadmap": [],
   "contact": ""
 }

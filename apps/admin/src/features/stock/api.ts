@@ -121,10 +121,11 @@ export function useAllocationPreviewQuery(stockItemId: string, quantity: number 
   })
 }
 
+/** Adjustments and wastage entries together: a wastage waiting for approval is followed here too (UI-047). */
 export function useStockAdjustmentsQuery(params: AdjustmentListParams) {
   return useQuery({
     queryKey: stockKeys.adjustments(params),
-    queryFn: () => unwrap(apiClient.GET('/v1/stock/adjustments', { params: { query: { ...params, kind: 'adjustment' } } })),
+    queryFn: () => unwrap(apiClient.GET('/v1/stock/adjustments', { params: { query: params } })),
     placeholderData: keepPreviousData,
   })
 }

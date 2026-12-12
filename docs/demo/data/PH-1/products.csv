@@ -1,0 +1,3 @@
+sku,name,category,brand,unit,barcode,description,mrp,sellingPrice,costPrice,wholesalePrice,hsnCode,taxType,taxRate,visibleOnWebsite,active,vegStatus,ingredients,nutrition,allergens,storage,manufacturer,genericName,netQuantity,consumerCare,countryOfOrigin,dimensions
+BIS-002,Jaggery Oat Biscuit 200 g,Snacks,,pcs,,Oat biscuit sweetened with jaggery,80,75,40,,1905,,,yes,yes,Vegetarian,Oats and jaggery,Energy 440 kcal per 100 g,Contains gluten,Store in a cool dry place,Sample Foods Test City,Biscuit,200 g,care@example.test,,
+TIN-001,Steel Storage Tin 1 L,General,,pcs,,Steel tin with a tight lid,250,225,120,,,,5,yes,yes,,,,,,,,,,,

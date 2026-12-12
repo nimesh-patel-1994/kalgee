@@ -136,12 +136,16 @@ export const productSchema = (fields: () => ComplianceField[]) =>
       for (const [path, message] of productIssues(values, fields())) context.addIssue({ code: 'custom', path, message })
     })
 
-export const categoryLabel = (category: Category) =>
+/** What the form reads of a category. */
+export type CategoryChoice = Pick<Category, 'id' | 'name' | 'parentName' | 'isGlobal' | 'profileCode'>
+
+export const categoryLabel = (category: CategoryChoice) =>
   `${category.parentName ? `${category.parentName} > ` : ''}${category.name}${category.isGlobal ? ' (global)' : ''}`
 
 const money = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
-export const toValues = (product: Product | undefined, defaults: { configured: boolean }): ProductValues => ({
+/** `fields` are all the compliance fields the form can show. */
+export const toValues = (product: Product | undefined, defaults: { configured: boolean }, fields: ComplianceField[] = []): ProductValues => ({
   name: product?.name ?? '',
   sku: product?.sku ?? '',
   barcode: product?.barcode ?? '',
@@ -160,10 +164,11 @@ export const toValues = (product: Product | undefined, defaults: { configured: b
   // Without a company default a new product has to carry its own rate.
   taxOnDefault: product ? product.taxOnDefault : defaults.configured,
   rate: product && !product.taxOnDefault && product.taxType === 'taxable' ? String(product.rates?.igstRate ?? '') : '',
-  compliance: { ...product?.compliance },
+  // An unfilled field is not stored, but its input holds '': without it here an untouched form counts as changed.
+  compliance: { ...Object.fromEntries(fields.map((field) => [field.code, ''])), ...product?.compliance },
 })
 
-export function toBody(values: ProductValues, category: Category, fields: ComplianceField[], rates: components['schemas']['GstRates'] | undefined): ProductWrite {
+export function toBody(values: ProductValues, category: CategoryChoice, fields: ComplianceField[], rates: components['schemas']['GstRates'] | undefined): ProductWrite {
   const optional = (value: string) => (value.trim() === '' ? null : value.trim())
   const price = (value: string) => (value.trim() === '' ? null : Number(value))
   const taxable = values.taxType === 'taxable'

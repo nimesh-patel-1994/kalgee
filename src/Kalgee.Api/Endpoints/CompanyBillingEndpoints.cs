@@ -1,5 +1,6 @@
 using Kalgee.Api.Authorization;
 using Kalgee.Api.Filters;
+using Kalgee.Api.Startup;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Common.Paging;
 
@@ -27,6 +28,7 @@ public static class CompanyBillingEndpoints
                 return Results.File(file.Content, "application/pdf", file.FileName);
             })
             .WithName("downloadMySubscriptionInvoicePdf")
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
             .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)

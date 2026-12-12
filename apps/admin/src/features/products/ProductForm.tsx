@@ -11,7 +11,6 @@ import { writeMessage } from '@/features/access/messages'
 import { useCreateSubmit } from '@/features/access/use-create-submit'
 import { isAllowed, usePermission } from '@/features/access/permissions'
 import { problemOf } from '@/features/auth/messages'
-import type { Category } from '@/features/masters/api'
 import { useTaxRatesQuery } from '@/features/tax/api'
 import { splitOf } from '@/features/tax/tax-values'
 import { ConfirmButton } from '@/shared/confirm-button'
@@ -36,11 +35,12 @@ import {
 import { ComplianceSection } from './ComplianceSection'
 import { ProductImages } from './ProductImages'
 import { TaxSection } from './TaxSection'
-import { categoryLabel, productSchema, toBody, toValues, type ComplianceField, type ProductValues } from './values'
+import { categoryLabel, productSchema, toBody, toValues, type CategoryChoice, type ComplianceField, type ProductValues } from './values'
 
 type Profile = components['schemas']['ComplianceProfile']
-type Unit = components['schemas']['Unit']
-type Brand = components['schemas']['Brand']
+// Only what the choices show, so a read-only view can build them from the product itself.
+type UnitChoice = Pick<components['schemas']['Unit'], 'id' | 'code'> & { name?: string }
+type BrandChoice = Pick<components['schemas']['Brand'], 'id' | 'name'>
 
 const LIST = '/products'
 const NONE = 'none'
@@ -73,11 +73,11 @@ export function ProductForm({
   readOnly?: boolean
   canDelete?: boolean
   defaults: ProductDefaults
-  categories: Category[]
+  categories: CategoryChoice[]
   profiles: Profile[]
-  units: Unit[]
+  units: UnitChoice[]
   /** Undefined while they load. */
-  brands: Brand[] | undefined
+  brands: BrandChoice[] | undefined
   /** The latest record, for a reload after a version conflict. */
   refetch?: () => Promise<Product | undefined>
 }) {
@@ -102,11 +102,13 @@ export function ProductForm({
   const categoryOf = (id: string) => categories.find((category) => category.id === id)
   const fieldsOf = (id: string): ComplianceField[] => profiles.find((profile) => profile.code === categoryOf(id)?.profileCode)?.fields ?? []
 
+  const everyField = profiles.flatMap((profile) => profile.fields)
+
   const form = useForm<ProductValues>({
     // The compliance fields change with the category, so the schema reads them when it validates.
     resolver: (values, context, options) => zodResolver(productSchema(() => fieldsOf(values.categoryId)))(values, context, options),
     mode: 'onTouched',
-    defaultValues: toValues(stored, { configured: defaults.taxDefaultsConfigured }),
+    defaultValues: toValues(stored, { configured: defaults.taxDefaultsConfigured }, everyField),
   })
   const { errors, isDirty } = form.formState
   const categoryId = useWatch({ control: form.control, name: 'categoryId' })
@@ -162,7 +164,7 @@ export function ProductForm({
     const latest = await refetch?.()
     if (!latest) return
     setStored(latest)
-    form.reset(toValues(latest, { configured: defaults.taxDefaultsConfigured }))
+    form.reset(toValues(latest, { configured: defaults.taxDefaultsConfigured }, everyField))
     setImageIds(inOrder(latest))
     update.reset()
   }
@@ -273,7 +275,7 @@ export function ProductForm({
                     <SelectContent>
                       {units.map((unit) => (
                         <SelectItem key={unit.id} value={unit.id}>
-                          {unit.code} ({unit.name})
+                          {unit.name ? `${unit.code} (${unit.name})` : unit.code}
                         </SelectItem>
                       ))}
                     </SelectContent>

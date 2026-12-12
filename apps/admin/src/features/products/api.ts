@@ -3,6 +3,7 @@ import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } fr
 import { useEffect, useState } from 'react'
 import { apiClient, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
+import { serverFileName } from '@/shared/lib/download'
 import { fetchAllPages } from '@/shared/paging'
 
 type Schemas = components['schemas']
@@ -11,6 +12,8 @@ export type ProductSummary = Schemas['ProductSummary']
 export type ProductWrite = Schemas['ProductWrite']
 export type ProductDefaults = Schemas['ProductDefaults']
 export type ImageSize = 'original' | 'thumb' | 'medium'
+export type Symbology = Schemas['Symbology']
+export type BarcodeLabelRequest = Schemas['BarcodeLabelRequest']
 
 export type ProductSort = 'name' | '-name' | 'sku' | '-updatedAt'
 export interface ProductListParams {
@@ -112,16 +115,43 @@ export function useProductImage(fileId: string | null | undefined, size: ImageSi
       : skipToken,
     staleTime: Infinity, // a file never changes; a new image gets a new id
   })
+  const url = useObjectUrl(query.data)
+  return { url, isPending: Boolean(fileId) && query.isPending, isError: query.isError }
+}
+
+/** An address for fetched bytes, released when they are no longer shown. */
+function useObjectUrl(blob: Blob | undefined) {
   const [url, setUrl] = useState<string>()
   useEffect(() => {
-    if (!query.data) return
-    const objectUrl = URL.createObjectURL(query.data)
+    if (!blob) return
+    const objectUrl = URL.createObjectURL(blob)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the object URL is a resource that is made and released with this effect
     setUrl(objectUrl)
     return () => {
       URL.revokeObjectURL(objectUrl)
       setUrl(undefined)
     }
-  }, [query.data])
-  return { url, isPending: Boolean(fileId) && query.isPending, isError: query.isError }
+  }, [blob])
+  return url
+}
+
+/** The barcode (or QR code) image a label of this product carries (UI-055). */
+export function useBarcodePreview(productId: string, symbology: Symbology) {
+  const query = useQuery({
+    queryKey: [...productKeys.one(productId), 'barcode', symbology],
+    queryFn: () => unwrap(apiClient.GET('/v1/products/{productId}/barcode', { params: { path: { productId }, query: { symbology } }, parseAs: 'blob' })),
+  })
+  const url = useObjectUrl(query.data)
+  return { url, error: query.error, refetch: query.refetch }
+}
+
+/** The labels as one PDF, with the file name the server chose. Nothing is stored, so it may be sent again. */
+export function usePrintLabelsMutation() {
+  return useMutation({
+    mutationFn: async (body: BarcodeLabelRequest) => {
+      const request = apiClient.POST('/v1/barcode-labels/pdf', { body, parseAs: 'arrayBuffer' })
+      const content = (await unwrap(request)) as unknown as ArrayBuffer
+      return { content, fileName: serverFileName((await request).response, 'labels.pdf') }
+    },
+  })
 }

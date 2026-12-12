@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 
 using DotNet.Testcontainers.Builders;
@@ -5,6 +8,7 @@ using DotNet.Testcontainers.Builders;
 using Kalgee.Application.Common;
 using Kalgee.Infrastructure.Email;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -69,6 +73,47 @@ public sealed class SmtpEmailTests
         var message = await FirstMessageAsync(http);
         await sender.StopAsync(CancellationToken.None);
         Assert.Equal("saved@example.test", message.GetProperty("From").GetProperty("Address").GetString());
+    }
+
+    [Fact]
+    [Trait("Scenario", "SEC-014")]
+    public async Task Send_ToAServerThatNeverAnswers_TimesOutAndTheNextMessageIsStillTried()
+    {
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        var port = ((IPEndPoint)silent.LocalEndpoint).Port;
+        var logger = new FailureLogger();
+        using var sender = new SmtpEmailSender(
+            Options.Create(new EmailOptions { Host = "127.0.0.1", Port = port, SendTimeout = TimeSpan.FromMilliseconds(300) }),
+            new SavedServer(null),
+            logger);
+        await sender.StartAsync(CancellationToken.None);
+        var message = new EmailMessage("asha.admin@example.test", "Asha Admin", EmailTemplate.PasswordReset, new Uri("http://admin.test/"));
+
+        await sender.SendAsync(message, CancellationToken.None);
+        await sender.SendAsync(message, CancellationToken.None);
+
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while (logger.Messages.Count < 2)
+        {
+            await Task.Delay(50, limit.Token);
+        }
+
+        await sender.StopAsync(CancellationToken.None);
+        Assert.All(logger.Messages, m => Assert.Contains("TimeoutException", m, StringComparison.Ordinal));
+    }
+
+    private sealed class FailureLogger : ILogger<SmtpEmailSender>
+    {
+        public ConcurrentQueue<string> Messages { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Messages.Enqueue(formatter(state, exception));
     }
 
     private sealed class SavedServer(SmtpSettings? settings) : ISavedSmtpSettings

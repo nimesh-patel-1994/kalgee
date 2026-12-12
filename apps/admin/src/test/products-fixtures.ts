@@ -118,6 +118,9 @@ export const products = (): Product[] => [
   }),
 ]
 
+/** The smallest file a viewer takes for a PDF. */
+export const TINY_PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
+
 export interface ProductCaller {
   can: (module: string, action: Schemas['Action']) => boolean
   companyAdmin: boolean
@@ -126,8 +129,11 @@ export interface ProductCaller {
 export interface ProductAnswer {
   status: number
   body?: unknown
-  /** The content of a downloaded file. */
+  /** The content of a downloaded file; an image unless `type` says otherwise. */
   bytes?: Uint8Array
+  type?: string
+  /** The name of a downloaded attachment. */
+  fileName?: string
 }
 
 const refuse = (status: number, code: string, title: string, errors?: Record<string, string[]>): ProductAnswer => ({
@@ -154,7 +160,7 @@ const referenceCategory = (write: Schemas['ProductWrite']) => categories().find(
 
 /** An in-memory stand-in for the server of these operations. `path` is the part after `/v1/`; undefined: not one of them. */
 export function productsServer({ defaults = () => productDefaults(), start = products() }: { defaults?: () => Schemas['ProductDefaults']; start?: Product[] } = {}) {
-  const state = { products: start, uploads: [] as { id: string; name: string }[], applied: [] as string[][] }
+  const state = { products: start, uploads: [] as { id: string; name: string }[], applied: [] as string[][], printed: [] as Schemas['BarcodeLabelRequest'][] }
   let sequence = 60
 
   const withDefaultRates = (write: Schemas['ProductWrite']): Schemas['GstRates'] | ProductAnswer => {
@@ -220,6 +226,28 @@ export function productsServer({ defaults = () => productDefaults(), start = pro
     return fields ? Object.fromEntries(Object.entries(all).filter(([key]) => key === 'id' || fields.includes(key))) : all
   }
 
+  /** EAN-13 takes 13 digits only (the server also checks the check digit). */
+  const encodable = (item: Product, symbology: string | null | undefined) => symbology !== 'ean13' || /^\d{13}$/.test(item.barcode ?? item.sku)
+  const notEncodable = () => refuse(422, 'barcode-not-encodable', 'The value cannot be printed as EAN-13.')
+
+  function labels(write: Schemas['BarcodeLabelRequest']): ProductAnswer {
+    if (write.items.reduce((sum, item) => sum + item.count, 0) > 1000) return refuse(400, 'validation-failed', 'Not valid', { items: ['At most 1,000 labels.'] })
+    for (const { productId } of write.items) {
+      const found = state.products.find((item) => item.id === productId)
+      if (!found) return notFound()
+      if (!encodable(found, write.symbology)) return notEncodable()
+    }
+    state.printed.push(write)
+    return { status: 200, bytes: TINY_PDF, type: 'application/pdf', fileName: 'labels-20261212.pdf' }
+  }
+
+  /** A product on the company default shows the default in force (TS-016: the change reaches only these). */
+  function followDefault() {
+    const rates = defaults().defaultRates
+    if (!rates) return
+    for (const item of state.products) if (item.taxOnDefault && item.taxType === 'taxable') item.rates = rates
+  }
+
   function handle(method: string, path: string, query: URLSearchParams, body: unknown, caller: ProductCaller): ProductAnswer | undefined {
     if (path === 'reference/compliance-profiles') return { status: 200, body: pageOf(query, referenceProfiles()) }
     if (path === 'company/tax-defaults/apply-to-products') {
@@ -243,10 +271,12 @@ export function productsServer({ defaults = () => productDefaults(), start = pro
       return id ? { status: 200, bytes: PIXEL_PNG } : undefined
     }
     const [area, id, sub] = path.split('/')
+    if (area === 'barcode-labels') return caller.can('products', 'view') ? labels(body as Schemas['BarcodeLabelRequest']) : forbidden()
     if (area !== 'products') return undefined
     const action = { GET: 'view', POST: 'create', PUT: 'edit', DELETE: 'delete' }[method] ?? 'view'
     if (!caller.can('products', sub === 'images' ? 'edit' : (action as Schemas['Action']))) return forbidden()
     if (id === 'defaults') return { status: 200, body: defaults() }
+    followDefault()
     if (!id) {
       if (method === 'POST') return save(undefined, body as Schemas['ProductWrite'])
       const q = (query.get('q') ?? '').toLowerCase()
@@ -263,6 +293,7 @@ export function productsServer({ defaults = () => productDefaults(), start = pro
     }
     const current = state.products.find((item) => item.id === id)
     if (!current) return notFound()
+    if (sub === 'barcode') return encodable(current, query.get('symbology')) ? { status: 200, bytes: PIXEL_PNG } : notEncodable()
     if (sub === 'images') {
       const write = body as Schemas['ProductImagesUpdate']
       if (write.version !== current.version) return refuse(409, 'conflict-version', 'The record was changed by someone else.')

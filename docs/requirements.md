@@ -20,7 +20,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
 <!-- One line per requirement. Each must be testable. -->
 
 ### 3.1 Users, roles and access (§2)
-- REQ-001 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 Access is controlled by configurable roles at two levels: the Super Admin defines roles and module access for Company Admins, and the Company Admin defines roles for own staff (view, create, edit, delete, export per module) and can never grant more than they hold. The Company Admin creates, edits and deactivates staff users and assigns roles; every user has a profile with photo and contact details.
+- REQ-001 [IMPLEMENTED 2026-12-12 14:20] @PH-1 @WB-1.1.3 Access is controlled by configurable roles at two levels: the Super Admin defines roles and module access for Company Admins, and the Company Admin defines roles for own staff (view, create, edit, delete, export per module) and can never grant more than they hold. The Company Admin creates, edits and deactivates staff users and assigns roles; every user has a profile with photo and contact details.
   - priority: Must · ref: §2, §3.3, §4.16, §9 #2
   - Acceptance criteria:
     - Given a staff role with 'Products: view' only, when that staff member opens Products, then they can view but every create, edit and delete control is hidden and the API returns 403.
@@ -50,7 +50,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given a company that already has an Admin, when a second Admin is created, then it is refused.
     - Given an active company, when the Super Admin suspends it, then its status is Suspended and the change is in the company's status history.
     - Given the Super Admin resets the Company Admin's credentials, when the Admin tries the old password, then it is refused.
-- REQ-006 [IN-PROGRESS 2026-11-29 03:12] @PH-1 @WB-1.1.4 Each company has exactly one GSTIN and one PAN, each unique across the platform; a business with another GSTIN or PAN is set up as a new company; a wrong number can be corrected only by the Super Admin, with an audit trail.
+- REQ-006 [IMPLEMENTED 2026-12-12 14:20] @PH-1 @WB-1.1.4 Each company has exactly one GSTIN and one PAN, each unique across the platform; a business with another GSTIN or PAN is set up as a new company; a wrong number can be corrected only by the Super Admin, with an audit trail.
   - priority: Must · ref: §3.1, §9 #38
   - Acceptance criteria:
     - Given a company with GSTIN 24AAAAA0000A1Z5, when another company is created with the same GSTIN, then it is refused.
@@ -58,11 +58,13 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given a Company Admin, when they try to change the company GSTIN, then it is refused; when the Super Admin corrects it, then the audit entry shows the old and new value.
 - REQ-007 [IN-PROGRESS 2026-11-29 03:12] @PH-1 @WB-1.1.4 The Super Admin can view and manage any company's data and screens, including 'login as' a company, with every Super Admin action audited, and sees a company-wise usage overview (users, products, orders, storage).
   - priority: Must · ref: §3.1, §9 #1
+  - Still open: order counts in the usage overview (PH-2).
   - Acceptance criteria:
     - Given the Super Admin uses 'login as', when they change a record, then the audit entry names the Super Admin and the company.
     - Given a company with 3 users and 12 products, when the Super Admin opens its usage overview, then it shows 3 users and 12 products.
 - REQ-008 [IN-PROGRESS 2026-11-29 17:52] @PH-1 @WB-1.2.1 The Super Admin defines plans of two plan types, Inventory Panel only and Inventory Panel + eCommerce Website, each with weekly, monthly and yearly cycles, a price, trial days and limits (staff, products, orders per month, eCommerce on/off, modules enabled); the website, its APIs, blogs, feedback and storefront settings exist only on the second type.
   - priority: Must · ref: §3.2, §9 #24
+  - Still open: criterion 2, the eCommerce settings and storefront API (PH-4).
   - Acceptance criteria:
     - Given a plan type, when the Super Admin creates a plan, then weekly, monthly and yearly cycles can be defined, each with price, trial days and limits.
     - Given a company on an Inventory Panel only plan, when its Admin opens the eCommerce settings or its storefront API is called, then they are not available.
@@ -74,6 +76,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given a subscription expiring in 3 days, when the reminder job runs, then the Company Admin gets an in-app and an email reminder.
 - REQ-010 [IN-PROGRESS 2026-11-29 21:43] @PH-1 @WB-1.2.2 Plan limits (staff, products, orders per month, eCommerce on/off, enabled modules) are enforced in the menu and the API, and each company's API use is metered and limited by fair-use rules so one company cannot slow down the others.
   - priority: Must · ref: §3.2, §3.3
+  - Still open: the orders-per-month and eCommerce limits (PH-2, PH-4).
   - Acceptance criteria:
     - Given a plan with 5 staff, when the Company Admin creates the 6th staff user, then it is refused with the limit and an upgrade hint.
     - Given a company over its request rate, when it calls again, then it receives 429 while other companies are unaffected.
@@ -97,12 +100,13 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §3.3
   - Acceptance criteria:
     - Given a maintenance notice, when any Company Admin signs in, then it is shown until dismissed.
-- REQ-015 [IN-PROGRESS 2026-11-30 07:46] @PH-1 @WB-1.2.3 The Super Admin maintains a global category master, each category with its compliance profile (Food: FSSAI fields; Packaged goods: Legal Metrology fields; Other: no extra fields), usable by every company.
+- REQ-015 [IMPLEMENTED 2026-12-12 14:20] @PH-1 @WB-1.2.3 The Super Admin maintains a global category master, each category with its compliance profile (Food: FSSAI fields; Packaged goods: Legal Metrology fields; Other: no extra fields), usable by every company.
   - priority: Must · ref: §3.3, §4.2, §9 #19
   - Acceptance criteria:
     - Given the Super Admin creates a global category with the Food profile, when a Company Admin adds a product in it, then the FSSAI fields appear.
 - REQ-016 [IN-PROGRESS 2026-11-30 07:46] @PH-1 @WB-1.2.3 The Super Admin manages platform settings: email, SMS and WhatsApp providers, storage, default tax templates and the third-party bank verification API used for staff bank details; keys are stored encrypted and shown masked.
   - priority: Must · ref: §3.3
+  - Still open: criterion 2, saving staff bank details (PH-3).
   - Acceptance criteria:
     - Given a saved provider key, when the settings page is reloaded, then the key is shown masked.
     - Given bank verification API settings are missing, when a staff member tries to save bank details, then saving is not possible and the reason is shown.
@@ -138,18 +142,21 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given a file with one row naming an unknown unit, when it is previewed, then that row is marked with the error and the others are valid.
     - Given a confirmed import, when it is confirmed again, then nothing is imported twice.
     - Given a list of suppliers, when the user exports it, then an Excel or CSV file with every supplier is downloaded.
-- REQ-023 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 The finished product master holds name, SKU, barcode, category, unit, images, description, compliance fields, a visible/hidden flag for the website, and cost price, MRP, selling price and wholesale price; a selling price above MRP is blocked.
+- REQ-023 [IN-PROGRESS 2026-12-12 14:20] @PH-1 @WB-1.4.1 The finished product master holds name, SKU, barcode, category, unit, images, description, compliance fields, a visible/hidden flag for the website, and cost price, MRP, selling price and wholesale price; a selling price above MRP is blocked.
   - priority: Must · ref: §4.3, §4.21, §13
+  - Still open: criterion 2, hidden products on the website (PH-4).
   - Acceptance criteria:
     - Given MRP 100 and selling price 105, when saved, then it is refused.
     - Given a product marked hidden, when the company's website lists products, then it is not shown.
 - REQ-024 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock is held per item (and per lot or batch) with opening stock entry and a stock movement ledger recording every in and out with its source (purchase, sale, production, return, adjustment, issue).
   - priority: Must · ref: §4.3, §4.4, §4.5
+  - Still open: movements from purchases, sales, production and returns (PH-2).
   - Acceptance criteria:
     - Given an opening stock entry of 50 units, when the ledger is opened, then it shows an opening movement of 50 and stock on hand is 50.
     - Given any sequence of movements, when the ledger is summed, then the total equals stock on hand.
 - REQ-025 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Negative stock is never allowed: any sale, production or issue that exceeds available stock is blocked with a clear message, also when requests arrive at the same time.
   - priority: Must · ref: §4.3, §9 #8
+  - Still open: the rule applied by sales and production (PH-2).
   - Acceptance criteria:
     - Given 3 units on hand, when two requests for 2 units arrive at the same time, then exactly one succeeds.
     - Given 3 units on hand, when an issue of 4 units is tried, then it is blocked with a message naming the item and the available quantity.
@@ -168,7 +175,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §4.3, §4.4, §4.7, §4.8
   - Acceptance criteria:
     - Given 10 units at cost 50 and selling price 80, when the valuation view opens, then it shows 500 at cost and 800 at selling price.
-- REQ-029 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Barcodes and QR codes are generated and printed as labels for products.
+- REQ-029 [IMPLEMENTED 2026-12-12 13:50] @PH-1 @WB-1.4.3 Barcodes and QR codes are generated and printed as labels for products.
   - priority: Must · ref: §4.3, §7
   - Acceptance criteria:
     - Given a product with a barcode, when the user prints 10 labels, then a printable file with 10 barcode labels is produced.
@@ -183,11 +190,13 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given 5 kg recorded as spoilage, when saved, then stock falls by 5 kg and the ledger shows a wastage movement.
 - REQ-032 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock is tracked lot by lot and batch by batch: each raw material opening-stock or purchase entry is an inventory lot (lot number, quantity, price per unit, supplier, expiry date); each finished-goods batch has batch number, manufacturing date, expiry date, quantity, cost per unit and selling price, with batch-wise stock on hand and price.
   - priority: Must · ref: §4.4, §4.5, §4.18
+  - Still open: lots and batches created by purchases and production (PH-2).
   - Acceptance criteria:
     - Given an opening stock entry for a raw material, when saved, then a lot with its own number, quantity, price, supplier and expiry date exists.
     - Given two batches of one product, when stock on hand is viewed, then quantity and price are shown per batch.
 - REQ-033 [IN-PROGRESS 2026-12-07 19:10] @PH-1 @WB-1.4.2 Stock is always consumed First Expired, First Out (FEFO): the batch or lot closest to expiry is used first for sales, exhibition issues and production.
   - priority: Must · ref: §4.5, §9 #8
+  - Still open: FEFO used by sales, exhibition issues and production (PH-2, PH-3).
   - Acceptance criteria:
     - Given batches expiring 10 Jan and 20 Jan, when 5 units are allocated, then the 10 Jan batch is used first.
 - REQ-034 [NEW 2026-11-14 10:25] @PH-2 @WB-2.4.1 The Company Admin can switch the Production/RMC module on or off (when off, BOM, RMC, production entry and production reports are hidden); with it on, each product has a recipe / bill of materials listing raw materials, quantities, packing items and labels.
@@ -334,7 +343,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Must · ref: §4.16, §7
   - Acceptance criteria:
     - Given a Company Admin requests a data export, when it finishes, then a download with all the company's data is available to that Admin only.
-- REQ-062 [IN-PROGRESS 2026-12-06 00:03] @PH-1 @WB-1.3.2 @WB-1.3.3 The Company Admin sets default CGST, SGST and IGST rates once; new products are pre-filled with the default and can be overridden per product; tax type per product is taxable, nil-rated, exempt or zero-rated; prices are entered tax-inclusive or tax-exclusive as set per company; changing the default updates only products still on the default (with an option to apply it to selected products); every tax rate change is audited (who, when, old and new value).
+- REQ-062 [IMPLEMENTED 2026-12-12 14:20] @PH-1 @WB-1.3.2 @WB-1.3.3 The Company Admin sets default CGST, SGST and IGST rates once; new products are pre-filled with the default and can be overridden per product; tax type per product is taxable, nil-rated, exempt or zero-rated; prices are entered tax-inclusive or tax-exclusive as set per company; changing the default updates only products still on the default (with an option to apply it to selected products); every tax rate change is audited (who, when, old and new value).
   - priority: Must · ref: §4.17, §9 #12, §13
   - Acceptance criteria:
     - Given default 6% + 6% and a product overridden to 2.5% + 2.5%, when the default becomes 9% + 9%, then only products on the default change.
@@ -458,6 +467,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given an import row without HSN, when previewed, then it is marked invalid.
 - REQ-085 [IN-PROGRESS 2026-12-06 00:03] @PH-1 @WB-1.1.4 @WB-1.3.2 @WB-1.3.3 GSTINs of the company, customers and suppliers are format-checked, and the state code and place of supply are derived automatically: same state gives CGST + SGST, another state gives IGST.
   - priority: Must · ref: §4.21, §3.1
+  - Still open: customer GSTINs and place of supply on sales bills (PH-2).
   - Acceptance criteria:
     - Given an invalid GSTIN format, when the form is saved, then the field shows the error and nothing is saved.
     - Given seller in Gujarat (24) and buyer in Maharashtra (27), when tax is calculated, then IGST applies.
@@ -655,6 +665,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
 ### 3.6 General platform features (§7, §7.1)
 - REQ-123 [IN-PROGRESS 2026-11-29 21:43] @PH-1 @WB-1.2.2 Users receive in-app (bell, list, read state) and email notifications, and optionally SMS or WhatsApp, for low stock, expiry, new orders, payment due and subscription expiry, according to notification preferences.
   - priority: Must · ref: §7, §3.2
+  - Still open: new-order and payment-due notifications, SMS and WhatsApp (PH-2, PH-4).
   - Acceptance criteria:
     - Given a new notification, when the user opens the bell, then it is listed unread and becomes read when opened.
     - Given email switched off in a user's preferences, when an alert fires, then only the in-app notification is created.
@@ -668,8 +679,9 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a customer name typed in global search, when results show, then the customer and their bills are listed, only from the user's company.
     - Given a new company, when the Admin first signs in, then the setup checklist shows which steps are done.
-- REQ-126 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.1 Users upload and view attachments (bills, images, documents) on the records that allow them, within size limits.
+- REQ-126 [IN-PROGRESS 2026-12-12 14:20] @PH-1 @WB-1.4.1 Users upload and view attachments (bills, images, documents) on the records that allow them, within size limits.
   - priority: Must · ref: §7, §14.4
+  - Still open: attachments on bills (PH-2) and other later records.
   - Acceptance criteria:
     - Given a file above the size limit, when uploaded, then it is refused with the limit shown.
     - Given an uploaded product image, when the product opens, then the image is shown.
@@ -797,11 +809,13 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
 ## 4. Non-functional requirements
 - REQ-NFR-001 [IN-PROGRESS 2026-11-29 08:50] @PH-1 @WB-1.1.1 @WB-1.1.5 Tenant isolation: every company-owned record belongs to exactly one company and no user, API key or device of one company can read or change another company's data (the Super Admin's audited access excepted).
   - priority: Must · ref: §1, §7, §14.4
+  - Still open: isolation of company API keys (PH-4).
   - Acceptance criteria:
     - Given two companies' rows in a tenant table, when a query runs for company A, then no row of company B is returned (automated test).
     - Given a token of company A, when any company-B id is requested on any endpoint, then the API returns 404 or 403.
-- REQ-NFR-002 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.2 Authentication security: passwords stored only as strong one-way hashes, all traffic over HTTPS, login throttling and lockout, and security events (login, failed login, lockout, logout) logged.
+- REQ-NFR-002 [IMPLEMENTED 2026-12-12 14:20] @PH-1 @WB-1.1.2 Authentication security: passwords stored only as strong one-way hashes, all traffic over HTTPS, login throttling and lockout, and security events (login, failed login, lockout, logout) logged.
   - priority: Must · ref: §7
+  - Note: HTTPS is confirmed when the app is hosted.
   - Acceptance criteria:
     - Given 5 failed logins, when a 6th is tried within the lock window, then it is refused with a clear message.
     - Given a stored user, when the user table is read, then no password is readable.
@@ -811,11 +825,13 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given the security audit report, when the release is prepared, then every confirmed finding is fixed or accepted by the developer.
 - REQ-NFR-004 [IN-PROGRESS 2026-12-05 15:58] @PH-1 @WB-1.1.1 Responsive UI: the Admin Panel and storefront work on desktop, tablet and mobile browsers, built on one design system with shared tokens (the Admin Panel in light and dark themes, REQ-148; the storefront theme is decided in WB-4.2.1).
   - priority: Must · ref: §7
+  - Still open: the storefront screens (PH-4).
   - Acceptance criteria:
     - Given the design tokens, when the shell is linted by Hallmark, then there is no Floor finding.
     - Given a desktop, a tablet and a phone browser, when any panel or store screen opens, then all its content and actions are usable.
 - REQ-NFR-005 [IN-PROGRESS 2026-11-29 01:50] @PH-1 @WB-1.1.3 Audit trail: every change to stock, bills and prices (including tax rates) is recorded with who, when and the old and new values, and cannot be edited by users.
   - priority: Must · ref: §7, §4.17
+  - Still open: audit of bills (PH-2).
   - Acceptance criteria:
     - Given a price change, when the audit trail opens, then the old and new price, user and time are shown and no edit control exists.
 - REQ-NFR-006 [NEW 2026-11-14 10:25] @PH-5 @WB-5.2.4 @WB-5.3.4 Backups and restore: platform data is backed up regularly and can be restored.
@@ -828,11 +844,13 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given the invoice layout and numbering approach, when WB-2.2.2 closes, then the CA's confirmation is recorded.
 - REQ-NFR-008 [IN-PROGRESS 2026-12-05 20:31] @PH-1 @WB-1.3.1 Sensitive data protection (DPDP, Release 1): API keys, bank details and salary data are encrypted at rest, shown masked, and accessible only to permitted roles; staff personal data is treated as personal data with restricted access.
   - priority: Must · ref: §7.1, §4.16, §4.19
+  - Still open: staff bank details and salary data (PH-3).
   - Acceptance criteria:
     - Given stored keys, when the database is read directly, then no key is in clear text.
     - Given a staff member, when they open another staff member's salary or bank details, then access is denied.
 - REQ-NFR-009 [IN-PROGRESS 2026-11-29 08:50] @PH-1 @WB-1.1.1 @WB-1.1.5 Mobile-ready APIs from Phase 1: versioned routes with no breaking change without a new version and the published API description as the contract; every list paginated with bounded pages and field selection where useful; creates for invoices, goods receipts, expenses and adjustments idempotent with a client request key; server-stamped times; attachments with size limits; permissions enforced by the API exactly as for the web.
   - priority: Must · ref: §14.4, §9 #45
+  - Still open: idempotent creates for invoices, goods receipts and expenses (PH-2, PH-3).
   - Acceptance criteria:
     - Given any list endpoint, when it is called without paging parameters, then it returns a bounded first page with the paging fields (contract test).
     - Given a create request sent twice with the same idempotency key, when both arrive, then exactly one record exists and the second call returns the first result.
@@ -843,6 +861,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given a load test of 10 companies × 60 products with realistic orders, mobile list calls and a burst of offline sync uploads, when it runs, then no request fails and one company's burst does not degrade the others beyond the agreed target (target: open question).
 - REQ-NFR-011 [NEW 2026-11-14 10:25] @PH-1 @WB-1.1.1 Local run kit: a fresh clone starts the whole system locally with one command.
   - priority: Must · ref: §1
+  - Still open: developer to confirm that a fresh clone starts with start.cmd within 2 minutes.
   - Acceptance criteria:
     - Given a fresh clone, when the developer double-clicks `start.cmd`, then the API health check and the admin shell answer within 2 minutes.
 - REQ-NFR-012 [NEW 2026-11-14 10:25] @PH-6 @WB-6.1.1 @WB-6.3.5 ERP Mobile App qualities: Android and iOS from one code base (Android built and tested first; phones first, tablets work); camera scanning only and printing/sharing through the phone's share and print features; tokens in secure storage, automatic logout on inactivity (same default as the web), app lock, screen protection for sensitive screens, rooted-device warning; same design language, module names and statuses as the web panel; English first and built for more languages; store publishing done by the developer, never by the toolkit.

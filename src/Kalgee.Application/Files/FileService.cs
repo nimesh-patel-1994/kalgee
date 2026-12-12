@@ -98,7 +98,6 @@ public sealed class FileService
         return content.Length >= 12 && content[..4].SequenceEqual("RIFF"u8) && content[8..12].SequenceEqual("WEBP"u8) ? "image/webp" : null;
     }
 
-    // shortcut(BE-015): no upload rate limit and no clean-up of files nothing refers to; upgrade before the PH-1 gate review.
     public async Task<FileRefDto> UploadAsync(string purpose, string originalName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(originalName);

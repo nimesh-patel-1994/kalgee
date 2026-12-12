@@ -2,6 +2,52 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-121 - 2026-12-12 21:37 - PH-1: price-change audit test and SEC-BE-009 closed
+- REQ-NFR-005: new test ProductTests.APriceChange_IsInTheAuditTrailWithTheOldAndNewPriceTheUserAndTheTime; it passed without any code change.
+- SEC-BE-009: IN-PROGRESS → IMPLEMENTED (left open for stock tables and purge-role audit delete, both built since). Related integration tests 106/106 pass, format clean.
+- Developer: the PH-1 demo script was checked and works.
+
+## CHG-120 - 2026-12-12 20:11 - Two fixes from the PH-1 demo (developer approved)
+- UI-047: wastage requests waiting for approval now show on Adjustments, with a Type column.
+- UI-045: a role with Products view only opens a product read-only (without tax:view a product with its own rate shows blank rate fields, as before).
+- UI-045, UI-047: IMPLEMENTED → CHANGED → IMPLEMENTED. Admin lint, typecheck, unit 511, e2e 162 pass (builder run; no independent tester). No API change.
+
+## CHG-119 - 2026-12-12 19:57 - A new page opens at its top (found by the developer in the PH-1 demo)
+- UI-001: opening another page scrolls to the top (Back and Forward keep their place); the desktop side menu scrolls on its own.
+- Test: e2e/shell.spec.ts, failed before the fix. Admin unit 509, e2e 162, lint and typecheck pass.
+
+## CHG-118 - 2026-12-12 16:49 - Eight Phase 1 security gaps fixed (developer approved)
+- Request body limit 1 MB (uploads and imports keep theirs), JSON depth 32, request timeout 30 s (2 min for files, imports, exports, reports, PDFs), SMTP timeout, Razorpay resilience without POST retry (new package Microsoft.Extensions.Http.Resilience, MIT).
+- HSTS 1 year; outside Development the database connection must require SSL; no-store on /v1/me; per-IP limit on /health; foreign-origin test.
+- Committed dev signing key removed (random per start in Development); NuGet lock files and locked restore in CI; CI checks the built admin app for keys and source maps.
+- IMPLEMENTED: SEC-002, SEC-010, SEC-011, SEC-013, SEC-014, SEC-020, SEC-UI-005. SEC-001: NEW → IN-PROGRESS (old dev key stays in git history and run/run.json holds the dev database password; developer to accept).
+- Verification: build and format clean; full .NET run 993 of 994, the one failure (ExpiryJobTests) passed 13/13 twice alone; import limit test added after it (RequestLimitTests 6/6); smoke and live J-8 pass (slowness traced to Docker disk sync on this computer). GitHub CI not run.
+
+## CHG-117 - 2026-12-12 14:45 - Phase 1 security items reviewed (read-only, 22 items)
+- NEW → IMPLEMENTED: SEC-003, SEC-006, SEC-007, SEC-008, SEC-015, SEC-021, SEC-022, SEC-BE-007, SEC-BE-008, SEC-BE-010, SEC-BE-013, SEC-UI-002, SEC-UI-004.
+- Left NEW with gaps: SEC-001 (dev JWT key committed), SEC-002 (HSTS max-age 30 days, no database TLS requirement), SEC-010 (no no-store on /v1/me), SEC-011 (no foreign-origin test), SEC-013 (/health has no per-IP limit), SEC-014 (no 1 MB body limit, JSON depth 32 or request timeout), SEC-020 (no NuGet lockfiles), SEC-UI-005 (no CI check of the built bundle).
+- Left NEW: SEC-004 (row-level security is not built, by decision; the item text still says open).
+
+## CHG-116 - 2026-12-12 14:20 - Phase 1 status labels corrected (developer approved)
+- REQ-001, REQ-006, REQ-015, REQ-062, REQ-NFR-002: IN-PROGRESS → IMPLEMENTED (built in earlier batches; labels were out of date).
+- SEC-005, SEC-UI-003: NEW → IMPLEMENTED; TS-014: IN-PROGRESS → IMPLEMENTED (linked to the above; listed tests passed in the CHG-115 run).
+- REQ-023, REQ-126: NEW → IN-PROGRESS.
+- Notes added under the Phase 1 requirements that stay open, naming what remains and its phase. No code change.
+
+## CHG-115 - 2026-12-12 13:50 - WB-1.4.4 close-out (DONE)
+- Done-when check PASS (docs/test-results/WB-1.4.4.md): 968 .NET tests, 509 admin unit, 161 e2e, live J-8, smoke, gitleaks, Semgrep (1 false positive in DatabaseRoleGuard), osv-scanner, npm audit, .NET vulnerable packages. Hallmark render tier and backend coverage not run.
+- IMPLEMENTED: BE-061, BE-063, BE-070, UI-055, UI-056, TS-019, TS-020, REQ-029.
+- Fixed (found by live J-8): an unchanged product with an unfilled optional compliance field asked to discard changes.
+- Review fixes: 500-label limit per product also across repeated rows; null items is a 400; app role rights on stock_movements and price_history now tested.
+- Shortcuts: shortcut(BE-061) label layouts not checked on a printer; shortcut(BE-070) upload counters per instance, a failed file delete is not retried.
+- The daily clean-up also removes unlinked product-image uploads (closes shortcut(UI-045)) and replaced photos and logos older than 24 hours; older history entries lose the file name.
+- Waiting for the developer: gate G-P (docs/demo/PH-1.md); PH-2 re-plan (1 point) after G-P.
+
+## CHG-114 - 2026-12-12 12:19 - WB-1.4.4 backend build started
+- BE-061: NEW → IN-PROGRESS (barcodes and label PDF)
+- BE-063: NEW → IN-PROGRESS (phase journey and demo)
+- BE-070: NEW → IN-PROGRESS (upload rate limit, orphan file clean-up)
+
 ## CHG-113 - 2026-12-12 09:15 - WB-1.4.3 close-out (DONE)
 - Done-when check PASS (docs/test-results/WB-1.4.3.md): batch tests 19, scenarios 9, admin unit 502, e2e 5, lint, typecheck, vulnerability scan clean. Full integration suite not run; admin verified against mocks only.
 - IMPLEMENTED: BE-056 to BE-060, UI-050 to UI-054, SEC-BE-019 to SEC-BE-022, TS-018, REQ-027, REQ-028, REQ-031, REQ-037. TS-019 stays IN-PROGRESS (barcodes, WB-1.4.4). FEATURE.html and TIMELINE updated.

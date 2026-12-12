@@ -26,6 +26,9 @@ public sealed class EmailOptions
     public int Port { get; set; } = 1025;
 
     public string From { get; set; } = "no-reply@kalgee.local";
+
+    /// <summary>The longest one send may take (SEC-014).</summary>
+    public TimeSpan SendTimeout { get; set; } = TimeSpan.FromSeconds(30);
 }
 
 /// <summary>
@@ -102,7 +105,19 @@ public sealed partial class SmtpEmailSender : BackgroundService, IEmailSender
             client.Credentials = new NetworkCredential(user, password);
         }
 
-        await client.SendMailAsync(mail, cancellationToken);
+        // SmtpClient.Timeout applies to the synchronous Send only.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(_options.SendTimeout);
+        try
+        {
+            await client.SendMailAsync(mail, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // As a cancellation it would end the delivery loop.
+            throw new TimeoutException();
+        }
+
         var recipient = IdentifierMasker.Mask(message.To);
         LogSent(message.Template, recipient);
     }

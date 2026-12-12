@@ -25,4 +25,19 @@ public sealed class SecurityHeadersTests : ApiTestBase
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal("camera=(), microphone=(), geolocation=()", response.Headers.GetValues("Permissions-Policy").Single());
     }
+
+    [Theory]
+    [InlineData("/v1/me", true)]
+    [InlineData("/v1/me/notification-preferences", true)]
+    [InlineData("/v1/auth/does-not-exist", true)]
+    [InlineData("/health", false)]
+    [Trait("Scenario", "SEC-010")]
+    public async Task Get_AuthAndProfileResponses_AreNotCached(string path, bool noStore)
+    {
+        using var client = ClientFor(null, null);
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(noStore, response.Headers.CacheControl?.NoStore ?? false);
+    }
 }

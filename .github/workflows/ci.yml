@@ -26,7 +26,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Restore
-        run: dotnet restore Kalgee.sln
+        run: dotnet restore Kalgee.sln --locked-mode
       - name: Build (warnings are errors)
         run: dotnet build Kalgee.sln --no-restore -warnaserror
       - name: Format check
@@ -71,6 +71,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test -- --run
       - run: npm run build
+      - name: No source maps in the production build
+        run: |
+          if [ -n "$(find dist -name '*.map')" ] || grep -rq 'sourceMappingURL=' dist; then
+            echo "Source maps found in dist" >&2
+            exit 1
+          fi
+      - name: gitleaks on the built bundle (image pinned by tag)
+        run: docker run --rm --network none -v "$PWD/dist:/dist:ro" ghcr.io/gitleaks/gitleaks:v8.24.2 dir /dist --redact --no-banner
       - name: Playwright smoke (shell loads)
         run: |
           npx playwright install --with-deps chromium

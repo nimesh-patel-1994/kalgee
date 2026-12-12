@@ -1,6 +1,6 @@
-// UI-044: the company's products, with search, category and status filters, a sort and server paging.
-import { ImageIcon } from 'lucide-react'
-import { useId, useState } from 'react'
+// UI-044, UI-055: the company's products, with search, category and status filters, a sort and server paging; up to 20 can be chosen for labels.
+import { ImageIcon, Printer } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { writeMessage } from '@/features/access/messages'
 import { usePermission } from '@/features/access/permissions'
@@ -15,12 +15,15 @@ import { FIRST_PAGE, toPageParams } from '@/shared/paging'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
+import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { TextLink } from '@/shared/ui/text-link'
 import { useDebounced } from '@/shared/use-debounced'
 import { useProductImage, useProductsQuery, type ProductSort, type ProductSummary } from './api'
+import { MAX_LABEL_PRODUCTS } from './label-limits'
+import { PrintLabelsDialog, type LabelProduct } from './PrintLabelsDialog'
 import { categoryLabel } from './values'
 
 const ALL = 'all'
@@ -44,6 +47,10 @@ export default function ProductsPage() {
   const [active, setActive] = useState(ALL)
   const [sort, setSort] = useState<ProductSort>('name')
   const [pagination, setPagination] = useState(FIRST_PAGE)
+  // Kept over pages and filters, so products found by different searches can be printed together.
+  const [chosen, setChosen] = useState<LabelProduct[]>([])
+  const [printing, setPrinting] = useState(false)
+  const printButton = useRef<HTMLButtonElement>(null)
   const q = useDebounced(search.trim())
   const list = useProductsQuery({
     ...toPageParams(pagination),
@@ -67,7 +74,25 @@ export default function ProductsPage() {
     </Button>
   )
 
+  const choose = (product: LabelProduct, on: boolean) =>
+    setChosen((current) => (on ? [...current, product] : current.filter((entry) => entry.id !== product.id)))
+
   const columns: Columns<ProductSummary> = [
+    {
+      id: 'choose',
+      header: () => <span className="sr-only">Select for labels</span>,
+      cell: ({ row: { original } }) => {
+        const checked = chosen.some((entry) => entry.id === original.id)
+        return (
+          <Checkbox
+            aria-label={`Select ${original.name}`}
+            checked={checked}
+            disabled={!checked && chosen.length >= MAX_LABEL_PRODUCTS}
+            onCheckedChange={(on) => choose({ id: original.id ?? '', name: original.name ?? 'Product' }, on === true)}
+          />
+        )
+      },
+    },
     { id: 'image', header: () => <span className="sr-only">Image</span>, cell: ({ row: { original } }) => <Thumb fileId={original.mainImageFileId} name={original.name ?? 'Product'} /> },
     { id: 'name', header: 'Name', cell: ({ row }) => <TextLink to={`/products/${row.original.id}`}>{row.original.name}</TextLink> },
     { id: 'sku', header: 'SKU', cell: ({ row }) => row.original.sku },
@@ -130,6 +155,12 @@ export default function ProductsPage() {
         <div className="flex flex-wrap items-start gap-2">
           <ImportButton entity="products" />
           <ExportButton entity="products" q={q} />
+          {(total > 0 || chosen.length > 0) && (
+            <Button ref={printButton} type="button" variant="outline" disabled={chosen.length === 0} onClick={() => setPrinting(true)}>
+              <Printer aria-hidden="true" />
+              Print labels
+            </Button>
+          )}
           {list.data && (filtered || total > 0) && addButton}
         </div>
       </PageHeader>
@@ -187,7 +218,31 @@ export default function ProductsPage() {
           ]}
         />
       </div>
+      {(total > 0 || chosen.length > 0) && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <p aria-live="polite">
+            {chosen.length === 0
+              ? `Select up to ${MAX_LABEL_PRODUCTS} products to print labels.`
+              : `${chosen.length} of up to ${MAX_LABEL_PRODUCTS} products selected for labels.`}
+          </p>
+          {chosen.length > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setChosen([])}>
+              Clear selection
+            </Button>
+          )}
+        </div>
+      )}
       {content()}
+      {printing && (
+        <PrintLabelsDialog
+          products={chosen}
+          onClose={() => setPrinting(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            printButton.current?.focus()
+          }}
+        />
+      )}
     </>
   )
 }

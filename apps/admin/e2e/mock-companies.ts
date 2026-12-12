@@ -16,7 +16,10 @@ const states: Schemas['GstState'][] = [
   { code: '27', name: 'Maharashtra' },
 ]
 
-export function companyMock({ offboardingOpen = () => false }: { offboardingOpen?: (companyId: string) => boolean } = {}) {
+export function companyMock({
+  offboardingOpen = () => false,
+  productCount = () => 0,
+}: { offboardingOpen?: (companyId: string) => boolean; /** The active products the usage counter shows. */ productCount?: () => number } = {}) {
   const companies: Schemas['Company'][] = [
     {
       id: uuid(8, 1),
@@ -215,7 +218,7 @@ export function companyMock({ offboardingOpen = () => false }: { offboardingOpen
       return reply(200, pageOf(url, history.filter((h) => h.companyId === id)) satisfies Schemas['PageCompanyStatusHistory'])
     }
     if (sub === 'usage') {
-      return reply(200, { users: admin ? 1 : 0, products: 0, ordersThisMonth: 0, storageBytes: 0 } satisfies Schemas['CompanyUsage'])
+      return reply(200, { users: admin ? 1 : 0, products: productCount(), ordersThisMonth: 0, storageBytes: 0 } satisfies Schemas['CompanyUsage'])
     }
     if (sub === 'impersonation') {
       const expiresAt = new Date(Date.now() + 30 * 60_000).toISOString()

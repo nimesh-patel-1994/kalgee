@@ -2,6 +2,8 @@ using System.Text.Json.Serialization;
 
 using Kalgee.Api.Filters;
 using Kalgee.Api.Middleware;
+using Kalgee.Api.RateLimiting;
+using Kalgee.Api.Startup;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Files;
 
@@ -28,8 +30,10 @@ public static class FileEndpoints
                 return Results.Created($"{V1RouteGroup.Prefix}/files/{file.Id}", file);
             })
             .WithName("uploadFile")
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
             .Accepts<UploadFileForm>("multipart/form-data")
             .WithMetadata(new UploadSizeLimit(), new BufferedBodyLimit(FileService.MaxPdfBytes + MultipartUpload.Overhead, FileService.MaxImageBytes))
+            .AddEndpointFilter((context, next) => context.HttpContext.RequestServices.GetRequiredService<UploadRateLimiter>().InvokeAsync(context, next))
             .WithIdempotency()
             .Produces<FileRefDto>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status400BadRequest)
@@ -38,7 +42,6 @@ public static class FileEndpoints
             .Produces(StatusCodes.Status413PayloadTooLarge)
             .Produces(StatusCodes.Status415UnsupportedMediaType)
             .Produces(StatusCodes.Status422UnprocessableEntity)
-            // shortcut(BE-070): the upload rate limit (30 a minute per user) is declared as the contract has it and enforced in WB-1.4.4.
             .Produces(StatusCodes.Status429TooManyRequests);
 
         files.MapGet("{fileId:guid}", async (Guid fileId, string? size, FileService service, HttpResponse response, CancellationToken cancellationToken) =>
@@ -51,6 +54,7 @@ public static class FileEndpoints
                 return Results.Stream(file.Content, file.ContentType);
             })
             .WithName("getFile")
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
             .Produces<Stream>(StatusCodes.Status200OK, "application/octet-stream")
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);

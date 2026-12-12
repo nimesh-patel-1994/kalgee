@@ -1,6 +1,7 @@
 using Kalgee.Api.Authorization;
 using Kalgee.Api.Filters;
 using Kalgee.Api.Middleware;
+using Kalgee.Api.Startup;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Application.Imports;
 using Kalgee.Application.Staff;
@@ -37,6 +38,7 @@ public static class ImportExportEndpoints
                 return Results.Created($"{V1RouteGroup.Prefix}/import-jobs/{job.Id}", job);
             })
             .WithName("uploadImport")
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
             .RequireAuthorization(EntityPermissionRequirement.CreatePolicy)
             .WithMetadata(new CrossTenantExemptAttribute(EntityNamesNoRecord))
             .Accepts<UploadImportForm>("multipart/form-data")
@@ -113,6 +115,7 @@ public static class ImportExportEndpoints
         v1.MapGet("exports/{entity}", async (string entity, string? format, string? q, ExportService service, HttpResponse response, CancellationToken cancellationToken) =>
                 Download(response, await service.ExportAsync(entity, format, q, cancellationToken)))
             .WithName("exportEntity")
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
             .RequireAuthorization(EntityPermissionRequirement.ExportPolicy)
             .WithMetadata(new CrossTenantExemptAttribute(EntityNamesNoRecord))
             .Produces<Stream>(StatusCodes.Status200OK, ImportFormats.ContentType(Domain.Importing.ImportFormat.Xlsx), "text/csv")

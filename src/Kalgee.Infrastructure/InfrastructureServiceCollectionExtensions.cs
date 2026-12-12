@@ -6,6 +6,7 @@ using Kalgee.Application.Approvals;
 using Kalgee.Application.Audit;
 using Kalgee.Application.Auth;
 using Kalgee.Application.Auth.Dtos;
+using Kalgee.Application.Barcodes;
 using Kalgee.Application.Billing;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Idempotency;
@@ -32,6 +33,7 @@ using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Tax;
 using Kalgee.Application.Users;
 using Kalgee.Domain.CompanySetup;
+using Kalgee.Infrastructure.Barcodes;
 using Kalgee.Infrastructure.Email;
 using Kalgee.Infrastructure.Files;
 using Kalgee.Infrastructure.Idempotency;
@@ -164,6 +166,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ProductService>();
         services.AddScoped<ProductImageService>();
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddSingleton<IBarcodeRenderer, ZxingBarcodeRenderer>();
+        services.AddSingleton<ILabelSheetRenderer, LabelSheetPdfRenderer>();
+        services.AddScoped<BarcodeService>();
+        services.AddScoped<LabelSheetService>();
+        services.AddScoped<IValidator<BarcodeLabelRequest>, BarcodeLabelRequestValidator>();
         services.AddScoped<ImageRenditionService>();
 
         services.AddScoped<IValidator<ProductWriteRequest>, ProductWriteRequestValidator>();
@@ -347,6 +354,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<StaffService>();
         services.AddScoped<ProfileService>();
         services.AddScoped<FileService>();
+        services.AddScoped<IScheduledJob, OrphanFileCleanupJob>();
         services.AddScoped<AuditQueryService>();
 
         services.AddScoped<IValidator<RoleWriteRequest>, RoleWriteRequestValidator>();

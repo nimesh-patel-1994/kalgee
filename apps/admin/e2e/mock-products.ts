@@ -19,8 +19,10 @@ export function productsMock(taxDefaults: () => components['schemas']['CompanyTa
     const json = request.headers()['content-type']?.includes('application/json')
     const answer = server.handle(method, path, url.searchParams, json ? request.postDataJSON() : undefined, caller)
     if (!answer) return false
-    if (answer.bytes) await route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(answer.bytes) })
-    else {
+    if (answer.bytes) {
+      const headers: Record<string, string> = answer.fileName ? { 'Content-Disposition': `attachment; filename=${answer.fileName}` } : {}
+      await route.fulfill({ status: 200, contentType: answer.type ?? 'image/png', headers, body: Buffer.from(answer.bytes) })
+    } else {
       await route.fulfill({
         status: answer.status,
         ...(answer.body !== undefined && { contentType: answer.status >= 400 ? 'application/problem+json' : 'application/json', body: JSON.stringify(answer.body) }),

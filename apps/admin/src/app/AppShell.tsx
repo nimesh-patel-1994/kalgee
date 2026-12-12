@@ -1,6 +1,6 @@
 // UI-001: top bar, side menu (collapsible; a sheet below 768 px) and content area.
-import { Suspense, useState } from 'react'
-import { Link, Outlet } from 'react-router'
+import { Suspense, useLayoutEffect, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigationType } from 'react-router'
 import { CircleUser, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
@@ -32,6 +32,15 @@ export function AppShell() {
   // UI-003: the signed-in user and company come from /v1/me (the Super Admin has no company).
   const me = useMeQuery().data
   const impersonating = Boolean(useSession().impersonation)
+  // A newly opened page starts at its top; Back and Forward keep the position the browser restores. Not ScrollRestoration:
+  // it writes to web storage (SEC-UI-007).
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') document.documentElement.scrollTop = 0
+    // Only another page resets the position, not a filter or a page number in the address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -98,7 +107,10 @@ export function AppShell() {
       <div className="flex flex-1">
         {isDesktop ? (
           <aside className={collapsed ? 'w-16 shrink-0 border-r border-sidebar-border bg-sidebar' : 'w-60 shrink-0 border-r border-sidebar-border bg-sidebar'}>
-            <SideMenu collapsed={collapsed} />
+            {/* Scrolls on its own, below the header (and the 'login as' banner above it). */}
+            <div className={impersonating ? 'sticky top-24 max-h-[calc(100dvh-6rem)] overflow-y-auto' : 'sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto'}>
+              <SideMenu collapsed={collapsed} />
+            </div>
           </aside>
         ) : (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

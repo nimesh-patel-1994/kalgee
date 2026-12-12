@@ -304,4 +304,31 @@ public sealed class ProductTests : ProductTestBase
         Assert.Equal("box", Str(freed, "unitCode"));
         Assert.Equal(otherUnit.ToString(), await ScalarAsync($"select unit_id::text from stock_items where ref_id = '{IdOf(free)}'"));
     }
+
+    // REQ-NFR-005: a price change shows the old and new price, the user and the time.
+    [Fact]
+    public async Task APriceChange_IsInTheAuditTrailWithTheOldAndNewPriceTheUserAndTheTime()
+    {
+        using var admin = await AsAsync(AshaId);
+        await SetDefaultsAsync(admin, 9m);
+        var unit = await UnitAsync(admin);
+        var category = await CategoryAsync(admin);
+        var created = await CreateProductAsync(admin, Body(unit, category));
+        Advance(TimeSpan.FromMinutes(1));
+
+        var changed = Body(unit, category);
+        changed["mrp"] = 120;
+        changed["sellingPrice"] = 110;
+        await ExpectAsync(admin.PutAsJsonAsync($"{Products}/{IdOf(created)}", WithVersion(changed, created)), HttpStatusCode.OK);
+
+        var page = await ExpectAsync(admin.GetAsync($"/v1/audit-log?entityId={IdOf(created)}"), HttpStatusCode.OK);
+        var update = Assert.Single(page.GetProperty("items").EnumerateArray(), e => e.GetProperty("action").GetString() == "update");
+        Assert.Equal(AshaId, update.GetProperty("actorUserId").GetGuid());
+        Assert.Equal(Factory.Clock.UtcNow, update.GetProperty("occurredAt").GetDateTimeOffset(), TimeSpan.FromMilliseconds(1));
+        var changes = update.GetProperty("changes");
+        Assert.Equal(100, changes.GetProperty("mrp").GetProperty("old").GetDecimal());
+        Assert.Equal(120, changes.GetProperty("mrp").GetProperty("new").GetDecimal());
+        Assert.Equal(95, changes.GetProperty("sellingPrice").GetProperty("old").GetDecimal());
+        Assert.Equal(110, changes.GetProperty("sellingPrice").GetProperty("new").GetDecimal());
+    }
 }

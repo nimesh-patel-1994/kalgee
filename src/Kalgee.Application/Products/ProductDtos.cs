@@ -13,6 +13,7 @@ public static class ProductProblemCodes
 {
     public const string SkuTaken = "sku-taken";
     public const string BarcodeTaken = "barcode-taken";
+    public const string BarcodeNotEncodable = "barcode-not-encodable";
     public const string PriceAboveMrp = "price-above-mrp";
     public const string TaxDefaultsNotSet = "tax-defaults-not-set";
     public const string UnitLocked = "unit-locked";

@@ -35,7 +35,7 @@ export function serveProducts({
   const calls: { call: string; query: URLSearchParams; body?: unknown; key: string | null }[] = []
   server.use(
     http.get('*/v1/units', () => HttpResponse.json(page(units()))),
-    http.all(/\/v1\/(products|files|company\/tax-defaults\/apply-to-products|reference\/compliance-profiles)(\/|\?|$)/, async ({ request }) => {
+    http.all(/\/v1\/(products|barcode-labels|files|company\/tax-defaults\/apply-to-products|reference\/compliance-profiles)(\/|\?|$)/, async ({ request }) => {
       const url = new URL(request.url)
       const path = url.pathname.split('/v1/')[1] ?? ''
       const json = request.headers.get('Content-Type')?.includes('application/json')
@@ -46,7 +46,9 @@ export function serveProducts({
         can: (module, action) => grants.some((grant) => grant.module === module && grant.actions.includes(action)),
       })
       if (!answer) return new HttpResponse(null, { status: 404 })
-      if (answer.bytes) return new HttpResponse(answer.bytes as BodyInit, { headers: { 'Content-Type': 'image/png' } })
+      if (answer.bytes) return new HttpResponse(answer.bytes as BodyInit, {
+          headers: { 'Content-Type': answer.type ?? 'image/png', ...(answer.fileName && { 'Content-Disposition': `attachment; filename=${answer.fileName}` }) },
+        })
       if (answer.status === 204) return new HttpResponse(null, { status: 204 })
       return HttpResponse.json(answer.body as Record<string, unknown>, {
         status: answer.status,

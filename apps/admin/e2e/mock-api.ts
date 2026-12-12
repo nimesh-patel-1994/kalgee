@@ -6,6 +6,7 @@ import { accessMock, INVITE_TOKEN, type StaffAccount } from './mock-access.ts'
 import { billingMock } from './mock-billing.ts'
 import { COMPANY_TOKEN, companyMock, OWNER } from './mock-companies.ts'
 import { importsMock } from './mock-imports.ts'
+import { productImport, stockOfNewProducts } from './mock-journey.ts'
 import { mastersMock } from './mock-masters.ts'
 import { newCompanyMocks } from './mock-onboarding.ts'
 import { productsMock } from './mock-products.ts'
@@ -53,6 +54,10 @@ export interface MockApi {
    * the daily jobs run. Answers the new end date.
    */
   setDaysToEnd: (days: number) => string
+  /** The daily stock alert job runs (WB-1.4.3). */
+  runAlertJob: () => void
+  /** The label PDFs that were asked for (UI-055). */
+  labelPrints: components['schemas']['BarcodeLabelRequest'][]
 }
 
 export async function mockApi(
@@ -65,7 +70,10 @@ export async function mockApi(
     mayExport = false,
     newCompany = false,
     stockStaff = false,
+    productJourney = false,
   }: {
+    /** J-8: products are imported from e2e/data, new ones get a stock item and the company usage counts them. */
+    productJourney?: boolean
     /** The staff member's role (Sales) may also view and adjust stock (WB-1.4.2). */
     stockStaff?: boolean
     /** The company a Super Admin creates starts empty, and its imports read the demo files of MS-1.3 (J-7). */
@@ -82,11 +90,14 @@ export async function mockApi(
 ): Promise<MockApi> {
   const access = accessMock({ salesStock: stockStaff })
   const platform = platformMock()
-  const companies = companyMock({ offboardingOpen: platform.openFor })
+  const companies = companyMock({
+    offboardingOpen: platform.openFor,
+    ...(productJourney && { productCount: () => products.state.products.filter((item) => item.active).length }),
+  })
   const fresh = newCompany ? newCompanyMocks({ access, companies, companyId: () => companyAdmin?.record.companyId ?? '' }) : undefined
   const setup = fresh?.setup ?? setupMock()
   const masters = fresh?.masters ?? mastersMock()
-  const imports = fresh?.imports ?? importsMock()
+  const imports = fresh?.imports ?? importsMock(productJourney ? productImport(() => products.state.products) : undefined)
   const products = productsMock(() => masters.state.defaults)
   const stock = stockMock()
   const billing = billingMock({ companyFacts: companies.billingFacts, offboardingOpen: platform.openFor, onPaid: companies.paid })
@@ -118,7 +129,7 @@ export async function mockApi(
     if (suspended(companyId)) state.signedIn = false
     return result.endDate
   }
-  const state: MockApi = { signedIn, password: USER.password, failedLogins: 0, calls: [], confirmPayments: billing.confirmPayments, runJobs: platform.runJobs, setDaysToEnd }
+  const state: MockApi = { signedIn, password: USER.password, failedLogins: 0, calls: [], confirmPayments: billing.confirmPayments, runJobs: platform.runJobs, setDaysToEnd, runAlertJob: stock.runAlertJob, labelPrints: products.state.printed }
   let sessions = initialSessions()
   let tokenCount = 0
 
@@ -224,6 +235,7 @@ export async function mockApi(
     }
     if (await imports.handle(route, { can: (module, action) => (mayExport && action === 'export') || can(module, action) })) return
     if (await products.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
+    if (productJourney) stockOfNewProducts(products.state.products, stock.state.items)
     if (await stock.handle(route, { companyAdmin: isCompanyAdmin || impersonation !== null, can, name: impersonation ? OWNER.fullName : profile().fullName })) return
     if (await masters.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
     if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null, companyAdmin: isCompanyAdmin })) return

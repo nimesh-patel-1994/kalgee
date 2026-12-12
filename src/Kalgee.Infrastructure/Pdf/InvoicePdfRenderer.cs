@@ -8,8 +8,6 @@ using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
 
-using PdfSharp.Fonts;
-
 namespace Kalgee.Infrastructure.Pdf;
 
 /// <summary>
@@ -18,11 +16,7 @@ namespace Kalgee.Infrastructure.Pdf;
 /// </summary>
 public sealed class InvoicePdfRenderer : IInvoicePdfRenderer
 {
-    static InvoicePdfRenderer()
-    {
-        // PDFsharp has one resolver per process.
-        GlobalFontSettings.FontResolver = new EmbeddedFontResolver();
-    }
+    static InvoicePdfRenderer() => EmbeddedFontResolver.Register();
 
     public byte[] Render(SubscriptionInvoice invoice)
     {
@@ -107,22 +101,4 @@ public sealed class InvoicePdfRenderer : IInvoicePdfRenderer
     private static string Rate(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
     private static string Date(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-
-    /// <summary>Every font name is answered with Roboto, so nothing depends on the fonts of the server.</summary>
-    private sealed class EmbeddedFontResolver : IFontResolver
-    {
-        public const string Family = "Roboto";
-
-        public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic) =>
-            new(bold ? "Roboto-Bold" : "Roboto-Regular", false, italic);
-
-        public byte[] GetFont(string faceName)
-        {
-            using var resource = typeof(InvoicePdfRenderer).Assembly.GetManifestResourceStream($"Kalgee.Infrastructure.Pdf.Fonts.{faceName}.ttf")
-                ?? throw new InvalidOperationException($"The embedded font {faceName} is missing.");
-            using var copy = new MemoryStream();
-            resource.CopyTo(copy);
-            return copy.ToArray();
-        }
-    }
 }

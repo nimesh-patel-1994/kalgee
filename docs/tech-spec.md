@@ -287,7 +287,7 @@ Written on 2026-12-05 after reading the code of MS-1.1 and MS-1.2. Reused, not r
 - Error handling and edge cases: two creates of the same name at once → one 201, one 409 (unique index; the service pre-check only gives the friendly message); deleting a unit and creating a conversion to it at once → the foreign key refuses one of them (409 or 422).
 - Open risks: EF translation of `Concat` with ordering and paging; if it fails, Q1 becomes one parameterised `FromSql` UNION ALL query recorded in section 3.6 (only that query).
 
-### TS-014 [IN-PROGRESS 2026-12-06 00:03] @PH-1 @WB-1.3.2 @WB-1.3.3 Tax master, company defaults, rate changes and place of supply
+### TS-014 [IMPLEMENTED 2026-12-12 14:20] @PH-1 @WB-1.3.2 @WB-1.3.3 Tax master, company defaults, rate changes and place of supply
 - Implements: REQ-021, REQ-062, REQ-085
 - Components touched: `Domain/Tax` (`TaxCalculator`, `TaxType`, `SupplyType`, `PlaceOfSupply`, `GstSplit`, `TaxDefaultPolicy`), `Application/Tax` (`TaxMasterService`, `CompanyTaxDefaultsService`, `TaxRateChangeService`, `PlaceOfSupplyService`, port `IProductTaxRates`), `Api/Endpoints/TaxEndpoints.cs`, migrations with seed data, screens UI-040 and UI-058.
 - Technical flow:
@@ -448,7 +448,7 @@ Holdings query (`TS-017.Q1`): `SELECT … FROM stock_batches|inventory_lots WHER
 - Error handling and edge cases: a misprint on a raw material → 400; stock-in on a finished good → 422; a lot number reused for the same item → 409; wastage above the approval value by staff → 202 pending.
 - Open risks: price history fed only by manual entries until PH-2 purchases (C-4).
 
-### TS-019 [IN-PROGRESS 2026-12-12 09:14] @PH-1 @WB-1.4.1 @WB-1.4.3 Alerts, valuation, barcodes and product import
+### TS-019 [IMPLEMENTED 2026-12-12 13:50] @PH-1 @WB-1.4.1 @WB-1.4.3 Alerts, valuation, barcodes and product import
 - Implements: REQ-027, REQ-028, REQ-029, REQ-037, REQ-084, REQ-022 (product definition)
 - Components touched: `Domain/Alerts` (`StockAlert`, `ExpiryThresholds.Pick` (pure)), `Application/Alerts` (`StockAlertJob : IScheduledJob`, `AlertService`), `Application/Stock` (`StockThresholdService`, `ValuationService`, `ExpiryQueryService`), `Application/Barcodes` (`BarcodeService`, `LabelSheetService`, port `IBarcodeRenderer`), `Infrastructure/Barcodes` (ZXing.Net + SkiaSharp PNG, ZXing SVG, MigraDoc PDF), `Application/Products/Imports/ProductImportDefinition`, endpoints, screens UI-053 to UI-055 and UI-059.
 - Technical flow:
@@ -464,7 +464,7 @@ Holdings query (`TS-017.Q1`): `SELECT … FROM stock_batches|inventory_lots WHER
 - Error handling and edge cases: a company whose job step fails is logged and skipped, the others run (as TS-008); a deleted holding cannot happen (holdings are never deleted); a value too long for Code 128 (> 48) cannot exist (barcode and SKU limits).
 - Open risks: the label layouts are a first guess (OQ-44); label PDFs of 1,000 labels take memory in the API process (bounded).
 
-### TS-020 [IN-PROGRESS 2026-11-30 09:39] @PH-1 @WB-1.2.4 @WB-1.3.4 @WB-1.4.4 Milestone integration and phase gate
+### TS-020 [IMPLEMENTED 2026-12-12 13:50] @PH-1 @WB-1.2.4 @WB-1.3.4 @WB-1.4.4 Milestone integration and phase gate
 - Implements: REQ-NFR-001, REQ-NFR-009 (regression), journeys over the milestone REQs
 - Outline: each integration batch re-runs the cross-tenant suite and the mobile-readiness and backward-compatibility checks of TS-007 over all endpoints built so far, adds its milestone journey (subscription lifecycle with a fake clock; company setup from zero including imports; product → opening stock → adjustment with approval → valuation → alerts), writes `docs/demo/MS-1.x.md` / `docs/demo/PH-1.md`, and WB-1.4.4 runs the `/security-audit` scanners. WB-1.4.4 also re-runs REQ-001 AC 1 on the real Products module and REQ-007 AC 2 with real product counts.
 - **WB-1.3.4 detail (MS-1.3, G2 approved 2026-12-05):**

@@ -1,5 +1,6 @@
 using System.Net;
 
+using Kalgee.Api.RateLimiting;
 using Kalgee.IntegrationTests.TestSupport;
 
 namespace Kalgee.IntegrationTests.Platform;
@@ -9,6 +10,23 @@ public sealed class HealthTests : ApiTestBase
     public HealthTests(PostgresFixture postgres)
         : base(postgres)
     {
+    }
+
+    [Fact]
+    [Trait("Scenario", "SEC-013")]
+    public async Task Health_MoreThanTheLimitFromOneAddress_Returns429()
+    {
+        using var client = ClientFor(null, null);
+        for (var i = 0; i < AuthRateLimits.HealthPerMinute; i++)
+        {
+            using var admitted = await client.GetAsync("/health");
+            Assert.Equal(HttpStatusCode.OK, admitted.StatusCode);
+        }
+
+        var response = await client.GetAsync("/health");
+
+        await AssertProblemAsync(response, 429, "rate-limited");
+        Assert.NotNull(response.Headers.RetryAfter);
     }
 
     [Fact]

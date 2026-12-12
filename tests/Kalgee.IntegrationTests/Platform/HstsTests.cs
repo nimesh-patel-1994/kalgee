@@ -23,6 +23,6 @@ public sealed class HstsTests : ApiTestBase
         var response = await client.GetAsync("/health");
 
         var value = response.Headers.GetValues("Strict-Transport-Security").Single();
-        Assert.Contains("max-age=", value, StringComparison.Ordinal);
+        Assert.Contains("max-age=31536000", value, StringComparison.Ordinal);
     }
 }

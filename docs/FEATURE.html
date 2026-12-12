@@ -25,7 +25,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <body data-paginate="true">
 <header class="top"><h1>Kalagee</h1>
 <p>Business management for your company, staff and stock</p>
-<p style="font-size:.85rem">Updated 2026-12-06 &middot; In development</p></header>
+<p style="font-size:.85rem">Updated 2026-12-12 &middot; In development</p></header>
 <div class="bar"><input id="q" type="search" placeholder="Search features..." aria-label="Search features"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
 <div class="layout"><nav class="toc" aria-label="Sections"><a href="#overview" data-page="overview">Overview</a>
 <a href="#sign-in" data-page="sign-in">Signing in</a>
@@ -37,11 +37,10 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <a href="#products" data-page="products">Products</a>
 <a href="#stock" data-page="stock">Stock</a>
 <a href="#whats-new" data-page="whats-new">What's new</a>
-<a href="#coming-next" data-page="coming-next">Coming next</a>
 </nav><main id="main">
 <section class="page" id="overview" data-page="overview"><h2>Overview</h2>
 <p>Kalagee is a business management system for companies and their staff. This guide lists only what is finished and tested today; it grows as more areas are completed.</p>
-<p class="summary">22 features across 7 area(s). Use the menu or the search box to find what you need.</p></section>
+<p class="summary">32 features across 8 area(s). Use the menu or the search box to find what you need.</p></section>
 <section class="page" id="sign-in" data-page="sign-in"><h2>Signing in</h2>
 <p class="summary">Getting into the admin panel and keeping your account safe.</p>
 <article class="feature" id="sign-in-sign-in-and-recover-your-password" data-req="REQ-002"><h3>Sign in and recover your password<span class="tag">PH-1</span></h3><p class="what">You sign in with your email address or mobile number and your password, and can set a new password if you forget it.</p>
@@ -101,6 +100,14 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <li>Each company has exactly one company administrator.</li>
 <li>Users of a suspended company cannot sign in.</li>
 <li>Resetting the administrator&#39;s sign-in details stops the old password at once.</li>
+</ul>
+</article>
+<article class="feature" id="companies-one-gstin-and-pan-per-company" data-req="REQ-006"><h3>One GSTIN and PAN per company<span class="tag">PH-1</span></h3><p class="what">Each company has its own GSTIN and PAN, and no two companies can share one.</p>
+<h4>How to use it</h4><ol>
+<li>Enter the GSTIN and PAN when the company is created.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>Only the platform administrator can correct them, and the change is recorded.</li>
 </ul>
 </article>
 </section>
@@ -174,9 +181,26 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <li>Billing records are kept after deletion.</li>
 </ul>
 </article>
+<article class="feature" id="platform-global-categories" data-req="REQ-015"><h3>Global categories<span class="tag">PH-1</span></h3><p class="what">The platform administrator keeps categories that every company can use, each deciding which label details its products need.</p>
+<h4>How to use it</h4><ol>
+<li>Open Global categories under Platform.</li>
+<li>Add a category and choose Food, Packaged goods or Other.</li>
+</ol>
+</article>
 </section>
 <section class="page" id="company-setup" data-page="company-setup"><h2>Company setup</h2>
 <p class="summary">For the company administrator who sets up the company.</p>
+<article class="feature" id="company-setup-staff-and-roles" data-req="REQ-001"><h3>Staff and roles<span class="tag">PH-1</span></h3><p class="what">Add your staff and decide, role by role, what each person can see and do.</p>
+<h4>How to use it</h4><ol>
+<li>Open Roles under Team and create a role, ticking view, create, edit, delete or export for each area.</li>
+<li>Open Staff, add a person and give them a role.</li>
+<li>Deactivate a person to stop them signing in.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>You can only give rights that you have yourself.</li>
+<li>To add or change products, a role also needs view access to categories and units.</li>
+</ul>
+</article>
 <article class="feature" id="company-setup-company-settings" data-req="REQ-059"><h3>Company settings<span class="tag">PH-1</span></h3><p class="what">The company administrator keeps the company profile and logo, bank details, invoice settings, alert settings and the sign-out time. Fixed stock rules are shown for information.</p>
 <h4>How to use it</h4><ol>
 <li>Open Settings, then Company.</li>
@@ -238,6 +262,17 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <li>When you change the default rate, check the old and new rate and confirm. The Rate history tab shows who changed it and when.</li>
 </ol>
 </article>
+<article class="feature" id="company-setup-default-tax-rates-and-price-type" data-req="REQ-062"><h3>Default tax rates and price type<span class="tag">PH-1</span></h3><p class="what">Set your usual CGST, SGST and IGST once. New products start with it, and you can override it for any product.</p>
+<h4>How to use it</h4><ol>
+<li>Open Tax under Settings.</li>
+<li>Set the default rates and whether your prices include tax.</li>
+<li>Change a product’s own rate on its form if it differs.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>Changing the default only changes products still using it.</li>
+<li>Every rate change is recorded with who made it and when.</li>
+</ul>
+</article>
 <article class="feature" id="company-setup-import-and-export-your-lists" data-req="REQ-022"><h3>Import and export your lists<span class="tag">PH-1</span></h3><p class="what">Bring categories, brands, units and suppliers in from an Excel or CSV file, and download them again. Every row is checked before anything is saved, and a wrong row can be corrected on screen.</p>
 <h4>How to use it</h4><ol>
 <li>Open one of those lists and choose Import.</li>
@@ -279,85 +314,67 @@ footer{max-width:1100px;margin:0 auto;padding:0 24px 40px;color:var(--muted);fon
 <li>Products with their own tax rates are not changed when the company default changes, unless you apply the default to them.</li>
 </ul>
 </article>
+<article class="feature" id="products-print-barcode-and-qr-labels" data-req="REQ-029"><h3>Print barcode and QR labels<span class="tag">PH-1</span></h3><p class="what">Print labels with a barcode or QR code for your products, on an A4 sheet of 24 or on a small label roll.</p>
+<h4>How to use it</h4><ol>
+<li>Open Products and tick the products you want, or open one product.</li>
+<li>Choose Print labels.</li>
+<li>Set the number of labels, the layout, the code type and which price to show.</li>
+<li>Choose Print to get the PDF, then print it at 100% size.</li>
+</ol>
+<h4>Good to know</h4><ul>
+<li>Up to 20 products at once, 500 labels of one product and 1,000 labels in all.</li>
+</ul>
+</article>
 </section>
 <section class="page" id="stock" data-page="stock"><h2>Stock</h2>
-<p class="summary">How much you hold of each item, batch by batch, and every change to it.</p>
-<article class="feature" id="stock-opening-stock" data-req="REQ-024 REQ-032"><h3>Opening stock<span class="tag">PH-1</span></h3><p class="what">Enter the stock you already hold when you start. Finished goods are entered as batches; raw material, packing and labels are entered as lots. Each has its quantity, price and dates, and lots also have their supplier.</p>
+<p class="summary">What you have, what it is worth and what needs attention.</p>
+<article class="feature" id="stock-raw-materials" data-req="REQ-031"><h3>Raw materials<span class="tag">PH-1</span></h3><p class="what">Keep a list of raw materials with their stock, supplier and purchase price history.</p>
 <h4>How to use it</h4><ol>
-<li>Open Stock, then Opening stock.</li>
-<li>Choose the item. Add one line per batch or lot, with its quantity, price, and manufacturing and expiry dates.</li>
-<li>Save.</li>
+<li>Open Raw materials from the menu.</li>
+<li>Add an item, then add its stock.</li>
+</ol>
+</article>
+<article class="feature" id="stock-packing-items-and-labels" data-req="REQ-037"><h3>Packing items and labels<span class="tag">PH-1</span></h3><p class="what">Keep your boxes, pouches, bottles and printed labels, with their stock and prices, and record misprinted or damaged labels.</p>
+<h4>How to use it</h4><ol>
+<li>Open Packing or Labels from the menu.</li>
+<li>Add an item, then add its stock.</li>
+</ol>
+</article>
+<article class="feature" id="stock-stock-adjustments-with-approval" data-req="REQ-026"><h3>Stock adjustments with approval<span class="tag">PH-1</span></h3><p class="what">Add or reduce stock with a reason. Large adjustments wait for the Company Admin to approve them.</p>
+<h4>How to use it</h4><ol>
+<li>Open Stock on hand and choose the item.</li>
+<li>Enter the adjustment and the reason.</li>
+<li>A Company Admin approves or rejects the waiting requests under Adjustments.</li>
+</ol>
+</article>
+<article class="feature" id="stock-low-stock-and-expiry-alerts" data-req="REQ-027"><h3>Low-stock and expiry alerts<span class="tag">PH-1</span></h3><p class="what">You are told when stock falls below its minimum or a batch is close to expiry.</p>
+<h4>How to use it</h4><ol>
+<li>Set a minimum stock for an item.</li>
+<li>Open Alerts to see and acknowledge what needs attention.</li>
 </ol>
 <h4>Good to know</h4><ul>
-<li>The expiry date cannot be before the manufacturing date, and a batch price cannot be above the MRP.</li>
-<li>Once any other stock change has been recorded for an item, you can no longer enter its opening stock.</li>
+<li>Alerts are checked once a day.</li>
 </ul>
 </article>
-<article class="feature" id="stock-on-hand" data-req="REQ-025 REQ-033"><h3>Stock on hand, batches and the stock ledger<span class="tag">PH-1</span></h3><p class="what">See how much you hold of every item, the quantity and price of each batch or lot, and a ledger of every change. Stock is always used from the batch that expires first, and it can never go below zero.</p>
+<article class="feature" id="stock-stock-valuation" data-req="REQ-028"><h3>Stock valuation<span class="tag">PH-1</span></h3><p class="what">See what your stock is worth at cost and at selling price.</p>
 <h4>How to use it</h4><ol>
-<li>Open Stock, then Stock on hand, and choose the item type.</li>
-<li>Open an item to see its batches, with the earliest expiry first.</li>
-<li>Choose a date range to see the ledger, and filter it by the kind of change.</li>
-</ol>
-<h4>Good to know</h4><ul>
-<li>A change that would take more than you have in stock is refused, and the screen shows how much is available.</li>
-</ul>
-</article>
-<article class="feature" id="stock-adjustments-and-approvals" data-req="REQ-026"><h3>Stock adjustments and approvals<span class="tag">PH-1</span></h3><p class="what">Add or reduce stock with a reason. When staff make a change above the company&#39;s approval value, it waits until the Company Admin approves it.</p>
-<h4>How to use it</h4><ol>
-<li>Open Stock, then Adjustments, and choose Add or Reduce.</li>
-<li>Choose the item and quantity, enter the reason, and save.</li>
-<li>As Company Admin, open Approvals (the menu shows how many are waiting), then approve or reject each request.</li>
-</ol>
-<h4>Good to know</h4><ul>
-<li>Stock does not change until the request is approved. To reject a request, you must add a note.</li>
-<li>If the stock is no longer there when you approve, the request is marked failed with the reason and nothing changes.</li>
-<li>The Company Admin is notified (in the bell, and by email) when a request is waiting. The person who asked is notified in the bell when it is approved, rejected or failed, and can turn on email for this under Approval decisions in their notification settings.</li>
-</ul>
-</article>
-<article class="feature" id="stock-materials" data-req="REQ-031 REQ-037"><h3>Raw materials, packing items and labels<span class="tag">PH-1</span></h3><p class="what">Keep a list of your raw materials, packing items and labels, add stock as it arrives, and record wastage, spoilage or misprints.</p>
-<h4>How to use it</h4><ol>
-<li>Open Raw materials, Packing items or Labels and add an item with its price.</li>
-<li>Use Stock in when goods arrive.</li>
-<li>Open the item's stock and use Record wastage to write off a quantity with its reason.</li>
-<li>For a raw material, open its price history to see the latest and average purchase price.</li>
-</ol>
-<h4>Good to know</h4><ul>
-<li>A label can carry its design file.</li>
-<li>The wastage list shows everything written off.</li>
-</ul>
-</article>
-<article class="feature" id="stock-alerts" data-req="REQ-027"><h3>Low stock and expiry alerts<span class="tag">PH-1</span></h3><p class="what">Set a minimum for any item and be told when stock falls below it or a batch is close to expiry.</p>
-<h4>How to use it</h4><ol>
-<li>Open an item's stock and set its minimum stock.</li>
-<li>See open alerts under Alerts and on the dashboard.</li>
-<li>Open Stock, then Expiry, to see batches and lots by expiry date.</li>
-</ol>
-<h4>Good to know</h4><ul>
-<li>Expiry alerts come at 30, 15 and 7 days unless your company has other settings.</li>
-<li>Company Admins get one notification a day when new alerts are raised.</li>
-</ul>
-</article>
-<article class="feature" id="stock-valuation" data-req="REQ-028"><h3>Stock value<span class="tag">PH-1</span></h3><p class="what">See what your stock is worth at cost, and finished goods at selling price too.</p>
-<h4>How to use it</h4><ol>
-<li>Open Stock, then Valuation.</li>
-<li>Choose a stock type to see its items and totals.</li>
+<li>Open Valuation under Stock in the menu.</li>
 </ol>
 </article>
 </section>
 <section class="page" id="whats-new" data-page="whats-new"><h2>What's new</h2><ul>
-<li><strong>2026-12-12</strong> Raw materials, packing items and labels with their stock, wastage records, low stock and expiry alerts, and stock value.</li>
-<li><strong>2026-12-07</strong> Approval notifications: the Company Admin is told when a stock adjustment is waiting for approval, and the person who asked is told the outcome. Each notification opens the right page.</li>
-<li><strong>2026-12-07</strong> Stock: enter opening stock by batch and lot and see what you have on hand, with the batch that expires first used first. A ledger records every change. Adjustments need a reason, and the Company Admin approves those above a set value. Stock can never go below zero.</li>
+<li><strong>2026-12-12</strong> Stock: raw materials, packing and labels, adjustments with approval, alerts, valuation, and printing barcode or QR labels for products.</li>
 <li><strong>2026-12-06</strong> Products: add and edit products with prices, tax code, photos and the compliance fields for their category, import them from a spreadsheet and apply the company tax rate to chosen products.</li>
 <li><strong>2026-12-06</strong> Setting up a new company from the first sign-in to the first imports now works step by step as in the demo, and the staff count on the subscription page stays current.</li>
 <li><strong>2026-12-06</strong> Import and export of categories, brands, units and suppliers, and a history of default tax rate changes.</li>
 <li><strong>2026-12-06</strong> Categories, brands, suppliers and tax settings.</li>
 <li><strong>2026-12-05</strong> New look with light and dark themes, and required fields marked with a red asterisk.</li>
+<li><strong></strong> </li>
+<li><strong></strong> </li>
+<li><strong></strong> </li>
+<li><strong></strong> </li>
+<li><strong></strong> </li>
 </ul></section>
-<section class="page soon" id="coming-next" data-page="coming-next"><h2>Coming next</h2><p class="summary">Planned, not available yet.</p>
-<article class="feature"><h3>Barcodes and label printing</h3><p class="what"></p></article>
-</section>
 <div class="pager" id="pager"><button type="button" id="prev">&larr; Previous</button><button type="button" id="next">Next &rarr;</button></div>
 </main></div>
 <script>

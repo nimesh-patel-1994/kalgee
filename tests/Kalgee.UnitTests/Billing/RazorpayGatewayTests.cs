@@ -84,6 +84,26 @@ public sealed class RazorpayGatewayTests
         Assert.Equal("***", Keys.ToString());
     }
 
+    [Fact]
+    [Trait("Scenario", "SEC-014")]
+    public async Task NamedClient_NeverRetriesTheOrderPost()
+    {
+        var calls = 0;
+        var services = new ServiceCollection().AddLogging();
+        RazorpayGateway.AddRazorpay(services).AddHttpClient(RazorpayGateway.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new StubHandler((_, _) =>
+            {
+                calls++;
+                return Task.FromResult(Json(HttpStatusCode.ServiceUnavailable, string.Empty));
+            }));
+        await using var provider = services.BuildServiceProvider();
+        var gateway = provider.GetRequiredService<IPaymentGateway>();
+
+        await Assert.ThrowsAsync<PaymentGatewayException>(() => gateway.CreateOrderAsync(Keys, 100, "INR", "R-1", CancellationToken.None));
+
+        Assert.Equal(1, calls);
+    }
+
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 

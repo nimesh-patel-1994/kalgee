@@ -319,16 +319,16 @@ Conventions as for MS-1.3 (trait `Batch=WB-1.4.x` next to `Scenario=BE-T-...`; r
   - Operations: getStockValuation, listBatchExpiry, setStockThresholds.
   - Files/modules expected: `Application/Stock/ValuationService.cs` (TS-019.Q3), `ExpiryQueryService.cs` (Q5), `StockThresholdService.cs`; `StockQueryService` Q2 join extended to the three masters; endpoints.
   - Done when: BE-T-119 and BE-T-164 pass.
-- BE-061 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Barcode/QR images and label-sheet PDF (first part to move to WB-1.4.4 if the re-size is approved)
+- BE-061 [IMPLEMENTED 2026-12-12 13:50] @PH-1 @WB-1.4.3 Barcode/QR images and label-sheet PDF (first part to move to WB-1.4.4 if the re-size is approved)
   - Implements: REQ-029, TS-019 (steps 6, 7)
   - Operations: getProductBarcode, printBarcodeLabels.
   - Files/modules expected: `Application/Barcodes/BarcodeService.cs`, `LabelSheetService.cs` (MigraDoc), port `IBarcodeRenderer`; `Infrastructure/Barcodes/ZxingBarcodeRenderer.cs` (ZXing.Net, licence recorded, OQ-43); endpoints with `Content-Disposition`.
   - Done when: BE-T-120 and BE-T-163 pass.
-- BE-063 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.4 Phase integration: products and stock journey, full PH-1 regression, cross-tenant suite, REQ-001 AC 1 on Products, REQ-007 AC 2 with product counts, `/security-audit` scanners, demo `docs/demo/PH-1.md`
+- BE-063 [IMPLEMENTED 2026-12-12 13:50] @PH-1 @WB-1.4.4 Phase integration: products and stock journey, full PH-1 regression, cross-tenant suite, REQ-001 AC 1 on Products, REQ-007 AC 2 with product counts, `/security-audit` scanners, demo `docs/demo/PH-1.md`
   - Implements: REQ-023 to REQ-033, REQ-037, REQ-083, REQ-084, REQ-001, REQ-007, REQ-NFR-001, REQ-NFR-009, TS-020 (WB-1.4.4 detail)
   - Files/modules expected: `tests/Kalgee.IntegrationTests/Journeys/ProductsAndStockJourneyTests.cs`, `docs/demo/PH-1.md`, `docs/demo/data/PH-1/*.csv` (original dummy data); fixes found by the regression.
   - Done when: BE-T-122 passes and the whole suite passes, including BE-T-073 to BE-T-075 over the new routes.
-- BE-070 [NEW 2026-12-06 18:00] @PH-1 @WB-1.4.4 PH-1 gate shortcuts: per-user upload rate limit and daily clean-up of unreferenced files (closes shortcut(BE-015))
+- BE-070 [IMPLEMENTED 2026-12-12 13:50] @PH-1 @WB-1.4.4 PH-1 gate shortcuts: per-user upload rate limit and daily clean-up of unreferenced files (closes shortcut(BE-015))
   - Implements: REQ-126, SEC-BE-013, TS-020 (WB-1.4.4 step 3)
   - Files/modules expected: rate-limit policy `uploads` (30 per minute per user, 429 with `Retry-After`) on `uploadFile`; `Application/Files/OrphanFileCleanupJob.cs` (files older than 24 hours that no user photo, company logo, product image or label refers to; storage and row removed; allow-listed cross-tenant job).
   - Done when: BE-T-165 passes.

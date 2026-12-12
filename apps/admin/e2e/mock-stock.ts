@@ -21,5 +21,5 @@ export function stockMock() {
     return true
   }
 
-  return { handle, state: server.state }
+  return { handle, state: server.state, runAlertJob: server.runAlertJob }
 }

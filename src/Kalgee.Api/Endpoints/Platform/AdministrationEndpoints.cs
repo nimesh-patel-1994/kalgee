@@ -1,5 +1,6 @@
 using Kalgee.Api.Authorization;
 using Kalgee.Api.Filters;
+using Kalgee.Api.Startup;
 using Kalgee.Application.Audit;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Application.Platform;
@@ -68,6 +69,7 @@ public static class AdministrationEndpoints
                 return Results.File(export.Content, export.ContentType, export.FileName);
             })
             .WithName("downloadOffboardingExport")
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
             .Produces<Stream>(StatusCodes.Status200OK, "application/zip")
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
@@ -97,6 +99,7 @@ public static class AdministrationEndpoints
         platform.MapGet("reports/{report}", async (string report, DateOnly from, DateOnly to, ReportService service, CancellationToken cancellationToken) =>
                 Results.Ok(await service.GetAsync(report, from, to, cancellationToken)))
             .WithName("getPlatformReport")
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
             .WithMetadata(new CrossTenantExemptAttribute("The route parameter is the name of a report, not the id of a record."))
             .Produces<PlatformReportDto>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)

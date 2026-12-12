@@ -60,7 +60,7 @@ export default function ValuationPage() {
               </TableRow>
             </TableBody>
           </Table>
-          <p className="text-sm text-muted-foreground">“—” means there is no selling price: only finished goods are sold.</p>
+          <p className="text-sm text-muted-foreground">A dash in place of a selling price means there is none: only finished goods are sold.</p>
         </div>
         <FilterSelect
           label="Type"

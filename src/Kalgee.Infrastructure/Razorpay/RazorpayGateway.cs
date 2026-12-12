@@ -7,13 +7,16 @@ using Kalgee.Application.Billing;
 using Kalgee.Application.Common.Errors;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
+
+using Polly;
 
 namespace Kalgee.Infrastructure.Razorpay;
 
 /// <summary>
 /// The Razorpay Orders API over one named <see cref="HttpClient"/> with a fixed host and a timeout (TS-022 step 2, SEC-015).
-/// Nothing of a request or response is logged except the status. No retry: a second order request would open a second order.
+/// Nothing of a request or response is logged except the status. No retry of the order POST: a second request would open a second order.
 /// </summary>
 public sealed partial class RazorpayGateway : IPaymentGateway
 {
@@ -36,14 +39,18 @@ public sealed partial class RazorpayGateway : IPaymentGateway
     public static IServiceCollection AddRazorpay(IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddHttpClient(ClientName, client =>
+        var builder = services.AddHttpClient(ClientName, client =>
             {
                 client.BaseAddress = Host;
-                client.Timeout = Timeout;
                 client.MaxResponseContentBufferSize = 64 * 1024;
             })
             // A redirect would leave the fixed host.
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        // Timeouts and a circuit breaker (SEC-014). NEVER retry the payment POSTs: they are not idempotent, so only safe
+        // methods (GET and the like) are retried.
+        builder.AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
+        // Set after the resilience handler, which removes the client's own timeout.
+        builder.ConfigureHttpClient(client => client.Timeout = Timeout);
         return services.AddSingleton<IPaymentGateway, RazorpayGateway>();
     }
 
@@ -77,10 +84,10 @@ public sealed partial class RazorpayGateway : IPaymentGateway
             LogRefused((int)response.StatusCode);
             throw Failed();
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or NotSupportedException or FormatException
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or NotSupportedException or FormatException or ExecutionRejectedException
             || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            // The last case is the timeout of the client.
+            // ExecutionRejectedException: the resilience handler's timeout or open circuit. The last case is the timeout of the client.
             LogUnreachable(ex.GetType().Name);
             throw Failed();
         }

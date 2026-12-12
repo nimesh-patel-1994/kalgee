@@ -4,6 +4,26 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+
+## 2026-12-12 20:11: demo fixes CHG-119, CHG-120; developer walking PH-1
+- Scroll-to-top, wastage in Adjustments, view-only product page. Nothing committed; base 987a195.
+- Demo reached step 29/30. Demo questions 2, 3, 4, 6, 8 and SEC-001 (question 7 of the old list) are not yet confirmed by the developer. Weekly usage 79%+.
+
+## 2026-12-12 16:49: eight security gaps fixed (CHG-118); PH-1 waits for gate G-P
+- Nothing committed; base 987a195. New packages.lock.json files must be committed. SEC-001 and SEC-004 wait for the developer.
+- Next: developer walks docs/demo/PH-1.md, then PH-2 re-plan. Watch: ExpiryJobTests failed once in a loaded full run.
+
+## 2026-12-12 14:45: labels and security check (CHG-116, CHG-117); PH-1 not yet accepted
+- Open before G-P: fix SEC-014, SEC-002, SEC-020, SEC-010 (reviewer: should block) and SEC-001, 011, 013, UI-005 (small); waiting for the developer OK. Then the developer walks docs/demo/PH-1.md.
+- Nothing committed; base 987a195.
+
+## 2026-12-12 13:50: WB-1.4.4 DONE (CHG-115), PH-1 waits for gate G-P
+- Done-when PASS (docs/test-results/WB-1.4.4.md). Nothing committed; base 987a195.
+- Waiting for the developer: (1) walk docs/demo/PH-1.md and accept (G-P); (2) OK to carry the PH-2 re-plan (1 point) to after G-P; (3) open decisions in section 10 of the demo; (4) commit and push.
+- Next: after G-P, re-plan PH-2 in detail with rolling points per batch, then G2 for MS-2.1.
+
+## 2026-12-12 12:15: WB-1.4.4 ACTIVE
+- Base 987a195. Budget 18 weekly points (stop at 74%). Building BE-061, BE-063, BE-070 (be-builder) and UI-055, UI-056 (fe-builder). Then review, tester, Done-when, demo, G-P.
 ## 2026-12-12 09:15: WB-1.4.3 DONE (CHG-113)
 - Done-when PASS; review PASS; calibration 8 points for 14 weekly points (rolling 10.4). Weekly about 54%. Nothing committed; base 76f7c2c.
 - Waiting for the developer: (1) show wastage requests on /stock/adjustments? (2) alerts raised later the same day are not notified again (as TS-019 says), change it? (3) re-size of unstarted batches (rolling 10.4, not applied); (4) manual checks in the test report; (5) commit and push.

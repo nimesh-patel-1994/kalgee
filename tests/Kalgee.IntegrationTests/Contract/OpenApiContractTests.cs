@@ -190,6 +190,8 @@ public sealed class OpenApiContractTests
         ("get", "/v1/stock/valuation"),
         ("get", "/v1/alerts"),
         ("post", "/v1/alerts/{alertId}/acknowledge"),
+        ("get", "/v1/products/{productId}/barcode"),
+        ("post", "/v1/barcode-labels/pdf"),
     ];
 
     [Fact]

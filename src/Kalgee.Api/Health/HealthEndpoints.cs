@@ -1,3 +1,4 @@
+using Kalgee.Api.RateLimiting;
 using Kalgee.Application.Common;
 
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -33,6 +34,7 @@ public static class HealthEndpoints
             .WithName("getHealth")
             .WithTags("Health")
             .AllowAnonymous()
+            .RequireRateLimiting(AuthRateLimits.Health)
             .Produces<HealthDto>(StatusCodes.Status200OK)
             .Produces<HealthDto>(StatusCodes.Status503ServiceUnavailable);
         return app;

@@ -28,7 +28,8 @@ public sealed class SecurityHeadersMiddleware
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
         // Tokens and account data must not be cached (SEC-010).
-        if (response.HttpContext.Request.Path.StartsWithSegments("/v1/auth", StringComparison.OrdinalIgnoreCase))
+        var path = response.HttpContext.Request.Path;
+        if (path.StartsWithSegments("/v1/auth", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/v1/me", StringComparison.OrdinalIgnoreCase))
         {
             headers.CacheControl = "no-store";
         }

@@ -395,10 +395,31 @@ describe('UI-T-045: product form states', () => {
     cleanup()
     resetSession()
     serveProducts()
+    server.use(http.get('*/v1/categories', () => problem(403, 'forbidden', 'Forbidden')))
+    renderApp(`/products/${productId(1)}`) // editing still needs both
+    expect(await screen.findByText('Ask your admin to give you view access to Categories and Units.')).toBeInTheDocument()
+    cleanup()
+    resetSession()
+    serveProducts()
     server.use(http.get('*/v1/brands', () => problem(403, 'forbidden', 'Forbidden')))
     renderApp('/products/new')
     expect(await screen.findByLabelText('Name')).toBeInTheDocument()
     expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument()
+  })
+
+  it('UI-T-045: with only products view the product opens read-only from its own names, without the master lists', async () => {
+    serveProducts({ roleKind: 'staff', grants: [{ module: 'products', actions: ['view'] }] })
+    server.use(...['categories', 'units', 'brands'].map((list) => http.get(`*/v1/${list}`, () => problem(403, 'forbidden', 'Forbidden'))))
+    renderApp(`/products/${productId(1)}`)
+    expect(await screen.findByText('You can see this product but not change it.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Masala Mix 200 g')
+    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Spice mixes')
+    expect(screen.getByRole('combobox', { name: 'Unit' })).toHaveTextContent(/^pcs$/)
+    expect(screen.getByLabelText('Ingredients')).toHaveValue('Coriander, cumin, turmeric')
+    expect(screen.getByLabelText('Ingredients')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Print labels' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Save|Delete)/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/view access to Categories/)).not.toBeInTheDocument()
   })
 
   it('UI-T-045: a user without edit sees the product read-only; a missing product shows the error', async () => {
@@ -411,5 +432,28 @@ describe('UI-T-045: product form states', () => {
     resetSession()
     renderApp('/products/0b0f6f5e-1f3a-4a57-9a51-3d1f6f6f9999')
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+})
+
+describe('UI-T-045: leaving an unchanged product', () => {
+  it('UI-T-045: a Food product with unfilled compliance fields asks only when something differs', async () => {
+    const api = serveProducts()
+    const food = api.products.products[0]!
+    delete food.compliance!.allergens
+    renderApp(`/products/${food.id}`)
+    await screen.findByLabelText('Allergens')
+    // Changed and changed back: a change event makes the form compare itself with what it was opened with.
+    const website = screen.getByRole('switch', { name: 'Visible on website' })
+    await userEvent.click(website)
+    await userEvent.click(website)
+    await userEvent.click(screen.getAllByRole('link', { name: 'Products' })[0]!)
+    expect(await screen.findByRole('table', { name: 'Products' })).toBeInTheDocument()
+    expect(screen.queryByText('Discard unsaved changes?')).not.toBeInTheDocument()
+    cleanup()
+    resetSession()
+    renderApp(`/products/${food.id}`)
+    await userEvent.type(await screen.findByLabelText('Allergens'), 'Mustard')
+    await userEvent.click(screen.getAllByRole('link', { name: 'Products' })[0]!)
+    expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument()
   })
 })
