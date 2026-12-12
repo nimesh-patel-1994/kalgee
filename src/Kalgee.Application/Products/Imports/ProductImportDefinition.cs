@@ -44,7 +44,7 @@ public sealed class ProductImportDefinition : IImportDefinition
 
     /// <summary>The compliance columns: each field code of the seeded profiles once, with its label.</summary>
     private static readonly IReadOnlyList<(string Code, string Label)> ComplianceColumns = ComplianceProfiles.All
-        .SelectMany(p => JsonDocument.Parse(p.Fields).RootElement.EnumerateArray().Select(f => (Code: f.GetProperty("code").GetString()!, Label: f.GetProperty("label").GetString()!)))
+        .SelectMany(p => JsonElement.Parse(p.Fields).EnumerateArray().Select(f => (Code: f.GetProperty("code").GetString()!, Label: f.GetProperty("label").GetString()!)))
         .DistinctBy(f => f.Code)
         .ToList();
 

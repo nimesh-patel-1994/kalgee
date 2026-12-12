@@ -2,6 +2,9 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-122 - 2026-12-12 21:43 - CI backend build fix
+- ProductImportDefinition: JsonElement.Parse instead of JsonDocument.Parse(...).RootElement (analyzer of the newer SDK on CI; local 10.0.404 does not report it).
+
 ## CHG-121 - 2026-12-12 21:37 - PH-1: price-change audit test and SEC-BE-009 closed
 - REQ-NFR-005: new test ProductTests.APriceChange_IsInTheAuditTrailWithTheOldAndNewPriceTheUserAndTheTime; it passed without any code change.
 - SEC-BE-009: IN-PROGRESS → IMPLEMENTED (left open for stock tables and purge-role audit delete, both built since). Related integration tests 106/106 pass, format clean.
