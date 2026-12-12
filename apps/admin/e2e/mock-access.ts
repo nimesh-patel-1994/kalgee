@@ -20,6 +20,10 @@ const modules: Schemas['Module'][] = [
   { code: 'suppliers', name: 'Suppliers', allowedActions: ['view', 'create', 'edit', 'delete', 'export'] },
   { code: 'tax', name: 'Tax', allowedActions: ['view', 'create', 'edit', 'delete'] },
   { code: 'stock', name: 'Stock', allowedActions: ['view', 'create', 'edit'] },
+  { code: 'raw_materials', name: 'Raw materials', allowedActions: ['view', 'create', 'edit'] },
+  { code: 'packing_items', name: 'Packing items', allowedActions: ['view', 'create', 'edit'] },
+  { code: 'labels', name: 'Labels', allowedActions: ['view', 'create', 'edit'] },
+  { code: 'alerts', name: 'Alerts', allowedActions: ['view', 'edit'] },
 ]
 
 /** The Company Admin's role holds everything except `export`. */

@@ -44,6 +44,7 @@ export function billingMock({
     { type: 'payment-received', email: false },
     { type: 'approval-requested', email: true },
     { type: 'approval-decided', email: false },
+    { type: 'stock-alerts', email: true },
   ]
 
   /** Razorpay order id to the invoice it pays. */

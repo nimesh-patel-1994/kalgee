@@ -29,7 +29,7 @@ public static class FileEndpoints
             })
             .WithName("uploadFile")
             .Accepts<UploadFileForm>("multipart/form-data")
-            .WithMetadata(new UploadSizeLimit(), new BufferedBodyLimit(FileService.MaxImageBytes + MultipartUpload.Overhead, FileService.MaxImageBytes))
+            .WithMetadata(new UploadSizeLimit(), new BufferedBodyLimit(FileService.MaxPdfBytes + MultipartUpload.Overhead, FileService.MaxImageBytes))
             .WithIdempotency()
             .Produces<FileRefDto>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status400BadRequest)
@@ -44,8 +44,8 @@ public static class FileEndpoints
         files.MapGet("{fileId:guid}", async (Guid fileId, string? size, FileService service, HttpResponse response, CancellationToken cancellationToken) =>
             {
                 var file = await service.OpenAsync(fileId, size, cancellationToken);
-                // Every PH-1 file is an image, so it may be shown in the page; nosniff is set for all responses.
-                var disposition = new ContentDispositionHeaderValue("inline");
+                // An image may be shown in the page; a PDF is only downloaded (SEC-BE-021). nosniff is set for all responses.
+                var disposition = new ContentDispositionHeaderValue(file.ContentType == FileService.PdfContentType ? "attachment" : "inline");
                 disposition.SetHttpFileName(file.FileName);
                 response.Headers.ContentDisposition = disposition.ToString();
                 return Results.Stream(file.Content, file.ContentType);
@@ -60,7 +60,9 @@ public static class FileEndpoints
 
     private static async Task<(string Purpose, string FileName, byte[] Content)> ReadFormAsync(HttpRequest request, CancellationToken cancellationToken)
     {
-        var form = await MultipartUpload.ReadAsync(request, FileService.MaxImageBytes, "purpose", cancellationToken);
+        // The purpose is known only once the body is read, so the largest limit applies here and the service applies the purpose's.
+        // A file above it is reported with the image limit, as before label designs.
+        var form = await MultipartUpload.ReadAsync(request, FileService.MaxPdfBytes, "purpose", cancellationToken);
         return form.Text is null
             ? throw new ValidationFailedException("purpose", "purpose is required.")
             : (form.Text, form.FileName, form.Content);

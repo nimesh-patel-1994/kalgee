@@ -1,4 +1,5 @@
-// UI-049: one item's stock: summary, holdings in FEFO order (the server's order), the ledger, and the actions Opening stock and Adjust.
+// UI-049, UI-052, UI-053: one item's stock: summary, holdings in FEFO order (the server's order), the ledger, and the actions
+// Opening stock, Minimum stock, Record wastage and Adjust.
 import { useId, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { writeMessage } from '@/features/access/messages'
@@ -16,7 +17,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { AdjustmentDialog } from './AdjustmentDialog'
 import { useStockItemQuery, type StockHolding, type StockItemDetail } from './api'
 import { StockLedger } from './StockLedger'
+import { ThresholdsDialog } from './ThresholdsDialog'
 import { ITEM_TYPES } from './values'
+import { WastageDialog } from './WastageDialog'
 
 function expiryText(holding: StockHolding) {
   if (!holding.expiryDate) return '–'
@@ -79,8 +82,17 @@ export default function StockDetailPage() {
   const item = useStockItemQuery(stockItemId, showEmpty)
   const canCreate = usePermission('stock', 'create')
   const canEdit = usePermission('stock', 'edit')
-  const [adjusting, setAdjusting] = useState(false)
-  const adjustButton = useRef<HTMLButtonElement>(null)
+  const [dialog, setDialog] = useState<'adjust' | 'wastage' | 'thresholds'>()
+  const opener = useRef<HTMLButtonElement>(null)
+  const open = (next: typeof dialog, button: HTMLButtonElement) => {
+    opener.current = button
+    setDialog(next)
+  }
+  const close = () => setDialog(undefined)
+  const onCloseAutoFocus = (event: Event) => {
+    event.preventDefault()
+    opener.current?.focus()
+  }
   const data = item.data
   const title = data?.name ?? 'Stock'
   const typeName = ITEM_TYPES.find(([type]) => type === data?.itemType)?.[1]
@@ -140,23 +152,24 @@ export default function StockDetailPage() {
               </Button>
             )}
             {canEdit && (
-              <Button ref={adjustButton} onClick={() => setAdjusting(true)}>
-                Adjust
-              </Button>
+              <>
+                <Button variant="outline" onClick={(event) => open('thresholds', event.currentTarget)}>
+                  Minimum stock
+                </Button>
+                <Button variant="outline" onClick={(event) => open('wastage', event.currentTarget)}>
+                  Record wastage
+                </Button>
+                <Button onClick={(event) => open('adjust', event.currentTarget)}>Adjust</Button>
+              </>
             )}
           </div>
         )}
       </PageHeader>
       {content()}
-      {adjusting && data && (
-        <AdjustmentDialog
-          item={data}
-          onClose={() => setAdjusting(false)}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            adjustButton.current?.focus()
-          }}
-        />
+      {dialog === 'adjust' && data && <AdjustmentDialog item={data} onClose={close} onCloseAutoFocus={onCloseAutoFocus} />}
+      {dialog === 'wastage' && data && <WastageDialog item={data} onClose={close} onCloseAutoFocus={onCloseAutoFocus} />}
+      {dialog === 'thresholds' && data && (
+        <ThresholdsDialog item={data} onClose={close} onCloseAutoFocus={onCloseAutoFocus} onReload={async () => (await item.refetch()).data} />
       )}
     </>
   )

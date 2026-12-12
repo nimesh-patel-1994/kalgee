@@ -4,6 +4,26 @@
 > (usage limit, user stop). Resume with `/resume`. This file records state only; the documents in `docs/` stay the source
 > of truth for scope.
 
+## 2026-12-12 09:15: WB-1.4.3 DONE (CHG-113)
+- Done-when PASS; review PASS; calibration 8 points for 14 weekly points (rolling 10.4). Weekly about 54%. Nothing committed; base 76f7c2c.
+- Waiting for the developer: (1) show wastage requests on /stock/adjustments? (2) alerts raised later the same day are not notified again (as TS-019 says), change it? (3) re-size of unstarted batches (rolling 10.4, not applied); (4) manual checks in the test report; (5) commit and push.
+- Next: WB-1.4.4 (integration, barcodes, milestone demo and phase gate G-P) in a fresh session, /batch next.
+
+## 2026-12-11 18:10: WB-1.4.3 stock-alerts notification added (CHG-111); review still to run
+- Developer approved the contract change. 5-hour 87% (resets 14:50 UTC), weekly 47% (batch stops at 57%). Nothing committed; base 76f7c2c.
+- Open decision: wastage approval requests show on no requester screen (UI-047).
+- Next: code review (all of CHG-108 to CHG-111), fixes, tester, Done-when, statuses, FEATURE.html, calibration, redate.
+
+## 2026-12-11 18:03: WB-1.4.3 built; paused before review (5-hour window 85%)
+- CHG-108 backend, CHG-109 admin, CHG-110 package pin. Nothing committed; base 76f7c2c. Batch still ACTIVE. Weekly 47% (batch stops at 57%); 5-hour resets 14:50 UTC.
+- Open decisions: (1) add stock-alerts to NotificationType (contract change; BE-059 stays IN-PROGRESS without it); (2) wastage approval requests show on no requester screen (/stock/adjustments filters kind=adjustment); needs a UI-047 decision.
+- To check in review: three existing tests changed (ProductImageTests, ProfileAndFileTests, StockTestBase); extra module permissions the new forms need (units, products, categories, suppliers, stock view).
+- Next: code review, fixes, tester, Done-when, statuses, FEATURE.html, calibration (make-plan.ps1 -Action close), redate.
+
+## 2026-12-11 17:15: WB-1.4.3 ACTIVE (stock masters, alerts, valuation)
+- Items: BE-056 to BE-060, UI-050 to UI-054, SEC-BE-019 to SEC-BE-022; migration Ms14StockMasters. Base 76f7c2c, clean tree. Weekly 39% (batch stops at 57%), 5-hour 22%.
+- Next: backend and admin builders, review, tester, Done-when, close-out.
+
 ## 2026-12-07 23:30: Approval notifications DONE (CHG-107)
 - Built, reviewed (4 minor findings fixed), tester PASS. BE-054, REQ-026, TS-009, UI-022, UI-047 IMPLEMENTED. Nothing committed; base 05d1749. Manual checks in docs/test-results/WB-1.4.2-approval-notifications.md (throwaway database).
 - Next: developer commits and pushes; then WB-1.4.3 in a fresh session (`/batch next`).

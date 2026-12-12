@@ -35,6 +35,11 @@ const quantity = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6 })
 /** A quantity or conversion factor, up to the 6 decimals of a factor, e.g. "1,000" or "0.001". */
 export const formatQuantity = (value: number) => quantity.format(value)
 
+const unitPrice = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 4 })
+
+/** A price per unit, which may have up to 4 decimals (an average cost), e.g. "₹57.50" or "₹0.4125". */
+export const formatUnitPrice = (value: number) => unitPrice.format(value)
+
 /** en-IN digit grouping, e.g. "1,23,456". */
 export const formatNumber = (value: number) => number.format(value)
 

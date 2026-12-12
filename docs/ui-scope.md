@@ -329,23 +329,23 @@ Every item: app admin; conventions of the MS-1.3 section (theme roles, `FormFiel
   - Implements: REQ-024, REQ-032, REQ-033, TS-017; Uses API: listStockItems, getStockItem, listStockMovements
   - Behaviour: route `/stock?type=` (tabs Finished goods, Raw material, Packing, Labels; `stock:view`), list with on hand, unit, minimum, below-minimum badge, nearest expiry; `/stock/:stockItemId`: summary, holdings table in FEFO order (number, quantity, unit cost, selling price, MRP, manufactured, expiry with days left, supplier; "Show empty" toggle), actions Opening stock, Adjust; Ledger tab with date range (default 30 days), source filter, paging (date, source, quantity ±, balance, holding, reason, user).
   - Done when: UI-T-050 and UI-T-081 pass.
-- UI-050 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw materials master with stock view, stock-in and price history
+- UI-050 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Raw materials master with stock view, stock-in and price history
   - Implements: REQ-031, REQ-032, TS-018; Uses API: listRawMaterials, createRawMaterial, updateRawMaterial, getRawMaterialPriceHistory, postStockReceipt, listUnits, listCategories, listSuppliers
   - Behaviour: route `/raw-materials` (`raw_materials:view`); list (code, name, unit, on hand, standard price, active) with dialog form (code*, name*, unit*, category, default supplier, standard price, active); row actions Stock (to `/stock/:stockItemId`), Stock in (lot lines, unit cost pre-filled from the standard price), Price history (latest and average cards above a paged table).
   - Done when: UI-T-051 and UI-T-083 pass.
-- UI-051 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock view and stock-in
+- UI-051 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Packing items master with stock view and stock-in
   - Implements: REQ-037, TS-018; Uses API: listPackingItems, createPackingItem, updatePackingItem, postStockReceipt
   - Behaviour: route `/packing-items` (`packing_items:view`); as UI-050 with name*, kind*, unit*, price, active; no price history screen.
   - Done when: UI-T-052 passes.
-- UI-052 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Labels master with stock view; wastage/spoilage/misprint entry and wastage list
+- UI-052 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Labels master with stock view; wastage/spoilage/misprint entry and wastage list
   - Implements: REQ-037, REQ-031, TS-018; Uses API: listLabels, createLabel, updateLabel, uploadFile (`label-design`), getFile, recordWastage, listWastage, postStockReceipt
   - Behaviour: route `/labels` (`labels:view`): name*, product*, size*, language*, unit*, price, design file (image preview or PDF download), active; `label-exists` on the form. "Record wastage" dialog on every stock detail (reason wastage/spoilage/misprint (labels only)/damage, quantity*, note, holding); 202 shows the approval notice. Route `/stock/wastage`: date range, type and reason filters, value column.
   - Done when: UI-T-053 and UI-T-083 pass.
-- UI-053 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Alerts list, dashboard widgets (low stock, expiring), batch-wise expiry view, minimum stock settings
+- UI-053 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Alerts list, dashboard widgets (low stock, expiring), batch-wise expiry view, minimum stock settings
   - Implements: REQ-027, REQ-037, TS-019; Uses API: listAlerts, acknowledgeAlert, listBatchExpiry, setStockThresholds
   - Behaviour: route `/alerts` (`alerts:view`): status tabs Open, Acknowledged, Resolved; kind and type filters; Acknowledge (`alerts:edit`). Dashboard `/`: two widgets "Low stock" and "Expiring soon" (5 rows and the total, link to the lists), hidden without `alerts:view`. Route `/stock/expiry`: within 7/15/30/90 days, expired included, type filter. Thresholds dialog on the stock detail (minimum, reorder quantity; `stock:edit`).
   - Done when: UI-T-054, UI-T-084 and UI-T-085 pass.
-- UI-054 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Valuation view (cost and selling price per stock type)
+- UI-054 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Valuation view (cost and selling price per stock type)
   - Implements: REQ-028, TS-019; Uses API: getStockValuation
   - Behaviour: route `/stock/valuation` (`stock:view`): totals per type and in all (at cost, at selling price; "—" with a note where a type has no selling price, OQ-T9), item table paged with a type filter.
   - Done when: UI-T-055 passes.

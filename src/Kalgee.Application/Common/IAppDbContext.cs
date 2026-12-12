@@ -1,4 +1,5 @@
 using Kalgee.Domain.Access;
+using Kalgee.Domain.Alerts;
 using Kalgee.Domain.Approvals;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Billing;
@@ -12,6 +13,7 @@ using Kalgee.Domain.Platform;
 using Kalgee.Domain.Products;
 using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Stock;
+using Kalgee.Domain.StockMasters;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
 using Kalgee.Domain.Usage;
@@ -126,6 +128,18 @@ public interface IAppDbContext
     DbSet<StockAdjustment> StockAdjustments { get; }
 
     DbSet<ApprovalRequest> ApprovalRequests { get; }
+
+    DbSet<RawMaterial> RawMaterials { get; }
+
+    DbSet<PackingItem> PackingItems { get; }
+
+    DbSet<Label> Labels { get; }
+
+    /// <summary>Append-only (TS-018 step 5).</summary>
+    DbSet<PriceHistoryEntry> PriceHistory { get; }
+
+    /// <summary>Low-stock and expiry alerts, raised by the daily job.</summary>
+    DbSet<StockAlert> Alerts { get; }
 
     DbSet<Supplier> Suppliers { get; }
 

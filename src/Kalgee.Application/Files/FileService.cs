@@ -34,8 +34,13 @@ public sealed record FileContent(Stream Content, string ContentType, string File
 [AllowCrossTenantQuery("Platform files have no company; every query names the company it may read, null for platform files.")]
 public sealed class FileService
 {
-    /// <summary>Largest image (every PH-1 purpose is an image).</summary>
+    /// <summary>Largest image.</summary>
     public const int MaxImageBytes = 2 * 1024 * 1024;
+
+    /// <summary>Largest label design PDF, the one upload that may be more than an image (OQ-54).</summary>
+    public const int MaxPdfBytes = 5 * 1024 * 1024;
+
+    public const string PdfContentType = "application/pdf";
 
     private const int MaxNameLength = 255;
 
@@ -97,10 +102,9 @@ public sealed class FileService
     public async Task<FileRefDto> UploadAsync(string purpose, string originalName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(originalName);
-        // shortcut(BE-069): label-design (WB-1.4.3) is not accepted yet; upgrade with the label master, which adds the PDF type and its 5 MB limit.
-        if (purpose is not (StoredFile.PurposeAvatar or StoredFile.PurposeCompanyLogo or StoredFile.PurposeProductImage))
+        if (purpose is not (StoredFile.PurposeAvatar or StoredFile.PurposeCompanyLogo or StoredFile.PurposeProductImage or StoredFile.PurposeLabelDesign))
         {
-            throw new ValidationFailedException("purpose", "purpose must be avatar, company-logo or product-image.");
+            throw new ValidationFailedException("purpose", "purpose must be avatar, company-logo, product-image or label-design.");
         }
 
         if (purpose == StoredFile.PurposeCompanyLogo && _currentUser.RoleKind is not (RoleKind.SuperAdmin or RoleKind.CompanyAdmin))
@@ -110,7 +114,12 @@ public sealed class FileService
 
         if (purpose == StoredFile.PurposeProductImage)
         {
-            await EnsureMayUploadProductImageAsync(cancellationToken);
+            await EnsureMayUploadAsync(ModuleCatalogue.Products, cancellationToken);
+        }
+
+        if (purpose == StoredFile.PurposeLabelDesign)
+        {
+            await EnsureMayUploadAsync(ModuleCatalogue.Labels, cancellationToken);
         }
 
         if (content.Length == 0)
@@ -118,7 +127,18 @@ public sealed class FileService
             throw new ValidationFailedException("file", "The file is empty.");
         }
 
-        var contentType = DetectImageType(content.Span) ?? throw new UnsupportedFileTypeException("Only PNG, JPEG and WebP images are allowed.");
+        // A design PDF is told by its first bytes and is never parsed or rendered (SEC-BE-021).
+        var isDesignPdf = purpose == StoredFile.PurposeLabelDesign && content.Span.StartsWith("%PDF-"u8);
+        var contentType = isDesignPdf
+            ? PdfContentType
+            : DetectImageType(content.Span) ?? throw new UnsupportedFileTypeException(
+                purpose == StoredFile.PurposeLabelDesign ? "Only PNG, JPEG and WebP images and PDF files are allowed." : "Only PNG, JPEG and WebP images are allowed.");
+        var maxBytes = isDesignPdf ? MaxPdfBytes : MaxImageBytes;
+        if (content.Length > maxBytes)
+        {
+            throw new PayloadTooLargeException(maxBytes);
+        }
+
         // The original is kept as it came; the renditions are made from the image decoded once, and an unreadable image is refused before anything is stored.
         (byte[] Thumb, byte[] Medium)? renditions = purpose == StoredFile.PurposeProductImage ? _renditions.Create(content.ToArray()) : null;
         var companyId = _tenant.CompanyId;
@@ -199,12 +219,12 @@ public sealed class FileService
         _ => throw new ValidationFailedException("size", "size is original, thumb or medium."),
     };
 
-    /// <summary>A product image is uploaded by someone who may create or edit products (SEC-BE-021).</summary>
-    private async Task EnsureMayUploadProductImageAsync(CancellationToken cancellationToken)
+    /// <summary>A product image or label design is uploaded by someone who may create or edit products or labels (SEC-BE-021).</summary>
+    private async Task EnsureMayUploadAsync(string module, CancellationToken cancellationToken)
     {
         var userId = _currentUser.UserId ?? throw new ForbiddenException();
         var permissions = (await _permissions.GetEffectiveAsync(userId, cancellationToken)).Permissions;
-        if (!permissions.Contains(ModuleCatalogue.Products, PermissionAction.Create) && !permissions.Contains(ModuleCatalogue.Products, PermissionAction.Edit))
+        if (!permissions.Contains(module, PermissionAction.Create) && !permissions.Contains(module, PermissionAction.Edit))
         {
             throw new ForbiddenException();
         }

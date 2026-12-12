@@ -30,6 +30,10 @@ public static class ModuleCatalogue
     public const string Tax = "tax";
     public const string Products = "products";
     public const string Stock = "stock";
+    public const string RawMaterials = "raw_materials";
+    public const string PackingItems = "packing_items";
+    public const string Labels = "labels";
+    public const string Alerts = "alerts";
 
     /// <summary>
     /// Enabled whatever the plan says (TS-009 step 2); <c>dashboard</c> and <c>settings</c> are too, but have no permissions.
@@ -49,10 +53,10 @@ public static class ModuleCatalogue
         Module(8, "tax", "Tax", View, Create, Edit, Delete),
         Module(9, "products", "Products", View, Create, Edit, Delete, Export),
         Module(10, Stock, "Stock", View, Create, Edit, Export),
-        Module(11, "raw_materials", "Raw materials", View, Create, Edit, Delete, Export),
-        Module(12, "packing_items", "Packing items", View, Create, Edit, Delete, Export),
-        Module(13, "labels", "Labels", View, Create, Edit, Delete, Export),
-        Module(14, "alerts", "Alerts", View, Edit),
+        Module(11, RawMaterials, "Raw materials", View, Create, Edit, Delete, Export),
+        Module(12, PackingItems, "Packing items", View, Create, Edit, Delete, Export),
+        Module(13, Labels, "Labels", View, Create, Edit, Delete, Export),
+        Module(14, Alerts, "Alerts", View, Edit),
     ];
 
     /// <summary>Every action of every module.</summary>

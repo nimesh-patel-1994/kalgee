@@ -2,23 +2,16 @@ using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Idempotency;
 using Kalgee.Domain.Stock;
+using Kalgee.Domain.StockMasters;
 
 using Microsoft.EntityFrameworkCore;
 
 namespace Kalgee.Application.Stock;
 
-/// <summary>Writes the price history of a new lot (TS-018). The real writer arrives with BE-056.</summary>
+/// <summary>Writes the price history of a new lot (TS-018 step 4).</summary>
 public interface IPriceHistoryWriter
 {
-    void AddOpening(InventoryLot lot, decimal quantity);
-}
-
-/// <summary>shortcut(BE-053): no price history table before WB-1.4.3, so opening lots write none; replaced by BE-056's writer.</summary>
-public sealed class NoPriceHistoryWriter : IPriceHistoryWriter
-{
-    public void AddOpening(InventoryLot lot, decimal quantity)
-    {
-    }
+    void Add(InventoryLot lot, decimal quantity, PriceSource source);
 }
 
 /// <summary>
@@ -65,7 +58,7 @@ public sealed class OpeningStockService
         {
             if (posted.Holdings[movement.HoldingId] is InventoryLot lot)
             {
-                _prices.AddOpening(lot, movement.QtyDelta);
+                _prices.Add(lot, movement.QtyDelta, PriceSource.Opening);
             }
         }
 

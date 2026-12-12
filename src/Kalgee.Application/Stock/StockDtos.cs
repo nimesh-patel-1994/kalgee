@@ -21,6 +21,9 @@ public static class StockProblemCodes
 
     /// <summary>422 on approve: the request can no longer be posted as asked (supplier deactivated, number taken); it is now failed.</summary>
     public const string ApprovalFailed = "approval-failed";
+
+    /// <summary>422 on stock-in of a finished good.</summary>
+    public const string ItemTypeNotAllowed = "item-type-not-allowed";
 }
 
 /// <summary>Contract schema <c>HoldingInput</c>: one new batch (finished goods) or lot (others).</summary>

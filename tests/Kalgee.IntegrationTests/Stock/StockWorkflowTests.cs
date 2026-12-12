@@ -28,7 +28,7 @@ public sealed class StockWorkflowTests : StockTestBase
     {
         var admin = await AsAsync(AshaId);
         var supplier = IdOf(await CreateAsync(admin, "/v1/suppliers", new { name = "Sample Mills", stateCode = "24" }));
-        var itemId = await RawMaterialAsync(admin, CompanyA);
+        var itemId = await RawMaterialAsync(admin);
         var body = new
         {
             stockItemId = itemId,
@@ -106,7 +106,7 @@ public sealed class StockWorkflowTests : StockTestBase
     {
         var admin = await AsAsync(AshaId);
         var supplier = IdOf(await CreateAsync(admin, "/v1/suppliers", new { name = "Sample Mills", stateCode = "24" }));
-        var itemId = await RawMaterialAsync(admin, CompanyA);
+        var itemId = await RawMaterialAsync(admin);
         var staff = await StaffWithAsync("stock:view", "stock:edit");
 
         // 100 × 60 = 6,000 above the default 5,000: both wait.
@@ -276,7 +276,7 @@ public sealed class StockWorkflowTests : StockTestBase
     {
         var admin = await AsAsync(AshaId);
         var supplier = IdOf(await CreateAsync(admin, "/v1/suppliers", new { name = "Sample Mills", stateCode = "24" }));
-        var itemId = await RawMaterialAsync(admin, CompanyA);
+        var itemId = await RawMaterialAsync(admin);
         var staffId = await AddStaffAsync(CompanyA, "Sita Staff", await AddRoleAsync(CompanyA, "Stock keeper", "stock:view", "stock:edit"));
         var staff = await AsAsync(staffId);
 

@@ -47,7 +47,12 @@ public sealed class AdjustmentService
     }
 
     /// <returns>The adjustment and the status of the answer: 201 applied, 202 waiting for approval.</returns>
-    public async Task<(StockAdjustmentDto Adjustment, int Status)> CreateAsync(StockAdjustmentRequest request, CancellationToken cancellationToken)
+    public Task<(StockAdjustmentDto Adjustment, int Status)> CreateAsync(StockAdjustmentRequest request, CancellationToken cancellationToken) =>
+        CreateAsync(request, null, cancellationToken);
+
+    /// <summary>A wastage entry (TS-018 step 6) is the same path with its kind and reason; its note may be empty.</summary>
+    internal async Task<(StockAdjustmentDto Adjustment, int Status)> CreateAsync(
+        StockAdjustmentRequest request, WastageReason? wastage, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var item = await _db.StockItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == request.StockItemId, cancellationToken) ?? throw new NotFoundException();
@@ -60,6 +65,8 @@ public sealed class AdjustmentService
         var now = _clock.UtcNow;
         var adjustment = new StockAdjustment
         {
+            Kind = wastage is null ? AdjustmentKind.Adjustment : AdjustmentKind.Wastage,
+            WastageReason = wastage,
             StockItemId = item.Id,
             Direction = request.Direction,
             Quantity = request.Quantity,
@@ -79,7 +86,7 @@ public sealed class AdjustmentService
         {
             var approval = new ApprovalRequest
             {
-                RequestType = ApprovalRequestType.StockAdjustment,
+                RequestType = wastage is null ? ApprovalRequestType.StockAdjustment : ApprovalRequestType.StockWastage,
                 EntityId = adjustment.Id,
                 Amount = value,
                 RequestedBy = _request.UserId,
@@ -153,7 +160,12 @@ public sealed class AdjustmentService
         }
 
         var posted = await _posting.PostAsync(
-            new StockPostingRequest(MovementSource.Adjustment, [line]) { Reason = adjustment.Reason, SourceType = SourceType, SourceId = adjustment.Id },
+            new StockPostingRequest(adjustment.Kind == AdjustmentKind.Wastage ? MovementSource.Wastage : MovementSource.Adjustment, [line])
+            {
+                Reason = adjustment.Reason.TrimToNull(),
+                SourceType = SourceType,
+                SourceId = adjustment.Id,
+            },
             cancellationToken);
         if (adjustment.Direction == AdjustmentDirection.Add)
         {
@@ -182,7 +194,7 @@ public sealed class AdjustmentService
             a.Id, a.Kind, a.StockItemId, types[a.StockItemId], infos[a.StockItemId].Name, infos[a.StockItemId].UnitCode, a.Direction, a.Quantity, a.Value,
             a.Status, a.CreatedAt, a.Version)
         {
-            Reason = a.Reason,
+            Reason = a.Reason.TrimToNull(),
             WastageReason = a.WastageReason,
             HoldingId = a.HoldingId ?? a.PinnedHoldingId,
             ApprovalRequestId = a.ApprovalRequestId,

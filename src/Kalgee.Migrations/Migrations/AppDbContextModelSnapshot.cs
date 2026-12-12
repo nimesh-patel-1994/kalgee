@@ -873,6 +873,92 @@ namespace Kalgee.Migrations.Migrations
                     b.ToTable("user_roles", (string)null);
                 });
 
+            modelBuilder.Entity("Kalgee.Domain.Alerts.StockAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcknowledgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("acknowledged_at");
+
+                    b.Property<Guid?>("AcknowledgedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acknowledged_by");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<Guid?>("HoldingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("holding_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal?>("OnHandAtRaise")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("on_hand_at_raise");
+
+                    b.Property<DateTimeOffset>("RaisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("raised_at");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid>("StockItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_item_id");
+
+                    b.Property<short?>("ThresholdDays")
+                        .HasColumnType("smallint")
+                        .HasColumnName("threshold_days");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_alerts");
+
+                    b.HasIndex("StockItemId")
+                        .HasDatabaseName("ix_alerts_stock_item_id");
+
+                    b.HasIndex("CompanyId", "HoldingId", "ThresholdDays")
+                        .IsUnique()
+                        .HasDatabaseName("ux_alerts_expiry_once")
+                        .HasFilter("kind = 'expiry'");
+
+                    b.HasIndex("CompanyId", "RaisedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_alerts_company_raised");
+
+                    b.HasIndex("CompanyId", "Kind", "StockItemId", "HoldingId", "ThresholdDays")
+                        .IsUnique()
+                        .HasDatabaseName("ux_alerts_open")
+                        .HasFilter("resolved_at is null");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("CompanyId", "Kind", "StockItemId", "HoldingId", "ThresholdDays"), false);
+
+                    b.ToTable("alerts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_alerts_kind", "kind in ('low-stock', 'expiry')");
+                        });
+                });
+
             modelBuilder.Entity("Kalgee.Domain.Approvals.ApprovalRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2601,7 +2687,7 @@ namespace Kalgee.Migrations.Migrations
 
                     b.ToTable("notifications", null, t =>
                         {
-                            t.HasCheckConstraint("ck_notifications_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received', 'approval-requested', 'approval-decided')");
+                            t.HasCheckConstraint("ck_notifications_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received', 'approval-requested', 'approval-decided', 'stock-alerts')");
                         });
                 });
 
@@ -2662,7 +2748,7 @@ namespace Kalgee.Migrations.Migrations
 
                     b.ToTable("notification_preferences", null, t =>
                         {
-                            t.HasCheckConstraint("ck_notification_preferences_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received', 'approval-requested', 'approval-decided')");
+                            t.HasCheckConstraint("ck_notification_preferences_type", "type in ('subscription-expiring', 'subscription-expired', 'payment-received', 'approval-requested', 'approval-decided', 'stock-alerts')");
                         });
                 });
 
@@ -3417,6 +3503,10 @@ namespace Kalgee.Migrations.Migrations
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("ix_inventory_lots_supplier_id");
 
+                    b.HasIndex("CompanyId", "ExpiryDate")
+                        .HasDatabaseName("ix_inventory_lots_company_expiry")
+                        .HasFilter("qty_on_hand > 0 and expiry_date is not null");
+
                     b.HasIndex("CompanyId", "StockItemId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ux_inventory_lots_company_item_number");
@@ -3651,6 +3741,10 @@ namespace Kalgee.Migrations.Migrations
                     b.HasIndex("StockItemId")
                         .HasDatabaseName("ix_stock_batches_stock_item_id");
 
+                    b.HasIndex("CompanyId", "ExpiryDate")
+                        .HasDatabaseName("ix_stock_batches_company_expiry")
+                        .HasFilter("qty_on_hand > 0 and expiry_date is not null");
+
                     b.HasIndex("CompanyId", "StockItemId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ux_stock_batches_company_item_number");
@@ -3852,6 +3946,10 @@ namespace Kalgee.Migrations.Migrations
                     b.HasIndex("CompanyId", "SourceType", "SourceId")
                         .HasDatabaseName("ix_stock_movements_company_source_ref");
 
+                    b.HasIndex("CompanyId", "Source", "OccurredAt", "Id")
+                        .IsDescending(false, false, true, true)
+                        .HasDatabaseName("ix_stock_movements_company_source_occurred");
+
                     b.HasIndex("CompanyId", "StockItemId", "OccurredAt", "Id")
                         .IsDescending(false, false, true, true)
                         .HasDatabaseName("ix_stock_movements_company_item_occurred");
@@ -3863,6 +3961,333 @@ namespace Kalgee.Migrations.Migrations
                             t.HasCheckConstraint("ck_stock_movements_qty", "qty_delta <> 0");
 
                             t.HasCheckConstraint("ck_stock_movements_source", "movement_source in ('opening', 'stock-in', 'adjustment', 'wastage', 'purchase', 'sale', 'production', 'return', 'issue')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.Label", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DesignFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("design_file_id");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Size")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("size");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_labels");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_labels_company_id");
+
+                    b.HasIndex("DesignFileId")
+                        .HasDatabaseName("ix_labels_design_file_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_labels_product_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_labels_unit_id");
+
+                    b.ToTable("labels", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_labels_price", "price is null or price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.PackingItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_packing_items");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_packing_items_company_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_packing_items_unit_id");
+
+                    b.ToTable("packing_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_packing_items_kind", "kind in ('box', 'pouch', 'bottle', 'cap', 'carton', 'other')");
+
+                            t.HasCheckConstraint("ck_packing_items_price", "price is null or price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.PriceHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_at");
+
+                    b.Property<Guid?>("InventoryLotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inventory_lot_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<Guid>("StockItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_item_id");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_price_history");
+
+                    b.HasIndex("InventoryLotId")
+                        .HasDatabaseName("ix_price_history_inventory_lot_id");
+
+                    b.HasIndex("StockItemId")
+                        .HasDatabaseName("ix_price_history_stock_item_id");
+
+                    b.HasIndex("CompanyId", "StockItemId", "EffectiveAt", "Id")
+                        .IsDescending(false, false, true, true)
+                        .HasDatabaseName("ix_price_history_company_item_effective");
+
+                    b.ToTable("price_history", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_price_history_amounts", "unit_price >= 0 and quantity > 0");
+
+                            t.HasCheckConstraint("ck_price_history_source", "source in ('opening', 'stock-in', 'purchase')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.RawMaterial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DefaultSupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_supplier_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal?>("StandardPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("standard_price");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_raw_materials");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_raw_materials_category_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_raw_materials_company_id");
+
+                    b.HasIndex("DefaultSupplierId")
+                        .HasDatabaseName("ix_raw_materials_default_supplier_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_raw_materials_unit_id");
+
+                    b.ToTable("raw_materials", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_raw_materials_price", "standard_price is null or standard_price >= 0");
                         });
                 });
 
@@ -5333,6 +5758,23 @@ namespace Kalgee.Migrations.Migrations
                         .HasConstraintName("fk_user_roles_users_user_id");
                 });
 
+            modelBuilder.Entity("Kalgee.Domain.Alerts.StockAlert", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_alerts_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Stock.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_alerts_stock_items_stock_item_id");
+                });
+
             modelBuilder.Entity("Kalgee.Domain.Approvals.ApprovalRequest", b =>
                 {
                     b.HasOne("Kalgee.Domain.Companies.Company", null)
@@ -5795,6 +6237,105 @@ namespace Kalgee.Migrations.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_movements_stock_items_stock_item_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.Label", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labels_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("DesignFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_labels_files_design_file_id");
+
+                    b.HasOne("Kalgee.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labels_products_product_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labels_units_unit_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.PackingItem", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_packing_items_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_packing_items_units_unit_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.PriceHistoryEntry", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_price_history_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Stock.InventoryLot", null)
+                        .WithMany()
+                        .HasForeignKey("InventoryLotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_price_history_inventory_lots_inventory_lot_id");
+
+                    b.HasOne("Kalgee.Domain.Stock.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_price_history_stock_items_stock_item_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.StockMasters.RawMaterial", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Masters.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_raw_materials_categories_category_id");
+
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_raw_materials_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultSupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_raw_materials_suppliers_default_supplier_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_raw_materials_units_unit_id");
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Subscriptions.PlanCycle", b =>

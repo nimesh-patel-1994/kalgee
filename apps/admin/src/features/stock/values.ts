@@ -2,6 +2,7 @@
 // and the request bodies. The UI never computes stock; it checks the input only.
 import { z } from 'zod'
 import type { components } from '@/api/schema'
+import { addDays, formatDay, formatQuantity } from '@/shared/lib/format'
 
 type Schemas = components['schemas']
 export type HoldingKind = 'batch' | 'lot'
@@ -138,6 +139,73 @@ export const SOURCES: [Schemas['MovementSource'], string][] = [
   ['return', 'Return'],
   ['issue', 'Issue'],
 ]
+
+export const WASTAGE_REASONS: [Schemas['WastageReason'], string][] = [
+  ['wastage', 'Wastage'],
+  ['spoilage', 'Spoilage'],
+  ['misprint', 'Misprint'],
+  ['damage', 'Damage'],
+]
+
+export const wastageReasonLabel = (reason: Schemas['WastageReason']) => WASTAGE_REASONS.find(([code]) => code === reason)?.[1] ?? reason
+
+/** A batch or lot in a choice list. */
+export const holdingText = (holding: Schemas['StockHolding'], unitCode: string) =>
+  `${holding.number}: ${formatQuantity(holding.quantity)} ${unitCode}${holding.expiryDate ? `, expires ${formatDay(holding.expiryDate)}` : ''}`
+
+export const typeLabel = (type: Schemas['StockItemType']) => ITEM_TYPES.find(([code]) => code === type)?.[1] ?? type
+
+export interface WastageValues {
+  reason: string
+  quantity: string
+  holding: string
+  note: string
+}
+
+export const wastageSchema = (unit: UnitRule) =>
+  issuesSchema<WastageValues>((values) => {
+    const issues: Issue[] = []
+    if (!values.reason) issues.push([['reason'], 'Choose a reason.'])
+    const quantity = quantityIssue(values.quantity, unit)
+    if (quantity) issues.push([['quantity'], quantity])
+    if (values.note.trim().length > 500) issues.push([['note'], 'Use up to 500 characters.'])
+    return issues
+  })
+
+export const toWastageBody = (values: WastageValues, stockItemId: string): Schemas['WastageRequest'] => ({
+  stockItemId,
+  reason: values.reason as Schemas['WastageReason'],
+  quantity: Number(values.quantity),
+  note: optional(values.note),
+  holdingId: values.holding === FEFO ? null : values.holding,
+})
+
+export interface ThresholdValues {
+  minStockQty: string
+  reorderQty: string
+}
+
+/** Like a quantity, but 0 switches the alert off. */
+export const thresholdsSchema = (unit: UnitRule) =>
+  issuesSchema<ThresholdValues>((values) =>
+    (['minStockQty', 'reorderQty'] as const).flatMap((field): Issue[] => {
+      const text = values[field].trim()
+      const issue = text !== '' && Number(text) === 0 ? undefined : quantityIssue(text, unit)
+      return issue ? [[[field], issue]] : []
+    }),
+  )
+
+const MAX_RANGE_DAYS = 366
+
+/** The start of a typed day in the browser's time zone, as the server wants it. */
+export const startOfDay = (day: string) => new Date(`${day}T00:00:00`).toISOString()
+
+export function rangeError(from: string, to: string) {
+  if (!from || !to) return 'Enter both dates.'
+  if (from > to) return 'The last day cannot be before the first day.'
+  if (to >= addDays(from, MAX_RANGE_DAYS)) return `Choose at most ${MAX_RANGE_DAYS} days.`
+  return undefined
+}
 
 export const sourceLabel = (source: Schemas['MovementSource']) => SOURCES.find(([code]) => code === source)?.[1] ?? source
 

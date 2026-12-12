@@ -232,5 +232,12 @@ public sealed class UnitService
         {
             throw new BusinessRuleException(UnitProblemCodes.UnitInUse, "A product uses this unit. Change it on the product first.");
         }
+
+        if (await _db.RawMaterials.AnyAsync(r => r.UnitId == unitId, cancellationToken)
+            || await _db.PackingItems.AnyAsync(p => p.UnitId == unitId, cancellationToken)
+            || await _db.Labels.AnyAsync(l => l.UnitId == unitId, cancellationToken))
+        {
+            throw new BusinessRuleException(UnitProblemCodes.UnitInUse, "A raw material, packing item or label uses this unit.");
+        }
     }
 }

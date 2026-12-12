@@ -4,34 +4,20 @@ import { writeMessage } from '@/features/access/messages'
 import { problemOf } from '@/features/auth/messages'
 import { DataTable, type Columns } from '@/shared/data-table'
 import { FilterSelect } from '@/shared/filter-select'
-import { addDays, formatDateTime, formatQuantity, todayIn } from '@/shared/lib/format'
+import { addDays, formatDateTime, formatQuantity } from '@/shared/lib/format'
 import { FIRST_PAGE, toPageParams } from '@/shared/paging'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
-import { FormField } from '@/shared/ui/form'
-import { Input } from '@/shared/ui/input'
 import { useStockMovementsQuery, type MovementSource, type StockMovement } from './api'
-import { SOURCES, sourceLabel } from './values'
+import { DateRangeFields } from './DateRangeFields'
+import { useDateRange } from './use-date-range'
+import { rangeError, SOURCES, sourceLabel, startOfDay } from './values'
 
 const ALL = 'all'
-const DEFAULT_DAYS = 30
-const MAX_DAYS = 366
-
-/** The start of a typed day in the browser's time zone, as the server wants it. */
-const startOf = (day: string) => new Date(`${day}T00:00:00`).toISOString()
-
-function rangeError(from: string, to: string) {
-  if (!from || !to) return 'Enter both dates.'
-  if (from > to) return 'The last day cannot be before the first day.'
-  if (to >= addDays(from, MAX_DAYS)) return `Choose at most ${MAX_DAYS} days.`
-  return undefined
-}
 
 const signed = (value: number) => (value > 0 ? `+${formatQuantity(value)}` : `−${formatQuantity(-value)}`)
 
 export function StockLedger({ stockItemId, unitCode }: { stockItemId: string; unitCode: string }) {
-  const today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone)
-  const [from, setFrom] = useState(() => addDays(today, -DEFAULT_DAYS + 1))
-  const [to, setTo] = useState(today)
+  const { from, to, setFrom, setTo } = useDateRange()
   const [source, setSource] = useState(ALL)
   const [pagination, setPagination] = useState(FIRST_PAGE)
   const invalid = rangeError(from, to)
@@ -40,8 +26,8 @@ export function StockLedger({ stockItemId, unitCode }: { stockItemId: string; un
     {
       ...toPageParams(pagination),
       // The end is exclusive: the start of the day after the last one.
-      from: invalid ? '' : startOf(from),
-      to: invalid ? '' : startOf(addDays(to, 1)),
+      from: invalid ? '' : startOfDay(from),
+      to: invalid ? '' : startOfDay(addDays(to, 1)),
       ...(source !== ALL && { source: source as MovementSource }),
     },
     !invalid,
@@ -79,32 +65,19 @@ export function StockLedger({ stockItemId, unitCode }: { stockItemId: string; un
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-start">
-        <FormField label="From" required>
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              value={from}
-              onChange={(event) => {
-                setFrom(event.target.value)
-                firstPage()
-              }}
-            />
-          )}
-        </FormField>
-        <FormField label="To" required error={invalid}>
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              value={to}
-              onChange={(event) => {
-                setTo(event.target.value)
-                firstPage()
-              }}
-            />
-          )}
-        </FormField>
+        <DateRangeFields
+          from={from}
+          to={to}
+          error={invalid}
+          onFrom={(value) => {
+            setFrom(value)
+            firstPage()
+          }}
+          onTo={(value) => {
+            setTo(value)
+            firstPage()
+          }}
+        />
         <FilterSelect
           label="Source"
           value={source}

@@ -1,5 +1,5 @@
 // Dummy data and the server rules of the WB-1.4.2 operations (stock on hand, ledger, FEFO preview, opening stock, adjustments,
-// approvals), typed by the contract. Used by the unit tests (MSW) and by the mocked browser journeys, so it imports types only.
+// approvals) and the WB-1.4.3 stock postings and reads (stock-in, wastage, thresholds), typed by the contract. Used by the unit tests (MSW) and by the mocked browser journeys, so it imports types only.
 import type { components } from '../api/schema.ts'
 import { supplierId, suppliers } from './masters-fixtures.ts'
 
@@ -182,6 +182,9 @@ export function stockServer({ start = stockItems(), now = () => Date.now() }: { 
     movements: startMovements(start, now()) as (Movement & { stockItemId: string })[],
     adjustments: [] as Adjustment[],
     approvals: [] as Approval[],
+    wastage: [] as (Schemas['WastageEntry'] & { stockItemId: string })[],
+    /** One entry per stock-in line (the price history of WB-1.4.3). */
+    receipts: [] as (Schemas['PriceHistoryEntry'] & { stockItemId: string })[],
     /** Idempotency-Key -> the first answer (replayed for a retry). */
     replies: new Map<string, StockAnswer>(),
   }
@@ -258,7 +261,28 @@ export function stockServer({ start = stockItems(), now = () => Date.now() }: { 
     if (adjustment.direction === 'reduce') {
       const found = allocate(stock.holdings, adjustment.quantity, adjustment.holdingId)
       if (!found.lines) return shortage(stock, found.available, adjustment.quantity)
-      for (const line of found.lines) post(stock, line.holding, -line.quantity, 'adjustment', adjustment.reason ?? null, by)
+      for (const line of found.lines) {
+        const source = adjustment.kind === 'wastage' ? 'wastage' : 'adjustment'
+        const movement = post(stock, line.holding, -line.quantity, source, adjustment.reason ?? null, by)
+        if (adjustment.wastageReason) {
+          state.wastage.unshift({
+            movementId: movement.id,
+            adjustmentId: adjustment.id,
+            stockItemId: stock.id,
+            occurredAt: movement.occurredAt,
+            itemType: stock.itemType,
+            itemName: stock.name,
+            reason: adjustment.wastageReason,
+            quantity: line.quantity,
+            unitCode: stock.unitCode,
+            unitCost: line.holding.unitCost,
+            value: round(line.quantity * line.holding.unitCost, 2),
+            holdingNumber: line.holding.number,
+            note: adjustment.reason ?? null,
+            recordedByName: by,
+          })
+        }
+      }
     } else {
       const holding = stock.holdings.find((h) => h.id === adjustment.holdingId)
       if (!holding) return notFound()
@@ -314,31 +338,101 @@ export function stockServer({ start = stockItems(), now = () => Date.now() }: { 
     if (!caller.companyAdmin && adjustment.value > APPROVAL_VALUE) {
       // shortcut(UI-047): a new holding of a waiting addition is made only on approval in the real engine; the mock makes it now with no stock.
       if (write.newHolding) adjustment.holdingId = holdingId = newHolding(stock, { ...write.newHolding, quantity: 0 }).id
-      const approval: Approval = {
-        id: approvalId(state.approvals.length + 1),
-        requestType: 'stock-adjustment',
-        status: 'pending',
-        amount: adjustment.value,
-        adjustment: { ...adjustment, status: 'pending-approval' },
-        requestedByName: caller.name,
-        requestedAt: adjustment.requestedAt,
-        decidedByName: null,
-        decidedAt: null,
-        viaImpersonation: false,
-        note: null,
-        version: 1,
-      }
-      adjustment.status = 'pending-approval'
-      adjustment.approvalRequestId = approval.id
-      state.adjustments.unshift(adjustment)
-      state.approvals.unshift(approval)
-      return { status: 202, body: adjustment }
+      return waitForApproval(adjustment, caller)
     }
     if (write.newHolding) adjustment.holdingId = newHolding(stock, { ...write.newHolding, quantity: 0 }).id
     const refused = apply(adjustment, stock, caller.name)
     if (refused) return refused
     state.adjustments.unshift(adjustment)
     return { status: 201, body: adjustment }
+  }
+
+  /** The approval request of a posting above the value a staff member may post (202). */
+  function waitForApproval(adjustment: Adjustment, caller: StockCaller): StockAnswer {
+    const approval: Approval = {
+      id: approvalId(state.approvals.length + 1),
+      requestType: 'stock-adjustment',
+      status: 'pending',
+      amount: adjustment.value,
+      adjustment: { ...adjustment, status: 'pending-approval' },
+      requestedByName: caller.name,
+      requestedAt: adjustment.requestedAt,
+      decidedByName: null,
+      decidedAt: null,
+      viaImpersonation: false,
+      note: null,
+      version: 1,
+    }
+    adjustment.status = 'pending-approval'
+    adjustment.approvalRequestId = approval.id
+    state.adjustments.unshift(adjustment)
+    state.approvals.unshift(approval)
+    return { status: 202, body: adjustment }
+  }
+
+  function wastage(write: Schemas['WastageRequest'], caller: StockCaller): StockAnswer {
+    if (!caller.can('stock', 'edit')) return forbidden()
+    const stock = state.items.find((s) => s.id === write.stockItemId)
+    if (!stock) return notFound()
+    if (write.reason === 'misprint' && stock.itemType !== 'label') return invalid({ reason: ['Only labels can be misprinted.'] })
+    if (!(write.quantity > 0) || round(write.quantity, stock.unitDecimals) !== write.quantity) return invalid({ quantity: ['Not a valid quantity for this unit.'] })
+    const found = allocate(stock.holdings, write.quantity, write.holdingId)
+    if (!found.lines) return shortage(stock, found.available, write.quantity)
+    const adjustment: Adjustment = {
+      id: id(55, ++sequence),
+      kind: 'wastage',
+      stockItemId: stock.id,
+      itemType: stock.itemType,
+      itemName: stock.name,
+      unitCode: stock.unitCode,
+      direction: 'reduce',
+      quantity: write.quantity,
+      value: round(found.lines.reduce((sum, line) => sum + line.quantity * line.holding.unitCost, 0), 2),
+      reason: write.note ?? null,
+      wastageReason: write.reason,
+      holdingId: write.holdingId ?? null,
+      status: 'applied',
+      approvalRequestId: null,
+      failureReason: null,
+      requestedByName: caller.name,
+      requestedAt: new Date(now()).toISOString(),
+      decidedAt: null,
+      version: 1,
+    }
+    if (!caller.companyAdmin && adjustment.value > APPROVAL_VALUE) return waitForApproval(adjustment, caller)
+    apply(adjustment, stock, caller.name)
+    state.adjustments.unshift(adjustment)
+    return { status: 201, body: adjustment }
+  }
+
+  /** `source` opening or stock-in: new lots, and their price kept. */
+  function addLots(stock: StockItem, lines: Schemas['HoldingInput'][], source: 'opening' | 'stock-in', by: string): StockAnswer {
+    const movements = lines.map((line) => {
+      const holding = newHolding(stock, { ...line, quantity: 0 })
+      const movement = post(stock, holding, line.quantity, source, null, by)
+      state.receipts.unshift({ id: movement.id, stockItemId: stock.id, effectiveAt: movement.occurredAt, source, unitPrice: line.unitCost, quantity: line.quantity, lotNumber: holding.number, supplierName: holding.supplierName })
+      return movement
+    })
+    return { status: 201, body: { stockItemId: stock.id, onHandQty: stock.onHandQty, movements } satisfies Schemas['StockPostingResult'] }
+  }
+
+  function receipt(write: Schemas['StockReceiptRequest'], caller: StockCaller): StockAnswer {
+    if (!caller.can('stock', 'create')) return forbidden()
+    const stock = state.items.find((s) => s.id === write.stockItemId)
+    if (!stock) return notFound()
+    if (stock.itemType === 'finished-good') return refuse(422, 'item-type-not-allowed', 'Finished goods have no stock-in.')
+    const errors: Record<string, string[]> = {}
+    if (!write.lines?.length || write.lines.length > 50) errors.lines = ['Enter 1 to 50 lines.']
+    write.lines?.forEach((line, index) => lineErrors(stock, line, `lines[${index}].`, errors))
+    if (Object.keys(errors).length > 0) return invalid(errors)
+    return addLots(stock, write.lines, 'stock-in', caller.name)
+  }
+
+  function thresholds(stock: StockItem, write: Schemas['StockThresholdsUpdate'], caller: StockCaller): StockAnswer {
+    if (!caller.can('stock', 'edit')) return forbidden()
+    if (write.version !== stock.version) return refuse(409, 'conflict-version', 'The record was changed by someone else.')
+    Object.assign(stock, { minStockQty: write.minStockQty, reorderQty: write.reorderQty, version: stock.version + 1 })
+    return { status: 200, body: summary(stock) }
   }
 
   function opening(write: Schemas['OpeningStockRequest'], caller: StockCaller): StockAnswer {
@@ -351,8 +445,7 @@ export function stockServer({ start = stockItems(), now = () => Date.now() }: { 
     if (Object.keys(errors).length > 0) return invalid(errors)
     if (state.movements.some((m) => m.stockItemId === stock.id && m.source !== 'opening')) return refuse(422, 'opening-stock-closed', 'Opening stock is closed for this item.')
     if (write.lines.some((line) => line.sellingPrice != null && line.mrp != null && line.sellingPrice > line.mrp)) return refuse(422, 'price-above-mrp', 'The selling price is above the MRP.')
-    const movements = write.lines.map((line) => post(stock, newHolding(stock, { ...line, quantity: 0 }), line.quantity, 'opening', null, caller.name))
-    return { status: 201, body: { stockItemId: stock.id, onHandQty: stock.onHandQty, movements } satisfies Schemas['StockPostingResult'] }
+    return addLots(stock, write.lines, 'opening', caller.name)
   }
 
   function decide(approval: Approval, decision: 'approve' | 'reject', write: Schemas['ApprovalDecision'], caller: StockCaller): StockAnswer {
@@ -378,6 +471,27 @@ export function stockServer({ start = stockItems(), now = () => Date.now() }: { 
     return { status: 200, body: approval }
   }
 
+  function valuation(query: URLSearchParams): Schemas['StockValuation'] {
+    const sum = (values: number[]) => round(values.reduce((total, value) => total + value, 0), 2)
+    const all = state.items.map((s) => ({
+      stockItemId: s.id,
+      itemType: s.itemType,
+      name: s.name,
+      onHandQty: s.onHandQty,
+      unitCode: s.unitCode,
+      valueAtCost: sum(s.holdings.map((h) => h.quantity * h.unitCost)),
+      // shortcut(UI-054): a batch without a selling price counts as 0; the server takes the product's selling price.
+      valueAtSelling: s.itemType === 'finished-good' ? sum(s.holdings.map((h) => h.quantity * (h.sellingPrice ?? 0))) : null,
+    }))
+    const totals = (['finished-good', 'raw-material', 'packing', 'label'] as const).map((itemType) => {
+      const rows = all.filter((row) => row.itemType === itemType)
+      return { itemType, valueAtCost: sum(rows.map((r) => r.valueAtCost)), valueAtSelling: itemType === 'finished-good' ? sum(rows.map((r) => r.valueAtSelling ?? 0)) : null }
+    })
+    const type = query.get('itemType')
+    const found = all.filter((row) => !type || row.itemType === type).sort((a, b) => a.itemType.localeCompare(b.itemType) || a.name.localeCompare(b.name))
+    return { ...pageOf(query, found), totals, totalAtCost: sum(totals.map((t) => t.valueAtCost)), totalAtSelling: sum(totals.map((t) => t.valueAtSelling ?? 0)) }
+  }
+
   function handle(method: string, path: string, query: URLSearchParams, body: unknown, caller: StockCaller, key: string | null): StockAnswer | undefined {
     const [area, sub, itemId, part] = path.split('/')
     if (area === 'approvals') {
@@ -399,17 +513,47 @@ export function stockServer({ start = stockItems(), now = () => Date.now() }: { 
       return replay(key, () => decide(approval, 'approve', write, caller))
     }
     if (area !== 'stock') return undefined
+    if (method === 'PUT' && sub === 'items' && part === 'thresholds') {
+      const target = state.items.find((s) => s.id === itemId)
+      return target ? thresholds(target, body as Schemas['StockThresholdsUpdate'], caller) : notFound()
+    }
     if (method === 'POST') {
       if (!key) return invalid({ 'Idempotency-Key': ['The Idempotency-Key header is required.'] })
       if (sub === 'opening') return replay(key, () => opening(body as Schemas['OpeningStockRequest'], caller))
       if (sub === 'adjustments') return replay(key, () => adjust(body as Schemas['StockAdjustmentRequest'], caller))
+      if (sub === 'receipts') return replay(key, () => receipt(body as Schemas['StockReceiptRequest'], caller))
+      if (sub === 'wastage') return replay(key, () => wastage(body as Schemas['WastageRequest'], caller))
       return undefined
     }
     if (!caller.can('stock', 'view')) return forbidden()
+    if (sub === 'wastage') {
+      const found = state.wastage.filter(
+        (w) =>
+          (!query.get('itemType') || w.itemType === query.get('itemType')) &&
+          (!query.get('reason') || w.reason === query.get('reason')) &&
+          w.occurredAt >= (query.get('from') ?? '') &&
+          w.occurredAt < (query.get('to') ?? '9999'),
+      )
+      return { status: 200, body: pageOf(query, found.map(({ stockItemId: _, ...entry }) => (void _, entry))) }
+    }
+    if (sub === 'expiry') {
+      const within = Number(query.get('withinDays') ?? 30)
+      const found = state.items
+        .filter((s) => !query.get('itemType') || s.itemType === query.get('itemType'))
+        .flatMap((s) =>
+          s.holdings
+            .filter((h) => h.quantity > 0 && h.expiryDate && (daysTo(h.expiryDate, now()) ?? 0) <= within)
+            .map((h): Schemas['ExpiryEntry'] => ({ holdingId: h.id, stockItemId: s.id, itemType: s.itemType, itemName: s.name, number: h.number, quantity: h.quantity, unitCode: s.unitCode, expiryDate: h.expiryDate ?? '', daysToExpiry: daysTo(h.expiryDate, now()) ?? 0 })),
+        )
+        .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate) || a.itemName.localeCompare(b.itemName))
+      return { status: 200, body: pageOf(query, found) }
+    }
+    if (sub === 'valuation') return { status: 200, body: valuation(query) }
     if (sub === 'adjustments') {
       const status = query.get('status')
+      const kind = query.get('kind')
       const itemFilter = query.get('stockItemId')
-      return { status: 200, body: pageOf(query, state.adjustments.filter((a) => (!status || a.status === status) && (!itemFilter || a.stockItemId === itemFilter))) }
+      return { status: 200, body: pageOf(query, state.adjustments.filter((a) => (!kind || a.kind === kind) && (!status || a.status === status) && (!itemFilter || a.stockItemId === itemFilter))) }
     }
     if (sub !== 'items') return undefined
     if (!itemId) {

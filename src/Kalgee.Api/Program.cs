@@ -155,6 +155,7 @@ app.MapTax();
 app.MapImportExport();
 app.MapProducts();
 app.MapStock();
+app.MapStockMasters();
 app.MapCompanySetup();
 app.MapStaff();
 app.MapAudit();

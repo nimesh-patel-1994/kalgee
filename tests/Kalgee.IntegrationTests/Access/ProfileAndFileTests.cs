@@ -93,6 +93,9 @@ public sealed class ProfileAndFileTests : AccessTestBase
 
         Assert.Equal(first.GetProperty("id").GetGuid(), second.GetProperty("id").GetGuid());
         using var large = Upload(Png(3 * 1024 * 1024));
+        // Its own key: label designs let a 3 MB body reach the key check, which would answer the used key before the file limit.
+        client.DefaultRequestHeaders.Remove("Idempotency-Key");
+        client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
         await ExpectProblemAsync(client.PostAsync("/v1/files", large), 413, "payload-too-large");
     }
 

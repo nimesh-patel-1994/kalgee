@@ -53,8 +53,7 @@ public sealed class StockQueryService
         var fields = ParseFields(query.Fields);
         var term = SearchTerm.Parse(query.Q);
         // shortcut(BE-055): every item of the type is loaded and searched, sorted and paged in memory, because the name lives in each
-        // type's master (products now, raw materials, packing items and labels in WB-1.4.3); upgrade to a SQL join per type when those
-        // masters exist or a company passes about 2,000 items of one type.
+        // type's master; upgrade to a SQL join per type when a company passes about 2,000 items of one type.
         var items = await _db.StockItems.AsNoTracking().Where(i => i.ItemType == itemType).ToListAsync(cancellationToken);
         var summaries = await SummariesAsync(items, cancellationToken);
         IEnumerable<StockItemSummaryDto> rows = summaries;
@@ -198,7 +197,7 @@ public sealed class StockQueryService
         })];
     }
 
-    private async Task<List<StockItemSummaryDto>> SummariesAsync(IReadOnlyList<StockItem> items, CancellationToken cancellationToken)
+    internal async Task<List<StockItemSummaryDto>> SummariesAsync(IReadOnlyList<StockItem> items, CancellationToken cancellationToken)
     {
         var infos = await StockItemNames.ReadAsync(_db, items, cancellationToken);
         var ids = items.Select(i => i.Id).ToList();

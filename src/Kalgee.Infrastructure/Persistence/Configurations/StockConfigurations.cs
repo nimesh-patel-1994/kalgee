@@ -1,7 +1,11 @@
+using Kalgee.Domain.Alerts;
 using Kalgee.Domain.Approvals;
 using Kalgee.Domain.Companies;
+using Kalgee.Domain.Files;
 using Kalgee.Domain.Masters;
+using Kalgee.Domain.Products;
 using Kalgee.Domain.Stock;
+using Kalgee.Domain.StockMasters;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -42,6 +46,7 @@ internal sealed class InventoryLotConfiguration : IEntityTypeConfiguration<Inven
         builder.Property(l => l.QtyReceived).HasPrecision(18, 3);
         builder.HasOne<Supplier>().WithMany().HasForeignKey(l => l.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(l => new { l.CompanyId, l.StockItemId, l.Number }).IsUnique().HasDatabaseName("ux_inventory_lots_company_item_number");
+        builder.HasIndex(l => new { l.CompanyId, l.ExpiryDate }).HasFilter("qty_on_hand > 0 and expiry_date is not null").HasDatabaseName("ix_inventory_lots_company_expiry");
     }
 }
 
@@ -60,6 +65,7 @@ internal sealed class StockBatchConfiguration : IEntityTypeConfiguration<StockBa
         builder.Property(b => b.SellingPrice).HasPrecision(18, 2);
         builder.Property(b => b.Mrp).HasPrecision(18, 2);
         builder.HasIndex(b => new { b.CompanyId, b.StockItemId, b.Number }).IsUnique().HasDatabaseName("ux_stock_batches_company_item_number");
+        builder.HasIndex(b => new { b.CompanyId, b.ExpiryDate }).HasFilter("qty_on_hand > 0 and expiry_date is not null").HasDatabaseName("ix_stock_batches_company_expiry");
     }
 }
 
@@ -93,6 +99,8 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.HasIndex(m => new { m.CompanyId, m.StockItemId, m.OccurredAt, m.Id }).IsDescending(false, false, true, true)
             .HasDatabaseName("ix_stock_movements_company_item_occurred");
         builder.HasIndex(m => new { m.CompanyId, m.SourceType, m.SourceId }).HasDatabaseName("ix_stock_movements_company_source_ref");
+        builder.HasIndex(m => new { m.CompanyId, m.Source, m.OccurredAt, m.Id }).IsDescending(false, false, true, true)
+            .HasDatabaseName("ix_stock_movements_company_source_occurred");
         // The lot and batch foreign keys get their own index from EF; the ledger is read by item, never by holding alone.
     }
 }
@@ -152,5 +160,99 @@ internal sealed class ApprovalRequestConfiguration : IEntityTypeConfiguration<Ap
         builder.HasIndex(r => new { r.CompanyId, r.Status, r.RequestedAt }).IsDescending(false, false, true)
             .HasDatabaseName("ix_approval_requests_company_status_requested");
         builder.HasIndex(r => new { r.CompanyId, r.RequestType, r.EntityId }).IsUnique().HasDatabaseName("ux_approval_requests_company_type_entity");
+    }
+}
+
+internal sealed class RawMaterialConfiguration : IEntityTypeConfiguration<RawMaterial>
+{
+    public void Configure(EntityTypeBuilder<RawMaterial> builder)
+    {
+        builder.ToTable("raw_materials", t => t.HasCheckConstraint("ck_raw_materials_price", "standard_price is null or standard_price >= 0"));
+        builder.ConfigureEntity();
+        builder.Property(r => r.Code).HasMaxLength(RawMaterial.MaxCodeLength).IsRequired();
+        builder.Property(r => r.Name).HasMaxLength(RawMaterial.MaxNameLength).IsRequired();
+        builder.Property(r => r.StandardPrice).HasPrecision(18, 2);
+        builder.HasOne<Company>().WithMany().HasForeignKey(r => r.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Unit>().WithMany().HasForeignKey(r => r.UnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Category>().WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Supplier>().WithMany().HasForeignKey(r => r.DefaultSupplierId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PackingItemConfiguration : IEntityTypeConfiguration<PackingItem>
+{
+    public void Configure(EntityTypeBuilder<PackingItem> builder)
+    {
+        builder.ToTable("packing_items", t =>
+        {
+            t.HasCheckConstraint("ck_packing_items_kind", "kind in ('box', 'pouch', 'bottle', 'cap', 'carton', 'other')");
+            t.HasCheckConstraint("ck_packing_items_price", "price is null or price >= 0");
+        });
+        builder.ConfigureEntity();
+        builder.Property(p => p.Name).HasMaxLength(PackingItem.MaxNameLength).IsRequired();
+        builder.Property(p => p.Kind).HasConversion(v => EnumText.ToDb(v), v => EnumText.Parse<PackingKind>(v)).IsRequired();
+        builder.Property(p => p.Price).HasPrecision(18, 2);
+        builder.HasOne<Company>().WithMany().HasForeignKey(p => p.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Unit>().WithMany().HasForeignKey(p => p.UnitId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class LabelConfiguration : IEntityTypeConfiguration<Label>
+{
+    public void Configure(EntityTypeBuilder<Label> builder)
+    {
+        builder.ToTable("labels", t => t.HasCheckConstraint("ck_labels_price", "price is null or price >= 0"));
+        builder.ConfigureEntity();
+        builder.Property(l => l.Name).HasMaxLength(Label.MaxNameLength).IsRequired();
+        builder.Property(l => l.Size).HasMaxLength(Label.MaxSizeLength).IsRequired();
+        builder.Property(l => l.Language).HasMaxLength(Label.MaxLanguageLength).IsRequired();
+        builder.Property(l => l.Price).HasPrecision(18, 2);
+        builder.HasOne<Company>().WithMany().HasForeignKey(l => l.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Product>().WithMany().HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Unit>().WithMany().HasForeignKey(l => l.UnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(l => l.DesignFileId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PriceHistoryConfiguration : IEntityTypeConfiguration<PriceHistoryEntry>
+{
+    public void Configure(EntityTypeBuilder<PriceHistoryEntry> builder)
+    {
+        builder.ToTable("price_history", t =>
+        {
+            t.HasCheckConstraint("ck_price_history_source", "source in ('opening', 'stock-in', 'purchase')");
+            t.HasCheckConstraint("ck_price_history_amounts", "unit_price >= 0 and quantity > 0");
+        });
+        builder.ConfigureEntity();
+        builder.Property(p => p.Source)
+            .HasConversion(v => EnumText.ToDb(v).Replace('_', '-'), v => EnumText.Parse<PriceSource>(v.Replace('-', '_')))
+            .IsRequired();
+        builder.Property(p => p.UnitPrice).HasPrecision(18, 4);
+        builder.Property(p => p.Quantity).HasPrecision(18, 3);
+        builder.HasOne<Company>().WithMany().HasForeignKey(p => p.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StockItem>().WithMany().HasForeignKey(p => p.StockItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryLot>().WithMany().HasForeignKey(p => p.InventoryLotId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => new { p.CompanyId, p.StockItemId, p.EffectiveAt, p.Id }).IsDescending(false, false, true, true)
+            .HasDatabaseName("ix_price_history_company_item_effective");
+    }
+}
+
+internal sealed class StockAlertConfiguration : IEntityTypeConfiguration<StockAlert>
+{
+    public void Configure(EntityTypeBuilder<StockAlert> builder)
+    {
+        builder.ToTable("alerts", t => t.HasCheckConstraint("ck_alerts_kind", "kind in ('low-stock', 'expiry')"));
+        builder.ConfigureEntity();
+        builder.Property(a => a.Kind)
+            .HasConversion(v => EnumText.ToDb(v).Replace('_', '-'), v => EnumText.Parse<AlertKind>(v.Replace('-', '_')))
+            .IsRequired();
+        builder.Property(a => a.OnHandAtRaise).HasPrecision(18, 3);
+        builder.Ignore(a => a.Status);
+        builder.HasOne<Company>().WithMany().HasForeignKey(a => a.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StockItem>().WithMany().HasForeignKey(a => a.StockItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => new { a.CompanyId, a.Kind, a.StockItemId, a.HoldingId, a.ThresholdDays }).HasDatabaseName("ux_alerts_open")
+            .IsUnique().AreNullsDistinct(false).HasFilter("resolved_at is null");
+        builder.HasIndex(a => new { a.CompanyId, a.HoldingId, a.ThresholdDays }).HasDatabaseName("ux_alerts_expiry_once").IsUnique().HasFilter("kind = 'expiry'");
+        builder.HasIndex(a => new { a.CompanyId, a.RaisedAt, a.Id }).HasDatabaseName("ix_alerts_company_raised").IsDescending(false, true, true);
     }
 }

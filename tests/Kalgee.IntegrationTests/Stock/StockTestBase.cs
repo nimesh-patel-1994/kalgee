@@ -35,15 +35,12 @@ public abstract class StockTestBase : ProductTestBase
         return (admin, product, product.GetProperty("stockItemId").GetGuid());
     }
 
-    /// <summary>A raw material's stock row of company A, held in lots (its master arrives with WB-1.4.3, so the row is written directly).</summary>
-    protected async Task<Guid> RawMaterialAsync(HttpClient admin, Guid companyId)
+    /// <summary>A raw material of the admin's company (unit with 3 decimals) and the id of its stock item, held in lots.</summary>
+    protected static async Task<Guid> RawMaterialAsync(HttpClient admin, string code = "RM-1")
     {
         var unitId = await UnitIdAsync(admin, 3);
-        await using var db = Factory.CreateDbContext(companyId);
-        var item = new StockItem { ItemType = StockItemType.RawMaterial, RefId = Guid.NewGuid(), UnitId = unitId, HoldingKind = HoldingKind.Lot };
-        db.StockItems.Add(item);
-        await db.SaveChangesAsync();
-        return item.Id;
+        var material = await CreateAsync(admin, "/v1/raw-materials", new { code, name = "Material " + code, unitId });
+        return material.GetProperty("stockItemId").GetGuid();
     }
 
     protected static object Batch(decimal quantity, decimal unitCost = 10m, string expiry = "2030-12-31", string? number = null) =>
@@ -101,7 +98,7 @@ public abstract class StockTestBase : ProductTestBase
         await action(scope.ServiceProvider);
     }
 
-    private static async Task<Guid> UnitIdAsync(HttpClient admin, int decimals)
+    protected static async Task<Guid> UnitIdAsync(HttpClient admin, int decimals)
     {
         var code = "u" + decimals;
         var existing = (await ItemsAsync(admin, "/v1/units?pageSize=100")).FirstOrDefault(u => Str(u, "code") == code);

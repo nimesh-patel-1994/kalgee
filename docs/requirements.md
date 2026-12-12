@@ -159,12 +159,12 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
     - Given an adjustment above the approval value, when it is saved, then stock changes only after the Admin approves it.
     - Given an adjustment without a reason, when it is saved, then it is refused.
     - (added 2026-12-07 19:30, CHG-103) Given a staff adjustment above the approval value, when it is saved, then every active or invited Company Admin of that company gets one `approval-requested` notification (item, quantity, add or reduce, value, requester; link to Approvals), and when it is approved, rejected or fails, the requester gets one `approval-decided` notification (outcome, and the note or the reason; link to Adjustments); in-app always, email per the user's preference (default on for requested, off for decided); a rolled-back request or decision notifies nobody.
-- REQ-027 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Every stock type (finished goods, raw material, packing, labels) has minimum stock and reorder alerts, and batches and lots raise expiry alerts at 30, 15 and 7 days (configurable), with a batch-wise stock and expiry view.
+- REQ-027 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Every stock type (finished goods, raw material, packing, labels) has minimum stock and reorder alerts, and batches and lots raise expiry alerts at 30, 15 and 7 days (configurable), with a batch-wise stock and expiry view.
   - priority: Must · ref: §4.3, §4.4, §4.5, §4.7, §4.8
   - Acceptance criteria:
     - Given a minimum of 10 and stock falling to 9, when the alert job runs, then a low-stock alert appears once.
     - Given a batch expiring in 15 days and default thresholds, when the alert job runs, then a 15-day expiry alert appears for that batch.
-- REQ-028 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Stock is valued at cost and at selling price for every stock type.
+- REQ-028 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Stock is valued at cost and at selling price for every stock type.
   - priority: Must · ref: §4.3, §4.4, §4.7, §4.8
   - Acceptance criteria:
     - Given 10 units at cost 50 and selling price 80, when the valuation view opens, then it shows 500 at cost and 800 at selling price.
@@ -176,7 +176,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Won't now · ref: §4.3, §5.3, §13
   - Acceptance criteria:
     - Given a product with two variants, when stock is received for one, then only that variant's stock changes.
-- REQ-031 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 The raw material master holds name, code, unit, category, supplier and price, with current stock, adjustments, a movement ledger, a price history (latest and average purchase price) and wastage/spoilage recording.
+- REQ-031 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 The raw material master holds name, code, unit, category, supplier and price, with current stock, adjustments, a movement ledger, a price history (latest and average purchase price) and wastage/spoilage recording.
   - priority: Must · ref: §4.4
   - Acceptance criteria:
     - Given purchases at 50 and 60, when the price history is shown, then latest is 60 and average follows the quantities.
@@ -205,7 +205,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - priority: Won't now · ref: §4.6, §13
   - Acceptance criteria:
     - Given a minimum margin of 20%, when a price change brings the margin to 18%, then the Admin is alerted.
-- REQ-037 [NEW 2026-11-14 10:25] @PH-1 @WB-1.4.3 Packing items (boxes, pouches, bottles, caps, cartons) and labels (per product, size and language, with design reference) have masters with price, stock in/out, adjustments, ledger, low-stock alerts and valuation; label-wise wastage and misprints are recorded.
+- REQ-037 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Packing items (boxes, pouches, bottles, caps, cartons) and labels (per product, size and language, with design reference) have masters with price, stock in/out, adjustments, ledger, low-stock alerts and valuation; label-wise wastage and misprints are recorded.
   - priority: Must · ref: §4.7, §4.8
   - Acceptance criteria:
     - Given 20 labels misprinted, when recorded, then label stock falls by 20 and the wastage report lists them.

@@ -2854,10 +2854,12 @@ export interface components {
          * @description CHANGED 2026-12-07 19:30 (CHG-103, REQ-026, TS-017 MS-1.4 step 6a): `approval-requested` (to every active or invited
          *     Company Admin of the company, link `/approvals`; email on by default) and `approval-decided` (to the requester on
          *     approved, rejected or failed, link `/stock/adjustments?status=applied|rejected|failed`, the adjustment's new status; email off by default) added.
+         *     CHANGED 2026-12-11 18:10 (CHG-111, REQ-027, TS-019 step 2c): `stock-alerts` (to every active or invited Company Admin,
+         *     once per company date when the daily job raised new alerts, link `/alerts`; email on by default) added.
          *     Values are only ever added inside v1: clients show an unknown type as a plain notification (title, body, link).
          * @enum {string}
          */
-        NotificationType: "subscription-expiring" | "subscription-expired" | "payment-received" | "approval-requested" | "approval-decided";
+        NotificationType: "subscription-expiring" | "subscription-expired" | "payment-received" | "approval-requested" | "approval-decided" | "stock-alerts";
         Notification: {
             /** Format: uuid */
             id: string;

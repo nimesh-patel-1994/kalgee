@@ -31,12 +31,18 @@ public sealed class CompanyPurger : ICompanyPurger
         "delete from product_images where company_id = @company",
         "delete from product_compliance where company_id = @company",
         // The ledger and the adjustments point at the holdings and the stock rows; the adjustments at their approval requests.
+        "delete from alerts where company_id = @company",
+        "delete from price_history where company_id = @company",
         "delete from stock_movements where company_id = @company",
         "delete from stock_adjustments where company_id = @company",
         "delete from approval_requests where company_id = @company",
         "delete from inventory_lots where company_id = @company",
         "delete from stock_batches where company_id = @company",
         "delete from stock_items where company_id = @company",
+        // The labels point at products and files, the raw materials at categories and suppliers, all three at units.
+        "delete from labels where company_id = @company",
+        "delete from raw_materials where company_id = @company",
+        "delete from packing_items where company_id = @company",
         "delete from products where company_id = @company",
         "delete from unit_conversions where company_id = @company",
         "delete from units where company_id = @company",

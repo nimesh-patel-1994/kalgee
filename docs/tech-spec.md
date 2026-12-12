@@ -432,7 +432,7 @@ Holdings query (`TS-017.Q1`): `SELECT … FROM stock_batches|inventory_lots WHER
 9. **Problem codes added:** `insufficient-stock` (extensions `itemName`, `available`, `requested`, `unitCode`), `stock-busy` (`Retry-After: 1`), `opening-stock-closed`, `holding-number-taken`, `unit-locked`, `approval-already-decided`, `item-type-not-allowed`, `approval-failed` (422, approve only: the request can no longer be posted as asked; it is now failed and `detail` says why; added to the contract 2026-12-07 19:30, CHG-103).
 10. **Offboarding and grants:** all stock tables join the export and purge lists; `stock_movements` and `price_history`: `revoke update, delete, truncate … from kalgee_app` plus the append-only trigger (purge role keeps `delete`).
 
-### TS-018 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw material, packing and label masters and stock
+### TS-018 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Raw material, packing and label masters and stock
 - Implements: REQ-031, REQ-037, REQ-032 (lots)
 - Components touched: `Domain/StockMasters` (`RawMaterial`, `PackingItem`, `Label`, `PriceHistoryEntry`, `PriceSummary` (pure)), `Application/StockMasters` (`RawMaterialService`, `PackingItemService`, `LabelService`, `PriceHistoryService`), `Application/Stock` (`StockReceiptService`, `WastageService` on `StockPostingService` and the adjustment path), `Api/Endpoints/StockMasterEndpoints.cs`, screens UI-050 to UI-052.
 - Technical flow:
@@ -448,7 +448,7 @@ Holdings query (`TS-017.Q1`): `SELECT … FROM stock_batches|inventory_lots WHER
 - Error handling and edge cases: a misprint on a raw material → 400; stock-in on a finished good → 422; a lot number reused for the same item → 409; wastage above the approval value by staff → 202 pending.
 - Open risks: price history fed only by manual entries until PH-2 purchases (C-4).
 
-### TS-019 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.1 @WB-1.4.3 Alerts, valuation, barcodes and product import
+### TS-019 [IN-PROGRESS 2026-12-12 09:14] @PH-1 @WB-1.4.1 @WB-1.4.3 Alerts, valuation, barcodes and product import
 - Implements: REQ-027, REQ-028, REQ-029, REQ-037, REQ-084, REQ-022 (product definition)
 - Components touched: `Domain/Alerts` (`StockAlert`, `ExpiryThresholds.Pick` (pure)), `Application/Alerts` (`StockAlertJob : IScheduledJob`, `AlertService`), `Application/Stock` (`StockThresholdService`, `ValuationService`, `ExpiryQueryService`), `Application/Barcodes` (`BarcodeService`, `LabelSheetService`, port `IBarcodeRenderer`), `Infrastructure/Barcodes` (ZXing.Net + SkiaSharp PNG, ZXing SVG, MigraDoc PDF), `Application/Products/Imports/ProductImportDefinition`, endpoints, screens UI-053 to UI-055 and UI-059.
 - Technical flow:

@@ -151,6 +151,11 @@ public sealed class CategoryService
             throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "A product uses this category. Move the product first.");
         }
 
+        if (await _db.RawMaterials.AnyAsync(r => r.CategoryId == categoryId, cancellationToken))
+        {
+            throw new BusinessRuleException(CategoryProblemCodes.CategoryInUse, "A raw material uses this category. Change it there first.");
+        }
+
         _db.Categories.Remove(category);
         await _db.SaveChangesAsync(cancellationToken);
         await CommitAsync(transaction, cancellationToken);

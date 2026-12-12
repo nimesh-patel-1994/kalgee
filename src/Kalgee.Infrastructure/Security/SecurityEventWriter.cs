@@ -44,7 +44,7 @@ public sealed partial class SecurityEventWriter : IAuditWriter
             _clock.UtcNow,
             companyId,
             securityEvent.EntityType,
-            securityEvent.UserId,
+            securityEvent.EntityId ?? securityEvent.UserId,
             securityEvent.Name,
             details.Count == 0 ? null : JsonSerializer.Serialize(details),
             securityEvent.Actor is { } actor ? (securityEvent.UserId, actor) : null));

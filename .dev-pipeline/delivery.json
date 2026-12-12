@@ -36,7 +36,7 @@
     "mode":  "one-per-day",
     "calibration":  {
                         "points_per_batch_estimate":  6,
-                        "points_per_batch":  11.4,
+                        "points_per_batch":  10.4,
                         "usage_per_point":  null,
                         "recalibrate_after_batches":  3,
                         "history":  [
@@ -189,6 +189,16 @@
                                             "used":  15,
                                             "budget":  18,
                                             "points_per_full_budget":  8.4
+                                        },
+                                        {
+                                            "batch":  "WB-1.4.3",
+                                            "date":  "2026-12-12",
+                                            "window":  "seven_day",
+                                            "points_planned":  8,
+                                            "points_done":  8,
+                                            "used":  14,
+                                            "budget":  18,
+                                            "points_per_full_budget":  10.3
                                         }
                                     ]
                     }

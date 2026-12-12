@@ -11,6 +11,7 @@ import { problemOf } from '@/features/auth/messages'
 import { ConfirmButton } from '@/shared/confirm-button'
 import { DataTable, type Columns } from '@/shared/data-table'
 import { FilterSelect } from '@/shared/filter-select'
+import { wastageReasonLabel } from '@/features/stock/values'
 import { formatDateTime, formatMoney, formatQuantity } from '@/shared/lib/format'
 import { PageHeader } from '@/shared/page-header'
 import { FIRST_PAGE, toPageParams } from '@/shared/paging'
@@ -134,7 +135,13 @@ export default function ApprovalsPage() {
     { id: 'item', header: 'Item', cell: ({ row }) => <TextLink to={`/stock/${row.original.adjustment.stockItemId}`}>{row.original.adjustment.itemName}</TextLink> },
     { id: 'change', header: 'Change', cell: ({ row }) => change(row.original) },
     { id: 'value', header: 'Value', cell: ({ row }) => formatMoney(row.original.amount) },
-    { id: 'reason', header: 'Reason', cell: ({ row }) => row.original.adjustment.reason ?? '' },
+    {
+      id: 'reason',
+      header: 'Reason',
+      // A wastage waits for approval too; its reason is the kind of wastage, the note being optional (UI-052).
+      cell: ({ row: { original: { adjustment } } }) =>
+        [adjustment.wastageReason && wastageReasonLabel(adjustment.wastageReason), adjustment.reason].filter(Boolean).join(': '),
+    },
     { id: 'who', header: 'Requested by', cell: ({ row }) => row.original.requestedByName ?? '' },
     { id: 'when', header: 'When', cell: ({ row }) => formatDateTime(row.original.requestedAt) },
     {

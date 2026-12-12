@@ -124,8 +124,8 @@ public sealed class ProductService
     {
         var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == productId, cancellationToken) ?? throw new NotFoundException();
         var stock = await StockOfAsync(productId, cancellationToken);
-        // shortcut(BE-050): labels arrive with WB-1.4.3; a product with labels is not seen as in use until then.
-        if (await HasMovedAsync(stock.Id, cancellationToken) || await _db.TaxRateChanges.AnyAsync(c => c.ProductId == productId, cancellationToken))
+        if (await HasMovedAsync(stock.Id, cancellationToken) || await _db.TaxRateChanges.AnyAsync(c => c.ProductId == productId, cancellationToken)
+            || await _db.Labels.AnyAsync(l => l.ProductId == productId, cancellationToken))
         {
             throw InUse();
         }
@@ -136,6 +136,8 @@ public sealed class ProductService
             _db.ProductCompliances.Remove(compliance);
         }
 
+        // A product that never moved can still have a low-stock alert (a minimum above zero); it goes with the product.
+        _db.Alerts.RemoveRange(await _db.Alerts.Where(a => a.StockItemId == stock.Id).ToListAsync(cancellationToken));
         _db.StockItems.Remove(stock);
         _db.Products.Remove(product);
         try

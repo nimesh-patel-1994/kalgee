@@ -66,6 +66,7 @@ export const preferences: Schemas['NotificationPreferences'] = {
     { type: 'payment-received', email: false },
     { type: 'approval-requested', email: true },
     { type: 'approval-decided', email: false },
+    { type: 'stock-alerts', email: true },
   ],
 }
 
@@ -98,5 +99,6 @@ export const defaultPreferences: Schemas['NotificationPreferences'] = {
     { type: 'payment-received', email: true },
     { type: 'approval-requested', email: true },
     { type: 'approval-decided', email: false },
+    { type: 'stock-alerts', email: true },
   ],
 }

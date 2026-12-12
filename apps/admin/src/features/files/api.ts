@@ -29,7 +29,7 @@ export function useFileQuery(fileId: string | null | undefined) {
   })
 }
 
-export type FilePurpose = 'avatar' | 'company-logo' | 'product-image'
+export type FilePurpose = 'avatar' | 'company-logo' | 'product-image' | 'label-design'
 
 export function useUploadPhotoMutation(purpose: FilePurpose = 'avatar') {
   return useMutation({

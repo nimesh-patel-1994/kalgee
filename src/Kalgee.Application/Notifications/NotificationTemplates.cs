@@ -80,6 +80,16 @@ public static class NotificationTemplates
         };
     }
 
+    /// <summary>To the Company Admins when the daily job raised new alerts, once per company date (TS-019 step 2c).</summary>
+    public static NotificationContent StockAlerts(DateOnly date, int lowStock, int expiry) => new(
+        NotificationType.StockAlerts,
+        "New stock alerts",
+        string.Create(CultureInfo.InvariantCulture, $"New alerts: {lowStock} low stock, {expiry} expiry."),
+        string.Create(CultureInfo.InvariantCulture, $"stock-alerts:{date:yyyy-MM-dd}"))
+    {
+        Link = "/alerts",
+    };
+
     private static string Describe(AdjustmentSummary a) => string.Create(
         CultureInfo.InvariantCulture,
         $"{(a.Direction == AdjustmentDirection.Add ? "add" : "reduce")} {a.Quantity:0.###} {a.UnitCode} of {Cut(a.ItemName, 200)} (value ₹{a.Value:#,##0.00})");

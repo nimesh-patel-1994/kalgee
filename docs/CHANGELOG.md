@@ -2,6 +2,33 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-113 - 2026-12-12 09:15 - WB-1.4.3 close-out (DONE)
+- Done-when check PASS (docs/test-results/WB-1.4.3.md): batch tests 19, scenarios 9, admin unit 502, e2e 5, lint, typecheck, vulnerability scan clean. Full integration suite not run; admin verified against mocks only.
+- IMPLEMENTED: BE-056 to BE-060, UI-050 to UI-054, SEC-BE-019 to SEC-BE-022, TS-018, REQ-027, REQ-028, REQ-031, REQ-037. TS-019 stays IN-PROGRESS (barcodes, WB-1.4.4). FEATURE.html and TIMELINE updated.
+- Calibration: 8 points for 14 weekly points; rolling 10.4. Secret scan clean.
+
+## CHG-112 - 2026-12-12 08:53 - WB-1.4.3: review fixes (review verdict PASS, four minor findings)
+- Price history: lines of one posting are a microsecond apart, so the latest price is the last line (BE-056, BE-T-115 extended).
+- Master lists: Stock in needs stock:view as well as stock:create (UI-050 to UI-052).
+- Known shortcuts: shortcut(BE-060) expiry and valuation views sort and page in memory; shortcut(UI-050) only the first 100 active suppliers offered as default supplier; shortcut(UI-054) mock only, a batch without a selling price counts as 0; shortcut(BE-055) reworded in StockQueryService (trigger now about 2,000 items of one type).
+- Not changed: later alerts on one company date are not notified again (matches TS-019 step 2c; developer to decide).
+
+## CHG-111 - 2026-12-11 18:10 - WB-1.4.3: stock-alerts notification (BE-059, TS-019 step 2c), contract change approved by the developer
+- NotificationType gains stock-alerts in api-contract.yaml and api-contract.approved.yaml; email on by default. StockAlertJob notifies Company Admins once per company date when new alerts were raised (link /alerts); shortcut(BE-059) removed.
+- Migration Ms14StockAlertNotification (both type CHECK constraints). Admin: "Stock alerts" row on notification preferences, client regenerated, mocks updated.
+- Checks: build -warnaserror clean; Batch=WB-1.4.3, BE-T-012, BE-T-157, notification and migration tests pass (unit 8, integration 25); admin typecheck and notification tests (15) pass. Not reviewed yet.
+
+## CHG-110 - 2026-12-11 18:03 - WB-1.4.3: patched Microsoft.Bcl.Cryptography (GHSA-jhxf-6qff-p2jg, high)
+- Transitive 10.0.2 (from Microsoft.IdentityModel.Tokens) pinned to 10.0.16 in Directory.Packages.props with a direct reference in Infrastructure. 10.0.15 is still flagged. Build -warnaserror clean; vulnerability scan clean for all projects. Tests not rerun after the pin.
+
+## CHG-109 - 2026-12-11 18:03 - WB-1.4.3 admin web: stock masters, wastage, alerts, valuation (UI-050 to UI-054)
+- Screens /raw-materials, /packing-items, /labels, /stock/wastage, /alerts, /stock/expiry, /stock/valuation, two dashboard widgets, minimum-stock dialog. Mocked API only.
+- Builder checks: lint, typecheck, build pass; unit 502/502; e2e 139 passed (5 tagged @WB-1.4.3). Not reviewed or tester-verified yet.
+
+## CHG-108 - 2026-12-11 18:03 - WB-1.4.3 backend: stock masters, wastage, alerts, valuation (BE-056 to BE-060)
+- Migration 20261211120437_Ms14StockMasters. BE-059 is built except the stock-alerts notification (shortcut(BE-059)): the contract's NotificationType has no such value.
+- Builder checks: build and format clean; Batch=WB-1.4.3 unit 8/8, integration 11/11; unit 367/367; architecture 13/13. Full integration suite not run. Not reviewed or tester-verified yet.
+
 ## CHG-105 — 2026-12-07 22:09 — Approval notifications: backend (BE-054, TS-009 step 5, TS-017 MS-1.4 step 6a)
 - Domain: `NotificationType` += `ApprovalRequested`, `ApprovalDecided` (contract spellings); `NotificationTypes.EmailDefault` (on, off only for `approval-decided`) is used by `NotificationService.NotifyAsync` and `NotificationInboxService.GetPreferencesAsync` (which lists every type). `NotificationContent` gains `Link`, stored by `NotifyAsync`.
 - `NotificationTemplates.ApprovalRequested` (link `/approvals`, key `approval:{id}:requested`) and `ApprovalDecided` (approved / rejected with the note / failed with the reason; link `/stock/adjustments?status=applied|rejected|failed`; key `approval:{id}:decided`); plain text, item name, note and body cut to the columns.

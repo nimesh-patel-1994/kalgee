@@ -1,7 +1,7 @@
 // UI-046: opening stock of one item, as 1 to 50 new batches (finished goods) or lots (others).
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
-import { useFieldArray, useForm, type Path } from 'react-hook-form'
+import { useForm, type Path } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import type { AppProblem } from '@/api/problem'
@@ -16,8 +16,8 @@ import { FormError } from '@/shared/ui/form'
 import { TextLink } from '@/shared/ui/text-link'
 import { UnsavedGuard } from '@/shared/unsaved-guard'
 import { useOpeningStockMutation, useStockItemQuery, useSupplierChoices, type StockItemDetail } from './api'
-import { LineFields } from './LineFields'
-import { emptyLine, MAX_LINES, openingSchema, toHoldingInput, type HoldingKind, type OpeningValues } from './values'
+import { LineList } from './LineFields'
+import { emptyLine, openingSchema, toHoldingInput, type HoldingKind, type OpeningValues } from './values'
 
 /** `lines[0].quantity` of a server field error as the form path `lines.0.quantity`. */
 const formPath = (path: string) => path.replace(/\[(\d+)\]/g, '.$1') as Path<OpeningValues>
@@ -32,8 +32,7 @@ function OpeningStockForm({ item }: { item: StockItemDetail }) {
   const [failure, setFailure] = useState<AppProblem>()
   const [leaveTo, setLeaveTo] = useState<string>()
   const form = useForm<OpeningValues>({ resolver: zodResolver(openingSchema(kind, unit)), mode: 'onTouched', defaultValues: { lines: [emptyLine()] } })
-  const lines = useFieldArray({ control: form.control, name: 'lines' })
-  const { errors, isDirty } = form.formState
+  const { isDirty } = form.formState
   const pending = opening.isPending
   const disabled = pending || Boolean(leaveTo)
   const detailPath = `/stock/${item.id}`
@@ -72,33 +71,7 @@ function OpeningStockForm({ item }: { item: StockItemDetail }) {
       ) : (
         failure && <FormError>{writeMessage(failure)}</FormError>
       )}
-      {lines.fields.map((line, index) => (
-        <fieldset key={line.id} className="grid gap-3 rounded-lg border p-4" disabled={disabled}>
-          <legend className="px-1 font-medium">Line {index + 1}</legend>
-          <LineFields
-            form={form}
-            name={(field) => `lines.${index}.${field}`}
-            errors={errors.lines?.[index]}
-            kind={kind}
-            unitCode={unit.code}
-            disabled={disabled}
-            suppliers={suppliers}
-          />
-          {lines.fields.length > 1 && (
-            <div>
-              <Button type="button" variant="outline" onClick={() => lines.remove(index)} aria-label={`Remove line ${index + 1}`}>
-                Remove line
-              </Button>
-            </div>
-          )}
-        </fieldset>
-      ))}
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={disabled || lines.fields.length >= MAX_LINES} onClick={() => lines.append(emptyLine())}>
-          Add line
-        </Button>
-        {lines.fields.length >= MAX_LINES && <p className="self-center text-sm text-muted-foreground">At most {MAX_LINES} lines at a time.</p>}
-      </div>
+      <LineList form={form} newLine={emptyLine} kind={kind} unitCode={unit.code} disabled={disabled} suppliers={suppliers} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" disabled={disabled}>
           {pending ? 'Saving…' : 'Save opening stock'}

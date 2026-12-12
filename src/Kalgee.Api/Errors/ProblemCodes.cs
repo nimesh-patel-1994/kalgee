@@ -8,6 +8,7 @@ using Kalgee.Application.Masters;
 using Kalgee.Application.Platform;
 using Kalgee.Application.Products;
 using Kalgee.Application.Stock;
+using Kalgee.Application.StockMasters;
 using Kalgee.Application.Subscriptions;
 using Kalgee.Application.Tax;
 
@@ -83,6 +84,10 @@ public static class ProblemCodes
     public const string HoldingNumberTaken = StockProblemCodes.HoldingNumberTaken;
     public const string ApprovalAlreadyDecided = StockProblemCodes.ApprovalAlreadyDecided;
     public const string ApprovalFailed = StockProblemCodes.ApprovalFailed;
+    public const string ItemTypeNotAllowed = StockProblemCodes.ItemTypeNotAllowed;
+    public const string CodeTaken = StockMasterProblemCodes.CodeTaken;
+    public const string NameTaken = StockMasterProblemCodes.NameTaken;
+    public const string LabelExists = StockMasterProblemCodes.LabelExists;
     public const string ImageTooLarge = ImageRenditionService.TooLarge;
     public const string ImageUnreadable = ImageRenditionService.Unreadable;
     public const string SupplierNameTaken = SupplierProblemCodes.SupplierNameTaken;

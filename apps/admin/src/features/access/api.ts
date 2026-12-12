@@ -21,12 +21,13 @@ export const accessKeys = {
   role: (id: string) => ['access', 'roles', 'detail', id] as const,
 }
 
-export function useMyPermissionsQuery() {
+export function useMyPermissionsQuery({ retryOnMount = true }: { retryOnMount?: boolean } = {}) {
   const { status } = useSession()
   return useQuery({
     queryKey: accessKeys.permissions,
     queryFn: () => unwrap(apiClient.GET('/v1/me/permissions')),
     enabled: status === 'authenticated',
+    retryOnMount,
   })
 }
 

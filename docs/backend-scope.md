@@ -294,27 +294,27 @@ Conventions as for MS-1.3 (trait `Batch=WB-1.4.x` next to `Scenario=BE-T-...`; r
   - Operations: listStockItems, getStockItem, listStockMovements, previewStockAllocation.
   - Files/modules expected: `Application/Stock/StockQueryService.cs` (TS-017.Q1 to Q3; finished goods only until WB-1.4.3 adds the other masters to the Q2 join), DTOs, endpoints.
   - Done when: BE-T-114 passes.
-- BE-056 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Raw material master, manual stock-in lots, price history (latest, weighted average) (`raw_materials`, `price_history`)
+- BE-056 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Raw material master, manual stock-in lots, price history (latest, weighted average) (`raw_materials`, `price_history`)
   - Implements: REQ-031, REQ-032, TS-018 (steps 1, 4, 5)
   - Operations: listRawMaterials, createRawMaterial, updateRawMaterial, getRawMaterialPriceHistory, postStockReceipt.
   - Files/modules expected: `Domain/StockMasters/RawMaterial.cs`, `PriceSummary.cs` (pure); `Application/StockMasters/RawMaterialService.cs`, `PriceHistoryService.cs` (replaces the no-op `IPriceHistoryWriter`); `Application/Stock/StockReceiptService.cs`; endpoints; migration `Ms14StockMasters` (part, append-only revoke on `price_history`).
   - Done when: BE-T-115 and BE-T-160 (raw materials) pass.
-- BE-057 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Packing items master with stock through the engine (`packing_items`)
+- BE-057 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Packing items master with stock through the engine (`packing_items`)
   - Implements: REQ-037, TS-018 (step 2)
   - Operations: listPackingItems, createPackingItem, updatePackingItem.
   - Files/modules expected: `Domain/StockMasters/PackingItem.cs`, `Application/StockMasters/PackingItemService.cs`, endpoints, migration (part).
   - Done when: BE-T-116 and BE-T-160 (packing) pass.
-- BE-058 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Label master with stock; wastage/spoilage/misprint postings and wastage list (`labels`)
+- BE-058 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Label master with stock; wastage/spoilage/misprint postings and wastage list (`labels`)
   - Implements: REQ-037, REQ-031, TS-018 (steps 3, 6, 7)
   - Operations: listLabels, createLabel, updateLabel, recordWastage, listWastage.
   - Files/modules expected: `Domain/StockMasters/Label.cs`; `Application/StockMasters/LabelService.cs` (design file of purpose `label-design`, PDF by `%PDF-`, 5 MB); `Application/Stock/WastageService.cs` (adjustment of kind `wastage`, same approval path); endpoints; migration (part).
   - Done when: BE-T-117, BE-T-160 (labels) and BE-T-161 pass.
-- BE-059 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Daily alert job (low stock once per breach, expiry 30/15/7 from settings), alerts and notifications (`alerts`; no `alert_rules`, C-6)
+- BE-059 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Daily alert job (low stock once per breach, expiry 30/15/7 from settings), alerts and notifications (`alerts`; no `alert_rules`, C-6)
   - Implements: REQ-027, REQ-037, TS-019 (steps 2, 3)
   - Operations: listAlerts, acknowledgeAlert.
   - Files/modules expected: `Domain/Alerts/StockAlert.cs`, `ExpiryThresholds.cs` (pure); `Application/Alerts/StockAlertJob.cs` (`IScheduledJob`, `[AllowCrossTenantQuery]` only for the company list), `AlertService.cs`; notification template `stock-alerts`; migration (part).
   - Done when: BE-T-118 and BE-T-162 pass.
-- BE-060 [NEW 2026-11-14 11:00] @PH-1 @WB-1.4.3 Stock valuation at cost and at selling price; batch-wise expiry view; per-item thresholds
+- BE-060 [IMPLEMENTED 2026-12-12 09:14] @PH-1 @WB-1.4.3 Stock valuation at cost and at selling price; batch-wise expiry view; per-item thresholds
   - Implements: REQ-028, REQ-027, REQ-037, TS-019 (steps 1, 4, 5)
   - Operations: getStockValuation, listBatchExpiry, setStockThresholds.
   - Files/modules expected: `Application/Stock/ValuationService.cs` (TS-019.Q3), `ExpiryQueryService.cs` (Q5), `StockThresholdService.cs`; `StockQueryService` Q2 join extended to the three masters; endpoints.

@@ -1,6 +1,7 @@
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Domain.Access;
+using Kalgee.Domain.Alerts;
 using Kalgee.Domain.Approvals;
 using Kalgee.Domain.Audit;
 using Kalgee.Domain.Billing;
@@ -14,6 +15,7 @@ using Kalgee.Domain.Platform;
 using Kalgee.Domain.Products;
 using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Stock;
+using Kalgee.Domain.StockMasters;
 using Kalgee.Domain.Subscriptions;
 using Kalgee.Domain.Tax;
 using Kalgee.Domain.Usage;
@@ -165,6 +167,16 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+
+    public DbSet<RawMaterial> RawMaterials => Set<RawMaterial>();
+
+    public DbSet<PackingItem> PackingItems => Set<PackingItem>();
+
+    public DbSet<Label> Labels => Set<Label>();
+
+    public DbSet<PriceHistoryEntry> PriceHistory => Set<PriceHistoryEntry>();
+
+    public DbSet<StockAlert> Alerts => Set<StockAlert>();
 
     public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
 

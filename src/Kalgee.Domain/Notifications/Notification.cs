@@ -21,6 +21,9 @@ public enum NotificationType
 
     [JsonStringEnumMemberName("approval-decided")]
     ApprovalDecided,
+
+    [JsonStringEnumMemberName("stock-alerts")]
+    StockAlerts,
 }
 
 /// <summary>Rules per notification type (TS-009 step 5).</summary>

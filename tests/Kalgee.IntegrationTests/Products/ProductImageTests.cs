@@ -111,8 +111,8 @@ public sealed class ProductImageTests : ProductTestBase
             Assert.Equal(HttpStatusCode.Created, (await creator.PostAsync(Files, form)).StatusCode);
         }
 
-        using var labelForm = Upload(TestImages.Noise(40, 40), "design.png", "label-design");
-        await ExpectProblemAsync(admin.PostAsync(Files, labelForm), 400, "validation-failed");
+        using var unknownForm = Upload(TestImages.Noise(40, 40), "design.png", "invoice");
+        await ExpectProblemAsync(admin.PostAsync(Files, unknownForm), 400, "validation-failed");
     }
 
     [Fact]

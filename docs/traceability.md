@@ -34,17 +34,17 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-024 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-052, BE-053, BE-055; UI-046, UI-049 | SEC-BE-009, SEC-BE-019, SEC-UI-009 | - | - | NEW 2026-11-14 10:25 |
 | REQ-025 | PH-1 | WB-1.4.2 | TS-017 | BE-052; UI-047 | SEC-BE-009, SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
 | REQ-026 | PH-1 | WB-1.4.2 (+ approval-notification follow-up, CHG-103) | TS-017 (MS-1.4 steps 6, 6a, 9), TS-009 | BE-054; UI-022, UI-047, UI-048 | SEC-BE-006, SEC-BE-020 | - | AC-3 (notifications): BE-T-157, UI-T-086 | IMPLEMENTED 2026-12-07 23:30 |
-| REQ-027 | PH-1 | WB-1.4.3 | TS-019 | BE-059, BE-060; UI-053 | SEC-BE-022 | - | - | NEW 2026-11-14 10:25 |
-| REQ-028 | PH-1 | WB-1.4.3 | TS-019 | BE-060; UI-054 | SEC-BE-022 | - | - | NEW 2026-11-14 10:25 |
+| REQ-027 | PH-1 | WB-1.4.3 | TS-019 | BE-059, BE-060; UI-053 | SEC-BE-022 | - | - | IMPLEMENTED 2026-12-12 09:14 |
+| REQ-028 | PH-1 | WB-1.4.3 | TS-019 | BE-060; UI-054 | SEC-BE-022 | - | - | IMPLEMENTED 2026-12-12 09:14 |
 | REQ-029 | PH-1 | WB-1.4.3 | TS-019 | BE-061; UI-055 | SEC-BE-021 | - | - | NEW 2026-11-14 10:25 |
 | REQ-030 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-031 | PH-1 | WB-1.4.3 | TS-018 | BE-056, BE-058; UI-050, UI-052 | SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
+| REQ-031 | PH-1 | WB-1.4.3 | TS-018 | BE-056, BE-058; UI-050, UI-052 | SEC-BE-019 | - | - | IMPLEMENTED 2026-12-12 09:14 |
 | REQ-032 | PH-1 | WB-1.4.2 | TS-017 | BE-051, BE-053, BE-055; UI-046, UI-049 | SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
 | REQ-033 | PH-1 | WB-1.4.2 | TS-017 | BE-052, BE-055; UI-047, UI-049 | SEC-BE-019 | - | - | NEW 2026-11-14 10:25 |
 | REQ-034 | PH-2 | WB-2.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-035 | PH-2 | WB-2.4.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-036 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-037 | PH-1 | WB-1.4.3 | TS-018, TS-019 | BE-057, BE-058, BE-059; UI-051, UI-052, UI-053 | SEC-BE-019, SEC-BE-020 | - | - | NEW 2026-11-14 10:25 |
+| REQ-037 | PH-1 | WB-1.4.3 | TS-018, TS-019 | BE-057, BE-058, BE-059; UI-051, UI-052, UI-053 | SEC-BE-019, SEC-BE-020 | - | - | IMPLEMENTED 2026-12-12 09:14 |
 | REQ-038 | PH-2 | WB-2.1.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-039 | PH-2 | WB-2.1.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-040 | PH-2 | WB-2.1.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |

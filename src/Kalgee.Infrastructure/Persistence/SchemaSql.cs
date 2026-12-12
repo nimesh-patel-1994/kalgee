@@ -285,6 +285,33 @@ public static class SchemaSql
         grant select, delete on inventory_lots, stock_batches, stock_movements, stock_adjustments, approval_requests to kalgee_purge;
         """;
 
+    /// <summary>
+    /// The stock masters, price history and alerts (TS-018, TS-019, tech spec 3.7): the indexes EF cannot express, the price history
+    /// append-only as the ledger, and the purge role's rights on the new tenant tables.
+    /// </summary>
+    public const string StockMasters = """
+        create unique index ux_raw_materials_company_code on raw_materials (company_id, lower(code));
+        create unique index ux_packing_items_company_name on packing_items (company_id, lower(name));
+        create unique index ux_labels_company_product_size_language on labels (company_id, product_id, lower(size), lower(language));
+        create index ix_labels_company_name on labels (company_id, lower(name));
+        create or replace function kalgee_price_history_append_only() returns trigger language plpgsql as $$
+        begin
+            if tg_op = 'DELETE' and current_user = 'kalgee_purge' then
+                return old;
+            end if;
+            raise exception 'price_history is append-only';
+        end
+        $$;
+        create trigger trg_price_history_append_only before update or delete on price_history
+            for each row execute function kalgee_price_history_append_only();
+        create trigger trg_price_history_no_truncate before truncate on price_history
+            for each statement execute function kalgee_price_history_append_only();
+        revoke update, delete, truncate on price_history from kalgee_app;
+        grant select, delete on raw_materials, packing_items, labels, price_history, alerts to kalgee_purge;
+        """;
+
+    public const string DropStockMastersFunction = "drop function if exists kalgee_price_history_append_only() cascade;";
+
     public const string DropStockEngineFunction = "drop function if exists kalgee_stock_movements_append_only() cascade;";
 
     public const string RevokeLeastPrivilege = """

@@ -15,6 +15,7 @@ const TYPES: Record<NotificationType, string> = {
   'payment-received': 'Payment received',
   'approval-requested': 'Approval requests',
   'approval-decided': 'Approval decisions',
+  'stock-alerts': 'Stock alerts',
 }
 
 function Switches() {

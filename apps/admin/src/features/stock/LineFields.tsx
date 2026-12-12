@@ -1,12 +1,63 @@
-// UI-046, UI-047: the fields of one new batch (finished goods) or lot (others).
-import { Controller, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
+// UI-046, UI-047, UI-050: the fields of one new batch (finished goods) or lot (others), and the list of 1 to 50 of them.
+import { Controller, useFieldArray, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
+import { Button } from '@/shared/ui/button'
 import { FormField } from '@/shared/ui/form'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import type { HoldingKind, LineValues } from './values'
+import { MAX_LINES, type HoldingKind, type LineValues, type OpeningValues } from './values'
 
 const NONE = 'none'
 type LineErrors = Partial<Record<keyof LineValues, { message?: string }>> | undefined
+
+export function LineList({
+  form,
+  newLine,
+  kind,
+  unitCode,
+  disabled,
+  suppliers,
+}: {
+  form: UseFormReturn<OpeningValues>
+  newLine: () => LineValues
+  kind: HoldingKind
+  unitCode: string
+  disabled: boolean
+  suppliers: { id: string; name: string }[] | undefined
+}) {
+  const lines = useFieldArray({ control: form.control, name: 'lines' })
+  const { errors } = form.formState
+  return (
+    <>
+      {lines.fields.map((line, index) => (
+        <fieldset key={line.id} className="grid gap-3 rounded-lg border p-4" disabled={disabled}>
+          <legend className="px-1 font-medium">Line {index + 1}</legend>
+          <LineFields
+            form={form}
+            name={(field) => `lines.${index}.${field}`}
+            errors={errors.lines?.[index]}
+            kind={kind}
+            unitCode={unitCode}
+            disabled={disabled}
+            suppliers={suppliers}
+          />
+          {lines.fields.length > 1 && (
+            <div>
+              <Button type="button" variant="outline" onClick={() => lines.remove(index)} aria-label={`Remove line ${index + 1}`}>
+                Remove line
+              </Button>
+            </div>
+          )}
+        </fieldset>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={disabled || lines.fields.length >= MAX_LINES} onClick={() => lines.append(newLine())}>
+          Add line
+        </Button>
+        {lines.fields.length >= MAX_LINES && <p className="self-center text-sm text-muted-foreground">At most {MAX_LINES} lines at a time.</p>}
+      </div>
+    </>
+  )
+}
 
 export function LineFields<T extends FieldValues>({
   form,

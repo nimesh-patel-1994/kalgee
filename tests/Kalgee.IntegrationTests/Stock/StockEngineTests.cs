@@ -113,7 +113,7 @@ public sealed class StockEngineTests : StockTestBase
     {
         var (admin, _, a) = await ProductAsync("SKU-A", decimals: 2);
         var (_, _, b) = await ProductAsync("SKU-B", decimals: 2, admin: admin);
-        var lots = await RawMaterialAsync(admin, CompanyA);
+        var lots = await RawMaterialAsync(admin);
         var items = new[] { a, b, lots };
 #pragma warning disable CA5394 // A seeded generator makes the property test repeatable; nothing here is about security.
         var random = new Random(20261207);

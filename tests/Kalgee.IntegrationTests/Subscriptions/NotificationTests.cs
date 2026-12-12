@@ -70,7 +70,7 @@ public sealed class NotificationTests : SubscriptionTestBase
             admin.PutAsJsonAsync(Preferences, new { preferences = new[] { new { type = "subscription-expiring", email = false } } }),
             HttpStatusCode.OK);
         Assert.Equal(
-            [("subscription-expiring", false), ("subscription-expired", true), ("payment-received", true), ("approval-requested", true), ("approval-decided", false)],
+            [("subscription-expiring", false), ("subscription-expired", true), ("payment-received", true), ("approval-requested", true), ("approval-decided", false), ("stock-alerts", true)],
             saved.GetProperty("preferences").EnumerateArray().Select(p => (Text(p, "type"), p.GetProperty("email").GetBoolean())));
 
         await RunReminderJobAsync();

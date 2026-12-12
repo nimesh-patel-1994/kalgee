@@ -16,12 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/shared/ui/textarea'
 import { useDebounced } from '@/shared/use-debounced'
 import { useRefusedFocus } from '@/shared/use-refused-focus'
-import { useAllocationPreviewQuery, useCreateAdjustmentMutation, useSupplierChoices, type StockHolding, type StockItemDetail } from './api'
+import { useAllocationPreviewQuery, useCreateAdjustmentMutation, useSupplierChoices, type StockItemDetail } from './api'
 import { LineFields } from './LineFields'
-import { adjustmentSchema, emptyLine, FEFO, NEW_HOLDING, quantityIssue, shortageText, toAdjustmentBody, type AdjustmentValues, type HoldingKind } from './values'
-
-const holdingText = (holding: StockHolding, unitCode: string) =>
-  `${holding.number}: ${formatQuantity(holding.quantity)} ${unitCode}${holding.expiryDate ? `, expires ${formatDay(holding.expiryDate)}` : ''}`
+import { adjustmentSchema, emptyLine, FEFO, holdingText, NEW_HOLDING, quantityIssue, shortageText, toAdjustmentBody, type AdjustmentValues, type HoldingKind } from './values'
 
 function FefoPreview({ item, quantity, holdingId }: { item: StockItemDetail; quantity: number | undefined; holdingId: string | undefined }) {
   const preview = useAllocationPreviewQuery(item.id, quantity, holdingId)

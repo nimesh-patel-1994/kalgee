@@ -3,12 +3,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using Kalgee.Api.Authorization;
+using Kalgee.Application.Alerts;
 using Kalgee.Domain.Access;
 using Kalgee.Domain.Billing;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
-using Kalgee.Domain.Stock;
 using Kalgee.Domain.Usage;
+using Kalgee.Infrastructure.Jobs;
 using Kalgee.IntegrationTests.Companies;
 using Kalgee.IntegrationTests.TestSupport;
 
@@ -68,6 +69,10 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/units/{unitId}"] = r => r.UnitId,
         ["/v1/stock/items/{stockItemId}"] = r => r.StockItemId,
         ["/v1/approvals/{approvalId}"] = r => r.ApprovalId,
+        ["/v1/raw-materials/{rawMaterialId}"] = r => r.RawMaterialId,
+        ["/v1/packing-items/{packingItemId}"] = r => r.PackingItemId,
+        ["/v1/labels/{labelId}"] = r => r.LabelId,
+        ["/v1/alerts/{alertId}"] = r => r.AlertId,
     };
 
     /// <summary>A query a route needs besides its ids, so that the refusal cannot be a binding error.</summary>
@@ -105,6 +110,10 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/suppliers/{supplierId}"] = _ => new { name = "Renamed supplier", stateCode = "24", version = 0 },
         ["PUT /v1/products/{productId}"] = r => new { name = "Renamed product", sku = $"REN-{r.ProductId:N}", categoryId = r.OwnCategoryId, unitId = r.BaseUnitId, mrp = 100, sellingPrice = 95, hsnCode = "2106", taxType = "exempt", taxOnDefault = false, version = 0 },
         ["PUT /v1/products/{productId}/images"] = _ => new { fileIds = Array.Empty<Guid>(), version = 0 },
+        ["PUT /v1/raw-materials/{rawMaterialId}"] = r => new { code = "RENAMED", name = "Renamed material", unitId = r.BaseUnitId, version = 0 },
+        ["PUT /v1/packing-items/{packingItemId}"] = r => new { name = "Renamed packing", kind = "box", unitId = r.BaseUnitId, version = 0 },
+        ["PUT /v1/labels/{labelId}"] = r => new { name = "Renamed label", productId = r.ProductId, size = "2 kg", language = "English", unitId = r.BaseUnitId, version = 0 },
+        ["PUT /v1/stock/items/{stockItemId}/thresholds"] = _ => new { minStockQty = 1, reorderQty = 1, version = 0 },
         ["POST /v1/approvals/{approvalId}/approve"] = _ => new { version = 0 },
         ["POST /v1/approvals/{approvalId}/reject"] = _ => new { version = 0, note = "Checked by the cross-tenant suite" },
     };
@@ -233,6 +242,46 @@ public sealed class CrossTenantSuite : CompanyTestBase
             Send(HttpMethod.Patch, $"{Platform}/{own.CompanyId}/admin", new { version = await VersionAsync(caller, $"{Platform}/{own.CompanyId}/admin"), adminRoleId = other.AdminRoleId })),
         ["POST /v1/platform/companies/{companyId}/subscription/actions body:planId"] = new(HttpStatusCode.Forbidden, (_, own, other) =>
             Task.FromResult(Send(HttpMethod.Post, $"{Platform}/{own.CompanyId}/subscription/actions", new { action = "assign", reason = "New plan", planId = other.PlanId, cycle = "monthly" }))),
+
+        // Stock masters, stock-in and wastage (WB-1.4.3).
+        ["POST /v1/raw-materials body:unitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/raw-materials", MaterialBody(own, unitId: other.UnitId)))),
+        ["PUT /v1/raw-materials/{rawMaterialId} body:unitId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/raw-materials/{own.RawMaterialId}", MaterialBody(own, unitId: other.UnitId, version: await ListedVersionAsync(caller, "/v1/raw-materials", own.RawMaterialId)))),
+        ["POST /v1/raw-materials body:categoryId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/raw-materials", MaterialBody(own, categoryId: other.OwnCategoryId)))),
+        ["PUT /v1/raw-materials/{rawMaterialId} body:categoryId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/raw-materials/{own.RawMaterialId}", MaterialBody(own, categoryId: other.OwnCategoryId, version: await ListedVersionAsync(caller, "/v1/raw-materials", own.RawMaterialId)))),
+        ["POST /v1/raw-materials body:defaultSupplierId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/raw-materials", MaterialBody(own, supplierId: other.SupplierId)))),
+        ["PUT /v1/raw-materials/{rawMaterialId} body:defaultSupplierId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/raw-materials/{own.RawMaterialId}", MaterialBody(own, supplierId: other.SupplierId, version: await ListedVersionAsync(caller, "/v1/raw-materials", own.RawMaterialId)))),
+        ["POST /v1/packing-items body:unitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/packing-items", new { name = $"Box {Guid.NewGuid():N}", kind = "box", unitId = other.UnitId }))),
+        ["PUT /v1/packing-items/{packingItemId} body:unitId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/packing-items/{own.PackingItemId}", new { name = "Moved packing", kind = "box", unitId = other.UnitId, version = await ListedVersionAsync(caller, "/v1/packing-items", own.PackingItemId) })),
+        ["POST /v1/labels body:productId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/labels", LabelBody(own, productId: other.ProductId)))),
+        ["PUT /v1/labels/{labelId} body:productId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/labels/{own.LabelId}", LabelBody(own, productId: other.ProductId, version: await ListedVersionAsync(caller, "/v1/labels", own.LabelId)))),
+        ["POST /v1/labels body:unitId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/labels", LabelBody(own, unitId: other.UnitId)))),
+        ["PUT /v1/labels/{labelId} body:unitId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/labels/{own.LabelId}", LabelBody(own, unitId: other.UnitId, version: await ListedVersionAsync(caller, "/v1/labels", own.LabelId)))),
+        ["POST /v1/labels body:designFileId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/labels", LabelBody(own, designFileId: other.DesignFileId)))),
+        ["PUT /v1/labels/{labelId} body:designFileId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
+            Send(HttpMethod.Put, $"/v1/labels/{own.LabelId}", LabelBody(own, designFileId: other.DesignFileId, version: await ListedVersionAsync(caller, "/v1/labels", own.LabelId)))),
+        ["GET /v1/labels query:productId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/labels?productId={other.ProductId}"))),
+        ["POST /v1/stock/receipts body:stockItemId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/stock/receipts", new { stockItemId = other.LotItemId, lines = new[] { new { quantity = 1, unitCost = 1 } } }))),
+        ["POST /v1/stock/receipts body:lines.supplierId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/stock/receipts", new { stockItemId = own.LotItemId, lines = new[] { new { quantity = 1, unitCost = 1, supplierId = other.SupplierId } } }))),
+        ["POST /v1/stock/wastage body:stockItemId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/stock/wastage", new { stockItemId = other.StockItemId, reason = "damage", quantity = 1 }))),
+        ["POST /v1/stock/wastage body:holdingId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/stock/wastage", new { stockItemId = own.StockItemId, reason = "damage", quantity = 1, holdingId = other.BatchId }))),
     };
 
     /// <summary>Company lists and records without an id parameter: company B must see itself there, company A must not see B.</summary>
@@ -240,6 +289,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     [
         "/v1/audit-log", "/v1/auth/sessions", "/v1/brands", "/v1/categories", "/v1/suppliers", "/v1/tax/rate-changes", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
         "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units", "/v1/stock/adjustments", "/v1/approvals",
+        "/v1/raw-materials", "/v1/packing-items", "/v1/labels", "/v1/alerts", "/v1/stock/wastage", "/v1/stock/expiry", "/v1/stock/valuation",
     ];
 
     /// <summary>
@@ -404,10 +454,16 @@ public sealed class CrossTenantSuite : CompanyTestBase
         }
 
         // The stock list needs its item type (TS-017.Q1); every type is read.
-        foreach (var itemType in new[] { "finished-good", "raw-material" })
+        foreach (var itemType in new[] { "finished-good", "raw-material", "packing", "label" })
         {
             var url = $"{StockItems}?itemType={itemType}&pageSize=100";
-            Guid ItemOf(Records company) => itemType == "finished-good" ? company.StockItemId : company.LotItemId;
+            Guid ItemOf(Records company) => itemType switch
+            {
+                "finished-good" => company.StockItemId,
+                "raw-material" => company.LotItemId,
+                "packing" => company.PackingStockItemId,
+                _ => company.LabelStockItemId,
+            };
             foreach (var (name, caller, _) in world.CallersOfA)
             {
                 var body = (await ExpectAsync(caller.GetAsync(url), HttpStatusCode.OK)).GetRawText();
@@ -536,7 +592,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         name,
         planType = "inventory",
         version,
-        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "stock", "suppliers", "tax", "units" } } },
+        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "stock", "suppliers", "tax", "units", "raw_materials", "packing_items", "labels", "alerts" } } },
     };
 
     private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
@@ -721,18 +777,24 @@ public sealed class CrossTenantSuite : CompanyTestBase
             await db.SaveChangesAsync();
         }
 
-        // Stock (WB-1.4.2): a batch of the product, a lot of a raw material (its master arrives with WB-1.4.3, so its stock row is
-        // written directly) and a staff adjustment above the approval value, which waits as an approval request.
+        // Stock: a batch of the product; one raw material, packing item and label (with its design file), a priced stock-in whose lot has
+        // expired, a wastage entry and the alert of the daily job; and below, a staff adjustment that waits as an approval request.
         var stockItemId = (await ExpectAsync(admin.GetAsync($"/v1/products/{productId}"), HttpStatusCode.OK)).GetProperty("stockItemId").GetGuid();
         var batchId = await OpenStockAsync(admin, new { stockItemId, lines = new[] { new { quantity = 100, unitCost = 100, expiryDate = "2030-12-31" } } });
-        var lotItem = new StockItem { ItemType = StockItemType.RawMaterial, RefId = Guid.NewGuid(), UnitId = baseUnitId, HoldingKind = HoldingKind.Lot };
-        await using (var db = Factory.CreateDbContext(companyId))
-        {
-            db.StockItems.Add(lotItem);
-            await db.SaveChangesAsync();
-        }
-
-        await OpenStockAsync(admin, new { stockItemId = lotItem.Id, lines = new[] { new { quantity = 10, unitCost = 5, supplierId } } });
+        using var materialRequest = Posting("/v1/raw-materials", new { code = "RM-X", name = $"{name} material", unitId = baseUnitId, categoryId = ownCategoryId, defaultSupplierId = supplierId });
+        var material = await ExpectAsync(admin.SendAsync(materialRequest), HttpStatusCode.Created);
+        using var packingRequest = Posting("/v1/packing-items", new { name = $"{name} box", kind = "box", unitId = baseUnitId });
+        var packing = await ExpectAsync(admin.SendAsync(packingRequest), HttpStatusCode.Created);
+        using var design = Upload("%PDF-1.7 sample"u8.ToArray(), "design.pdf", "label-design");
+        var designFileId = (await ExpectAsync(admin.PostAsync("/v1/files", design), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        using var labelRequest = Posting("/v1/labels", new { name = $"{name} label", productId, size = "1 kg", language = "English", unitId = baseUnitId, designFileId });
+        var label = await ExpectAsync(admin.SendAsync(labelRequest), HttpStatusCode.Created);
+        var lotItemId = material.GetProperty("stockItemId").GetGuid();
+        await OpenStockAsync(admin, new { stockItemId = lotItemId, lines = new[] { new { quantity = 10, unitCost = 5, supplierId, expiryDate = "2026-11-01" } } });
+        using var wastage = Posting("/v1/stock/wastage", new { stockItemId = lotItemId, reason = "damage", quantity = 1 });
+        await ExpectAsync(admin.SendAsync(wastage), HttpStatusCode.Created);
+        Assert.True(await Factory.Services.GetRequiredService<JobRunner>().RunAsync(StockAlertJob.JobName, CancellationToken.None));
+        var alertId = (await ExpectAsync(admin.GetAsync("/v1/alerts"), HttpStatusCode.OK)).GetProperty("items")[0].GetProperty("id").GetGuid();
         var clerk = await AsAsync(await AddStaffAsync(companyId, $"{name} Clerk", await AddRoleAsync(companyId, $"{name} stock clerk", "stock:view", "stock:edit")));
         using var adjustment = Posting("/v1/stock/adjustments", new { stockItemId, direction = "reduce", quantity = 60, reason = "Damaged in store" });
         var approvalId = (await ExpectAsync(clerk.SendAsync(adjustment), HttpStatusCode.Accepted)).GetProperty("approvalRequestId").GetGuid();
@@ -741,11 +803,45 @@ public sealed class CrossTenantSuite : CompanyTestBase
         {
             StockItemId = stockItemId,
             BatchId = batchId,
-            LotItemId = lotItem.Id,
+            LotItemId = lotItemId,
+            RawMaterialId = material.GetProperty("id").GetGuid(),
+            PackingItemId = packing.GetProperty("id").GetGuid(),
+            PackingStockItemId = packing.GetProperty("stockItemId").GetGuid(),
+            LabelId = label.GetProperty("id").GetGuid(),
+            LabelStockItemId = label.GetProperty("stockItemId").GetGuid(),
+            DesignFileId = designFileId,
+            AlertId = alertId,
             ApprovalId = approvalId,
         };
         return (records, admin);
     }
+
+    /// <summary>A valid raw material of the company with any reference replaced; its code is new every time.</summary>
+    private static object MaterialBody(Records own, Guid? unitId = null, Guid? categoryId = null, Guid? supplierId = null, long version = 0) => new
+    {
+        code = "X-" + Guid.NewGuid().ToString("N")[..20],
+        name = "Cross-tenant material",
+        unitId = unitId ?? own.BaseUnitId,
+        categoryId,
+        defaultSupplierId = supplierId,
+        version,
+    };
+
+    private static object LabelBody(Records own, Guid? productId = null, Guid? unitId = null, Guid? designFileId = null, long version = 0) => new
+    {
+        name = "Cross-tenant label",
+        productId = productId ?? own.ProductId,
+        size = Guid.NewGuid().ToString("N")[..20],
+        language = "English",
+        unitId = unitId ?? own.BaseUnitId,
+        designFileId,
+        version,
+    };
+
+    /// <summary>The version of a record that has a list but no read of its own.</summary>
+    private static async Task<long> ListedVersionAsync(HttpClient client, string list, Guid id) =>
+        (await ExpectAsync(client.GetAsync($"{list}?pageSize=100"), HttpStatusCode.OK)).GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("id").GetGuid() == id).GetProperty("version").GetInt64();
 
     /// <summary>Opening stock of one line; the id of the batch or lot it made.</summary>
     private static async Task<Guid> OpenStockAsync(HttpClient admin, object body)
@@ -998,6 +1094,20 @@ public sealed class CrossTenantSuite : CompanyTestBase
         public Guid LotItemId { get; init; }
 
         public Guid ApprovalId { get; init; }
+
+        public Guid RawMaterialId { get; init; }
+
+        public Guid PackingItemId { get; init; }
+
+        public Guid PackingStockItemId { get; init; }
+
+        public Guid LabelId { get; init; }
+
+        public Guid LabelStockItemId { get; init; }
+
+        public Guid DesignFileId { get; init; }
+
+        public Guid AlertId { get; init; }
     }
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)

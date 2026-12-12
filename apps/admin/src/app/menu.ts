@@ -1,4 +1,4 @@
-import { Activity, ArrowUpDown, Boxes, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, Archive, ArrowUpDown, Bell, Boxes, CalendarClock, IndianRupee, Sticker, Trash2, Wheat, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { Access } from '@/features/access/permissions'
 import { PendingBadge } from '@/features/approvals/PendingBadge'
@@ -25,7 +25,14 @@ export const menuItems: MenuItem[] = [
   { group: 'Workspace', to: '/products', label: 'Products', icon: Package, access: { module: 'products', action: 'view' } },
   { group: 'Stock', to: '/stock', label: 'Stock on hand', icon: Boxes, access: { module: 'stock', action: 'view' } },
   { group: 'Stock', to: '/stock/adjustments', label: 'Adjustments', icon: ArrowUpDown, access: { module: 'stock', action: 'view' } },
+  { group: 'Stock', to: '/stock/wastage', label: 'Wastage', icon: Trash2, access: { module: 'stock', action: 'view' } },
+  { group: 'Stock', to: '/stock/expiry', label: 'Expiry', icon: CalendarClock, access: { module: 'stock', action: 'view' } },
+  { group: 'Stock', to: '/stock/valuation', label: 'Valuation', icon: IndianRupee, access: { module: 'stock', action: 'view' } },
   { group: 'Stock', to: '/approvals', label: 'Approvals', icon: ClipboardCheck, access: 'company-setup', badge: PendingBadge },
+  { group: 'Stock', to: '/alerts', label: 'Alerts', icon: Bell, access: { module: 'alerts', action: 'view' } },
+  { group: 'Stock', to: '/raw-materials', label: 'Raw materials', icon: Wheat, access: { module: 'raw_materials', action: 'view' } },
+  { group: 'Stock', to: '/packing-items', label: 'Packing', icon: Archive, access: { module: 'packing_items', action: 'view' } },
+  { group: 'Stock', to: '/labels', label: 'Labels', icon: Sticker, access: { module: 'labels', action: 'view' } },
   { group: 'Masters', to: '/masters/categories', label: 'Categories', icon: Shapes, access: { module: 'categories', action: 'view' } },
   { group: 'Masters', to: '/masters/brands', label: 'Brands', icon: Tag, access: { module: 'brands', action: 'view' } },
   { group: 'Masters', to: '/masters/units', label: 'Units', icon: Ruler, access: { module: 'units', action: 'view' } },

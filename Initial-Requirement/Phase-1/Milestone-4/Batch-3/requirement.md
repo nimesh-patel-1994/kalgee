@@ -1,6 +1,6 @@
 # WB-1.4.3: Raw material, packing and label stock, alerts, valuation and barcodes
 
-**Milestone:** MS-1.4 (Products and the stock engine) | **Phase:** PH-1 | **Day:** 3 | **Status:** PLANNED | **Points planned:** 8 | **Budget:** 90% of the day
+**Milestone:** MS-1.4 (Products and the stock engine) | **Phase:** PH-1 | **Day:** 3 | **Status:** DONE 2026-12-12 09:14 | **Points planned:** 8 | **Budget:** 90% of the day
 
 ## Goal
 Raw material, packing and labels have masters and stock through the same engine; low-stock and expiry alerts, valuation and barcode printing complete the stock foundation.

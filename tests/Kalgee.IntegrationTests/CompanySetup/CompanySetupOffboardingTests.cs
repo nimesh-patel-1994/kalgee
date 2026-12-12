@@ -3,10 +3,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 
+using Kalgee.Application.Alerts;
 using Kalgee.Application.Files;
 using Kalgee.Application.Platform.Offboarding;
 using Kalgee.Application.Secrets;
-using Kalgee.Domain.Stock;
 using Kalgee.Infrastructure.Jobs;
 using Kalgee.Infrastructure.Offboarding;
 using Kalgee.IntegrationTests.Companies;
@@ -24,6 +24,7 @@ namespace Kalgee.IntegrationTests.CompanySetup;
 [Trait("Batch", "WB-1.3.3")]
 [Trait("Batch", "WB-1.4.1")]
 [Trait("Batch", "WB-1.4.2")]
+[Trait("Batch", "WB-1.4.3")]
 [Trait("Scenario", "BE-T-148")]
 public sealed class CompanySetupOffboardingTests : CompanyTestBase
 {
@@ -37,7 +38,8 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
     private static readonly string[] NewTables =
         ["company_settings", "master_configuration", "units", "unit_conversions", "categories", "brands", "suppliers", "company_tax_defaults",
         "tax_rate_changes", "import_jobs", "import_rows", "products", "product_images", "product_compliance", "stock_items",
-        "inventory_lots", "stock_batches", "stock_movements", "stock_adjustments", "approval_requests"];
+        "inventory_lots", "stock_batches", "stock_movements", "stock_adjustments", "approval_requests",
+        "raw_materials", "packing_items", "labels", "price_history", "alerts"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -149,16 +151,21 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         // Stock (WB-1.4.2): a batch and a lot with their ledger rows, and a staff adjustment waiting for approval.
         var stockItemId = (await ExpectAsync(admin.GetAsync($"/v1/products/{productId}"), HttpStatusCode.OK)).GetProperty("stockItemId").GetGuid();
         await CreateStockAsync(admin, new { stockItemId, lines = new[] { new { quantity = 100, unitCost = 100, expiryDate = "2030-12-31" } } });
-        Guid rawMaterialId;
-        await using (var db = Factory.CreateDbContext(companyId))
-        {
-            var rawMaterial = new StockItem { ItemType = StockItemType.RawMaterial, RefId = Guid.NewGuid(), UnitId = pcs, HoldingKind = HoldingKind.Lot };
-            db.StockItems.Add(rawMaterial);
-            await db.SaveChangesAsync();
-            rawMaterialId = rawMaterial.Id;
-        }
+        // Stock masters (WB-1.4.3): one of each, a priced stock-in, and an alert of the daily job.
+        var rawMaterialId = await CreateAsync(admin, "/v1/raw-materials", new { code = "RM-1", name = "Sample Material", unitId = pcs, categoryId = category, defaultSupplierId = supplierId });
+        var rawItemId = (await ExpectAsync(admin.GetAsync("/v1/raw-materials"), HttpStatusCode.OK)).GetProperty("items")[0].GetProperty("stockItemId").GetGuid();
+        Assert.NotEqual(Guid.Empty, rawMaterialId);
+        await CreateStockAsync(admin, new { stockItemId = rawItemId, lines = new[] { new { quantity = 10, unitCost = 5, supplierId } } });
+        await CreateAsync(admin, "/v1/packing-items", new { name = "Sample Box", kind = "box", unitId = pcs });
+        using var design = Upload("%PDF-1.7 sample"u8.ToArray(), "design.pdf", "label-design");
+        var designId = (await ExpectAsync(admin.PostAsync("/v1/files", design), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        await CreateAsync(admin, "/v1/labels", new { name = "Sample Label", productId, size = "1 kg", language = "English", unitId = pcs, designFileId = designId });
+        var rawItem = await ExpectAsync(admin.GetAsync($"/v1/stock/items/{rawItemId}"), HttpStatusCode.OK);
+        await ExpectAsync(
+            admin.PutAsJsonAsync($"/v1/stock/items/{rawItemId}/thresholds", new { minStockQty = 20, reorderQty = 20, version = rawItem.GetProperty("version").GetInt64() }),
+            HttpStatusCode.OK);
+        await RunAsync(StockAlertJob.JobName);
 
-        await CreateStockAsync(admin, new { stockItemId = rawMaterialId, lines = new[] { new { quantity = 10, unitCost = 5, supplierId } } });
         var role = await AddRoleAsync(companyId, "Stock clerk", "stock:view", "stock:edit");
         var clerk = await AsAsync(await AddStaffAsync(companyId, $"Clerk {companyId:N}", role));
         using var adjustment = new HttpRequestMessage(HttpMethod.Post, "/v1/stock/adjustments")

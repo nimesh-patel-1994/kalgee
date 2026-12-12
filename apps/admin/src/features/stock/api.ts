@@ -15,6 +15,32 @@ export type StockMovement = Schemas['StockMovement']
 export type StockAdjustment = Schemas['StockAdjustment']
 export type MovementSource = Schemas['MovementSource']
 export type AdjustmentStatus = Schemas['AdjustmentStatus']
+export type WastageReason = Schemas['WastageReason']
+export type WastageEntry = Schemas['WastageEntry']
+export type ExpiryEntry = Schemas['ExpiryEntry']
+export type ValuationItem = Schemas['StockValuation']['items'][number]
+
+export interface WastageListParams {
+  page: number
+  pageSize: number
+  from: string
+  to: string
+  itemType?: StockItemType
+  reason?: WastageReason
+}
+
+export interface ExpiryParams {
+  page: number
+  pageSize: number
+  withinDays: number
+  itemType?: StockItemType
+}
+
+export interface ValuationParams {
+  page: number
+  pageSize: number
+  itemType?: StockItemType
+}
 
 export interface StockListParams {
   itemType: StockItemType
@@ -44,6 +70,9 @@ export const stockKeys = {
   movements: (stockItemId: string, params: MovementParams) => ['stock', 'movements', stockItemId, params] as const,
   preview: (stockItemId: string, quantity: number, holdingId: string | undefined) => ['stock', 'preview', stockItemId, quantity, holdingId] as const,
   adjustments: (params: AdjustmentListParams) => ['stock', 'adjustments', params] as const,
+  wastage: (params: WastageListParams) => ['stock', 'wastage', params] as const,
+  expiry: (params: ExpiryParams) => ['stock', 'expiry', params] as const,
+  valuation: (params: ValuationParams) => ['stock', 'valuation', params] as const,
 }
 
 const LIST_FIELDS = 'name,code,unitCode,onHandQty,minStockQty,belowMinimum,nearestExpiry'
@@ -100,12 +129,38 @@ export function useStockAdjustmentsQuery(params: AdjustmentListParams) {
   })
 }
 
+export function useWastageQuery(params: WastageListParams, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: stockKeys.wastage(params),
+    queryFn: () => unwrap(apiClient.GET('/v1/stock/wastage', { params: { query: params } })),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useBatchExpiryQuery(params: ExpiryParams) {
+  return useQuery({
+    queryKey: stockKeys.expiry(params),
+    queryFn: () => unwrap(apiClient.GET('/v1/stock/expiry', { params: { query: params } })),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useValuationQuery(params: ValuationParams) {
+  return useQuery({
+    queryKey: stockKeys.valuation(params),
+    queryFn: () => unwrap(apiClient.GET('/v1/stock/valuation', { params: { query: params } })),
+    placeholderData: keepPreviousData,
+  })
+}
+
 function useStockMutation<Variables, Result>(mutationFn: (variables: Variables) => Promise<Result>) {
   const queryClient = useQueryClient()
   // A posting, whatever its outcome, re-reads the stock, the ledger and the approval inbox.
   return useMutation({
     mutationFn,
-    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: stockKeys.all }), queryClient.invalidateQueries({ queryKey: ['approvals'] })]),
+    // The stock masters show the quantity on hand too (UI-050 to UI-052).
+    onSettled: () => Promise.all([stockKeys.all, ['approvals'], ['stock-masters']].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   })
 }
 
@@ -119,6 +174,28 @@ export const useCreateAdjustmentMutation = () =>
   useStockMutation(({ body, idempotencyKey }: { body: Schemas['StockAdjustmentRequest']; idempotencyKey: string }) =>
     unwrap(apiClient.POST('/v1/stock/adjustments', { params: { header: { 'Idempotency-Key': idempotencyKey } }, body })),
   )
+
+export const useStockReceiptMutation = () =>
+  useStockMutation(({ body, idempotencyKey }: { body: Schemas['StockReceiptRequest']; idempotencyKey: string }) =>
+    unwrap(apiClient.POST('/v1/stock/receipts', { params: { header: { 'Idempotency-Key': idempotencyKey } }, body })),
+  )
+
+/** 201 posted, 202 waiting for approval: the answer's `status` tells which. */
+export const useRecordWastageMutation = () =>
+  useStockMutation(({ body, idempotencyKey }: { body: Schemas['WastageRequest']; idempotencyKey: string }) =>
+    unwrap(apiClient.POST('/v1/stock/wastage', { params: { header: { 'Idempotency-Key': idempotencyKey } }, body })),
+  )
+
+export function useThresholdsMutation(stockItemId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['StockThresholdsUpdate']) =>
+      unwrap(apiClient.PUT('/v1/stock/items/{stockItemId}/thresholds', { params: { path: { stockItemId } }, body })),
+    // The answer is the item as stored: the summary and its badge show it at once.
+    onSuccess: (item) => queryClient.setQueriesData<StockItemDetail>({ queryKey: ['stock', 'one', stockItemId] }, (old) => old && { ...old, ...item }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: stockKeys.all }),
+  })
+}
 
 /** The active suppliers to choose a lot's supplier from; undefined while loading or without `suppliers:view`. */
 export function useSupplierChoices(kind: 'batch' | 'lot') {

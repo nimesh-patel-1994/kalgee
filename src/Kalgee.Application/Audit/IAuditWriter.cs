@@ -11,6 +11,9 @@ public sealed record SecurityEvent(string Name, Guid? UserId, Guid? CompanyId)
     /// <summary>What the audit entry is about.</summary>
     public string EntityType { get; init; } = "user";
 
+    /// <summary>The record the entry is about, when it is not the user.</summary>
+    public Guid? EntityId { get; init; }
+
     public Guid? SessionId { get; init; }
 
     public string? MaskedIdentifier { get; init; }
