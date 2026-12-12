@@ -17,7 +17,8 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The integration suite alone runs for more than 20 minutes on a hosted runner.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -32,7 +33,7 @@ jobs:
       - name: Format check
         run: dotnet format Kalgee.sln --no-restore --verify-no-changes
       - name: Test (integration tests start PostgreSQL 17 with Testcontainers; Docker is on the runner)
-        run: dotnet test Kalgee.sln --no-build
+        run: dotnet test Kalgee.sln --no-build --blame-hang-timeout 5m --blame-hang-dump-type none
       - name: Database roles and migrations on a new database (as start.cmd does; dev-only credentials)
         env:
           ConnectionStrings__Migrations: Host=localhost;Port=5432;Database=kalgee_dev;Username=kalgee
