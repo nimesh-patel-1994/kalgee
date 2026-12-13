@@ -93,6 +93,12 @@ public enum UploadPurpose
 
     [JsonStringEnumMemberName("label-design")]
     LabelDesign,
+
+    [JsonStringEnumMemberName("delivery-photo")]
+    DeliveryPhoto,
+
+    [JsonStringEnumMemberName("purchase-bill")]
+    PurchaseBill,
 }
 
 /// <summary>The multipart body of <c>uploadFile</c>, for the OpenAPI document only: the endpoint reads it itself.</summary>

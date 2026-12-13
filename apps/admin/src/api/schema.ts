@@ -244,7 +244,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload a file (PH-1 purposes avatar, company-logo, product-image (WB-1.4.1), label-design (WB-1.4.3)); images up to 2 MB, PNG/JPEG/WebP by content; label-design also PDF up to 5 MB; a product-image gets 160 and 800 px renditions (24-megapixel decode limit) */
+        /** Upload a file (PH-1 purposes avatar, company-logo, product-image (WB-1.4.1), label-design (WB-1.4.3); PH-2 delivery-photo (WB-2.1.2), purchase-bill (WB-2.1.3)); images up to 2 MB, PNG/JPEG/WebP by content; label-design and purchase-bill also PDF up to 5 MB; product-image and delivery-photo get 160 and 800 px renditions (24-megapixel decode limit) */
         post: operations["uploadFile"];
         delete?: never;
         options?: never;
@@ -1250,7 +1250,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tax details, bank details (account number masked), invoice template and numbering, alerts, approval value, idle timeout, RMC basis, stock rules (read-only) */
+        /** Tax details, bank details (account number masked), invoice template and numbering, alerts, approval value, PO approval value (PH-2), idle timeout, RMC basis, stock rules (read-only) */
         get: operations["getCompanySettings"];
         put?: never;
         post?: never;
@@ -2282,6 +2282,428 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchase orders, newest first (TS-025.Q1); approval=pending feeds the Approvals page tab */
+        get: operations["listPurchaseOrders"];
+        put?: never;
+        /**
+         * Create a draft purchase order
+         * @description 422 `supplier-inactive`, `rate-not-in-tax-master`, `idempotency-key-reused`; 400 `duplicate-item` on lines
+         */
+        post: operations["createPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-orders/{purchaseOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PO with lines (ordered, received, billed, open), item code/SKU and barcode for scanning */
+        get: operations["getPurchaseOrder"];
+        /**
+         * Replace a draft (not while approval is pending)
+         * @description 422 `po-not-editable`, `supplier-inactive`, `rate-not-in-tax-master`
+         */
+        put: operations["updatePurchaseOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-orders/{purchaseOrderId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit: at or below the PO approval value (or by the Company Admin) approved at once (200); above it, staff get 202 and the PO stays draft with approval pending
+         * @description 422 `po-not-editable`, `idempotency-key-reused`
+         */
+        post: operations["submitPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-orders/{purchaseOrderId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending PO (Company Admin); body version = the PO version
+         * @description 409 `approval-already-decided`, `conflict-version`, `idempotency-in-progress`
+         */
+        post: operations["approvePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-orders/{purchaseOrderId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending PO with a note (3-500); the PO returns to an editable draft
+         * @description 409 `approval-already-decided`, `conflict-version`
+         */
+        post: operations["rejectPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-orders/{purchaseOrderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a draft (no pending approval) or an approved PO with nothing received
+         * @description 422 `po-not-cancellable`
+         */
+        post: operations["cancelPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alerts/{alertId}/purchase-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft PO from an open low-stock alert (item, supplier, quantity and rate filled); a second call returns the existing draft (200)
+         * @description 422 `alert-not-open`, `supplier-required`, `supplier-inactive`
+         */
+        post: operations["createPurchaseOrderFromAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/goods-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goods receipts, newest first (TS-026.Q1) */
+        get: operations["listGoodsReceipts"];
+        put?: never;
+        /**
+         * Receive goods against an approved PO: each line becomes a lot (raw material, packing, label) or batch (finished goods) with a purchase movement; never above the open quantity
+         * @description 422 `po-not-receivable`, `receipt-exceeds-open-quantity` (extensions `purchaseOrderLineId`, `open`, `requested`), `image-in-use`, `idempotency-key-reused`; 409 `stock-busy`, `holding-number-taken`, `idempotency-in-progress`
+         */
+        post: operations["createGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/goods-receipts/{goodsReceiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GRN with lines (holding number, quantity, unit cost, billed) and photos */
+        get: operations["getGoodsReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/goods-receipts/{goodsReceiptId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach own delivery-photo files (at most 10 per GRN)
+         * @description 422 `too-many-photos`, `image-in-use`
+         */
+        post: operations["addGoodsReceiptPhotos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/goods-receipts/{goodsReceiptId}/bill-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prefill for a bill on this GRN: unbilled lines with PO rate and the product tax rate */
+        get: operations["getGoodsReceiptBillDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchase bills, newest first (TS-027.Q1) */
+        get: operations["listPurchaseBills"];
+        put?: never;
+        /**
+         * Enter a supplier bill with input GST per line; on a GRN no stock is added (billed quantity recorded, lot takes the bill rate); without a GRN each line creates a lot or batch
+         * @description 409 `bill-number-taken`, `stock-busy`, `holding-number-taken`, `idempotency-in-progress`; 422 `grn-supplier-mismatch`, `bill-exceeds-received`, `supplier-inactive`, `rate-not-in-tax-master`, `idempotency-key-reused`
+         */
+        post: operations["createPurchaseBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-bills/{purchaseBillId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill with lines, stored tax rates and amounts, allocations, debit notes and outstanding */
+        get: operations["getPurchaseBill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-bills/{purchaseBillId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the attached supplier bill (own file of purpose purchase-bill)
+         * @description 409 `image-in-use`
+         */
+        put: operations["setPurchaseBillAttachment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/purchase-bills/{purchaseBillId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Printable A4 PDF of the entered bill (Content-Disposition attachment, `<number>.pdf`) */
+        get: operations["getPurchaseBillPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/debit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Debit notes (supplier returns), newest first */
+        get: operations["listDebitNotes"];
+        put?: never;
+        /**
+         * Return goods to the supplier against a bill: stock leaves the bill line's own lot or batch, tax reversed at the bill's rates, balance reduced
+         * @description 422 `return-exceeds-billed`, `insufficient-stock` (that lot or batch; nothing changes), `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`
+         */
+        post: operations["createDebitNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/debit-notes/{debitNoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Debit note with lines and tax */
+        get: operations["getDebitNote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier payments, newest first, with unallocated amount */
+        get: operations["listSupplierPayments"];
+        put?: never;
+        /**
+         * Record a full, partial or advance payment with mode; optional allocations to open bills; the rest stays unallocated (advance)
+         * @description 422 `allocation-exceeds-outstanding`, `allocation-exceeds-payment`, `allocation-supplier-mismatch`, `idempotency-key-reused`; 409 `stock-busy` (bill lock), `idempotency-in-progress`
+         */
+        post: operations["createSupplierPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-payments/{supplierPaymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payment with its allocations */
+        get: operations["getSupplierPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-payments/{supplierPaymentId}/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle open bills of the same supplier from the payment's unallocated amount (advance)
+         * @description 422 `allocation-exceeds-outstanding`, `allocation-exceeds-payment`, `allocation-supplier-mismatch`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`
+         */
+        post: operations["allocateSupplierPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier ledger: opening balance, bills, payments and debit notes in the range with running balance (TS-028.Q1) */
+        get: operations["getSupplierLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payables/ageing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outstanding per supplier by days past due (not due, 1-30, 31-60, 61-90, over 90) and unallocated credit (TS-028.Q2) */
+        get: operations["getPayableAgeing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3231,6 +3653,11 @@ export interface components {
              * @description Stock adjustments above this value need approval (TS-017)
              */
             approvalValue: number;
+            /**
+             * Format: double
+             * @description PH-2 (TS-025, OQ-57): purchase orders whose grand total is above this value need approval; empty = approvalValue
+             */
+            poApprovalValue?: number | null;
             /** @description Empty means the platform default */
             idleTimeoutMinutes?: number | null;
             readonly effectiveIdleTimeoutMinutes: number;
@@ -3256,6 +3683,11 @@ export interface components {
             expiryAlertDays?: number[];
             /** Format: double */
             approvalValue?: number;
+            /**
+             * Format: double
+             * @description PH-2 (TS-025); null clears it
+             */
+            poApprovalValue?: number | null;
             idleTimeoutMinutes?: number | null;
             /** @enum {string} */
             rmcPriceBasis?: "latest" | "average" | "batch_actual";
@@ -4386,6 +4818,536 @@ export interface components {
             /** @default true */
             showName: boolean;
         };
+        /**
+         * Format: double
+         * @description Rupees per unit, at most 4 decimals
+         */
+        UnitRate: number;
+        /**
+         * Format: double
+         * @description A GST rate of the tax master (IGST value, e.g. 18); CGST and SGST are half each for intra-state supply
+         */
+        IgstRate: number;
+        /** @enum {string} */
+        SupplyType: "intra-state" | "inter-state";
+        LineTax: {
+            /** Format: double */
+            igstRate: number;
+            /** Format: double */
+            cgstRate: number;
+            /** Format: double */
+            sgstRate: number;
+            /** Format: double */
+            cgstAmount: number;
+            /** Format: double */
+            sgstAmount: number;
+            /** Format: double */
+            igstAmount: number;
+        };
+        /** @enum {string} */
+        PurchaseOrderStatus: "draft" | "approved" | "partly-received" | "closed" | "cancelled";
+        PurchaseOrderLineWrite: {
+            /** Format: uuid */
+            stockItemId: string;
+            quantity: components["schemas"]["Quantity"];
+            rate: components["schemas"]["UnitRate"];
+            igstRate: components["schemas"]["IgstRate"];
+        };
+        PurchaseOrderWrite: {
+            /** Format: uuid */
+            supplierId: string;
+            /**
+             * Format: date
+             * @description Default company today
+             */
+            orderDate?: string | null;
+            /**
+             * Format: date
+             * @description On or after orderDate
+             */
+            expectedDate?: string | null;
+            notes?: string | null;
+            lines: components["schemas"]["PurchaseOrderLineWrite"][];
+        };
+        PurchaseOrderUpdate: components["schemas"]["PurchaseOrderWrite"] & components["schemas"]["VersionOnly"];
+        PurchaseOrderFromAlert: {
+            /**
+             * Format: uuid
+             * @description Required when the item has no default supplier
+             */
+            supplierId?: string | null;
+        };
+        PurchaseOrderLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            stockItemId: string;
+            itemType: components["schemas"]["StockItemType"];
+            itemName: string;
+            /** @description SKU (finished goods) or code (raw material) */
+            itemCode?: string | null;
+            barcode?: string | null;
+            /** @enum {string} */
+            holdingKind?: "batch" | "lot";
+            unitCode: string;
+            unitDecimals?: number;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            rate: number;
+            /** Format: double */
+            taxable: number;
+            tax: components["schemas"]["LineTax"];
+            /** Format: double */
+            receivedQty: number;
+            /** Format: double */
+            billedQty: number;
+            /** Format: double */
+            openQty: number;
+        };
+        PurchaseOrderSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example PO/2627/00001 */
+            number: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            /** Format: date */
+            orderDate: string;
+            /** Format: date */
+            expectedDate?: string | null;
+            status: components["schemas"]["PurchaseOrderStatus"];
+            /** @enum {string} */
+            approval: "none" | "pending" | "rejected";
+            /** Format: double */
+            grandTotal: number;
+            version: components["schemas"]["Version"];
+        };
+        PurchaseOrder: components["schemas"]["PurchaseOrderSummary"] & {
+            supplyType: components["schemas"]["SupplyType"];
+            notes?: string | null;
+            rejectionNote?: string | null;
+            requestedByName?: string | null;
+            /** Format: uuid */
+            sourceAlertId?: string | null;
+            /** Format: double */
+            subtotal: number;
+            /** Format: double */
+            taxTotal: number;
+            lines: components["schemas"]["PurchaseOrderLine"][];
+        };
+        PagePurchaseOrder: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["PurchaseOrderSummary"][];
+        };
+        /** @description New lot (raw material, packing, label: number and expiry optional) or batch (finished goods: expiryDate required, sellingPrice <= mrp, mrp defaults to the product) */
+        PurchaseHoldingInput: {
+            /** @description Empty: B-/L-<yyMMdd>-<n> */
+            number?: string | null;
+            /** Format: date */
+            manufacturedOn?: string | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            sellingPrice?: components["schemas"]["Money"] | null;
+            mrp?: components["schemas"]["Money"] | null;
+        };
+        GoodsReceiptLineWrite: {
+            /** Format: uuid */
+            purchaseOrderLineId: string;
+            quantity: components["schemas"]["Quantity"];
+            holding?: components["schemas"]["PurchaseHoldingInput"];
+        };
+        GoodsReceiptCreate: {
+            /** Format: uuid */
+            purchaseOrderId: string;
+            /**
+             * Format: date
+             * @description Default company today; not in the future
+             */
+            receivedOn?: string | null;
+            challanNumber?: string | null;
+            notes?: string | null;
+            photoFileIds?: string[];
+            lines: components["schemas"]["GoodsReceiptLineWrite"][];
+        };
+        GoodsReceiptLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            purchaseOrderLineId: string;
+            /** Format: uuid */
+            stockItemId: string;
+            itemName: string;
+            unitCode: string;
+            /** Format: double */
+            quantity: number;
+            /**
+             * Format: double
+             * @description Current cost of the holding (PO rate until billed, then the bill rate)
+             */
+            unitCost: number;
+            /** Format: uuid */
+            holdingId: string;
+            /** @enum {string} */
+            holdingKind?: "batch" | "lot";
+            holdingNumber: string;
+            /** Format: date */
+            expiryDate?: string | null;
+            /** Format: double */
+            billedQty: number;
+        };
+        GoodsReceiptSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example GRN/2627/00001 */
+            number: string;
+            /** Format: uuid */
+            purchaseOrderId: string;
+            purchaseOrderNumber: string;
+            supplierName: string;
+            /** Format: date */
+            receivedOn: string;
+            fullyBilled?: boolean;
+        };
+        GoodsReceipt: components["schemas"]["GoodsReceiptSummary"] & {
+            challanNumber?: string | null;
+            notes?: string | null;
+            receivedByName?: string | null;
+            photos: components["schemas"]["FileRef"][];
+            lines: components["schemas"]["GoodsReceiptLine"][];
+        };
+        PageGoodsReceipt: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["GoodsReceiptSummary"][];
+        };
+        FileIdList: {
+            fileIds: string[];
+        };
+        /** @description On a GRN bill: goodsReceiptLineId (stockItemId and holding not accepted). Direct bill: stockItemId and holding. */
+        PurchaseBillLineWrite: {
+            /** Format: uuid */
+            goodsReceiptLineId?: string | null;
+            /** Format: uuid */
+            stockItemId?: string | null;
+            holding?: components["schemas"]["PurchaseHoldingInput"];
+            quantity: components["schemas"]["Quantity"];
+            rate: components["schemas"]["UnitRate"];
+            /** @description Amount, at most quantity x rate */
+            discount?: components["schemas"]["Money"];
+            igstRate: components["schemas"]["IgstRate"];
+        };
+        PurchaseBillCreate: {
+            /** Format: uuid */
+            supplierId: string;
+            /** @description Unique per supplier (case-insensitive) */
+            supplierBillNumber: string;
+            /**
+             * Format: date
+             * @description Not in the future
+             */
+            billDate: string;
+            /** Format: uuid */
+            goodsReceiptId?: string | null;
+            /** Format: uuid */
+            attachmentFileId?: string | null;
+            freight?: components["schemas"]["Money"];
+            freightIgstRate?: components["schemas"]["IgstRate"];
+            otherCharges?: components["schemas"]["Money"];
+            otherChargesIgstRate?: components["schemas"]["IgstRate"];
+            /**
+             * Format: double
+             * @default 0
+             */
+            roundOff: number;
+            lines: components["schemas"]["PurchaseBillLineWrite"][];
+        };
+        PurchaseBillLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            stockItemId: string;
+            itemName: string;
+            hsnCode?: string | null;
+            unitCode: string;
+            /** Format: uuid */
+            goodsReceiptLineId?: string | null;
+            /** Format: uuid */
+            holdingId?: string | null;
+            holdingNumber?: string | null;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            rate: number;
+            /** Format: double */
+            discount: number;
+            /** Format: double */
+            netRate: number;
+            /** Format: double */
+            taxable: number;
+            tax: components["schemas"]["LineTax"];
+            /** Format: double */
+            returnedQty: number;
+        };
+        PurchaseBillSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example PB/2627/00001 */
+            number: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            supplierBillNumber: string;
+            /** Format: date */
+            billDate: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: uuid */
+            goodsReceiptId?: string | null;
+            /** Format: double */
+            grandTotal: number;
+            /** Format: double */
+            outstanding: number;
+        };
+        PurchaseBill: components["schemas"]["PurchaseBillSummary"] & {
+            supplierGstin?: string | null;
+            supplierStateCode?: string;
+            supplyType: components["schemas"]["SupplyType"];
+            goodsReceiptNumber?: string | null;
+            /** Format: double */
+            subtotal: number;
+            /** Format: double */
+            freight: number;
+            freightTax?: components["schemas"]["LineTax"];
+            /** Format: double */
+            otherCharges: number;
+            otherChargesTax?: components["schemas"]["LineTax"];
+            /** Format: double */
+            cgstTotal: number;
+            /** Format: double */
+            sgstTotal: number;
+            /** Format: double */
+            igstTotal: number;
+            /** Format: double */
+            roundOff: number;
+            /** Format: double */
+            paidAmount: number;
+            /** Format: double */
+            debitNoteTotal: number;
+            attachment?: components["schemas"]["FileRef"] | null;
+            lines: components["schemas"]["PurchaseBillLine"][];
+        };
+        PagePurchaseBill: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["PurchaseBillSummary"][];
+        };
+        PurchaseBillDraft: {
+            /** Format: uuid */
+            goodsReceiptId: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplyType: components["schemas"]["SupplyType"];
+            lines: {
+                /** Format: uuid */
+                goodsReceiptLineId: string;
+                itemName: string;
+                unitCode: string;
+                /** Format: double */
+                unbilledQty: number;
+                /** Format: double */
+                poRate: number;
+                /**
+                 * Format: double
+                 * @description The product rate (finished goods) or the PO line rate
+                 */
+                igstRate: number;
+            }[];
+        };
+        BillAttachment: {
+            /** Format: uuid */
+            fileId: string;
+            version: components["schemas"]["Version"];
+        };
+        DebitNoteCreate: {
+            /** Format: uuid */
+            purchaseBillId: string;
+            /**
+             * Format: date
+             * @description Default company today
+             */
+            noteDate?: string | null;
+            reason: string;
+            lines: {
+                /** Format: uuid */
+                purchaseBillLineId: string;
+                quantity: components["schemas"]["Quantity"];
+            }[];
+        };
+        DebitNote: {
+            /** Format: uuid */
+            id: string;
+            /** @example DN/2627/00001 */
+            number: string;
+            /** Format: uuid */
+            purchaseBillId: string;
+            purchaseBillNumber: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            /** Format: date */
+            noteDate: string;
+            reason: string;
+            /** Format: double */
+            taxableTotal: number;
+            /** Format: double */
+            cgstTotal: number;
+            /** Format: double */
+            sgstTotal: number;
+            /** Format: double */
+            igstTotal: number;
+            /** Format: double */
+            grandTotal: number;
+            lines: {
+                /** Format: uuid */
+                purchaseBillLineId: string;
+                itemName: string;
+                holdingNumber: string;
+                /** Format: double */
+                quantity: number;
+                /** Format: double */
+                netRate: number;
+                /** Format: double */
+                taxable: number;
+                tax: components["schemas"]["LineTax"];
+            }[];
+        };
+        PageDebitNote: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DebitNote"][];
+        };
+        /** @enum {string} */
+        PaymentMode: "cash" | "upi" | "card" | "bank" | "cheque";
+        AllocationWrite: {
+            /** Format: uuid */
+            purchaseBillId: string;
+            /** Format: double */
+            amount: number;
+        };
+        SupplierPaymentCreate: {
+            /** Format: uuid */
+            supplierId: string;
+            /**
+             * Format: date
+             * @description Default company today; not in the future
+             */
+            paidOn?: string | null;
+            /** Format: double */
+            amount: number;
+            mode: components["schemas"]["PaymentMode"];
+            reference?: string | null;
+            note?: string | null;
+            allocations?: components["schemas"]["AllocationWrite"][];
+        };
+        AllocationRequest: {
+            allocations: components["schemas"]["AllocationWrite"][];
+        };
+        SupplierPayment: {
+            /** Format: uuid */
+            id: string;
+            /** @example PAY/2627/00001 */
+            number: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            /** Format: date */
+            paidOn: string;
+            /** Format: double */
+            amount: number;
+            mode: components["schemas"]["PaymentMode"];
+            reference?: string | null;
+            note?: string | null;
+            /** Format: double */
+            allocatedAmount: number;
+            /** Format: double */
+            unallocatedAmount: number;
+            allocations: {
+                /** Format: uuid */
+                purchaseBillId: string;
+                purchaseBillNumber: string;
+                /** Format: double */
+                amount: number;
+                /** Format: date-time */
+                allocatedAt: string;
+            }[];
+        };
+        PageSupplierPayment: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SupplierPayment"][];
+        };
+        SupplierLedger: components["schemas"]["PageMeta"] & {
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            /**
+             * Format: double
+             * @description Positive = payable to the supplier
+             */
+            openingBalance: number;
+            /** Format: double */
+            closingBalance: number;
+            items: {
+                /** Format: date */
+                date: string;
+                /** @enum {string} */
+                documentType: "bill" | "payment" | "debit-note";
+                /** Format: uuid */
+                documentId: string;
+                number: string;
+                /** @description Supplier bill number or payment reference */
+                reference?: string | null;
+                /**
+                 * Format: double
+                 * @description Payments and debit notes
+                 */
+                debit: number;
+                /**
+                 * Format: double
+                 * @description Bills
+                 */
+                credit: number;
+                /** Format: double */
+                balance: number;
+            }[];
+        };
+        PayableAgeing: components["schemas"]["PageMeta"] & {
+            /** Format: date */
+            asOf: string;
+            totals: components["schemas"]["AgeingRow"];
+            items: components["schemas"]["AgeingRow"][];
+        };
+        AgeingRow: {
+            /**
+             * Format: uuid
+             * @description Null on the totals row
+             */
+            supplierId?: string | null;
+            supplierName?: string | null;
+            /** Format: double */
+            notDue: number;
+            /** Format: double */
+            days1To30: number;
+            /** Format: double */
+            days31To60: number;
+            /** Format: double */
+            days61To90: number;
+            /** Format: double */
+            over90: number;
+            /**
+             * Format: double
+             * @description Unallocated payments and debit-note excess
+             */
+            unallocatedCredit: number;
+            /**
+             * Format: double
+             * @description Sum of buckets minus unallocated credit
+             */
+            net: number;
+        };
     };
     responses: {
         /** @description `validation-failed` with field errors */
@@ -4471,6 +5433,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Purchasing business rule refused (PH-2, TS-025 to TS-028); the operation description lists its codes. Nothing is saved or posted. */
+        PurchaseRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         Page: number;
@@ -4511,6 +5482,11 @@ export interface components {
         PackingItemId: string;
         LabelId: string;
         AlertId: string;
+        PurchaseOrderId: string;
+        GoodsReceiptId: string;
+        PurchaseBillId: string;
+        DebitNoteId: string;
+        SupplierPaymentId: string;
         ImportEntity: "categories" | "brands" | "units" | "suppliers" | "products";
         ConversionId: string;
         FeatureCode: components["schemas"]["FeatureCode"];
@@ -4958,7 +5934,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    purpose: "avatar" | "company-logo" | "product-image" | "label-design";
+                    purpose: "avatar" | "company-logo" | "product-image" | "label-design" | "delivery-photo" | "purchase-bill";
                 };
             };
         };
@@ -10491,6 +11467,873 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listPurchaseOrders: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                status?: components["schemas"]["PurchaseOrderStatus"];
+                approval?: "none" | "pending" | "rejected";
+                supplierId?: string;
+                sort?: "-orderDate" | "orderDate" | "expectedDate" | "-expectedDate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagePurchaseOrder"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; a retry with the same key and body replays the first result (kept 7 days) */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderWrite"];
+            };
+        };
+        responses: {
+            /** @description Draft created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    getPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PO */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    updatePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    submitPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionOnly"];
+            };
+        };
+        responses: {
+            /** @description Approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Waiting for the Company Admin */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    approvePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+        };
+    };
+    rejectPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+        };
+    };
+    cancelPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionOnly"];
+            };
+        };
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    createPurchaseOrderFromAlert: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; a retry with the same key and body replays the first result (kept 7 days) */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                alertId: components["parameters"]["AlertId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderFromAlert"];
+            };
+        };
+        responses: {
+            /** @description Existing draft for this alert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Draft created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    listGoodsReceipts: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                purchaseOrderId?: string;
+                supplierId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageGoodsReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoodsReceiptCreate"];
+            };
+        };
+        responses: {
+            /** @description Received */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    getGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goodsReceiptId: components["parameters"]["GoodsReceiptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GRN */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    addGoodsReceiptPhotos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goodsReceiptId: components["parameters"]["GoodsReceiptId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileIdList"];
+            };
+        };
+        responses: {
+            /** @description GRN */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    getGoodsReceiptBillDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goodsReceiptId: components["parameters"]["GoodsReceiptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft (not stored) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseBillDraft"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    listPurchaseBills: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                supplierId?: string;
+                status?: "open" | "paid" | "all";
+                fromDate?: string;
+                toDate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagePurchaseBill"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createPurchaseBill: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseBillCreate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseBill"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    getPurchaseBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseBillId: components["parameters"]["PurchaseBillId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bill */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseBill"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    setPurchaseBillAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseBillId: components["parameters"]["PurchaseBillId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillAttachment"];
+            };
+        };
+        responses: {
+            /** @description Bill */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseBill"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+        };
+    };
+    getPurchaseBillPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseBillId: components["parameters"]["PurchaseBillId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    listDebitNotes: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                supplierId?: string;
+                purchaseBillId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDebitNote"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createDebitNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Saved and posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNote"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    getDebitNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                debitNoteId: components["parameters"]["DebitNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Debit note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNote"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    listSupplierPayments: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                supplierId?: string;
+                unallocatedOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSupplierPayment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createSupplierPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierPaymentCreate"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPayment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    getSupplierPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierPaymentId: components["parameters"]["SupplierPaymentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPayment"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    allocateSupplierPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                supplierPaymentId: components["parameters"]["SupplierPaymentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Payment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPayment"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["PurchaseRefused"];
+        };
+    };
+    getSupplierLedger: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Default 30 days ago; range at most 366 days */
+                fromDate?: string;
+                /** @description Inclusive; default today */
+                toDate?: string;
+            };
+            header?: never;
+            path: {
+                supplierId: components["parameters"]["SupplierId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ledger */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierLedger"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    getPayableAgeing: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Default company today */
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ageing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayableAgeing"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
 }

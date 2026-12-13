@@ -5,6 +5,33 @@
 > of truth for scope.
 
 
+## 2026-12-13 15:30: upload purposes added (CHG-132)
+- The contract test passes again; this closes item (1) of the entry below. WB-2.1.2 must still re-encode delivery photos (SEC-BE-025). Nothing committed.
+
+## 2026-12-13 15:11: WB-2.1.1 DONE (CHG-131)
+- Purchase orders built; Done-when PASS. Nothing committed; base 091aa80.
+- Waiting for the developer: (1) contract test red on upload purposes delivery-photo / purchase-bill: add them now or leave until WB-2.1.2/2.1.3; (2) commit and push.
+- Not done: independent tester; review of migration, screens, tests. Staff roles need purchase_orders permissions granted.
+- Next: `/dev-pipeline:batch next` (WB-2.1.2) in a fresh session after the weekly reset (2026-12-14 10:30), Docker running.
+
+## 2026-12-13: WB-2.1.1 ACTIVE
+- Developer chose to start before the weekly reset. Weekly 84% at start, stop new work at 93%. Backend first (BE-071 to BE-073, BE-T-166 to BE-T-172), then admin (UI-065 to UI-067). Base 091aa80, nothing committed.
+
+## 2026-12-13: MS-2.1 G2 approved (CHG-128)
+- Approved contract updated. Next: a fresh session, `/batch next` (WB-2.1.1) after the weekly reset (2026-12-14 10:30). Docker must be running. Nothing committed.
+
+## 2026-12-13 12:10: MS-2.1 specs written (CHG-127); waiting for G2
+- TS-025 to TS-029, BE-071 to BE-081, UI-065 to UI-073, 28 new contract operations; defaults OQ-55 to OQ-64. api-contract.approved.yaml not replaced yet. oasdiff not run (Docker off).
+- Next: developer approves G2, copy api-contract.yaml over api-contract.approved.yaml, then `/batch next` (WB-2.1.1) after the weekly reset. Weekly 84%. Nothing committed.
+
+## 2026-12-13: MS-2.1 batch files written (CHG-126); specs next
+- 5 batches per milestone kept. Next: developer approves the batches, then MS-2.1 specs and G2, then `/batch next` (WB-2.1.1) after the weekly reset.
+- Open for G2: bill on a GRN adds no stock; receipt over the PO quantity refused; lot takes the bill rate. Nothing committed.
+
+## 2026-12-13 11:50: PH-2 ACTIVE; waiting for the batch re-size decision (CHG-125)
+- Proposed: 4 work batches per milestone (3 build of about 8 points + integration), 20 to 16. Not applied; batch files are still outlines.
+- Next: after the answer, write the MS-2.1 batches in detail, then specs and G2. Weekly usage 81%, resets 2026-12-14 10:30; build starts after that. Nothing committed.
+
 ## 2026-12-13 11:34: PH-1 DELIVERED; next PH-2 (fresh session)
 - phase: PH-1 delivered, next: PH-2. Commits up to a2ef520 pushed; CI green. These close-out records are not committed.
 - Next, in a new session: `/phase next`: re-plan PH-2 with 11.1 points per batch (re-size needs the developer's OK), then G2 for the MS-2.1 specs.

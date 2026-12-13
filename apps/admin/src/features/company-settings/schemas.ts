@@ -50,6 +50,10 @@ export const alertSchema = z.object({
     .string()
     .trim()
     .refine((value) => /^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(value) && Number(value) <= 99_999_999, 'Enter an amount from 0 to 99999999 with at most 2 decimals.'),
+  poApprovalValue: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || (/^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(value) && Number(value) <= 99_999_999), 'Enter an amount from 0 to 99999999, or leave it empty.'),
 })
 export type AlertValues = z.infer<typeof alertSchema>
 

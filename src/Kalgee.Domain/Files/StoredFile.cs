@@ -13,6 +13,8 @@ public sealed class StoredFile : AuditedEntity
     public const string PurposeCompanyLogo = "company-logo";
     public const string PurposeProductImage = "product-image";
     public const string PurposeLabelDesign = "label-design";
+    public const string PurposeDeliveryPhoto = "delivery-photo";
+    public const string PurposePurchaseBill = "purchase-bill";
 
     public Guid? CompanyId { get; init; }
 

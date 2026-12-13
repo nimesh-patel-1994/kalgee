@@ -138,13 +138,13 @@ public static class IdempotencyFilterExtensions
     }
 
     /// <summary>
-    /// A stock posting: the key is required, the service completes it in its transaction (<c>IIdempotencyContext</c>) and a stale
+    /// A stock posting: the key is required (<paramref name="required"/> false where the contract makes it optional), the service completes it in its transaction (<c>IIdempotencyContext</c>) and a stale
     /// unfinished record of the same request may be taken over (TS-017 MS-1.4 step 8, SEC-BE-019).
     /// </summary>
-    public static RouteHandlerBuilder WithPostingIdempotency(this RouteHandlerBuilder builder)
+    public static RouteHandlerBuilder WithPostingIdempotency(this RouteHandlerBuilder builder, bool required = true)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        return builder.WithMetadata(new IdempotencyKeyAccepted(Required: true, CompletesInTransaction: true))
+        return builder.WithMetadata(new IdempotencyKeyAccepted(required, CompletesInTransaction: true))
             .AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
     }
 }

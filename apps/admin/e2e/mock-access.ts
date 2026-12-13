@@ -24,6 +24,7 @@ const modules: Schemas['Module'][] = [
   { code: 'packing_items', name: 'Packing items', allowedActions: ['view', 'create', 'edit'] },
   { code: 'labels', name: 'Labels', allowedActions: ['view', 'create', 'edit'] },
   { code: 'alerts', name: 'Alerts', allowedActions: ['view', 'edit'] },
+  { code: 'purchase_orders', name: 'Purchase orders', allowedActions: ['view', 'create', 'edit'] },
 ]
 
 /** The Company Admin's role holds everything except `export`. */
@@ -41,10 +42,10 @@ export interface StaffAccount {
 
 const COMPANY_ADMIN_ACTOR: Pick<Schemas['AuditEntry'], 'actorName' | 'actorRoleKind' | 'viaImpersonation'> = { actorName: 'Asha Verma', actorRoleKind: 'company_admin' }
 
-/** `salesStock`: the Sales role may also view and adjust stock (WB-1.4.2). */
-export function accessMock({ salesStock = false }: { salesStock?: boolean } = {}) {
+/** `salesStock`: the Sales role may also view and adjust stock (WB-1.4.2). `buyer`: and raise purchase orders from alerts (WB-2.1.1). */
+export function accessMock({ salesStock = false, buyer = false }: { salesStock?: boolean; buyer?: boolean } = {}) {
   const roles: Schemas['Role'][] = [
-    { id: uuid(3, 1), name: 'Sales', description: 'Counter sales team', isSystem: false, userCount: 1, permissions: [{ module: 'products', actions: ['view'] }, ...(salesStock ? [{ module: 'stock', actions: ['view' as const, 'edit' as const] }] : [])], version: 1 },
+    { id: uuid(3, 1), name: 'Sales', description: 'Counter sales team', isSystem: false, userCount: 1, permissions: [{ module: 'products', actions: ['view'] }, ...(salesStock ? [{ module: 'stock', actions: ['view' as const, 'edit' as const] }] : []), ...(buyer ? [{ module: 'alerts', actions: ['view' as const] }, { module: 'purchase_orders', actions: ['view' as const, 'create' as const, 'edit' as const] }] : [])], version: 1 },
   ]
   const staff: StaffAccount[] = [
     {

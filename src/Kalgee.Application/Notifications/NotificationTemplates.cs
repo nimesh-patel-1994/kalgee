@@ -90,6 +90,32 @@ public static class NotificationTemplates
         Link = "/alerts",
     };
 
+    public static NotificationContent PurchaseOrderApprovalRequested(
+        Guid requestId, Guid purchaseOrderId, string requesterName, string number, string supplierName, decimal amount) => new(
+        NotificationType.ApprovalRequested,
+        "Purchase order waiting for approval",
+        Cut(string.Create(CultureInfo.InvariantCulture, $"{Cut(requesterName, 100)} asks to approve {number} to {Cut(supplierName, 200)} (value ₹{amount:#,##0.00})."), MaxBodyLength),
+        $"approval:{requestId}:requested")
+        {
+            Link = $"/purchasing/orders/{purchaseOrderId}",
+        };
+
+    public static NotificationContent PurchaseOrderDecided(
+        Guid requestId, Guid purchaseOrderId, bool approved, string number, string supplierName, decimal amount, string? note)
+    {
+        var word = approved ? "approved" : "rejected";
+        var body = string.Create(CultureInfo.InvariantCulture, $"Your purchase order {number} to {Cut(supplierName, 200)} (value ₹{amount:#,##0.00}) was {word}.");
+        if (!approved && !string.IsNullOrWhiteSpace(note))
+        {
+            body += $" Note: {Cut(note, 500)}";
+        }
+
+        return new(NotificationType.ApprovalDecided, $"Purchase order {word}", Cut(body, MaxBodyLength), $"approval:{requestId}:decided")
+        {
+            Link = $"/purchasing/orders/{purchaseOrderId}",
+        };
+    }
+
     private static string Describe(AdjustmentSummary a) => string.Create(
         CultureInfo.InvariantCulture,
         $"{(a.Direction == AdjustmentDirection.Add ? "add" : "reduce")} {a.Quantity:0.###} {a.UnitCode} of {Cut(a.ItemName, 200)} (value ₹{a.Value:#,##0.00})");

@@ -2,6 +2,44 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-132 - 2026-12-13 15:30 - Upload purposes delivery-photo and purchase-bill
+- Added ahead of WB-2.1.2 / 2.1.3 (developer approved) so the contract test passes: permissions goods_receipts:create and purchase_bills:create, PDF allowed for purchase-bill only, migration Ms21PurchaseUploadPurposes, one test (SEC-BE-025).
+- Still for WB-2.1.2 (SEC-BE-025): re-encode the stored delivery photo (the original is kept as uploaded, like product images); attaching files to receipts and bills, and the orphan clean-up references.
+
+## CHG-131 - 2026-12-13 15:11 - WB-2.1.1 purchase orders closed out
+- TS-025, BE-071 to BE-073, UI-065 to UI-067: IMPLEMENTED. Done-when PASS (batch tests, architecture, admin unit 529, journeys, lint, typecheck).
+- Fixed: the edit form lost the GST rate of an intra-state line (found in review); the purchase order notification link; the onboarding journey label lookup.
+- Known red: OpenApiContractTests.GeneratedDocument_ImplementedOperations_MatchTheContract (upload purposes delivery-photo and purchase-bill are WB-2.1.2 / 2.1.3 scope). CI will fail on it.
+- Not done: independent tester run; review of the migration, screens and tests. Full integration run of 621: 615 passed, 6 failed (5 passed on rerun or after fix, 1 is the known red).
+
+## CHG-130 - 2026-12-13 13:48 - WB-2.1.1 admin UI started
+
+- UI-065, UI-066, UI-067: NEW -> IN-PROGRESS (admin build; src/api/schema.ts regenerated from the contract)
+
+## CHG-129 - 2026-12-13 12:29 - WB-2.1.1 backend started
+- BE-071, BE-072, BE-073: NEW → IN-PROGRESS (purchase orders with approval, draft from alert; migration `Ms21PurchaseOrders`).
+
+## CHG-128 - 2026-12-13 - G2 approved for MS-2.1
+- The developer approved the MS-2.1 specs and the defaults OQ-55 to OQ-64.
+- api-contract.yaml copied over api-contract.approved.yaml. oasdiff not run locally (Docker off).
+
+## CHG-127 - 2026-12-13 12:05 - MS-2.1 Purchasing specs written (waiting for G2)
+- tech-spec.md: TS-025 to TS-029 NEW (@PH-2, @WB-2.1.1 to @WB-2.1.5), shared MS-2.1 rules, section 3.8 (tables, indexes, queries, migrations `Ms21PurchaseOrders`, `Ms21GoodsReceipts`, `Ms21PurchaseBills`, `Ms21PayablesAndReturns`), D-1 (developer decisions 1 to 4), OQ-55 to OQ-64, three risk rows.
+- api-contract.yaml: tag Purchasing; 28 operations NEW (listPurchaseOrders … getPayableAgeing); uploadFile, getCompanySettings, updateCompanySettings CHANGED (new upload purposes, optional `poApprovalValue`; additive only); response PurchaseRefused; purchasing schemas. `api-contract.approved.yaml` untouched.
+- backend-scope.md: BE-071 to BE-081, BE-T-166 to BE-T-194, BE-REV-033 to BE-REV-035 NEW.
+- ui-scope.md: UI-065 to UI-073, UI-T-087 to UI-T-098, UI-REV-023, J-9 and batch journeys NEW; screens and menu rows.
+- security.md: threat rows, SEC-BE-023 to SEC-BE-025, SEC-UI-010 NEW; verification rows.
+- traceability.md: REQ-038, REQ-039, REQ-040, REQ-079 rows filled (status unchanged, NEW).
+- Batch files WB-2.1.1 to WB-2.1.4: "Scope items" section and backend test IDs in "Done when"; WB-2.1.3 open point settled by decision 4.
+
+## CHG-126 - 2026-12-13 - MS-2.1 batches written in detail
+- The developer kept 5 work batches per milestone; no re-size.
+- WB-2.1.1 to WB-2.1.5: OUTLINE → PLANNED with requirements, deliverables, acceptance criteria and Done-when. Test IDs follow with the specs.
+
+## CHG-125 - 2026-12-13 11:50 - PH-2 started (/phase next)
+- PH-2: PLANNED → ACTIVE in docs/phases.md, Initial-Requirement/README.md and Phase-2/requirement.md. No code or spec change.
+- Proposed, waiting for the developer: PH-2 milestones from 5 work batches to 4 (20 to 16).
+
 ## CHG-124 - 2026-12-13 11:34 - Phase 1 accepted (gate G-P)
 - PH-1: PLANNED/ACTIVE → DELIVERED (accepted by the developer in chat after walking docs/demo/PH-1.md; CI green).
 

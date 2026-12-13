@@ -13,6 +13,7 @@ using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
 using Kalgee.Domain.Products;
+using Kalgee.Domain.Purchasing;
 using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Stock;
 using Kalgee.Domain.StockMasters;
@@ -80,6 +81,16 @@ public class AppDbContext : DbContext, IAppDbContext
         return await Database
             .SqlQuery<Guid>($"select id as \"Value\" from stock_items where company_id = {companyId} and id = any({ids}) order by id for update")
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> LockPurchaseOrderAsync(Guid companyId, Guid purchaseOrderId, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        var locked = await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from purchase_orders where company_id = {companyId} and id = {purchaseOrderId} for update")
+            .ToListAsync(cancellationToken);
+        return locked.Count > 0;
     }
 
     private static string ImportLockName(Guid jobId) => $"kalgee:import:{jobId}";
@@ -179,6 +190,10 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<StockAlert> Alerts => Set<StockAlert>();
 
     public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
+
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 

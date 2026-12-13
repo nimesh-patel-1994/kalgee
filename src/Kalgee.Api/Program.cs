@@ -14,6 +14,7 @@ using Kalgee.Api.Startup;
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Application.CompanySetup;
+using Kalgee.Domain.Approvals;
 using Kalgee.Domain.CompanySetup;
 using Kalgee.Infrastructure;
 using Kalgee.Infrastructure.Logging;
@@ -101,6 +102,16 @@ builder.Services.AddOpenApi(options =>
 
         return Task.CompletedTask;
     });
+    // The inbox lists stock requests only; purchase order approvals have their own operations (OQ-58).
+    options.AddSchemaTransformer((schema, context, _) =>
+    {
+        if (context.JsonTypeInfo.Type == typeof(ApprovalRequestType))
+        {
+            schema.Enum = [JsonValue.Create("stock-adjustment"), JsonValue.Create("stock-wastage")];
+        }
+
+        return Task.CompletedTask;
+    });
     options.CreateSchemaReferenceId = type =>
     {
         var name = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
@@ -174,6 +185,7 @@ app.MapImportExport();
 app.MapProducts();
 app.MapStock();
 app.MapStockMasters();
+app.MapPurchaseOrders();
 app.MapBarcodes();
 app.MapCompanySetup();
 app.MapStaff();

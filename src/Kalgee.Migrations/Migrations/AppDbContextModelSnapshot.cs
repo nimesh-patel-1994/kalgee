@@ -241,6 +241,22 @@ namespace Kalgee.Migrations.Migrations
                         new
                         {
                             AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "goods_receipts",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "goods_receipts",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
                             ModuleCode = "labels",
                             Action = "view",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -355,6 +371,62 @@ namespace Kalgee.Migrations.Migrations
                             AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
                             ModuleCode = "products",
                             Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "purchase_bills",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "purchase_bills",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "purchase_orders",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "purchase_orders",
+                            Action = "create",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "purchase_orders",
+                            Action = "edit",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "purchase_returns",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "purchase_returns",
+                            Action = "create",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -483,6 +555,22 @@ namespace Kalgee.Migrations.Migrations
                             AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
                             ModuleCode = "stock",
                             Action = "export",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "supplier_payments",
+                            Action = "view",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            AdminRoleId = new Guid("01900000-0000-7000-8000-000000000001"),
+                            ModuleCode = "supplier_payments",
+                            Action = "create",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -724,6 +812,41 @@ namespace Kalgee.Migrations.Migrations
                             AllowedActions = new[] { "view", "edit" },
                             Name = "Alerts",
                             SortOrder = 14
+                        },
+                        new
+                        {
+                            Code = "purchase_orders",
+                            AllowedActions = new[] { "view", "create", "edit" },
+                            Name = "Purchase orders",
+                            SortOrder = 15
+                        },
+                        new
+                        {
+                            Code = "goods_receipts",
+                            AllowedActions = new[] { "view", "create" },
+                            Name = "Goods receipts",
+                            SortOrder = 16
+                        },
+                        new
+                        {
+                            Code = "purchase_bills",
+                            AllowedActions = new[] { "view", "create" },
+                            Name = "Purchase bills",
+                            SortOrder = 17
+                        },
+                        new
+                        {
+                            Code = "purchase_returns",
+                            AllowedActions = new[] { "view", "create" },
+                            Name = "Purchase returns",
+                            SortOrder = 18
+                        },
+                        new
+                        {
+                            Code = "supplier_payments",
+                            AllowedActions = new[] { "view", "create" },
+                            Name = "Supplier payments",
+                            SortOrder = 19
                         });
                 });
 
@@ -1040,7 +1163,8 @@ namespace Kalgee.Migrations.Migrations
 
                     b.HasIndex("CompanyId", "RequestType", "EntityId")
                         .IsUnique()
-                        .HasDatabaseName("ux_approval_requests_company_type_entity");
+                        .HasDatabaseName("ux_approval_requests_company_type_entity")
+                        .HasFilter("status = 'pending'");
 
                     b.HasIndex("CompanyId", "Status", "RequestedAt")
                         .IsDescending(false, false, true)
@@ -1052,7 +1176,7 @@ namespace Kalgee.Migrations.Migrations
 
                             t.HasCheckConstraint("ck_approval_requests_status", "status in ('pending', 'approved', 'rejected', 'failed')");
 
-                            t.HasCheckConstraint("ck_approval_requests_type", "request_type in ('stock-adjustment', 'stock-wastage')");
+                            t.HasCheckConstraint("ck_approval_requests_type", "request_type in ('stock-adjustment', 'stock-wastage', 'purchase-order')");
                         });
                 });
 
@@ -1833,6 +1957,11 @@ namespace Kalgee.Migrations.Migrations
                         .HasColumnType("text")
                         .HasColumnName("invoice_template");
 
+                    b.Property<decimal?>("PoApprovalValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("po_approval_value");
+
                     b.Property<string>("RmcPriceBasis")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1870,6 +1999,8 @@ namespace Kalgee.Migrations.Migrations
                             t.HasCheckConstraint("ck_company_settings_idle", "idle_timeout_minutes between 5 and 240");
 
                             t.HasCheckConstraint("ck_company_settings_ifsc", "bank_ifsc ~ '^[A-Z]{4}0[A-Z0-9]{6}$'");
+
+                            t.HasCheckConstraint("ck_company_settings_po_approval_value", "po_approval_value >= 0");
 
                             t.HasCheckConstraint("ck_company_settings_prefix", "invoice_prefix ~ '^[A-Z0-9]{1,5}$'");
 
@@ -2018,7 +2149,7 @@ namespace Kalgee.Migrations.Migrations
 
                     b.ToTable("files", null, t =>
                         {
-                            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo', 'product-image', 'label-design')");
+                            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo', 'product-image', 'label-design', 'delivery-photo', 'purchase-bill')");
 
                             t.HasCheckConstraint("ck_files_size", "size_bytes > 0");
                         });
@@ -3334,6 +3465,250 @@ namespace Kalgee.Migrations.Migrations
                     b.ToTable("product_images", null, t =>
                         {
                             t.HasCheckConstraint("ck_product_images_sort", "sort_order between 0 and 7");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Purchasing.PurchaseOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("approval");
+
+                    b.Property<Guid?>("ApprovalRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_request_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("ExpectedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_date");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("number");
+
+                    b.Property<DateOnly>("OrderDate")
+                        .HasColumnType("date")
+                        .HasColumnName("order_date");
+
+                    b.Property<string>("RejectionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_note");
+
+                    b.Property<Guid?>("SourceAlertId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_alert_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("subtotal");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax_total");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_orders");
+
+                    b.HasIndex("ApprovalRequestId")
+                        .HasDatabaseName("ix_purchase_orders_approval_request_id");
+
+                    b.HasIndex("SourceAlertId")
+                        .HasDatabaseName("ix_purchase_orders_source_alert_id");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_purchase_orders_supplier_id");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_orders_company_number");
+
+                    b.HasIndex("CompanyId", "SourceAlertId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_orders_company_source_alert")
+                        .HasFilter("source_alert_id is not null and status <> 'cancelled'");
+
+                    b.HasIndex("CompanyId", "SupplierId", "OrderDate")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_purchase_orders_company_supplier");
+
+                    b.HasIndex("CompanyId", "Status", "OrderDate", "Id")
+                        .IsDescending(false, false, true, true)
+                        .HasDatabaseName("ix_purchase_orders_company_status_date");
+
+                    b.HasIndex(new[] { "CompanyId" }, "ix_purchase_orders_company_approval")
+                        .HasDatabaseName("ix_purchase_orders_company_approval")
+                        .HasFilter("approval = 'pending'");
+
+                    b.ToTable("purchase_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_orders_amounts", "subtotal >= 0 and tax_total >= 0 and grand_total >= 0");
+
+                            t.HasCheckConstraint("ck_purchase_orders_approval", "approval in ('none', 'pending', 'rejected')");
+
+                            t.HasCheckConstraint("ck_purchase_orders_expected_date", "expected_date is null or expected_date >= order_date");
+
+                            t.HasCheckConstraint("ck_purchase_orders_status", "status in ('draft', 'approved', 'partly-received', 'closed', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Purchasing.PurchaseOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("BilledQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("billed_qty");
+
+                    b.Property<decimal>("CgstRate")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("cgst_rate");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("IgstRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("igst_rate");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<decimal>("ReceivedQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("received_qty");
+
+                    b.Property<decimal>("SgstRate")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("sgst_rate");
+
+                    b.Property<Guid>("StockItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_item_id");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("Taxable")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("taxable");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_order_lines");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_purchase_order_lines_company_id");
+
+                    b.HasIndex("StockItemId")
+                        .HasDatabaseName("ix_purchase_order_lines_stock_item_id");
+
+                    b.HasIndex("PurchaseOrderId", "StockItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_order_lines_order_item");
+
+                    b.ToTable("purchase_order_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_order_lines_billed", "billed_qty >= 0 and billed_qty <= received_qty");
+
+                            t.HasCheckConstraint("ck_purchase_order_lines_quantity", "quantity > 0 and rate >= 0");
+
+                            t.HasCheckConstraint("ck_purchase_order_lines_received", "received_qty >= 0 and received_qty <= quantity");
                         });
                 });
 
@@ -6128,6 +6503,59 @@ namespace Kalgee.Migrations.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_product_images_products_product_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Purchasing.PurchaseOrder", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Approvals.ApprovalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_purchase_orders_approval_requests_approval_request_id");
+
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_orders_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Alerts.StockAlert", null)
+                        .WithMany()
+                        .HasForeignKey("SourceAlertId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_purchase_orders_alerts_source_alert_id");
+
+                    b.HasOne("Kalgee.Domain.Masters.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_orders_suppliers_supplier_id");
+                });
+
+            modelBuilder.Entity("Kalgee.Domain.Purchasing.PurchaseOrderLine", b =>
+                {
+                    b.HasOne("Kalgee.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_lines_companies_company_id");
+
+                    b.HasOne("Kalgee.Domain.Purchasing.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_lines_purchase_orders_purchase_order_id");
+
+                    b.HasOne("Kalgee.Domain.Stock.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_lines_stock_items_stock_item_id");
                 });
 
             modelBuilder.Entity("Kalgee.Domain.Stock.InventoryLot", b =>

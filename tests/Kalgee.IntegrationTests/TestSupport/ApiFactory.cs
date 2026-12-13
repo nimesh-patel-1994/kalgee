@@ -109,7 +109,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .Append(SchemaSql.CategoryDepthTriggers).Append(SchemaSql.TaxRateChangeGrants)
             .Append(SchemaSql.ImportGrants)
             .Append(SchemaSql.ProductIndexes).Append(SchemaSql.ProductGrants).Append(SchemaSql.StockEngine)
-            .Append(SchemaSql.StockMasters))
+            .Append(SchemaSql.StockMasters).Append(SchemaSql.PurchaseOrders))
         {
             await owner.Database.ExecuteSqlRawAsync(sql);
         }

@@ -70,12 +70,15 @@ export async function mockApi(
     mayExport = false,
     newCompany = false,
     stockStaff = false,
+    buyerStaff = false,
     productJourney = false,
   }: {
     /** J-8: products are imported from e2e/data, new ones get a stock item and the company usage counts them. */
     productJourney?: boolean
     /** The staff member's role (Sales) may also view and adjust stock (WB-1.4.2). */
     stockStaff?: boolean
+    /** The staff member's role may also raise purchase orders from low-stock alerts (WB-2.1.1). */
+    buyerStaff?: boolean
     /** The company a Super Admin creates starts empty, and its imports read the demo files of MS-1.3 (J-7). */
     newCompany?: boolean
     /** The signed-in user holds `export` on every module. */
@@ -88,7 +91,7 @@ export async function mockApi(
     planExpiredAtStaffLimit?: boolean
   } = {},
 ): Promise<MockApi> {
-  const access = accessMock({ salesStock: stockStaff })
+  const access = accessMock({ salesStock: stockStaff, buyer: buyerStaff })
   const platform = platformMock()
   const companies = companyMock({
     offboardingOpen: platform.openFor,

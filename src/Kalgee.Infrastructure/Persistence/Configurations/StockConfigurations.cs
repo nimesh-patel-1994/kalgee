@@ -145,7 +145,7 @@ internal sealed class ApprovalRequestConfiguration : IEntityTypeConfiguration<Ap
     {
         builder.ToTable("approval_requests", t =>
         {
-            t.HasCheckConstraint("ck_approval_requests_type", "request_type in ('stock-adjustment', 'stock-wastage')");
+            t.HasCheckConstraint("ck_approval_requests_type", "request_type in ('stock-adjustment', 'stock-wastage', 'purchase-order')");
             t.HasCheckConstraint("ck_approval_requests_status", "status in ('pending', 'approved', 'rejected', 'failed')");
             t.HasCheckConstraint("ck_approval_requests_amount", "amount >= 0");
         });
@@ -159,7 +159,9 @@ internal sealed class ApprovalRequestConfiguration : IEntityTypeConfiguration<Ap
         builder.HasOne<Company>().WithMany().HasForeignKey(r => r.CompanyId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(r => new { r.CompanyId, r.Status, r.RequestedAt }).IsDescending(false, false, true)
             .HasDatabaseName("ix_approval_requests_company_status_requested");
-        builder.HasIndex(r => new { r.CompanyId, r.RequestType, r.EntityId }).IsUnique().HasDatabaseName("ux_approval_requests_company_type_entity");
+        // One open request per record: a rejected purchase order that is submitted again gets a new one.
+        builder.HasIndex(r => new { r.CompanyId, r.RequestType, r.EntityId }).IsUnique().HasFilter("status = 'pending'")
+            .HasDatabaseName("ux_approval_requests_company_type_entity");
     }
 }
 

@@ -101,9 +101,10 @@ public sealed class FileService
     public async Task<FileRefDto> UploadAsync(string purpose, string originalName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(originalName);
-        if (purpose is not (StoredFile.PurposeAvatar or StoredFile.PurposeCompanyLogo or StoredFile.PurposeProductImage or StoredFile.PurposeLabelDesign))
+        if (purpose is not (StoredFile.PurposeAvatar or StoredFile.PurposeCompanyLogo or StoredFile.PurposeProductImage or StoredFile.PurposeLabelDesign
+            or StoredFile.PurposeDeliveryPhoto or StoredFile.PurposePurchaseBill))
         {
-            throw new ValidationFailedException("purpose", "purpose must be avatar, company-logo, product-image or label-design.");
+            throw new ValidationFailedException("purpose", "purpose must be avatar, company-logo, product-image, label-design, delivery-photo or purchase-bill.");
         }
 
         if (purpose == StoredFile.PurposeCompanyLogo && _currentUser.RoleKind is not (RoleKind.SuperAdmin or RoleKind.CompanyAdmin))
@@ -121,25 +122,36 @@ public sealed class FileService
             await EnsureMayUploadAsync(ModuleCatalogue.Labels, cancellationToken);
         }
 
+        if (purpose == StoredFile.PurposeDeliveryPhoto)
+        {
+            await EnsureMayUploadAsync(ModuleCatalogue.GoodsReceipts, cancellationToken);
+        }
+
+        if (purpose == StoredFile.PurposePurchaseBill)
+        {
+            await EnsureMayUploadAsync(ModuleCatalogue.PurchaseBills, cancellationToken);
+        }
+
         if (content.Length == 0)
         {
             throw new ValidationFailedException("file", "The file is empty.");
         }
 
-        // A design PDF is told by its first bytes and is never parsed or rendered (SEC-BE-021).
-        var isDesignPdf = purpose == StoredFile.PurposeLabelDesign && content.Span.StartsWith("%PDF-"u8);
-        var contentType = isDesignPdf
+        // A design or supplier bill PDF is told by its first bytes and is never parsed or rendered (SEC-BE-021).
+        var allowsPdf = purpose is StoredFile.PurposeLabelDesign or StoredFile.PurposePurchaseBill;
+        var isPdf = allowsPdf && content.Span.StartsWith("%PDF-"u8);
+        var contentType = isPdf
             ? PdfContentType
             : DetectImageType(content.Span) ?? throw new UnsupportedFileTypeException(
-                purpose == StoredFile.PurposeLabelDesign ? "Only PNG, JPEG and WebP images and PDF files are allowed." : "Only PNG, JPEG and WebP images are allowed.");
-        var maxBytes = isDesignPdf ? MaxPdfBytes : MaxImageBytes;
+                allowsPdf ? "Only PNG, JPEG and WebP images and PDF files are allowed." : "Only PNG, JPEG and WebP images are allowed.");
+        var maxBytes = isPdf ? MaxPdfBytes : MaxImageBytes;
         if (content.Length > maxBytes)
         {
             throw new PayloadTooLargeException(maxBytes);
         }
 
         // The original is kept as it came; the renditions are made from the image decoded once, and an unreadable image is refused before anything is stored.
-        (byte[] Thumb, byte[] Medium)? renditions = purpose == StoredFile.PurposeProductImage ? _renditions.Create(content.ToArray()) : null;
+        (byte[] Thumb, byte[] Medium)? renditions = purpose is StoredFile.PurposeProductImage or StoredFile.PurposeDeliveryPhoto ? _renditions.Create(content.ToArray()) : null;
         var companyId = _tenant.CompanyId;
         var id = StoredFile.NewId();
         var name = originalName[(originalName.LastIndexOfAny(['/', '\\']) + 1)..].Trim();

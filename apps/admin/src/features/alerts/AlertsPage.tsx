@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { writeMessage } from '@/features/access/messages'
 import { usePermission } from '@/features/access/permissions'
 import { problemOf } from '@/features/auth/messages'
+import { CreatePoButton } from '@/features/purchasing/CreatePoButton'
 import type { StockItemType } from '@/features/stock/api'
 import { ITEM_TYPES, typeLabel } from '@/features/stock/values'
 import { DataTable, type Columns } from '@/shared/data-table'
@@ -74,6 +75,7 @@ export default function AlertsPage() {
         )
       },
     },
+    { id: 'order', header: () => <span className="sr-only">Purchase order</span>, cell: ({ row }) => <CreatePoButton alert={row.original} /> },
   ]
 
   function content() {

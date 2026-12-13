@@ -4,7 +4,7 @@ using Kalgee.Domain.Common;
 
 namespace Kalgee.Domain.Approvals;
 
-/// <summary>What a request asks to approve. PH-2 and PH-3 add purchase orders and write-offs.</summary>
+/// <summary>What a request asks to approve. PH-3 adds write-offs.</summary>
 public enum ApprovalRequestType
 {
     [JsonStringEnumMemberName("stock-adjustment")]
@@ -12,6 +12,10 @@ public enum ApprovalRequestType
 
     [JsonStringEnumMemberName("stock-wastage")]
     StockWastage,
+
+    /// <summary>Decided through the purchase order operations, not the stock inbox (OQ-58).</summary>
+    [JsonStringEnumMemberName("purchase-order")]
+    PurchaseOrder,
 }
 
 public enum ApprovalStatus

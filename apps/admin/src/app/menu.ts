@@ -1,9 +1,9 @@
-import { Activity, Archive, ArrowUpDown, Bell, Boxes, CalendarClock, IndianRupee, Sticker, Trash2, Wheat, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, Archive, ArrowUpDown, Bell, Boxes, CalendarClock, IndianRupee, Sticker, Trash2, Wheat, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, ShoppingCart, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { Access } from '@/features/access/permissions'
 import { PendingBadge } from '@/features/approvals/PendingBadge'
 
-export type MenuGroup = 'Workspace' | 'Stock' | 'Masters' | 'Team' | 'Settings' | 'Platform' | 'Your account'
+export type MenuGroup = 'Workspace' | 'Stock' | 'Purchasing' | 'Masters' | 'Team' | 'Settings' | 'Platform' | 'Your account'
 
 export interface MenuItem {
   /** The heading the entry sits under; entries of a group follow each other. */
@@ -33,6 +33,7 @@ export const menuItems: MenuItem[] = [
   { group: 'Stock', to: '/raw-materials', label: 'Raw materials', icon: Wheat, access: { module: 'raw_materials', action: 'view' } },
   { group: 'Stock', to: '/packing-items', label: 'Packing', icon: Archive, access: { module: 'packing_items', action: 'view' } },
   { group: 'Stock', to: '/labels', label: 'Labels', icon: Sticker, access: { module: 'labels', action: 'view' } },
+  { group: 'Purchasing', to: '/purchasing/orders', label: 'Purchase orders', icon: ShoppingCart, access: { module: 'purchase_orders', action: 'view' } },
   { group: 'Masters', to: '/masters/categories', label: 'Categories', icon: Shapes, access: { module: 'categories', action: 'view' } },
   { group: 'Masters', to: '/masters/brands', label: 'Brands', icon: Tag, access: { module: 'brands', action: 'view' } },
   { group: 'Masters', to: '/masters/units', label: 'Units', icon: Ruler, access: { module: 'units', action: 'view' } },

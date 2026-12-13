@@ -47,6 +47,8 @@ export const ApprovalsPage = lazy(() => import('@/features/approvals/ApprovalsPa
 export const WastagePage = lazy(() => import('@/features/stock/WastagePage'))
 export const ExpiryPage = lazy(() => import('@/features/stock/ExpiryPage'))
 export const ValuationPage = lazy(() => import('@/features/stock/ValuationPage'))
+export const PurchaseOrdersPage = lazy(() => import('@/features/purchasing/PurchaseOrdersPage'))
+export const PurchaseOrderPage = lazy(() => import('@/features/purchasing/PurchaseOrderPage'))
 export const AlertsPage = lazy(() => import('@/features/alerts/AlertsPage'))
 export const RawMaterialsPage = lazy(() => import('@/features/stock-masters/RawMaterialsPage'))
 export const PackingItemsPage = lazy(() => import('@/features/stock-masters/PackingItemsPage'))

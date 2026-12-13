@@ -17,6 +17,40 @@ public sealed class ProfileAndFileTests : AccessTestBase
     }
 
     [Fact]
+    [Trait("Scenario", "SEC-BE-025")]
+    public async Task Upload_PurchaseFiles_NeedTheirOwnPermission_AndOnlyTheBillMayBeAPdf()
+    {
+        var buyerRole = await AddRoleAsync(CompanyA, "Buyer", "goods_receipts:create", "purchase_bills:create");
+        var buyerId = await AddStaffAsync(CompanyA, "Buyer One", buyerRole);
+        var otherId = await AddStaffAsync(CompanyA, "Other One");
+        var pdf = "%PDF-1.7 sample"u8.ToArray();
+
+        using var other = await AsAsync(otherId);
+        foreach (var purpose in new[] { "delivery-photo", "purchase-bill" })
+        {
+            using var form = Upload(Png(1024), purpose: purpose);
+            using var refused = await other.PostAsync("/v1/files", form);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using var buyer = await AsAsync(buyerId);
+        using (var form = Upload(TestImages.Noise(40, 40), purpose: "delivery-photo"))
+        {
+            await ExpectAsync(buyer.PostAsync("/v1/files", form), HttpStatusCode.Created);
+        }
+
+        using (var form = Upload(pdf, "bill.pdf", "purchase-bill"))
+        {
+            await ExpectAsync(buyer.PostAsync("/v1/files", form), HttpStatusCode.Created);
+        }
+
+        using (var form = Upload(pdf, "photo.pdf", "delivery-photo"))
+        {
+            await ExpectProblemAsync(buyer.PostAsync("/v1/files", form), 415, "unsupported-media-type");
+        }
+    }
+
+    [Fact]
     [Trait("Scenario", "BE-T-055")]
     public async Task Upload_AcceptsImagesUpToTwoMegabytes_ByContent()
     {

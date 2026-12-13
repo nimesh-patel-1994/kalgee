@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useSaveCompanySettingsMutation, type CompanySettings, type CompanySettingsUpdate } from './api'
 import { alertSchema, bankSchema, invoiceSchema, MAX_ALERT_STEPS, rmcSchema, sessionSchema, type AlertValues, type BankValues, type InvoiceValues, type RmcValues, type SessionValues } from './schemas'
 import { SectionShell } from './SectionShell'
+import { formatMoney } from '@/shared/lib/format'
 import { useSectionForm } from './use-section-form'
 
 export interface SettingsTabProps {
@@ -150,12 +151,14 @@ export function InvoicesTab({ settings, refetch }: SettingsTabProps) {
 const alertValues = (settings: CompanySettings): AlertValues => ({
   expiryAlertDays: settings.expiryAlertDays.map((days) => ({ days: String(days) })),
   approvalValue: String(settings.approvalValue),
+  poApprovalValue: settings.poApprovalValue == null ? '' : String(settings.poApprovalValue),
 })
 
 const alertBody = (values: AlertValues) => ({
   // The server keeps the longest notice first.
   expiryAlertDays: values.expiryAlertDays.map(({ days }) => Number(days)).sort((a, b) => b - a),
   approvalValue: Number(values.approvalValue),
+  poApprovalValue: values.poApprovalValue === '' ? null : Number(values.poApprovalValue),
 })
 
 export function AlertsTab({ settings, refetch }: SettingsTabProps) {
@@ -197,6 +200,14 @@ export function AlertsTab({ settings, refetch }: SettingsTabProps) {
       </fieldset>
       <FormField className="max-w-xs" label="Approval value (₹)" required hint="A stock adjustment above this value needs approval." error={errors.approvalValue?.message}>
         {(control) => <Input {...control} {...form.register('approvalValue')} inputMode="decimal" maxLength={11} disabled={pending} />}
+      </FormField>
+      <FormField
+        className="max-w-xs"
+        label="Purchase order approval value (₹)"
+        hint={`Empty: the approval value above (${formatMoney(settings.approvalValue)}) is used.`}
+        error={errors.poApprovalValue?.message}
+      >
+        {(control) => <Input {...control} {...form.register('poApprovalValue')} inputMode="decimal" maxLength={11} disabled={pending} />}
       </FormField>
       {/* OQ-36: notification preferences are each person's own email switches. The profile is closed during 'login as'. */}
       {!impersonating && (

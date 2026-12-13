@@ -39,7 +39,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         ["company_settings", "master_configuration", "units", "unit_conversions", "categories", "brands", "suppliers", "company_tax_defaults",
         "tax_rate_changes", "import_jobs", "import_rows", "products", "product_images", "product_compliance", "stock_items",
         "inventory_lots", "stock_batches", "stock_movements", "stock_adjustments", "approval_requests",
-        "raw_materials", "packing_items", "labels", "price_history", "alerts"];
+        "raw_materials", "packing_items", "labels", "price_history", "alerts", "purchase_orders", "purchase_order_lines"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -165,6 +165,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
             admin.PutAsJsonAsync($"/v1/stock/items/{rawItemId}/thresholds", new { minStockQty = 20, reorderQty = 20, version = rawItem.GetProperty("version").GetInt64() }),
             HttpStatusCode.OK);
         await RunAsync(StockAlertJob.JobName);
+        await CreateAsync(admin, "/v1/purchase-orders", new { supplierId, lines = new[] { new { stockItemId = rawItemId, quantity = 1, rate = 10, igstRate = 0 } } });
 
         var role = await AddRoleAsync(companyId, "Stock clerk", "stock:view", "stock:edit");
         var clerk = await AsAsync(await AddStaffAsync(companyId, $"Clerk {companyId:N}", role));

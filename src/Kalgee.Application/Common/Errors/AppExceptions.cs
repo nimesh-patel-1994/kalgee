@@ -68,6 +68,13 @@ public sealed class ValidationFailedException : AppException
     {
     }
 
+    /// <summary>A 400 the contract names with its own code, for example <c>duplicate-item</c>.</summary>
+    public ValidationFailedException(string code, string field, string message)
+        : base(code, "One or more fields are invalid.")
+    {
+        Errors = new Dictionary<string, string[]> { [field] = [message] };
+    }
+
     /// <summary>Field path to messages.</summary>
     public IReadOnlyDictionary<string, string[]> Errors { get; }
 }

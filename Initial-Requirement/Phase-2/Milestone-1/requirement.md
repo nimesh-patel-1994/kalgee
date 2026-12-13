@@ -1,6 +1,6 @@
 # MS-2.1: Purchasing
 
-**Phase:** PH-2 | **Status:** OUTLINE | **Week:** 5 | **Points planned:** 29
+**Phase:** PH-2 | **Status:** PLANNED | **Week:** 5 | **Points planned:** 29
 
 ## Goal and end-of-week demo
 Purchase orders, goods receipt, purchase bills with input GST, returns and supplier payments.
@@ -26,7 +26,7 @@ flowchart LR
 Each work batch builds on the tables, endpoints, services and screens of the batch before it (see "Depends on" and "Produces"); the last batch (WB-2.1.5) joins them into one end-to-end journey, runs the regression of earlier milestones and prepares the demo. Shared building blocks used across batches: the tenant filter and authorisation policy (MS-1.1), the audit log (WB-1.1.3), the import framework (WB-1.3.4) and the stock engine (WB-1.4.2).
 
 ## Complete requirement of the milestone
-Written in detail when the phase becomes ACTIVE (union of the detailed work batches).
+REQ-038, REQ-039, REQ-040 and REQ-079, detailed in the batch files: purchase order with approval, goods receipt into lots and batches, purchase bill with input GST, supplier returns, payments, ledger and ageing.
 
 **Milestone acceptance:**
 - Given the milestone demo script, when the developer follows it, then every step works without manual fixes.

@@ -24,6 +24,7 @@ public sealed class PermissionTests : AccessTestBase
     [
         "/v1/company/profile", "/v1/company/settings", "/v1/company/master-configuration", "/v1/company/master-configuration/{featureCode}",
         "/v1/approvals", "/v1/approvals/{approvalId}/approve", "/v1/approvals/{approvalId}/reject",
+        "/v1/purchase-orders/{purchaseOrderId}/approve", "/v1/purchase-orders/{purchaseOrderId}/reject",
     ];
 
     public PermissionTests(PostgresFixture postgres)

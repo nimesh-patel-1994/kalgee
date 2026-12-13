@@ -1,6 +1,6 @@
 # PH-2: Buying, selling and production
 
-**Status:** OUTLINE | **Weeks:** 4 | **Work batches:** 20 | **Points planned:** 116 (estimate)
+**Status:** ACTIVE 2026-12-13 11:50 | **Weeks:** 4 | **Work batches:** 20 | **Points planned:** 116 (estimate)
 
 ## Goal
 Purchases, sales invoicing with GST, customers, offers, messaging channels and the full production flow (BOM, RMC, batches, QA, packing, batch pricing) work, so a company can run its daily business in the panel.

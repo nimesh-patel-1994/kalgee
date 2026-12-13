@@ -31,6 +31,11 @@ public sealed class CompanyPurger : ICompanyPurger
         "delete from product_images where company_id = @company",
         "delete from product_compliance where company_id = @company",
         // The ledger and the adjustments point at the holdings and the stock rows; the adjustments at their approval requests.
+        // The purchase orders point at alerts, approval requests, stock rows and suppliers.
+        // shortcut(BE-071): the company's number counters in document_sequences (company id and a number) stay, as the purge
+        // role has no rights on that shared table; upgrade when the counters get their own tenant table.
+        "delete from purchase_order_lines where company_id = @company",
+        "delete from purchase_orders where company_id = @company",
         "delete from alerts where company_id = @company",
         "delete from price_history where company_id = @company",
         "delete from stock_movements where company_id = @company",

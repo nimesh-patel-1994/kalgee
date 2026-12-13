@@ -190,6 +190,15 @@ public sealed class OpenApiContractTests
         ("get", "/v1/stock/valuation"),
         ("get", "/v1/alerts"),
         ("post", "/v1/alerts/{alertId}/acknowledge"),
+        ("get", "/v1/purchase-orders"),
+        ("post", "/v1/purchase-orders"),
+        ("get", "/v1/purchase-orders/{purchaseOrderId}"),
+        ("put", "/v1/purchase-orders/{purchaseOrderId}"),
+        ("post", "/v1/purchase-orders/{purchaseOrderId}/submit"),
+        ("post", "/v1/purchase-orders/{purchaseOrderId}/approve"),
+        ("post", "/v1/purchase-orders/{purchaseOrderId}/reject"),
+        ("post", "/v1/purchase-orders/{purchaseOrderId}/cancel"),
+        ("post", "/v1/alerts/{alertId}/purchase-order"),
         ("get", "/v1/products/{productId}/barcode"),
         ("post", "/v1/barcode-labels/pdf"),
     ];
@@ -225,6 +234,31 @@ public sealed class OpenApiContractTests
         foreach (var (method, path) in ImplementedOperations)
         {
             Assert.True(generatedPaths.TryGetProperty(path, out var item) && item.TryGetProperty(method, out _), $"{method.ToUpperInvariant()} {path} is implemented but missing from the generated document.");
+        }
+    }
+
+    /// <summary>What this work batch touched (purchase orders, the settings field, the stock inbox), checked on its own under the batch.</summary>
+    [Fact]
+    [Trait("Scenario", "BE-T-012")]
+    [Trait("Batch", "WB-2.1.1")]
+    public async Task PurchaseOrderOperations_MatchTheContract()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
+        var contract = new Document(LoadContract());
+
+        var operations = ImplementedOperations.Where(o => o.Path.Contains("purchase-order", StringComparison.Ordinal)
+            || o.Path.StartsWith("/v1/approvals", StringComparison.Ordinal) || o.Path == "/v1/company/settings").ToList();
+        Assert.Equal(14, operations.Count);
+        foreach (var (method, path) in operations)
+        {
+            CompareOperation(
+                $"{method.ToUpperInvariant()} {path}",
+                generated.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                contract.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                generated,
+                contract);
         }
     }
 

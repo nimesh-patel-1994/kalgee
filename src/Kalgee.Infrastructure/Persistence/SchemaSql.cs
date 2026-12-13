@@ -260,6 +260,23 @@ public static class SchemaSql
     public const string ProductGrants = "grant select, delete on products, product_images, product_compliance, stock_items to kalgee_purge;";
 
     /// <summary>
+    /// Purchasing (TS-025): the five new modules are switched on in every existing plan cycle and subscription, and the purge role gets the
+    /// new tables.
+    /// </summary>
+    public const string PurchaseOrders = """
+        update plan_cycles set modules = modules || array(select m from unnest(array['purchase_orders', 'goods_receipts', 'purchase_bills', 'purchase_returns', 'supplier_payments']) m where m <> all(plan_cycles.modules));
+        update subscriptions set modules = modules || array(select m from unnest(array['purchase_orders', 'goods_receipts', 'purchase_bills', 'purchase_returns', 'supplier_payments']) m where m <> all(subscriptions.modules));
+        grant select, delete on purchase_orders, purchase_order_lines to kalgee_purge;
+        """;
+
+    /// <summary>Rolling back: the older approval type CHECK and module list cannot hold the purchasing rows.</summary>
+    public const string DropPurchaseOrdersData = """
+        delete from approval_requests where request_type = 'purchase-order';
+        update plan_cycles set modules = array(select m from unnest(plan_cycles.modules) m where m not in ('purchase_orders', 'goods_receipts', 'purchase_bills', 'purchase_returns', 'supplier_payments'));
+        update subscriptions set modules = array(select m from unnest(subscriptions.modules) m where m not in ('purchase_orders', 'goods_receipts', 'purchase_bills', 'purchase_returns', 'supplier_payments'));
+        """;
+
+    /// <summary>
     /// The stock engine (TS-017, tech spec 3.3): the FEFO indexes of the holdings (expiry with none last, only holdings with stock), the
     /// ledger append-only for every role but the purge role (as <c>audit_log</c>), the application role without update, delete and
     /// truncate on it, and the purge role's rights on the new tenant tables.

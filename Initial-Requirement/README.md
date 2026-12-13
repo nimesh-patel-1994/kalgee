@@ -17,7 +17,7 @@
 | Phase | Title | Milestones | Work batches | Status |
 |-------|-------|------------|--------------|--------|
 | [PH-1](Phase-1/requirement.md) | Platform foundation, tenancy, subscriptions and catalogue | 4 | 18 | DONE |
-| [PH-2](Phase-2/requirement.md) | Buying, selling and production | 4 | 20 | OUTLINE |
+| [PH-2](Phase-2/requirement.md) | Buying, selling and production | 4 | 20 | ACTIVE |
 | [PH-3](Phase-3/requirement.md) | Costs, people, exhibitions and GST compliance | 4 | 20 | OUTLINE |
 | [PH-4](Phase-4/requirement.md) | eCommerce store | 4 | 20 | OUTLINE |
 | [PH-5](Phase-5/requirement.md) | Reports, insights and release readiness | 3 | 15 | OUTLINE |
@@ -47,6 +47,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 93 work batches (abou
 | WB-1.4.2 | 2026-12-07 | 7 | 7 | 15 | 11.4 | |
 | WB-1.4.3 | 2026-12-12 | 8 | 8 | 14 | 10.4 | |
 | WB-1.4.4 | 2026-12-12 | 6 | 5 | 6 | 11.1 | |
+| WB-2.1.1 | 2026-12-13 | 6 | 6 | 6 | 12.7 | |
 
 ## Re-plans
 | Date | Why | What moved |

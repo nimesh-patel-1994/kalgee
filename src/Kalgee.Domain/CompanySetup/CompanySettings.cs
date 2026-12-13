@@ -64,6 +64,9 @@ public sealed class CompanySettings : AuditedEntity, ITenantOwned
     /// <summary>Stock adjustments above this value need approval (TS-017).</summary>
     public decimal ApprovalValue { get; set; } = 5000m;
 
+    /// <summary>Purchase orders above this value need approval (TS-025, OQ-57); null means <see cref="ApprovalValue"/>.</summary>
+    public decimal? PoApprovalValue { get; set; }
+
     /// <summary>Null means the platform's timeout.</summary>
     public int? IdleTimeoutMinutes { get; set; }
 

@@ -33,7 +33,7 @@ public class PermissionSetTests
     [Trait("Scenario", "BE-011")]
     public void ModuleCatalogue_HasTheModulesOfTs003_AndNoExportOnRoles()
     {
-        Assert.Equal(14, ModuleCatalogue.All.Count);
+        Assert.Equal(19, ModuleCatalogue.All.Count);
         Assert.False(ModuleCatalogue.Everything.Contains(ModuleCatalogue.Roles, Export));
         Assert.False(ModuleCatalogue.Everything.Contains(ModuleCatalogue.Staff, Delete));
         Assert.True(ModuleCatalogue.Everything.Contains("products", Export));

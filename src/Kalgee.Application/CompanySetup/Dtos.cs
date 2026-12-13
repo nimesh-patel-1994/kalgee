@@ -97,6 +97,8 @@ public sealed record CompanySettingsDto(
 
     public int? IdleTimeoutMinutes { get; init; }
 
+    public decimal? PoApprovalValue { get; init; }
+
     public DateTimeOffset? UpdatedAt { get; init; }
 }
 
@@ -109,6 +111,7 @@ public sealed record CompanySettingsUpdateRequest : PartialUpdate
     private string? _ifsc;
     private string? _accountHolder;
     private int? _idleTimeoutMinutes;
+    private decimal? _poApprovalValue;
 
     public required long Version { get; init; }
 
@@ -173,6 +176,16 @@ public sealed record CompanySettingsUpdateRequest : PartialUpdate
 
     public decimal? ApprovalValue { get; init; }
 
+    public decimal? PoApprovalValue
+    {
+        get => _poApprovalValue;
+        set
+        {
+            _poApprovalValue = value;
+            Sent();
+        }
+    }
+
     public int? IdleTimeoutMinutes
     {
         get => _idleTimeoutMinutes;
@@ -225,6 +238,10 @@ public sealed class CompanySettingsUpdateRequestValidator : AbstractValidator<Co
             .Must(v => v is >= 0 and <= CompanySettings.MaxApprovalValue && decimal.Round(v.Value, 2) == v.Value)
             .WithMessage("Enter an amount from 0 to 99999999 with at most 2 decimals.")
             .When(r => r.ApprovalValue is not null);
+        RuleFor(r => r.PoApprovalValue)
+            .Must(v => v is >= 0 and <= CompanySettings.MaxApprovalValue && decimal.Round(v.Value, 2) == v.Value)
+            .WithMessage("Enter an amount from 0 to 99999999 with at most 2 decimals.")
+            .When(r => r.PoApprovalValue is not null);
         RuleFor(r => r.IdleTimeoutMinutes)
             .InclusiveBetween(CompanySettings.MinIdleTimeoutMinutes, CompanySettings.MaxIdleTimeoutMinutes)
             .When(r => r.IdleTimeoutMinutes is not null);

@@ -2,7 +2,7 @@
 
 > What the backend builder must deliver. Stack comes from `SystemDesign.md` header; coding
 > standards come from the stack profile skill it names. Owned by the `backend-scope` skill.
-> Header: `backend: dotnet`, `database: postgresql`, profiles `stack-dotnet`, `stack-postgresql`. Scope: PH-1 only.
+> Header: `backend: dotnet`, `database: postgresql`, profiles `stack-dotnet`, `stack-postgresql`. Scope: PH-1 (delivered) and PH-2 MS-2.1 Purchasing (BE-071 to BE-081, BE-T-166 to BE-T-194, BE-REV-033 to BE-REV-035; waiting for G2).
 > MS-1.1 items are complete; MS-1.2 items are complete (G2 approved 2026-11-29); MS-1.3 items are complete (G2 approved 2026-12-05); MS-1.4 items are one line each (`@WB-` tag) and are detailed at that milestone's G2.
 > Cloud is not decided (SD-010), so local-development infrastructure (docker-compose dev database, mail catcher, CI) is part of this scope (BE-006).
 
@@ -333,6 +333,63 @@ Conventions as for MS-1.3 (trait `Batch=WB-1.4.x` next to `Scenario=BE-T-...`; r
   - Files/modules expected: rate-limit policy `uploads` (30 per minute per user, 429 with `Retry-After`) on `uploadFile`; `Application/Files/OrphanFileCleanupJob.cs` (files older than 24 hours that no user photo, company logo, product image or label refers to; storage and row removed; allow-listed cross-tenant job).
   - Done when: BE-T-165 passes.
 
+### MS-2.1 Purchasing (PH-2, full detail written 2026-12-13, waiting for G2)
+Every item follows TS-025 to TS-029 and the "Shared rules for MS-2.1" there (permissions, numbering, lock order, money and tax, idempotency, audit and offboarding); pattern: application service method per use case (command or read query, SD-101), queries and indexes of tech spec 3.8 (SD-104). Code under `Domain/Purchasing`, `Application/Purchasing`, `Api/Endpoints/Purchasing*Endpoints.cs`. Tests carry `[Trait("Scenario","BE-T-nnn")]` and `[Trait("Batch","WB-2.1.n")]`. Regenerate `apps/admin/src/api/schema.ts` from the contract in each batch.
+
+- BE-071 [IMPLEMENTED 2026-12-13 15:11] @PH-2 @WB-2.1.1 Purchasing foundation: five modules, document numbers, PO approval value, migration `Ms21PurchaseOrders`
+  - Implements: REQ-038, TS-025 (shared rules), OQ-55 to OQ-57
+  - Files/modules expected: `Domain/Access/ModuleCatalogue.cs` (`purchase_orders`, `goods_receipts`, `purchase_bills`, `purchase_returns`, `supplier_payments`); `Domain/Purchasing/DocumentTotals.cs` (pure, on `TaxCalculator`); `Application/Purchasing/DocumentNumberService.cs` (`INSERT … ON CONFLICT … RETURNING` in the caller's transaction); `CompanySettings.PoApprovalValue` + DTO/validator; `ApprovalRequestType.PurchaseOrder`; migration `Ms21PurchaseOrders` (tables and indexes of 3.8 for 2.1.1, modules rows + plan enablement, approval CHECK, grants, export/purge lists).
+  - Done when: BE-T-167 and BE-T-172 pass; BE-T-148 still passes with the new tables.
+- BE-072 [IMPLEMENTED 2026-12-13 15:11] @PH-2 @WB-2.1.1 Purchase orders: create, edit draft, submit with approval, approve/reject, cancel, list and view
+  - Implements: REQ-038, TS-025 (steps 1 to 5, 7)
+  - Operations: listPurchaseOrders, createPurchaseOrder, getPurchaseOrder, updatePurchaseOrder, submitPurchaseOrder, approvePurchaseOrder, rejectPurchaseOrder, cancelPurchaseOrder; getCompanySettings/updateCompanySettings (`poApprovalValue`).
+  - Files/modules expected: `Domain/Purchasing/PurchaseOrder.cs`, `PurchaseOrderLine.cs`, `PurchaseOrderRules.cs` (pure transitions); `Application/Purchasing/PurchaseOrderService.cs` (commands; approval row and notifications as `AdjustmentService`/`ApprovalService`, templates `PurchaseOrderApprovalRequested`/`Decided`), `PurchaseOrderQueryService.cs` (TS-025.Q1); `ApprovalService.ListAsync` filtered to stock request types (OQ-58); endpoints.
+  - Done when: BE-T-166, BE-T-168, BE-T-169 and BE-T-171 pass; BE-T-157 still passes.
+- BE-073 [IMPLEMENTED 2026-12-13 15:11] @PH-2 @WB-2.1.1 Draft purchase order from a low-stock alert
+  - Implements: REQ-038, TS-025 (step 6)
+  - Operations: createPurchaseOrderFromAlert.
+  - Files/modules expected: `PurchaseOrderService.CreateFromAlertAsync` (supplier, quantity and rate rules; existing draft returned with 200 through `ux_purchase_orders_company_source_alert`).
+  - Done when: BE-T-170 passes.
+- BE-074 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.2 Goods receipt: posting into lots and batches, open-quantity check under the PO lock, PO status; migration `Ms21GoodsReceipts`
+  - Implements: REQ-079, REQ-024, REQ-032, TS-026 (steps 1 to 3)
+  - Operations: createGoodsReceipt, listGoodsReceipts, getGoodsReceipt; getPurchaseOrder gains received/open quantities, code and barcode.
+  - Files/modules expected: `Domain/Purchasing/GoodsReceipt.cs`, `GoodsReceiptLine.cs`, `ReceiptRules.cs` (pure); `Application/Purchasing/GoodsReceiptService.cs` (PO row lock, then `StockPostingService.PostAsync(Purchase, ReceiveLine…)` with `SourceType = goods-receipt`, key completed in the transaction); `GoodsReceiptQueryService.cs` (TS-026.Q1); endpoints; migration `Ms21GoodsReceipts`.
+  - Done when: BE-T-173 to BE-T-177 pass; BE-T-108 and BE-T-110 still pass.
+- BE-075 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.2 Delivery photos on a GRN
+  - Implements: REQ-079, TS-026 (step 4)
+  - Operations: uploadFile (`delivery-photo`), addGoodsReceiptPhotos.
+  - Files/modules expected: purpose row in the `FileService` purposes table (images, 2 MB, renditions, `goods_receipts:create`); `goods_receipt_photos`; `OrphanFileCleanupJob` treats GRN photos as referenced.
+  - Done when: BE-T-178 passes; BE-T-165 still passes.
+- BE-076 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.3 Purchase bill: input GST per line, direct bill creates lots/batches, bill on a GRN records billed quantity and moves the lot to the bill rate, price history; migration `Ms21PurchaseBills`
+  - Implements: REQ-039, REQ-031, REQ-079, TS-027 (steps 1 to 4), decisions D-1 (1) and (4)
+  - Operations: createPurchaseBill.
+  - Files/modules expected: `Domain/Purchasing/PurchaseBill.cs`, `PurchaseBillLine.cs`, `BillCostRule.cs` (pure); `Application/Purchasing/PurchaseBillService.cs` (snapshot of GSTIN, state and rates; direct: `PostAsync(Purchase, ReceiveLine…)`; on GRN: PO lock, billed checks, `SetHoldingCostAsync`; `IPriceHistoryWriter` with `PriceSource.Purchase`); `StockPostingService.SetHoldingCostAsync` (item lock, unit cost only, audited); migration `Ms21PurchaseBills`.
+  - Done when: BE-T-179 to BE-T-184 pass; BE-T-115 still passes.
+- BE-077 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.3 Bill reads, attachment and prefill from a GRN
+  - Implements: REQ-039, TS-027 (step 5)
+  - Operations: listPurchaseBills, getPurchaseBill, setPurchaseBillAttachment, getGoodsReceiptBillDraft, uploadFile (`purchase-bill`).
+  - Files/modules expected: `PurchaseBillQueryService.cs` (TS-027.Q1); purpose `purchase-bill` (images 2 MB or PDF by `%PDF-` 5 MB, never parsed, `purchase_bills:create`); cleanup job reference; endpoints.
+  - Done when: BE-T-185 passes.
+- BE-078 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Debit notes: return from the bill line's own lot or batch, tax reversed at the bill's rates; migration `Ms21PayablesAndReturns`
+  - Implements: REQ-040, REQ-079, TS-028 (step 1), decision D-1 (3)
+  - Operations: createDebitNote, listDebitNotes, getDebitNote.
+  - Files/modules expected: `Domain/Purchasing/DebitNote.cs`, `DebitNoteLine.cs`; `Application/Purchasing/DebitNoteService.cs` (bill lock, `PostAsync(Return, IssueLine(pinned holding))`, `SourceType = debit-note`); migration `Ms21PayablesAndReturns` (all WB-2.1.4 tables, `payment_allocations` revoke).
+  - Done when: BE-T-188 and BE-T-189 pass.
+- BE-079 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Supplier payments: full, partial, advance; allocation to bills under bill locks
+  - Implements: REQ-040, TS-028 (steps 2 to 4)
+  - Operations: createSupplierPayment, listSupplierPayments, getSupplierPayment, allocateSupplierPayment.
+  - Files/modules expected: `Domain/Purchasing/SupplierPayment.cs`, `PaymentAllocation.cs`, `SupplierBalance.cs` (pure); `Application/Purchasing/SupplierPaymentService.cs`.
+  - Done when: BE-T-186 (balances), BE-T-187, BE-T-190 and BE-T-191 pass.
+- BE-080 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Supplier ledger, payable ageing and bill PDF
+  - Implements: REQ-040, TS-028 (steps 5 to 7)
+  - Operations: getSupplierLedger, getPayableAgeing, getPurchaseBillPdf.
+  - Files/modules expected: `Domain/Purchasing/PayableAgeing.cs` (pure buckets); `Application/Purchasing/SupplierLedgerService.cs` (TS-028.Q1, Q2); `PurchaseBillPdfService.cs` + port `IPurchaseBillPdfRenderer`; `Infrastructure/Pdf/PurchaseBillPdfRenderer.cs` (MigraDoc, as `InvoicePdfRenderer`).
+  - Done when: BE-T-186 (ageing), BE-T-192 and BE-T-193 pass.
+- BE-081 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.5 Milestone integration: purchasing journey, reconciliation, regression, demo
+  - Implements: REQ-038, REQ-039, REQ-040, REQ-079, REQ-NFR-001, TS-029
+  - Files/modules expected: `tests/Kalgee.IntegrationTests/Journeys/PurchasingJourneyTests.cs`; seed sample purchasing data; `docs/demo/MS-2.1.md`, `docs/demo/data/MS-2.1/` (original dummy data); fixes found by the regression.
+  - Done when: BE-T-194 passes and the whole suite passes, including BE-T-073 to BE-T-075 over the new routes.
+
 ## 2. Coding standards
 Base: `stack-dotnet` and `stack-postgresql` profiles. Project-specific rules (each traces to an `SD` decision):
 - **Layers (SD-100):** endpoints live in `Kalgee.Api/Endpoints/<Feature>Endpoints.cs` as minimal-API route groups under `/v1`; they validate (FluentValidation endpoint filter), call **one** application service method and map the result. No business logic, no `DbContext` in endpoints.
@@ -382,6 +439,9 @@ Request lifecycle (TS-001 step 2): forwarded headers → Serilog request log →
 - BE-REV-030 Products: rates written only by `ProductService`, `ProductTaxRates` and `ProductTaxService`, each change of a product's own rates in `tax_rate_changes`; propagation is one set update; plan limit checked under the company lock for every create path (API and import); compliance validated only against the seeded profile fields (TS-016).
 - BE-REV-031 Files, barcodes and PDFs: upload purposes come from one table (type by content, size, permission per purpose); images decoded with the pixel limit; design PDFs never parsed; barcode and label PDF requests capped; no product text rendered as markup (SEC-BE-021).
 - BE-REV-032 MS-1.4 tables: `stock_movements` and `price_history` revoked for update/delete/truncate with the trigger; CHECKs as in tech spec 3.7; every new tenant table in export, purge and purge grant (BE-REV-026); jobs that cross tenants only list companies and then run in the company's scope (SEC-BE-022).
+- BE-REV-033 From MS-2.1: stock moves only through `StockPostingService` (GRN and direct bill `Purchase`, debit note `Return` with the pinned holding); a bill on a GRN posts no stock; holding cost changes only through `SetHoldingCostAsync`; the document row is locked before any open/billed/returned/outstanding check and before the engine's item locks; quantity CHECKs on PO, GRN and bill lines are in the migration (TS-025 shared rules, D-1, SEC-BE-023).
+- BE-REV-034 Money and tax: `TaxCalculator` and `PlaceOfSupply.Decide` only (no second tax formula); rates and amounts stored per line at save and never recomputed on read; amounts rounded per line to paise; rates checked against the tax master; supplier GSTIN and state snapshotted on the bill (TS-027 step 1, SEC-BE-024).
+- BE-REV-035 Purchasing endpoints: `x-permission` of the contract on each route (five purchasing modules), approve/reject Company Admin only; `Idempotency-Key` required on submit, approve, GRN, bill, debit note, payment and allocation and completed in the transaction; `listApprovals` response unchanged (stock requests only); every new table in export, purge and purge grant (SEC-BE-023, SEC-BE-024, SEC-BE-025, BE-REV-026).
 - Security items: see `security.md` sections "Cross-cutting", "Backend" and "Platform and abuse controls".
 
 ## 5. Unit test scenarios
@@ -554,8 +614,37 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-132 | Webhook hardening (int.) | amount mismatch; unknown order; second capture; failed event; log output | ignored and logged; ignored; `excess`; `failed`; no body or secret logged | BE-065 |
 | BE-T-133 | Offboarding data (int.) | export content; formula cell; purge; other company | no hashes or secrets; neutralised; tenant rows and files gone, invoices kept; untouched | BE-034 |
 | BE-T-134 | Audit labels (int.) | entry with company, admin role and photo ids; foreign id | names returned; no label | BE-067 |
+| BE-T-166 | PurchaseOrderRules (unit, WB-2.1.1) | every action (edit, submit, approve, reject, cancel, receive) from every status and approval state | allowed transitions only (TS-025 step 2); cancel refused once anything is received; edit refused while pending | BE-072 |
+| BE-T-167 | DocumentTotals (unit, WB-2.1.1) | intra-state 18 % line 3 × 33.3333; inter-state same; 0 % line; paise rounding over 100 lines | CGST = SGST = 9 % each, IGST 0; IGST 18 %; zero tax; grand total = Σ rounded lines | BE-071 |
+| BE-T-168 | PO approval (int., WB-2.1.1) | value 50,000: staff submits 60,000; staff submits 50,000; Company Admin submits 60,000; approve; approve again; reject with note then edit and resubmit; staff calls approve; `poApprovalValue` empty → `approvalValue`; notifications | 202 draft, approval pending, one request, `approval-requested` to the Company Admin (AC WB-2.1.1 #1); 200 approved (AC #2); 200 approved, no request; approved, requester gets `approval-decided`; 409 `approval-already-decided`; draft with note, editable; 403; threshold 5,000 used; `listApprovals` shows no PO row | BE-072 |
+| BE-T-169 | PO commands (int., WB-2.1.1) | create twice with one key; expected before order date; inactive supplier; duplicate item; rate not in the tax master; edit while pending; stale `version`; cancel draft; cancel approved | one PO (AC #4); 400; 422 `supplier-inactive`; 400 `duplicate-item`; 422 `rate-not-in-tax-master`; 422 `po-not-editable`; 409; cancelled; cancelled | BE-072 |
+| BE-T-170 | Draft from alert (int., WB-2.1.1) | open low-stock alert on a raw material with default supplier, reorder 25; click twice; packing item without default supplier, no body; same with `supplierId`; resolved alert; another company's alert | draft PO with item, supplier, quantity 25 and the latest price (AC #3); second call 200 with the same PO; 422 `supplier-required`; 201; 422 `alert-not-open`; 404 | BE-073 |
+| BE-T-171 | PO tenancy and permissions (int., WB-2.1.1) | company B user gets, edits, submits, approves company A's PO; A's PO with B's supplier or item; staff without `purchase_orders:create` | 404 each (AC #5); 404; 403 | BE-072 |
+| BE-T-172 | Document numbers (int., WB-2.1.1) | 20 parallel PO creates; first create in a new financial year; create rolled back | numbers 1–20 without duplicates; `PO/2728/00001`; number not used, next create takes it | BE-071 |
+| BE-T-173 | ReceiptRules (unit, WB-2.1.2) | ordered 100: receive 60, then 40, then 1; two lines on one PO line summing over open | open 40 and partly received; closed; refused; refused | BE-074 |
+| BE-T-174 | GRN partial and full (int., WB-2.1.2) | PO 100 units, GRN 60; GRN 40; GRN on a draft PO; GRN 101 on a fresh PO | PO partly received, 40 open (AC WB-2.1.2 #1); closed; 422 `po-not-receivable`; 422 `receipt-exceeds-open-quantity` with `open` 100 | BE-074 |
+| BE-T-175 | GRN stock (int., WB-2.1.2) | finished goods line with expiry and MRP; raw material line; finished goods without expiry; batch number taken | batch created with supplier and PO rate (AC #2); lot exists, ledger shows a `purchase` movement, on hand up (AC #3); 400; 409 `holding-number-taken`, nothing saved | BE-074 |
+| BE-T-176 | GRN idempotency (int., WB-2.1.2) | same create twice with one key; fault after the posting; same key different body | one GRN, one movement (AC #4); nothing saved, no completed key; 422 `idempotency-key-reused` | BE-074 |
+| BE-T-177 | GRN concurrency (int., WB-2.1.2) | open 10, two parallel GRNs of 10 released by a barrier, 25 iterations | exactly one 201 and one 422; received 10; lot quantity 10; ledger sum 10 (AC #5) | BE-074 |
+| BE-T-178 | GRN photos and tenancy (int., WB-2.1.2) | upload `delivery-photo` PNG 1.5 MB; 3 MB; staff without `goods_receipts:create`; add 11th photo; photo used by another GRN; company B reads A's GRN or adds a photo | 201 with renditions; 413; 403; 422 `too-many-photos`; 409 `image-in-use`; 404 | BE-075 |
+| BE-T-179 | Purchase tax (unit, WB-2.1.3) | supplier same state 5 %; other state 18 %; discount 10 on 3 × 33.3333; freight 100 at 18 %; round-off 0.40; discount above quantity × rate | CGST 2.5 + SGST 2.5; IGST 18; taxable 89.99 rounded per line; freight taxed; totals add up to the paise; 400 | BE-076 |
+| BE-T-180 | Direct bill (int., WB-2.1.3) | bill for 100 kg raw material at 52 without a GRN; finished goods line without expiry | new lot of 100 kg at 52.0000, ledger `purchase` movement, price history row `purchase` 52 (AC WB-2.1.3 #1); 400 | BE-076 |
+| BE-T-181 | Bill on a GRN (int., WB-2.1.3) | GRN 100 at PO rate 50; 30 consumed by an adjustment; bill 100 at 55; then a second GRN of 40 billed 20 at 60 | stock unchanged, billed 100 on GRN and PO lines (AC #2); lot cost 55, earlier movements keep 50, valuation 70 × 55, price history 55 (D-1 (4)); lot cost (20 × 60 + 20 × PO rate) ÷ 40; over-billing 1 more → 422 `bill-exceeds-received` | BE-076 |
+| BE-T-182 | IGST on bills (int., WB-2.1.3) | company state 24, supplier 27, line 18 % | IGST 18 % captured per line as input tax, CGST/SGST 0, supply `inter-state` (AC #3) | BE-076 |
+| BE-T-183 | Stored rates (int., WB-2.1.3) | bill a product at 12 %; change the product to 18 %; read and PDF the bill | bill keeps 12 % and its amounts (AC #4) | BE-076 |
+| BE-T-184 | Bill uniqueness and idempotency (int., WB-2.1.3) | same supplier bill number twice (different case); same number for another supplier; two parallel creates with one number; same create twice with one key | 409 `bill-number-taken` (AC #5); 201; one 201 and one 409; one bill | BE-076 |
+| BE-T-185 | Bill reads and files (int., WB-2.1.3) | prefill from a half-billed GRN; attach PDF 4 MB, EXE renamed .pdf, PNG 3 MB; list filters open/paid; company B reads A's bill, GRN draft or attaches; staff without `purchase_bills:create` | unbilled lines with PO rate; 200 / 415 / 413; filtered; 404; 403 | BE-077 |
+| BE-T-186 | SupplierBalance and PayableAgeing (unit, WB-2.1.4) | bill 10,000 paid 4,000; debit note 2,000 on a paid bill; bills due −5, 10, 45, 75, 120 days; advance 1,000 unallocated | outstanding 6,000; credit 2,000; one amount per bucket (not due, 1–30, 31–60, 61–90, over 90); net = buckets − 1,000 | BE-079, BE-080 |
+| BE-T-187 | Partial payment (int., WB-2.1.4) | bill 10,000; payment 4,000 allocated to it; supplier ledger | 6,000 outstanding on the bill and the ledger closing balance (AC WB-2.1.4 #1) | BE-079 |
+| BE-T-188 | Debit note (int., WB-2.1.4) | return 5 units of a GRN-billed lot, intra-state 12 %; return 5 more than billed; direct-bill batch return | stock −5 from that lot, `return` movement, tax reversed at 6 + 6 %, supplier balance reduced by value + tax (AC #2); 422 `return-exceeds-billed`; batch −5 | BE-078 |
+| BE-T-189 | Return limits and concurrency (int., WB-2.1.4) | lot has 3 left (rest used), return 5; two parallel returns of 3 from a lot of 3, 25 iterations | 422 `insufficient-stock`, no debit note, stock, balance and tax unchanged (AC #3); exactly one succeeds, lot 0, never negative | BE-078 |
+| BE-T-190 | Advance (int., WB-2.1.4) | advance 5,000 with no allocation; later bill 3,000 settled from it; allocate 3,000 more | payment unallocated 2,000, bill outstanding 0, supplier balance −2,000 (credit) (AC #4); 422 `allocation-exceeds-outstanding` | BE-079 |
+| BE-T-191 | Allocation rules (int., WB-2.1.4) | allocations above the payment; to another supplier's bill; two parallel payments allocating the last 1,000 of one bill; same payment twice with one key; mode `bitcoin` | 422 `allocation-exceeds-payment`; 422 `allocation-supplier-mismatch`; one succeeds, one 422; one payment; 400 | BE-079 |
+| BE-T-192 | Bill PDF (int., WB-2.1.4) | PDF of an intra-state bill with freight and round-off; of an inter-state bill | text (PdfPig) holds numbers, supplier GSTIN, CGST/SGST or IGST per line, totals and amount in words; `Content-Disposition` attachment `PB-2627-00001.pdf` | BE-080 |
+| BE-T-193 | Ledger and ageing reads (int., WB-2.1.4) | ledger range with an earlier bill; range 367 days; ageing as of a fixed date (fake clock); company B reads A's supplier ledger; staff without `supplier_payments:view` | opening balance includes it, running balance right; 400; buckets as BE-T-186; 404; 403 | BE-080 |
+| BE-T-194 | Purchasing journey (int., WB-2.1.5) | TS-029 steps end to end; company B lists every purchasing route | every step passes; on hand = Σ ledger per item; supplier balance = bills − payments − debit notes; ageing net = outstanding − unallocated (AC WB-2.1.5 #1, #2); B sees none of A's records (AC #3, with BE-T-073) | BE-081 |
 
-Coverage target: 80% lines on `Kalgee.Domain` and `Kalgee.Application`; 100% branch coverage on `Gstin`, `FefoAllocator`, `PermissionSet` and `TaxCalculator`; from MS-1.4 also `ComplianceRules`, `ExpiryThresholds`, `PriceSummary` and `Barcode`.
+Coverage target: 80% lines on `Kalgee.Domain` and `Kalgee.Application`; 100% branch coverage on `Gstin`, `FefoAllocator`, `PermissionSet` and `TaxCalculator`; from MS-1.4 also `ComplianceRules`, `ExpiryThresholds`, `PriceSummary` and `Barcode`; from MS-2.1 also `PurchaseOrderRules`, `ReceiptRules`, `BillCostRule`, `DocumentTotals`, `SupplierBalance` and `PayableAgeing`.
 
 Manual check (developer, never reported as passed by automation):
 - BE-M-001 (WB-1.2.3) With Razorpay test keys saved in platform settings and the API reachable through a public tunnel: pay an invoice in Checkout, confirm the webhook arrives, the invoice shows Paid and the subscription end date moves.

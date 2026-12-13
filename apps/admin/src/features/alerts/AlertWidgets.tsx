@@ -1,6 +1,7 @@
 // UI-053: the dashboard's "Low stock" and "Expiring soon": the 5 newest open alerts of each, the total and a link to the list.
 import { writeMessage } from '@/features/access/messages'
 import { problemOf } from '@/features/auth/messages'
+import { CreatePoButton } from '@/features/purchasing/CreatePoButton'
 import { formatNumber } from '@/shared/lib/format'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { TextLink } from '@/shared/ui/text-link'
@@ -26,6 +27,9 @@ function AlertWidget({ title, kind, empty }: { title: string; kind: AlertKind; e
                 <TextLink to={`/stock/${alert.stockItemId}`}>{alert.itemName}</TextLink>
               </span>
               <span className="text-muted-foreground">{alertText(alert)}</span>
+              <span className="justify-self-start">
+                <CreatePoButton alert={alert} />
+              </span>
             </li>
           ))}
         </ul>

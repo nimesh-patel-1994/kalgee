@@ -37,7 +37,7 @@ public sealed class CompanyExportReader : ICompanyExportReader
         ("notifications", "company_id", "id,company_id,user_id,type,title,body,link,read_at,created_at"),
         ("notification_preferences", "company_id", "id,company_id,user_id,type,email_enabled,updated_at"),
         // The bank account number and the company's keys are secrets and are never exported.
-        ("company_settings", "company_id", "id,company_id,fssai_licence_number,bank_name,bank_branch,bank_ifsc,bank_account_holder,invoice_template,invoice_prefix,expiry_alert_days,approval_value,idle_timeout_minutes,rmc_price_basis,created_at,updated_at"),
+        ("company_settings", "company_id", "id,company_id,fssai_licence_number,bank_name,bank_branch,bank_ifsc,bank_account_holder,invoice_template,invoice_prefix,expiry_alert_days,approval_value,po_approval_value,idle_timeout_minutes,rmc_price_basis,created_at,updated_at"),
         ("master_configuration", "company_id", "id,company_id,feature_code,enabled,settings,created_at,updated_at"),
         ("units", "company_id", "id,company_id,code,name,decimals,created_at,updated_at"),
         ("unit_conversions", "company_id", "id,company_id,from_unit_id,to_unit_id,factor,created_at,updated_at"),
@@ -56,6 +56,8 @@ public sealed class CompanyExportReader : ICompanyExportReader
         ("labels", "company_id", "id,company_id,name,product_id,size,language,unit_id,price,design_file_id,active,created_at,updated_at"),
         ("price_history", "company_id", "id,company_id,stock_item_id,inventory_lot_id,source,unit_price,quantity,supplier_id,effective_at,created_at,created_by"),
         ("alerts", "company_id", "id,company_id,kind,stock_item_id,holding_id,threshold_days,on_hand_at_raise,expiry_date,raised_at,acknowledged_at,acknowledged_by,resolved_at"),
+        ("purchase_orders", "company_id", "id,company_id,number,supplier_id,order_date,expected_date,status,approval,approval_request_id,rejection_note,source_alert_id,notes,subtotal,tax_total,grand_total,created_at,created_by,updated_at"),
+        ("purchase_order_lines", "company_id", "id,company_id,purchase_order_id,line_no,stock_item_id,quantity,rate,igst_rate,cgst_rate,sgst_rate,taxable,tax_amount,received_qty,billed_qty"),
         ("approval_requests", "company_id", "id,company_id,request_type,entity_id,amount,requested_by,requested_at,status,decided_by,decided_at,via_impersonation,note,created_at,updated_at"),
         ("suppliers", "company_id", "id,company_id,name,contact_person,phone,email,address_line1,address_line2,city,pincode,state_code,gstin,payment_terms_days,active,created_at,updated_at"),
         ("company_tax_defaults", "company_id", "id,company_id,tax_system_id,cgst_rate,sgst_rate,igst_rate,prices_include_tax,created_at,updated_at"),

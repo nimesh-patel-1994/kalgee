@@ -42,6 +42,7 @@ tags:
   - name: Stock
   - name: Stock masters
   - name: Alerts and barcodes
+  - name: Purchasing
 
 paths:
   # ------------------------------------------------------------------ WB-1.1.1
@@ -378,11 +379,11 @@ paths:
     post:
       tags: [Files]
       operationId: uploadFile
-      summary: 'Upload a file (PH-1 purposes avatar, company-logo, product-image (WB-1.4.1), label-design (WB-1.4.3)); images up to 2 MB, PNG/JPEG/WebP by content; label-design also PDF up to 5 MB; a product-image gets 160 and 800 px renditions (24-megapixel decode limit)'
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-001, REQ-005, REQ-126, REQ-023, REQ-037]
+      summary: 'Upload a file (PH-1 purposes avatar, company-logo, product-image (WB-1.4.1), label-design (WB-1.4.3); PH-2 delivery-photo (WB-2.1.2), purchase-bill (WB-2.1.3)); images up to 2 MB, PNG/JPEG/WebP by content; label-design and purchase-bill also PDF up to 5 MB; product-image and delivery-photo get 160 and 800 px renditions (24-megapixel decode limit)'
+      x-status: CHANGED 2026-12-13 12:05   # purposes delivery-photo and purchase-bill added (TS-026, TS-027)
+      x-implements: [REQ-001, REQ-005, REQ-126, REQ-023, REQ-037, REQ-079, REQ-039]
       x-auth: authenticated
-      x-permission-note: 'company-logo needs super-admin (MS-1.1) or company-admin (WB-1.3.1); avatar any signed-in user; product-image needs products:create or products:edit; label-design needs labels:create or labels:edit. 429 rate-limited above 30 uploads a minute per user (WB-1.4.4)'
+      x-permission-note: 'company-logo needs super-admin (MS-1.1) or company-admin (WB-1.3.1); avatar any signed-in user; product-image needs products:create or products:edit; label-design needs labels:create or labels:edit; delivery-photo needs goods_receipts:create; purchase-bill needs purchase_bills:create. 429 rate-limited above 30 uploads a minute per user (WB-1.4.4)'
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -394,7 +395,7 @@ paths:
               required: [file, purpose]
               properties:
                 file: { type: string, format: binary }
-                purpose: { type: string, enum: [avatar, company-logo, product-image, label-design] }
+                purpose: { type: string, enum: [avatar, company-logo, product-image, label-design, delivery-photo, purchase-bill] }
       responses:
         "201":
           description: Stored
@@ -2383,9 +2384,9 @@ paths:
     get:
       tags: [Company settings]
       operationId: getCompanySettings
-      summary: 'Tax details, bank details (account number masked), invoice template and numbering, alerts, approval value, idle timeout, RMC basis, stock rules (read-only)'
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-059, REQ-003, REQ-NFR-008]
+      summary: 'Tax details, bank details (account number masked), invoice template and numbering, alerts, approval value, PO approval value (PH-2), idle timeout, RMC basis, stock rules (read-only)'
+      x-status: CHANGED 2026-12-13 12:05   # optional poApprovalValue added (TS-025)
+      x-implements: [REQ-059, REQ-003, REQ-NFR-008, REQ-038]
       x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
       responses:
         "200":
@@ -2399,8 +2400,8 @@ paths:
       tags: [Company settings]
       operationId: updateCompanySettings
       summary: 'Save the fields that are sent; FEFO and no-negative-stock cannot be changed'
-      x-status: NEW 2026-11-14 11:00
-      x-implements: [REQ-059, REQ-003, REQ-NFR-008]
+      x-status: CHANGED 2026-12-13 12:05   # optional poApprovalValue added (TS-025)
+      x-implements: [REQ-059, REQ-003, REQ-NFR-008, REQ-038]
       x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
       requestBody:
         required: true
@@ -4327,6 +4328,520 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  # ------------------------------------------------------------------ PH-2 MS-2.1 Purchasing (TS-025 to TS-028, waiting for G2)
+  # 422 codes per operation are listed in its description; all use the Problem schema (PurchaseRefused).
+  /v1/purchase-orders:
+    get:
+      tags: [Purchasing]
+      operationId: listPurchaseOrders
+      summary: 'Purchase orders, newest first (TS-025.Q1); approval=pending feeds the Approvals page tab'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-permission: purchase_orders:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PurchaseOrderStatus' } }
+        - { name: approval, in: query, schema: { type: string, enum: [none, pending, rejected] } }
+        - { name: supplierId, in: query, schema: { type: string, format: uuid } }
+        - { name: sort, in: query, schema: { type: string, enum: [-orderDate, orderDate, expectedDate, -expectedDate], default: -orderDate } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PagePurchaseOrder' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Purchasing]
+      operationId: createPurchaseOrder
+      summary: 'Create a draft purchase order'
+      description: '422 `supplier-inactive`, `rate-not-in-tax-master`, `idempotency-key-reused`; 400 `duplicate-item` on lines'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-permission: purchase_orders:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrderWrite' } } } }
+      responses:
+        "201": { description: 'Draft created', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/purchase-orders/{purchaseOrderId}:
+    get:
+      tags: [Purchasing]
+      operationId: getPurchaseOrder
+      summary: 'PO with lines (ordered, received, billed, open), item code/SKU and barcode for scanning'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038, REQ-079]
+      x-permission: purchase_orders:view
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseOrderId' }
+      responses:
+        "200": { description: 'PO', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+    put:
+      tags: [Purchasing]
+      operationId: updatePurchaseOrder
+      summary: 'Replace a draft (not while approval is pending)'
+      description: '422 `po-not-editable`, `supplier-inactive`, `rate-not-in-tax-master`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-permission: purchase_orders:edit
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseOrderId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrderUpdate' } } } }
+      responses:
+        "200": { description: 'Saved', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/purchase-orders/{purchaseOrderId}/submit:
+    post:
+      tags: [Purchasing]
+      operationId: submitPurchaseOrder
+      summary: 'Submit: at or below the PO approval value (or by the Company Admin) approved at once (200); above it, staff get 202 and the PO stays draft with approval pending'
+      description: '422 `po-not-editable`, `idempotency-key-reused`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-permission: purchase_orders:edit
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseOrderId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionOnly' } } } }
+      responses:
+        "200": { description: 'Approved', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "202": { description: 'Waiting for the Company Admin', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/purchase-orders/{purchaseOrderId}/approve:
+    post:
+      tags: [Purchasing]
+      operationId: approvePurchaseOrder
+      summary: 'Approve a pending PO (Company Admin); body version = the PO version'
+      description: '409 `approval-already-decided`, `conflict-version`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-auth: company-admin
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseOrderId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalDecision' } } } }
+      responses:
+        "200": { description: 'Approved', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+  /v1/purchase-orders/{purchaseOrderId}/reject:
+    post:
+      tags: [Purchasing]
+      operationId: rejectPurchaseOrder
+      summary: 'Reject a pending PO with a note (3-500); the PO returns to an editable draft'
+      description: '409 `approval-already-decided`, `conflict-version`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-auth: company-admin
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseOrderId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalDecision' } } } }
+      responses:
+        "200": { description: 'Rejected', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+  /v1/purchase-orders/{purchaseOrderId}/cancel:
+    post:
+      tags: [Purchasing]
+      operationId: cancelPurchaseOrder
+      summary: 'Cancel a draft (no pending approval) or an approved PO with nothing received'
+      description: '422 `po-not-cancellable`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-permission: purchase_orders:edit
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseOrderId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionOnly' } } } }
+      responses:
+        "200": { description: 'Cancelled', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/alerts/{alertId}/purchase-order:
+    post:
+      tags: [Purchasing]
+      operationId: createPurchaseOrderFromAlert
+      summary: 'Draft PO from an open low-stock alert (item, supplier, quantity and rate filled); a second call returns the existing draft (200)'
+      description: '422 `alert-not-open`, `supplier-required`, `supplier-inactive`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-038]
+      x-permission: purchase_orders:create
+      parameters:
+        - { $ref: '#/components/parameters/AlertId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrderFromAlert' } } } }
+      responses:
+        "200": { description: 'Existing draft for this alert', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "201": { description: 'Draft created', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrder' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/goods-receipts:
+    get:
+      tags: [Purchasing]
+      operationId: listGoodsReceipts
+      summary: 'Goods receipts, newest first (TS-026.Q1)'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-079]
+      x-permission: goods_receipts:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: purchaseOrderId, in: query, schema: { type: string, format: uuid } }
+        - { name: supplierId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageGoodsReceipt' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Purchasing]
+      operationId: createGoodsReceipt
+      summary: 'Receive goods against an approved PO: each line becomes a lot (raw material, packing, label) or batch (finished goods) with a purchase movement; never above the open quantity'
+      description: '422 `po-not-receivable`, `receipt-exceeds-open-quantity` (extensions `purchaseOrderLineId`, `open`, `requested`), `image-in-use`, `idempotency-key-reused`; 409 `stock-busy`, `holding-number-taken`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-079, REQ-024, REQ-032]
+      x-permission: goods_receipts:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoodsReceiptCreate' } } } }
+      responses:
+        "201": { description: 'Received', content: { application/json: { schema: { $ref: '#/components/schemas/GoodsReceipt' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/goods-receipts/{goodsReceiptId}:
+    get:
+      tags: [Purchasing]
+      operationId: getGoodsReceipt
+      summary: 'GRN with lines (holding number, quantity, unit cost, billed) and photos'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-079]
+      x-permission: goods_receipts:view
+      parameters:
+        - { $ref: '#/components/parameters/GoodsReceiptId' }
+      responses:
+        "200": { description: 'GRN', content: { application/json: { schema: { $ref: '#/components/schemas/GoodsReceipt' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/goods-receipts/{goodsReceiptId}/photos:
+    post:
+      tags: [Purchasing]
+      operationId: addGoodsReceiptPhotos
+      summary: 'Attach own delivery-photo files (at most 10 per GRN)'
+      description: '422 `too-many-photos`, `image-in-use`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-079]
+      x-permission: goods_receipts:create
+      parameters:
+        - { $ref: '#/components/parameters/GoodsReceiptId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FileIdList' } } } }
+      responses:
+        "200": { description: 'GRN', content: { application/json: { schema: { $ref: '#/components/schemas/GoodsReceipt' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/goods-receipts/{goodsReceiptId}/bill-draft:
+    get:
+      tags: [Purchasing]
+      operationId: getGoodsReceiptBillDraft
+      summary: 'Prefill for a bill on this GRN: unbilled lines with PO rate and the product tax rate'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-039]
+      x-permission: purchase_bills:create
+      parameters:
+        - { $ref: '#/components/parameters/GoodsReceiptId' }
+      responses:
+        "200": { description: 'Draft (not stored)', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseBillDraft' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/purchase-bills:
+    get:
+      tags: [Purchasing]
+      operationId: listPurchaseBills
+      summary: 'Purchase bills, newest first (TS-027.Q1)'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-039]
+      x-permission: purchase_bills:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: supplierId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string, enum: [open, paid, all], default: all } }
+        - { name: fromDate, in: query, schema: { type: string, format: date } }
+        - { name: toDate, in: query, schema: { type: string, format: date } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PagePurchaseBill' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Purchasing]
+      operationId: createPurchaseBill
+      summary: 'Enter a supplier bill with input GST per line; on a GRN no stock is added (billed quantity recorded, lot takes the bill rate); without a GRN each line creates a lot or batch'
+      description: '409 `bill-number-taken`, `stock-busy`, `holding-number-taken`, `idempotency-in-progress`; 422 `grn-supplier-mismatch`, `bill-exceeds-received`, `supplier-inactive`, `rate-not-in-tax-master`, `idempotency-key-reused`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-039, REQ-031, REQ-079]
+      x-permission: purchase_bills:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseBillCreate' } } } }
+      responses:
+        "201": { description: 'Saved', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseBill' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/purchase-bills/{purchaseBillId}:
+    get:
+      tags: [Purchasing]
+      operationId: getPurchaseBill
+      summary: 'Bill with lines, stored tax rates and amounts, allocations, debit notes and outstanding'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-039, REQ-040]
+      x-permission: purchase_bills:view
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseBillId' }
+      responses:
+        "200": { description: 'Bill', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseBill' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/purchase-bills/{purchaseBillId}/attachment:
+    put:
+      tags: [Purchasing]
+      operationId: setPurchaseBillAttachment
+      summary: 'Set or replace the attached supplier bill (own file of purpose purchase-bill)'
+      description: '409 `image-in-use`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-039]
+      x-permission: purchase_bills:create
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseBillId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BillAttachment' } } } }
+      responses:
+        "200": { description: 'Bill', content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseBill' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+  /v1/purchase-bills/{purchaseBillId}/pdf:
+    get:
+      tags: [Purchasing]
+      operationId: getPurchaseBillPdf
+      summary: 'Printable A4 PDF of the entered bill (Content-Disposition attachment, `<number>.pdf`)'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: purchase_bills:view
+      parameters:
+        - { $ref: '#/components/parameters/PurchaseBillId' }
+      responses:
+        "200": { description: 'PDF', content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/debit-notes:
+    get:
+      tags: [Purchasing]
+      operationId: listDebitNotes
+      summary: 'Debit notes (supplier returns), newest first'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: purchase_returns:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: supplierId, in: query, schema: { type: string, format: uuid } }
+        - { name: purchaseBillId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageDebitNote' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Purchasing]
+      operationId: createDebitNote
+      summary: 'Return goods to the supplier against a bill: stock leaves the bill line''s own lot or batch, tax reversed at the bill''s rates, balance reduced'
+      description: '422 `return-exceeds-billed`, `insufficient-stock` (that lot or batch; nothing changes), `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040, REQ-079]
+      x-permission: purchase_returns:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DebitNoteCreate' } } } }
+      responses:
+        "201": { description: 'Saved and posted', content: { application/json: { schema: { $ref: '#/components/schemas/DebitNote' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/debit-notes/{debitNoteId}:
+    get:
+      tags: [Purchasing]
+      operationId: getDebitNote
+      summary: 'Debit note with lines and tax'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: purchase_returns:view
+      parameters:
+        - { $ref: '#/components/parameters/DebitNoteId' }
+      responses:
+        "200": { description: 'Debit note', content: { application/json: { schema: { $ref: '#/components/schemas/DebitNote' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/supplier-payments:
+    get:
+      tags: [Purchasing]
+      operationId: listSupplierPayments
+      summary: 'Supplier payments, newest first, with unallocated amount'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: supplier_payments:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: supplierId, in: query, schema: { type: string, format: uuid } }
+        - { name: unallocatedOnly, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageSupplierPayment' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Purchasing]
+      operationId: createSupplierPayment
+      summary: 'Record a full, partial or advance payment with mode; optional allocations to open bills; the rest stays unallocated (advance)'
+      description: '422 `allocation-exceeds-outstanding`, `allocation-exceeds-payment`, `allocation-supplier-mismatch`, `idempotency-key-reused`; 409 `stock-busy` (bill lock), `idempotency-in-progress`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: supplier_payments:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SupplierPaymentCreate' } } } }
+      responses:
+        "201": { description: 'Recorded', content: { application/json: { schema: { $ref: '#/components/schemas/SupplierPayment' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/supplier-payments/{supplierPaymentId}:
+    get:
+      tags: [Purchasing]
+      operationId: getSupplierPayment
+      summary: 'Payment with its allocations'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: supplier_payments:view
+      parameters:
+        - { $ref: '#/components/parameters/SupplierPaymentId' }
+      responses:
+        "200": { description: 'Payment', content: { application/json: { schema: { $ref: '#/components/schemas/SupplierPayment' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/supplier-payments/{supplierPaymentId}/allocations:
+    post:
+      tags: [Purchasing]
+      operationId: allocateSupplierPayment
+      summary: 'Settle open bills of the same supplier from the payment''s unallocated amount (advance)'
+      description: '422 `allocation-exceeds-outstanding`, `allocation-exceeds-payment`, `allocation-supplier-mismatch`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: supplier_payments:create
+      parameters:
+        - { $ref: '#/components/parameters/SupplierPaymentId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AllocationRequest' } } } }
+      responses:
+        "200": { description: 'Payment', content: { application/json: { schema: { $ref: '#/components/schemas/SupplierPayment' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/PurchaseRefused' }
+  /v1/suppliers/{supplierId}/ledger:
+    get:
+      tags: [Purchasing]
+      operationId: getSupplierLedger
+      summary: 'Supplier ledger: opening balance, bills, payments and debit notes in the range with running balance (TS-028.Q1)'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: supplier_payments:view
+      parameters:
+        - { $ref: '#/components/parameters/SupplierId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: fromDate, in: query, schema: { type: string, format: date }, description: 'Default 30 days ago; range at most 366 days' }
+        - { name: toDate, in: query, schema: { type: string, format: date }, description: 'Inclusive; default today' }
+      responses:
+        "200": { description: 'Ledger', content: { application/json: { schema: { $ref: '#/components/schemas/SupplierLedger' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/payables/ageing:
+    get:
+      tags: [Purchasing]
+      operationId: getPayableAgeing
+      summary: 'Outstanding per supplier by days past due (not due, 1-30, 31-60, 61-90, over 90) and unallocated credit (TS-028.Q2)'
+      x-status: NEW 2026-12-13 12:05
+      x-implements: [REQ-040]
+      x-permission: supplier_payments:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: asOf, in: query, schema: { type: string, format: date }, description: 'Default company today' }
+      responses:
+        "200": { description: 'Ageing', content: { application/json: { schema: { $ref: '#/components/schemas/PayableAgeing' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -4404,6 +4919,11 @@ components:
     PackingItemId: { name: packingItemId, in: path, required: true, schema: { type: string, format: uuid } }
     LabelId: { name: labelId, in: path, required: true, schema: { type: string, format: uuid } }
     AlertId: { name: alertId, in: path, required: true, schema: { type: string, format: uuid } }
+    PurchaseOrderId: { name: purchaseOrderId, in: path, required: true, schema: { type: string, format: uuid } }
+    GoodsReceiptId: { name: goodsReceiptId, in: path, required: true, schema: { type: string, format: uuid } }
+    PurchaseBillId: { name: purchaseBillId, in: path, required: true, schema: { type: string, format: uuid } }
+    DebitNoteId: { name: debitNoteId, in: path, required: true, schema: { type: string, format: uuid } }
+    SupplierPaymentId: { name: supplierPaymentId, in: path, required: true, schema: { type: string, format: uuid } }
     ImportEntity:
       name: entity
       in: path
@@ -4469,6 +4989,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     StockRefused:
       description: '`insufficient-stock` with extensions `itemName`, `available`, `requested`, `unitCode` (nothing posted; on approve the request is now failed), `approval-failed` (approve only: the request can no longer be posted as asked, for example its supplier is inactive or its batch or lot number is taken; it is now failed and `detail` says why), `idempotency-key-reused`'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PurchaseRefused:
+      description: 'Purchasing business rule refused (PH-2, TS-025 to TS-028); the operation description lists its codes. Nothing is saved or posted.'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -5668,6 +6193,7 @@ components:
           uniqueItems: true
           items: { type: integer, minimum: 1, maximum: 365 }
         approvalValue: { type: number, format: double, minimum: 0, maximum: 99999999, description: 'Stock adjustments above this value need approval (TS-017)' }
+        poApprovalValue: { type: number, format: double, minimum: 0, maximum: 99999999, nullable: true, description: 'PH-2 (TS-025, OQ-57): purchase orders whose grand total is above this value need approval; empty = approvalValue' }
         idleTimeoutMinutes: { type: integer, minimum: 5, maximum: 240, nullable: true, description: 'Empty means the platform default' }
         effectiveIdleTimeoutMinutes: { type: integer, readOnly: true }
         rmcPriceBasis: { type: string, enum: [latest, average, batch_actual] }
@@ -5695,6 +6221,7 @@ components:
           uniqueItems: true
           items: { type: integer, minimum: 1, maximum: 365 }
         approvalValue: { type: number, format: double, minimum: 0, maximum: 99999999 }
+        poApprovalValue: { type: number, format: double, minimum: 0, maximum: 99999999, nullable: true, description: 'PH-2 (TS-025); null clears it' }
         idleTimeoutMinutes: { type: integer, minimum: 5, maximum: 240, nullable: true }
         rmcPriceBasis: { type: string, enum: [latest, average, batch_actual] }
         version: { $ref: '#/components/schemas/Version' }
@@ -6938,3 +7465,445 @@ components:
         symbology: { $ref: '#/components/schemas/Symbology' }
         price: { type: string, enum: [mrp, selling, none], default: mrp }
         showName: { type: boolean, default: true }
+
+    # ---------------------------------------------------------------- PH-2 MS-2.1 Purchasing (TS-025 to TS-028)
+    UnitRate: { type: number, format: double, minimum: 0, maximum: 99999999.9999, description: 'Rupees per unit, at most 4 decimals' }
+    IgstRate: { type: number, format: double, description: 'A GST rate of the tax master (IGST value, e.g. 18); CGST and SGST are half each for intra-state supply' }
+    SupplyType: { type: string, enum: [intra-state, inter-state] }
+    LineTax:
+      type: object
+      required: [igstRate, cgstRate, sgstRate, cgstAmount, sgstAmount, igstAmount]
+      properties:
+        igstRate: { type: number, format: double }
+        cgstRate: { type: number, format: double }
+        sgstRate: { type: number, format: double }
+        cgstAmount: { type: number, format: double }
+        sgstAmount: { type: number, format: double }
+        igstAmount: { type: number, format: double }
+    PurchaseOrderStatus: { type: string, enum: [draft, approved, partly-received, closed, cancelled] }
+    PurchaseOrderLineWrite:
+      type: object
+      required: [stockItemId, quantity, rate, igstRate]
+      properties:
+        stockItemId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        rate: { $ref: '#/components/schemas/UnitRate' }
+        igstRate: { $ref: '#/components/schemas/IgstRate' }
+    PurchaseOrderWrite:
+      type: object
+      required: [supplierId, lines]
+      properties:
+        supplierId: { type: string, format: uuid }
+        orderDate: { type: string, format: date, nullable: true, description: 'Default company today' }
+        expectedDate: { type: string, format: date, nullable: true, description: 'On or after orderDate' }
+        notes: { type: string, maxLength: 1000, nullable: true }
+        lines: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/PurchaseOrderLineWrite' } }
+    PurchaseOrderUpdate:
+      allOf:
+        - $ref: '#/components/schemas/PurchaseOrderWrite'
+        - $ref: '#/components/schemas/VersionOnly'
+    PurchaseOrderFromAlert:
+      type: object
+      properties:
+        supplierId: { type: string, format: uuid, nullable: true, description: 'Required when the item has no default supplier' }
+    PurchaseOrderLine:
+      type: object
+      required: [id, stockItemId, itemType, itemName, unitCode, quantity, rate, taxable, tax, receivedQty, billedQty, openQty]
+      properties:
+        id: { type: string, format: uuid }
+        stockItemId: { type: string, format: uuid }
+        itemType: { $ref: '#/components/schemas/StockItemType' }
+        itemName: { type: string }
+        itemCode: { type: string, nullable: true, description: 'SKU (finished goods) or code (raw material)' }
+        barcode: { type: string, nullable: true }
+        holdingKind: { type: string, enum: [batch, lot] }
+        unitCode: { type: string }
+        unitDecimals: { type: integer }
+        quantity: { type: number, format: double }
+        rate: { type: number, format: double }
+        taxable: { type: number, format: double }
+        tax: { $ref: '#/components/schemas/LineTax' }
+        receivedQty: { type: number, format: double }
+        billedQty: { type: number, format: double }
+        openQty: { type: number, format: double }
+    PurchaseOrderSummary:
+      type: object
+      required: [id, number, supplierId, supplierName, orderDate, status, approval, grandTotal, version]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'PO/2627/00001' }
+        supplierId: { type: string, format: uuid }
+        supplierName: { type: string }
+        orderDate: { type: string, format: date }
+        expectedDate: { type: string, format: date, nullable: true }
+        status: { $ref: '#/components/schemas/PurchaseOrderStatus' }
+        approval: { type: string, enum: [none, pending, rejected] }
+        grandTotal: { type: number, format: double }
+        version: { $ref: '#/components/schemas/Version' }
+    PurchaseOrder:
+      allOf:
+        - $ref: '#/components/schemas/PurchaseOrderSummary'
+        - type: object
+          required: [supplyType, subtotal, taxTotal, lines]
+          properties:
+            supplyType: { $ref: '#/components/schemas/SupplyType' }
+            notes: { type: string, nullable: true }
+            rejectionNote: { type: string, nullable: true }
+            requestedByName: { type: string, nullable: true }
+            sourceAlertId: { type: string, format: uuid, nullable: true }
+            subtotal: { type: number, format: double }
+            taxTotal: { type: number, format: double }
+            lines: { type: array, items: { $ref: '#/components/schemas/PurchaseOrderLine' } }
+    PagePurchaseOrder:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PurchaseOrderSummary' } }
+    PurchaseHoldingInput:
+      type: object
+      description: 'New lot (raw material, packing, label: number and expiry optional) or batch (finished goods: expiryDate required, sellingPrice <= mrp, mrp defaults to the product)'
+      properties:
+        number: { type: string, pattern: '^[A-Za-z0-9._/-]{1,30}$', nullable: true, description: 'Empty: B-/L-<yyMMdd>-<n>' }
+        manufacturedOn: { type: string, format: date, nullable: true }
+        expiryDate: { type: string, format: date, nullable: true }
+        sellingPrice: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+        mrp: { nullable: true, allOf: [ { $ref: '#/components/schemas/Money' } ] }
+    GoodsReceiptLineWrite:
+      type: object
+      required: [purchaseOrderLineId, quantity]
+      properties:
+        purchaseOrderLineId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        holding: { $ref: '#/components/schemas/PurchaseHoldingInput' }
+    GoodsReceiptCreate:
+      type: object
+      required: [purchaseOrderId, lines]
+      properties:
+        purchaseOrderId: { type: string, format: uuid }
+        receivedOn: { type: string, format: date, nullable: true, description: 'Default company today; not in the future' }
+        challanNumber: { type: string, maxLength: 40, nullable: true }
+        notes: { type: string, maxLength: 1000, nullable: true }
+        photoFileIds: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+        lines: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/GoodsReceiptLineWrite' } }
+    GoodsReceiptLine:
+      type: object
+      required: [id, purchaseOrderLineId, stockItemId, itemName, unitCode, quantity, unitCost, holdingId, holdingNumber, billedQty]
+      properties:
+        id: { type: string, format: uuid }
+        purchaseOrderLineId: { type: string, format: uuid }
+        stockItemId: { type: string, format: uuid }
+        itemName: { type: string }
+        unitCode: { type: string }
+        quantity: { type: number, format: double }
+        unitCost: { type: number, format: double, description: 'Current cost of the holding (PO rate until billed, then the bill rate)' }
+        holdingId: { type: string, format: uuid }
+        holdingKind: { type: string, enum: [batch, lot] }
+        holdingNumber: { type: string }
+        expiryDate: { type: string, format: date, nullable: true }
+        billedQty: { type: number, format: double }
+    GoodsReceiptSummary:
+      type: object
+      required: [id, number, purchaseOrderId, purchaseOrderNumber, supplierName, receivedOn]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'GRN/2627/00001' }
+        purchaseOrderId: { type: string, format: uuid }
+        purchaseOrderNumber: { type: string }
+        supplierName: { type: string }
+        receivedOn: { type: string, format: date }
+        fullyBilled: { type: boolean }
+    GoodsReceipt:
+      allOf:
+        - $ref: '#/components/schemas/GoodsReceiptSummary'
+        - type: object
+          required: [lines, photos]
+          properties:
+            challanNumber: { type: string, nullable: true }
+            notes: { type: string, nullable: true }
+            receivedByName: { type: string, nullable: true }
+            photos: { type: array, items: { $ref: '#/components/schemas/FileRef' } }
+            lines: { type: array, items: { $ref: '#/components/schemas/GoodsReceiptLine' } }
+    PageGoodsReceipt:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/GoodsReceiptSummary' } }
+    FileIdList:
+      type: object
+      required: [fileIds]
+      properties:
+        fileIds: { type: array, minItems: 1, maxItems: 10, items: { type: string, format: uuid } }
+    PurchaseBillLineWrite:
+      type: object
+      description: 'On a GRN bill: goodsReceiptLineId (stockItemId and holding not accepted). Direct bill: stockItemId and holding.'
+      required: [quantity, rate, igstRate]
+      properties:
+        goodsReceiptLineId: { type: string, format: uuid, nullable: true }
+        stockItemId: { type: string, format: uuid, nullable: true }
+        holding: { $ref: '#/components/schemas/PurchaseHoldingInput' }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        rate: { $ref: '#/components/schemas/UnitRate' }
+        discount: { allOf: [ { $ref: '#/components/schemas/Money' } ], description: 'Amount, at most quantity x rate' }
+        igstRate: { $ref: '#/components/schemas/IgstRate' }
+    PurchaseBillCreate:
+      type: object
+      required: [supplierId, supplierBillNumber, billDate, lines]
+      properties:
+        supplierId: { type: string, format: uuid }
+        supplierBillNumber: { type: string, minLength: 1, maxLength: 40, description: 'Unique per supplier (case-insensitive)' }
+        billDate: { type: string, format: date, description: 'Not in the future' }
+        goodsReceiptId: { type: string, format: uuid, nullable: true }
+        attachmentFileId: { type: string, format: uuid, nullable: true }
+        freight: { $ref: '#/components/schemas/Money' }
+        freightIgstRate: { $ref: '#/components/schemas/IgstRate' }
+        otherCharges: { $ref: '#/components/schemas/Money' }
+        otherChargesIgstRate: { $ref: '#/components/schemas/IgstRate' }
+        roundOff: { type: number, format: double, minimum: -0.99, maximum: 0.99, default: 0 }
+        lines: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/PurchaseBillLineWrite' } }
+    PurchaseBillLine:
+      type: object
+      required: [id, stockItemId, itemName, unitCode, quantity, rate, discount, netRate, taxable, tax, returnedQty]
+      properties:
+        id: { type: string, format: uuid }
+        stockItemId: { type: string, format: uuid }
+        itemName: { type: string }
+        hsnCode: { type: string, nullable: true }
+        unitCode: { type: string }
+        goodsReceiptLineId: { type: string, format: uuid, nullable: true }
+        holdingId: { type: string, format: uuid, nullable: true }
+        holdingNumber: { type: string, nullable: true }
+        quantity: { type: number, format: double }
+        rate: { type: number, format: double }
+        discount: { type: number, format: double }
+        netRate: { type: number, format: double }
+        taxable: { type: number, format: double }
+        tax: { $ref: '#/components/schemas/LineTax' }
+        returnedQty: { type: number, format: double }
+    PurchaseBillSummary:
+      type: object
+      required: [id, number, supplierId, supplierName, supplierBillNumber, billDate, dueDate, grandTotal, outstanding]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'PB/2627/00001' }
+        supplierId: { type: string, format: uuid }
+        supplierName: { type: string }
+        supplierBillNumber: { type: string }
+        billDate: { type: string, format: date }
+        dueDate: { type: string, format: date }
+        goodsReceiptId: { type: string, format: uuid, nullable: true }
+        grandTotal: { type: number, format: double }
+        outstanding: { type: number, format: double }
+    PurchaseBill:
+      allOf:
+        - $ref: '#/components/schemas/PurchaseBillSummary'
+        - type: object
+          required: [supplyType, subtotal, cgstTotal, sgstTotal, igstTotal, freight, otherCharges, roundOff, lines, paidAmount, debitNoteTotal]
+          properties:
+            supplierGstin: { type: string, nullable: true }
+            supplierStateCode: { type: string }
+            supplyType: { $ref: '#/components/schemas/SupplyType' }
+            goodsReceiptNumber: { type: string, nullable: true }
+            subtotal: { type: number, format: double }
+            freight: { type: number, format: double }
+            freightTax: { $ref: '#/components/schemas/LineTax' }
+            otherCharges: { type: number, format: double }
+            otherChargesTax: { $ref: '#/components/schemas/LineTax' }
+            cgstTotal: { type: number, format: double }
+            sgstTotal: { type: number, format: double }
+            igstTotal: { type: number, format: double }
+            roundOff: { type: number, format: double }
+            paidAmount: { type: number, format: double }
+            debitNoteTotal: { type: number, format: double }
+            attachment: { nullable: true, allOf: [ { $ref: '#/components/schemas/FileRef' } ] }
+            lines: { type: array, items: { $ref: '#/components/schemas/PurchaseBillLine' } }
+    PagePurchaseBill:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PurchaseBillSummary' } }
+    PurchaseBillDraft:
+      type: object
+      required: [goodsReceiptId, supplierId, supplyType, lines]
+      properties:
+        goodsReceiptId: { type: string, format: uuid }
+        supplierId: { type: string, format: uuid }
+        supplyType: { $ref: '#/components/schemas/SupplyType' }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [goodsReceiptLineId, itemName, unitCode, unbilledQty, poRate, igstRate]
+            properties:
+              goodsReceiptLineId: { type: string, format: uuid }
+              itemName: { type: string }
+              unitCode: { type: string }
+              unbilledQty: { type: number, format: double }
+              poRate: { type: number, format: double }
+              igstRate: { type: number, format: double, description: 'The product rate (finished goods) or the PO line rate' }
+    BillAttachment:
+      type: object
+      required: [fileId, version]
+      properties:
+        fileId: { type: string, format: uuid }
+        version: { $ref: '#/components/schemas/Version' }
+    DebitNoteCreate:
+      type: object
+      required: [purchaseBillId, reason, lines]
+      properties:
+        purchaseBillId: { type: string, format: uuid }
+        noteDate: { type: string, format: date, nullable: true, description: 'Default company today' }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [purchaseBillLineId, quantity]
+            properties:
+              purchaseBillLineId: { type: string, format: uuid }
+              quantity: { $ref: '#/components/schemas/Quantity' }
+    DebitNote:
+      type: object
+      required: [id, number, purchaseBillId, purchaseBillNumber, supplierId, supplierName, noteDate, reason, taxableTotal, cgstTotal, sgstTotal, igstTotal, grandTotal, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'DN/2627/00001' }
+        purchaseBillId: { type: string, format: uuid }
+        purchaseBillNumber: { type: string }
+        supplierId: { type: string, format: uuid }
+        supplierName: { type: string }
+        noteDate: { type: string, format: date }
+        reason: { type: string }
+        taxableTotal: { type: number, format: double }
+        cgstTotal: { type: number, format: double }
+        sgstTotal: { type: number, format: double }
+        igstTotal: { type: number, format: double }
+        grandTotal: { type: number, format: double }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [purchaseBillLineId, itemName, holdingNumber, quantity, netRate, taxable, tax]
+            properties:
+              purchaseBillLineId: { type: string, format: uuid }
+              itemName: { type: string }
+              holdingNumber: { type: string }
+              quantity: { type: number, format: double }
+              netRate: { type: number, format: double }
+              taxable: { type: number, format: double }
+              tax: { $ref: '#/components/schemas/LineTax' }
+    PageDebitNote:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/DebitNote' } }
+    PaymentMode: { type: string, enum: [cash, upi, card, bank, cheque] }
+    AllocationWrite:
+      type: object
+      required: [purchaseBillId, amount]
+      properties:
+        purchaseBillId: { type: string, format: uuid }
+        amount: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 99999999.99 }
+    SupplierPaymentCreate:
+      type: object
+      required: [supplierId, amount, mode]
+      properties:
+        supplierId: { type: string, format: uuid }
+        paidOn: { type: string, format: date, nullable: true, description: 'Default company today; not in the future' }
+        amount: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 99999999.99 }
+        mode: { $ref: '#/components/schemas/PaymentMode' }
+        reference: { type: string, maxLength: 40, nullable: true }
+        note: { type: string, maxLength: 500, nullable: true }
+        allocations: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/AllocationWrite' } }
+    AllocationRequest:
+      type: object
+      required: [allocations]
+      properties:
+        allocations: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/AllocationWrite' } }
+    SupplierPayment:
+      type: object
+      required: [id, number, supplierId, supplierName, paidOn, amount, mode, allocatedAmount, unallocatedAmount, allocations]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'PAY/2627/00001' }
+        supplierId: { type: string, format: uuid }
+        supplierName: { type: string }
+        paidOn: { type: string, format: date }
+        amount: { type: number, format: double }
+        mode: { $ref: '#/components/schemas/PaymentMode' }
+        reference: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        allocatedAmount: { type: number, format: double }
+        unallocatedAmount: { type: number, format: double }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [purchaseBillId, purchaseBillNumber, amount, allocatedAt]
+            properties:
+              purchaseBillId: { type: string, format: uuid }
+              purchaseBillNumber: { type: string }
+              amount: { type: number, format: double }
+              allocatedAt: { type: string, format: date-time }
+    PageSupplierPayment:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SupplierPayment' } }
+    SupplierLedger:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [supplierId, supplierName, openingBalance, closingBalance, items]
+          properties:
+            supplierId: { type: string, format: uuid }
+            supplierName: { type: string }
+            openingBalance: { type: number, format: double, description: 'Positive = payable to the supplier' }
+            closingBalance: { type: number, format: double }
+            items:
+              type: array
+              items:
+                type: object
+                required: [date, documentType, documentId, number, debit, credit, balance]
+                properties:
+                  date: { type: string, format: date }
+                  documentType: { type: string, enum: [bill, payment, debit-note] }
+                  documentId: { type: string, format: uuid }
+                  number: { type: string }
+                  reference: { type: string, nullable: true, description: 'Supplier bill number or payment reference' }
+                  debit: { type: number, format: double, description: 'Payments and debit notes' }
+                  credit: { type: number, format: double, description: 'Bills' }
+                  balance: { type: number, format: double }
+    PayableAgeing:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [asOf, totals, items]
+          properties:
+            asOf: { type: string, format: date }
+            totals: { $ref: '#/components/schemas/AgeingRow' }
+            items: { type: array, items: { $ref: '#/components/schemas/AgeingRow' } }
+    AgeingRow:
+      type: object
+      required: [notDue, days1To30, days31To60, days61To90, over90, unallocatedCredit, net]
+      properties:
+        supplierId: { type: string, format: uuid, nullable: true, description: 'Null on the totals row' }
+        supplierName: { type: string, nullable: true }
+        notDue: { type: number, format: double }
+        days1To30: { type: number, format: double }
+        days31To60: { type: number, format: double }
+        days61To90: { type: number, format: double }
+        over90: { type: number, format: double }
+        unallocatedCredit: { type: number, format: double, description: 'Unallocated payments and debit-note excess' }
+        net: { type: number, format: double, description: 'Sum of buckets minus unallocated credit' }

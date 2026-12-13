@@ -15,7 +15,7 @@ points_per_usage_pct: unknown   <!-- calibrated after the first batches; WB-1.1.
 | Phase (kind) | Goal | Deliverable (what you can run or see) | REQ items | Points | Depends on | Status |
 |-------|------|----------------------------------------|-----------|--------|------------|--------|
 | PH-1 (walking skeleton + foundation) | Platform foundation, tenancy, subscriptions and catalogue | Super Admin creates companies and plans; Company Admin logs in, sets up the company, staff and permissions, maintains master data and products, holds correct stock (lots, batches, FEFO, no negative stock) with alerts and valuation | `@PH-1` in `docs/requirements.md` | 114 | none | PH-1 [DELIVERED 2026-12-13 11:34] |
-| PH-2 | Buying, selling and production | Purchases, GST sales invoices with FEFO stock, customers, offers, messaging channels, full production flow with QA and batch pricing | `@PH-2` | 116 (est.) | PH-1 | PH-2 [PLANNED 2026-11-14 10:50] (outline) |
+| PH-2 | Buying, selling and production | Purchases, GST sales invoices with FEFO stock, customers, offers, messaging channels, full production flow with QA and batch pricing | `@PH-2` | 116 (est.) | PH-1 | PH-2 [ACTIVE 2026-12-13 11:50] (MS-2.1 G2 approved 2026-12-13; next WB-2.1.1) |
 | PH-3 | Costs, people, exhibitions and GST compliance | Expenses, batch costing, stock counts, payroll, exhibition billing, marketing campaigns, GST ledger and CA pack | `@PH-3` | 116 (est.) | PH-2 | PH-3 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-4 | eCommerce store | Per-company store on its own domain: catalogue, checkout (Razorpay, COD), accounts, online order handling, content, reviews, complaints | `@PH-4` | 116 (est.) | PH-3 | PH-4 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-5 | Reports, insights and release readiness | All reports and profit analytics, owner insights, platform features, security, performance, UAT, go-live of the web Release 1 | `@PH-5` | 87 (est.) | PH-4 | PH-5 [PLANNED 2026-11-14 10:50] (outline) |
@@ -24,7 +24,7 @@ points_per_usage_pct: unknown   <!-- calibrated after the first batches; WB-1.1.
 Total 108 work batches (22 milestones). Rough dates: `Initial-Requirement/TIMELINE.md` (one work batch a day, no holidays listed yet).
 
 ## Phase details
-Detailed in `Initial-Requirement/Phase-p/requirement.md`: goal, requirements covered, milestones, cross-milestone contracts, risks and definition of done. Specs (tech-spec, scopes, API contract, security) are written only for the ACTIVE phase (PH-1 now); each milestone's specs are approved (G2) on its first day.
+Detailed in `Initial-Requirement/Phase-p/requirement.md`: goal, requirements covered, milestones, cross-milestone contracts, risks and definition of done. Specs (tech-spec, scopes, API contract, security) are written only for the ACTIVE phase (PH-2 now); each milestone's specs are approved (G2) on its first day.
 
 ## Backlog (agreed but not yet in a phase)
 Items tagged `[Release 2]` or later in `Initial-Requirement/FeatureListing.md` (tagged `@backlog` in `docs/requirements.md`), including the Flutter customer storefront app (§5.14).

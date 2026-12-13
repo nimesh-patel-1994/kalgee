@@ -48,7 +48,8 @@ public sealed class ApprovalService
         var paging = PageRequest.Create(page, pageSize);
         var all = status == "all";
         var wanted = all ? (ApprovalStatus?)null : ContractEnums.Parse<ApprovalStatus>(status, "status") ?? ApprovalStatus.Pending;
-        var requests = _db.ApprovalRequests.AsNoTracking();
+        // Stock requests only: the contract's inbox row always has an adjustment; purchase orders have their own list (OQ-58).
+        var requests = _db.ApprovalRequests.AsNoTracking().Where(r => r.RequestType != ApprovalRequestType.PurchaseOrder);
         if (wanted is { } s)
         {
             requests = requests.Where(r => r.Status == s);
@@ -57,7 +58,8 @@ public sealed class ApprovalService
         var total = await requests.LongCountAsync(cancellationToken);
         var rows = await requests.OrderBy(r => r.Status != ApprovalStatus.Pending).ThenByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id)
             .Skip(paging.Skip).Take(paging.PageSize).ToListAsync(cancellationToken);
-        var pending = await _db.ApprovalRequests.CountAsync(r => r.Status == ApprovalStatus.Pending, cancellationToken);
+        var pending = await _db.ApprovalRequests.CountAsync(
+            r => r.Status == ApprovalStatus.Pending && r.RequestType != ApprovalRequestType.PurchaseOrder, cancellationToken);
         var result = PageResult<ApprovalRequestDto>.From(await ToDtosAsync(rows, cancellationToken), paging, total);
         return new ApprovalPageDto(result.Items, result.Page, result.PageSize, result.TotalCount, result.HasNextPage, pending);
     }
@@ -137,7 +139,8 @@ public sealed class ApprovalService
     private async Task<(ApprovalRequest Request, StockAdjustment Adjustment)> DecideAsync(
         Guid approvalId, ApprovalDecision decision, ApprovalStatus outcome, string? note, CancellationToken cancellationToken)
     {
-        var request = await _db.ApprovalRequests.FirstOrDefaultAsync(r => r.Id == approvalId, cancellationToken) ?? throw new NotFoundException();
+        var request = await _db.ApprovalRequests.FirstOrDefaultAsync(r => r.Id == approvalId && r.RequestType != ApprovalRequestType.PurchaseOrder, cancellationToken)
+            ?? throw new NotFoundException();
         ThrowIfDecided(request);
         RowVersion.Ensure(request, decision.Version);
         request.Status = outcome;

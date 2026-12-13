@@ -144,6 +144,8 @@ internal sealed class CompanySettingsConfiguration : IEntityTypeConfiguration<Co
         builder.Property(s => s.InvoicePrefix).HasMaxLength(CompanySettings.MaxPrefixLength).IsRequired();
         builder.Property(s => s.ExpiryAlertDays).HasColumnType("smallint[]").IsRequired();
         builder.Property(s => s.ApprovalValue).HasPrecision(18, 2);
+        builder.Property(s => s.PoApprovalValue).HasPrecision(18, 2);
+        builder.ToTable(t => t.HasCheckConstraint("ck_company_settings_po_approval_value", "po_approval_value >= 0"));
         builder.Property(s => s.IdleTimeoutMinutes).HasColumnType("smallint");
         builder.Property(s => s.RmcPriceBasis)
             .HasConversion(v => EnumText.ToDb(v), v => EnumText.Parse<RmcPriceBasis>(v)).IsRequired();

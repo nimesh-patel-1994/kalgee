@@ -11,6 +11,7 @@ import { problemOf } from '@/features/auth/messages'
 import { ConfirmButton } from '@/shared/confirm-button'
 import { DataTable, type Columns } from '@/shared/data-table'
 import { FilterSelect } from '@/shared/filter-select'
+import { PendingOrders } from '@/features/purchasing/PendingOrders'
 import { wastageReasonLabel } from '@/features/stock/values'
 import { formatDateTime, formatMoney, formatQuantity } from '@/shared/lib/format'
 import { PageHeader } from '@/shared/page-header'
@@ -20,6 +21,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { FormError, FormField } from '@/shared/ui/form'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { TextLink } from '@/shared/ui/text-link'
 import { useApprovalsQuery, useApproveMutation, useRejectMutation, type ApprovalRequest, type ApprovalStatus } from './api'
@@ -193,22 +195,33 @@ export default function ApprovalsPage() {
   return (
     <>
       <PageHeader title="Approvals" crumbs={[{ label: 'Home', to: '/' }, { label: 'Approvals' }]} />
-      <div className="mb-4">
-        <FilterSelect
-          label="Status"
-          value={status}
-          onChange={(value) => {
-            setStatus(value as ApprovalStatus)
-            setPagination(FIRST_PAGE)
-            setMessage(undefined)
-          }}
-          options={STATUSES}
-        />
-      </div>
-      {message && <FormError className="mb-4">{message}</FormError>}
-      <section ref={results} tabIndex={-1} aria-label="Approval results" className="rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-        {content()}
-      </section>
+      <Tabs defaultValue="stock" activationMode="manual" className="gap-4">
+        <TabsList aria-label="Approval type">
+          <TabsTrigger value="stock">Stock</TabsTrigger>
+          <TabsTrigger value="orders">Purchase orders</TabsTrigger>
+        </TabsList>
+        <TabsContent value="orders">
+          <PendingOrders />
+        </TabsContent>
+        <TabsContent value="stock">
+          <div className="mb-4">
+            <FilterSelect
+              label="Status"
+              value={status}
+              onChange={(value) => {
+                setStatus(value as ApprovalStatus)
+                setPagination(FIRST_PAGE)
+                setMessage(undefined)
+              }}
+              options={STATUSES}
+            />
+          </div>
+          {message && <FormError className="mb-4">{message}</FormError>}
+          <section ref={results} tabIndex={-1} aria-label="Approval results" className="rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+            {content()}
+          </section>
+        </TabsContent>
+      </Tabs>
       {rejecting && (
         <RejectDialog
           request={rejecting}

@@ -36,7 +36,7 @@ internal sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredF
     {
         builder.ToTable("files", t =>
         {
-            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo', 'product-image', 'label-design')");
+            t.HasCheckConstraint("ck_files_purpose", "purpose in ('avatar', 'company-logo', 'product-image', 'label-design', 'delivery-photo', 'purchase-bill')");
             t.HasCheckConstraint("ck_files_size", "size_bytes > 0");
         });
         builder.ConfigureEntity();

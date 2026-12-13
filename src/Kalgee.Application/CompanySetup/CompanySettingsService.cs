@@ -74,6 +74,7 @@ public sealed class CompanySettingsService
         {
             FssaiLicenceNumber = settings.FssaiLicenceNumber,
             IdleTimeoutMinutes = settings.IdleTimeoutMinutes,
+            PoApprovalValue = settings.PoApprovalValue,
             UpdatedAt = saved?.UpdatedAt,
         };
     }
@@ -157,6 +158,11 @@ public sealed class CompanySettingsService
         if (request.Has(nameof(request.AccountHolder)))
         {
             settings.BankAccountHolder = request.AccountHolder.TrimToNull();
+        }
+
+        if (request.Has(nameof(request.PoApprovalValue)))
+        {
+            settings.PoApprovalValue = request.PoApprovalValue;
         }
 
         if (request.Has(nameof(request.IdleTimeoutMinutes)))

@@ -11,6 +11,7 @@ using Kalgee.Domain.Masters;
 using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
 using Kalgee.Domain.Products;
+using Kalgee.Domain.Purchasing;
 using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Stock;
 using Kalgee.Domain.StockMasters;
@@ -128,6 +129,13 @@ public interface IAppDbContext
     DbSet<StockAdjustment> StockAdjustments { get; }
 
     DbSet<ApprovalRequest> ApprovalRequests { get; }
+
+    DbSet<PurchaseOrder> PurchaseOrders { get; }
+
+    DbSet<PurchaseOrderLine> PurchaseOrderLines { get; }
+
+    /// <summary>Locks a purchase order of the company until the current transaction ends; false when there is none.</summary>
+    Task<bool> LockPurchaseOrderAsync(Guid companyId, Guid purchaseOrderId, CancellationToken cancellationToken);
 
     DbSet<RawMaterial> RawMaterials { get; }
 

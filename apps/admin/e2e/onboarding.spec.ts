@@ -139,7 +139,7 @@ test('@WB-1.3.4 UI-T-044 J-7: a company set up from zero', async ({ page }) => {
   await page.getByLabel('Alert 1 (days before)').fill('60')
   await page.getByLabel('Alert 2 (days before)').fill('30')
   await page.getByLabel('Alert 3 (days before)').fill('7')
-  await page.getByLabel('Approval value (₹)').fill('7500')
+  await page.getByLabel('Approval value (₹)', { exact: true }).fill('7500')
   await page.getByRole('button', { name: 'Save alert settings' }).click()
   await expect(page.getByText('Alert settings saved.')).toBeVisible()
   await page.getByRole('tab', { name: 'Stock rules' }).click()
