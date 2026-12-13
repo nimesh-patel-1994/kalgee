@@ -1,6 +1,6 @@
 # MS-1.4: Products and the stock engine
 
-**Phase:** PH-1 | **Status:** PLANNED | **Week:** 4 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 29 (8 / 7 / 8 / 6, re-sized at G2 2026-12-06)
+**Phase:** PH-1 | **Status:** DONE 2026-12-13 11:34 (accepted by the developer) | **Week:** 4 | **Work batches:** 4 (re-sized 2026-11-29) | **Points planned:** 29 (8 / 7 / 8 / 6, re-sized at G2 2026-12-06)
 
 ## Goal and end-of-week demo
 Products carry prices, tax, HSN and compliance fields; stock is held in lots and batches with FEFO, no negative stock, a movement ledger, adjustments with approval, alerts and valuation, for finished goods, raw material, packing and labels.

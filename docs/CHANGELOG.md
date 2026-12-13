@@ -2,6 +2,9 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-124 - 2026-12-13 11:34 - Phase 1 accepted (gate G-P)
+- PH-1: PLANNED/ACTIVE → DELIVERED (accepted by the developer in chat after walking docs/demo/PH-1.md; CI green).
+
 ## CHG-123 - 2026-12-12 23:10 - CI backend job time limit
 - Run 27 stopped at 20 minutes during the tests. Limit 60; dotnet test names and stops a test that hangs for 5 minutes.
 - Local full run with the same command: 996/996 pass (integration 615 in 25 min 49 s).

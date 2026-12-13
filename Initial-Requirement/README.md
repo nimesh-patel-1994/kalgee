@@ -16,7 +16,7 @@
 ## Phases
 | Phase | Title | Milestones | Work batches | Status |
 |-------|-------|------------|--------------|--------|
-| [PH-1](Phase-1/requirement.md) | Platform foundation, tenancy, subscriptions and catalogue | 4 | 18 | ACTIVE |
+| [PH-1](Phase-1/requirement.md) | Platform foundation, tenancy, subscriptions and catalogue | 4 | 18 | DONE |
 | [PH-2](Phase-2/requirement.md) | Buying, selling and production | 4 | 20 | OUTLINE |
 | [PH-3](Phase-3/requirement.md) | Costs, people, exhibitions and GST compliance | 4 | 20 | OUTLINE |
 | [PH-4](Phase-4/requirement.md) | eCommerce store | 4 | 20 | OUTLINE |

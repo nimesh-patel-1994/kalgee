@@ -5,6 +5,12 @@
 > of truth for scope.
 
 
+## 2026-12-13 11:34: PH-1 DELIVERED; next PH-2 (fresh session)
+- phase: PH-1 delivered, next: PH-2. Commits up to a2ef520 pushed; CI green. These close-out records are not committed.
+- Next, in a new session: `/phase next`: re-plan PH-2 with 11.1 points per batch (re-size needs the developer's OK), then G2 for the MS-2.1 specs.
+- With the developer: CA check of invoice layout and GST rates (before WB-2.2.2 closes), manual checks, start.cmd on a fresh clone, label printer and paper, demo questions 2, 3, 4, 6, 7 (SEC-001) and 8 not confirmed.
+- Carried: REQ items partly open for later phases; SEC-004 not built (decision); BUG-008 low; CI backend takes 30+ minutes (consider parallel jobs); local .NET SDK 10.0.404 is older than CI.
+
 ## 2026-12-12 20:11: demo fixes CHG-119, CHG-120; developer walking PH-1
 - Scroll-to-top, wastage in Adjustments, view-only product page. Nothing committed; base 987a195.
 - Demo reached step 29/30. Demo questions 2, 3, 4, 6, 8 and SEC-001 (question 7 of the old list) are not yet confirmed by the developer. Weekly usage 79%+.

@@ -14,7 +14,7 @@ points_per_usage_pct: unknown   <!-- calibrated after the first batches; WB-1.1.
 ## Plan
 | Phase (kind) | Goal | Deliverable (what you can run or see) | REQ items | Points | Depends on | Status |
 |-------|------|----------------------------------------|-----------|--------|------------|--------|
-| PH-1 (walking skeleton + foundation) | Platform foundation, tenancy, subscriptions and catalogue | Super Admin creates companies and plans; Company Admin logs in, sets up the company, staff and permissions, maintains master data and products, holds correct stock (lots, batches, FEFO, no negative stock) with alerts and valuation | `@PH-1` in `docs/requirements.md` | 114 | none | PH-1 [ACTIVE 2026-11-15] |
+| PH-1 (walking skeleton + foundation) | Platform foundation, tenancy, subscriptions and catalogue | Super Admin creates companies and plans; Company Admin logs in, sets up the company, staff and permissions, maintains master data and products, holds correct stock (lots, batches, FEFO, no negative stock) with alerts and valuation | `@PH-1` in `docs/requirements.md` | 114 | none | PH-1 [DELIVERED 2026-12-13 11:34] |
 | PH-2 | Buying, selling and production | Purchases, GST sales invoices with FEFO stock, customers, offers, messaging channels, full production flow with QA and batch pricing | `@PH-2` | 116 (est.) | PH-1 | PH-2 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-3 | Costs, people, exhibitions and GST compliance | Expenses, batch costing, stock counts, payroll, exhibition billing, marketing campaigns, GST ledger and CA pack | `@PH-3` | 116 (est.) | PH-2 | PH-3 [PLANNED 2026-11-14 10:50] (outline) |
 | PH-4 | eCommerce store | Per-company store on its own domain: catalogue, checkout (Razorpay, COD), accounts, online order handling, content, reviews, complaints | `@PH-4` | 116 (est.) | PH-3 | PH-4 [PLANNED 2026-11-14 10:50] (outline) |
@@ -32,3 +32,4 @@ Items tagged `[Release 2]` or later in `Initial-Requirement/FeatureListing.md` (
 ## Calibration (filled at each phase gate)
 | Phase | Points planned | Points done | Usage used (%) | Percent per point | Cached tokens read / written (Settings > Usage) | Rounds (review/test) | Notes |
 |-------|----------------|-------------|----------------|-------------------|--------------------------------------------------|----------------------|-------|
+| PH-1 | 115 | 113 | 143 (weekly points, 17 batch rows) | 1.27 | not recorded | see test reports | Accepted by the developer 2026-12-13 after the demo |
