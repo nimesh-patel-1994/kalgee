@@ -269,6 +269,18 @@ public static class SchemaSql
         grant select, delete on purchase_orders, purchase_order_lines to kalgee_purge;
         """;
 
+    /// <summary>The purge role may read and delete the goods receipt tables (offboarding, TS-026).</summary>
+    public const string GoodsReceiptGrants = "grant select, delete on goods_receipts, goods_receipt_lines, goods_receipt_photos to kalgee_purge;";
+
+    /// <summary>
+    /// A supplier's bill number is entered once, without regard to case (TS-027, expression index), and the purge role may read and
+    /// delete the purchase bill tables (offboarding).
+    /// </summary>
+    public const string PurchaseBills = """
+        create unique index ux_purchase_bills_company_supplier_billno on purchase_bills (company_id, supplier_id, lower(supplier_bill_number));
+        grant select, delete on purchase_bills, purchase_bill_lines to kalgee_purge;
+        """;
+
     /// <summary>Rolling back: the older approval type CHECK and module list cannot hold the purchasing rows.</summary>
     public const string DropPurchaseOrdersData = """
         delete from approval_requests where request_type = 'purchase-order';

@@ -51,6 +51,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/categories/{categoryId}"] = r => r.OwnCategoryId,
         ["/v1/company/subscription/invoices/{invoiceId}"] = r => r.InvoiceId,
         ["/v1/files/{fileId}"] = r => r.FileId,
+        ["/v1/goods-receipts/{goodsReceiptId}"] = r => r.GoodsReceiptId,
         ["/v1/import-jobs/{jobId}"] = r => r.ImportJobId,
         ["/v1/import-jobs/{jobId}/rows/{rowId}"] = r => r.ImportRowId,
         ["/v1/products/{productId}"] = r => r.ProductId,
@@ -74,6 +75,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/labels/{labelId}"] = r => r.LabelId,
         ["/v1/alerts/{alertId}"] = r => r.AlertId,
         ["/v1/purchase-orders/{purchaseOrderId}"] = r => r.PurchaseOrderId,
+        ["/v1/purchase-bills/{purchaseBillId}"] = r => r.PurchaseBillId,
     };
 
     /// <summary>A query a route needs besides its ids, so that the refusal cannot be a binding error.</summary>
@@ -87,6 +89,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
     {
         ["PATCH /v1/import-jobs/{jobId}/rows/{rowId}"] = _ => new { values = new { }, version = 0 },
         ["PUT /v1/purchase-orders/{purchaseOrderId}"] = r => new { supplierId = r.SupplierId, lines = new[] { new { stockItemId = r.LotItemId, quantity = 1, rate = 1, igstRate = 0 } }, version = 0 },
+        ["POST /v1/goods-receipts/{goodsReceiptId}/photos"] = r => new { fileIds = new[] { r.ReceiptPhotoFileId } },
+        ["PUT /v1/purchase-bills/{purchaseBillId}/attachment"] = r => new { fileId = r.BillFileId, version = 0 },
         ["POST /v1/purchase-orders/{purchaseOrderId}/submit"] = _ => new { version = 0 },
         ["POST /v1/purchase-orders/{purchaseOrderId}/approve"] = _ => new { version = 0 },
         ["POST /v1/purchase-orders/{purchaseOrderId}/reject"] = _ => new { version = 0, note = "Cross-tenant check" },
@@ -273,6 +277,32 @@ public sealed class CrossTenantSuite : CompanyTestBase
             Task.FromResult(Posting("/v1/purchase-orders", new { supplierId = other.SupplierId, lines = new[] { new { stockItemId = own.LotItemId, quantity = 1, rate = 1, igstRate = 0 } } }))),
         ["POST /v1/purchase-orders body:lines.stockItemId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
             Task.FromResult(Posting("/v1/purchase-orders", new { supplierId = own.SupplierId, lines = new[] { new { stockItemId = other.LotItemId, quantity = 1, rate = 1, igstRate = 0 } } }))),
+        ["GET /v1/goods-receipts query:purchaseOrderId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/goods-receipts?purchaseOrderId={other.ReceivedOrderId}"))),
+        ["GET /v1/goods-receipts query:supplierId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/goods-receipts?supplierId={other.SupplierId}"))),
+        ["POST /v1/goods-receipts body:purchaseOrderId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/goods-receipts", ReceiptBody(other.ReceivedOrderId, own.ReceivedOrderLineId)))),
+        ["POST /v1/goods-receipts body:lines.purchaseOrderLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
+            Task.FromResult(Posting("/v1/goods-receipts", ReceiptBody(own.ReceivedOrderId, other.ReceivedOrderLineId)))),
+        ["POST /v1/goods-receipts body:photoFileIds"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/goods-receipts", ReceiptBody(own.ReceivedOrderId, own.ReceivedOrderLineId, other.SparePhotoFileId)))),
+        ["POST /v1/goods-receipts/{goodsReceiptId}/photos body:fileIds"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, $"/v1/goods-receipts/{own.GoodsReceiptId}/photos", new { fileIds = new[] { other.ReceiptPhotoFileId } }))),
+        ["GET /v1/purchase-bills query:supplierId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/purchase-bills?supplierId={other.SupplierId}"))),
+        ["POST /v1/purchase-bills body:supplierId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/purchase-bills", BillBody(other.SupplierId, new { stockItemId = own.LotItemId, quantity = 1, rate = 1, igstRate = 0 })))),
+        ["POST /v1/purchase-bills body:lines.stockItemId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/purchase-bills", BillBody(own.SupplierId, new { stockItemId = other.LotItemId, quantity = 1, rate = 1, igstRate = 0 })))),
+        ["POST /v1/purchase-bills body:goodsReceiptId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/purchase-bills", BillBody(own.SupplierId, ReceiptBillLine(own.GoodsReceiptLineId), other.GoodsReceiptId)))),
+        ["POST /v1/purchase-bills body:lines.goodsReceiptLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
+            Task.FromResult(Posting("/v1/purchase-bills", BillBody(own.SupplierId, ReceiptBillLine(other.GoodsReceiptLineId), own.GoodsReceiptId)))),
+        ["POST /v1/purchase-bills body:attachmentFileId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/purchase-bills", BillBody(own.SupplierId, new { stockItemId = own.LotItemId, quantity = 1, rate = 1, igstRate = 0 }, attachmentFileId: other.SpareBillFileId)))),
+        ["PUT /v1/purchase-bills/{purchaseBillId}/attachment body:fileId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Put, $"/v1/purchase-bills/{own.PurchaseBillId}/attachment", new { fileId = other.BillFileId, version = 0 }))),
         ["POST /v1/raw-materials body:defaultSupplierId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
             Task.FromResult(Posting("/v1/raw-materials", MaterialBody(own, supplierId: other.SupplierId)))),
         ["PUT /v1/raw-materials/{rawMaterialId} body:defaultSupplierId"] = new(HttpStatusCode.NotFound, async (caller, own, other) =>
@@ -309,7 +339,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     private static readonly HashSet<string> CompanyReads =
     [
         "/v1/audit-log", "/v1/auth/sessions", "/v1/brands", "/v1/categories", "/v1/suppliers", "/v1/tax/rate-changes", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
-        "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units", "/v1/stock/adjustments", "/v1/approvals", "/v1/purchase-orders",
+        "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units", "/v1/stock/adjustments", "/v1/approvals", "/v1/purchase-orders", "/v1/goods-receipts", "/v1/purchase-bills",
         "/v1/raw-materials", "/v1/packing-items", "/v1/labels", "/v1/alerts", "/v1/stock/wastage", "/v1/stock/expiry", "/v1/stock/valuation",
     ];
 
@@ -613,7 +643,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         name,
         planType = "inventory",
         version,
-        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "stock", "suppliers", "tax", "units", "raw_materials", "packing_items", "labels", "alerts", "purchase_orders" } } },
+        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "stock", "suppliers", "tax", "units", "raw_materials", "packing_items", "labels", "alerts", "purchase_orders", "goods_receipts", "purchase_bills" } } },
     };
 
     private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
@@ -825,6 +855,35 @@ public sealed class CrossTenantSuite : CompanyTestBase
         using var orderRequest = Posting("/v1/purchase-orders", new { supplierId, lines = new[] { new { stockItemId = lotItemId, quantity = 1, rate = 10, igstRate = 0 } } });
         var purchaseOrderId = (await ExpectAsync(admin.SendAsync(orderRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
+        // A second order, approved and partly received, with a photo on the receipt and one still unused.
+        using var receivableRequest = Posting("/v1/purchase-orders", new { supplierId, lines = new[] { new { stockItemId = lotItemId, quantity = 10, rate = 10, igstRate = 0 } } });
+        var receivable = await ExpectAsync(admin.SendAsync(receivableRequest), HttpStatusCode.Created);
+        var receivedOrderId = receivable.GetProperty("id").GetGuid();
+        using var submit = Posting($"/v1/purchase-orders/{receivedOrderId}/submit", new { version = receivable.GetProperty("version").GetInt64() });
+        await ExpectAsync(admin.SendAsync(submit), HttpStatusCode.OK);
+        var receivedOrderLineId = receivable.GetProperty("lines")[0].GetProperty("id").GetGuid();
+        var photoIds = new List<Guid>();
+        foreach (var side in new[] { 41, 42 })
+        {
+            using var delivery = Upload(TestImages.Noise(side, side), "photo.png", "delivery-photo");
+            photoIds.Add((await ExpectAsync(admin.PostAsync("/v1/files", delivery), HttpStatusCode.Created)).GetProperty("id").GetGuid());
+        }
+
+        using var receiptRequest = Posting("/v1/goods-receipts", ReceiptBody(receivedOrderId, receivedOrderLineId, photoIds[0], quantity: 3));
+        var goodsReceiptId = (await ExpectAsync(admin.SendAsync(receiptRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+        // A bill on that receipt with its file attached, and one file still unused.
+        var goodsReceiptLineId = (await ExpectAsync(admin.GetAsync($"/v1/goods-receipts/{goodsReceiptId}"), HttpStatusCode.OK)).GetProperty("lines")[0].GetProperty("id").GetGuid();
+        var billFileIds = new List<Guid>();
+        foreach (var file in new[] { "one.pdf", "two.pdf" })
+        {
+            using var document = Upload("%PDF-1.7 sample"u8.ToArray(), file, "purchase-bill");
+            billFileIds.Add((await ExpectAsync(admin.PostAsync("/v1/files", document), HttpStatusCode.Created)).GetProperty("id").GetGuid());
+        }
+
+        using var billRequest = Posting("/v1/purchase-bills", BillBody(supplierId, ReceiptBillLine(goodsReceiptLineId), goodsReceiptId, billFileIds[0]));
+        var purchaseBillId = (await ExpectAsync(admin.SendAsync(billRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
         var records = new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId, ownCategoryId, subCategoryId, brandId, supplierId, importJobId, importRowId, productId, imageFileId)
         {
             StockItemId = stockItemId,
@@ -838,11 +897,42 @@ public sealed class CrossTenantSuite : CompanyTestBase
             DesignFileId = designFileId,
             AlertId = alertId,
             PurchaseOrderId = purchaseOrderId,
+            ReceivedOrderId = receivedOrderId,
+            ReceivedOrderLineId = receivedOrderLineId,
+            GoodsReceiptId = goodsReceiptId,
+            GoodsReceiptLineId = goodsReceiptLineId,
+            PurchaseBillId = purchaseBillId,
+            BillFileId = billFileIds[0],
+            SpareBillFileId = billFileIds[1],
+            ReceiptPhotoFileId = photoIds[0],
+            SparePhotoFileId = photoIds[1],
             LowStockAlertId = lowStockAlertId,
             ApprovalId = approvalId,
         };
         return (records, admin);
     }
+
+    /// <summary>Units of the line of an order received.</summary>
+    private static object ReceiptBody(Guid purchaseOrderId, Guid purchaseOrderLineId, Guid? photoFileId = null, int quantity = 1) => new
+    {
+        purchaseOrderId,
+        photoFileIds = photoFileId is { } id ? new[] { id } : [],
+        lines = new[] { new { purchaseOrderLineId, quantity } },
+    };
+
+    /// <summary>A bill with one line; its number is new every time.</summary>
+    private static object BillBody(Guid supplierId, object line, Guid? goodsReceiptId = null, Guid? attachmentFileId = null) => new
+    {
+        supplierId,
+        supplierBillNumber = "X-" + Guid.NewGuid().ToString("N")[..20],
+        billDate = "2026-01-05",
+        goodsReceiptId,
+        attachmentFileId,
+        lines = new[] { line },
+    };
+
+    /// <summary>One unit of a received line.</summary>
+    private static object ReceiptBillLine(Guid goodsReceiptLineId) => new { goodsReceiptLineId, quantity = 1, rate = 1, igstRate = 0 };
 
     /// <summary>A valid raw material of the company with any reference replaced; its code is new every time.</summary>
     private static object MaterialBody(Records own, Guid? unitId = null, Guid? categoryId = null, Guid? supplierId = null, long version = 0) => new
@@ -1138,6 +1228,24 @@ public sealed class CrossTenantSuite : CompanyTestBase
         public Guid AlertId { get; init; }
 
         public Guid PurchaseOrderId { get; init; }
+
+        public Guid ReceivedOrderId { get; init; }
+
+        public Guid ReceivedOrderLineId { get; init; }
+
+        public Guid GoodsReceiptId { get; init; }
+
+        public Guid ReceiptPhotoFileId { get; init; }
+
+        public Guid SparePhotoFileId { get; init; }
+
+        public Guid GoodsReceiptLineId { get; init; }
+
+        public Guid PurchaseBillId { get; init; }
+
+        public Guid BillFileId { get; init; }
+
+        public Guid SpareBillFileId { get; init; }
 
         public Guid LowStockAlertId { get; init; }
     }

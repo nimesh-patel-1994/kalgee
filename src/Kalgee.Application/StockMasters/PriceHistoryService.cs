@@ -14,11 +14,13 @@ public sealed class PriceHistoryService : IPriceHistoryWriter
 {
     private readonly IAppDbContext _db;
     private readonly RequestContext _request;
+    private readonly IClock _clock;
 
-    public PriceHistoryService(IAppDbContext db, RequestContext request)
+    public PriceHistoryService(IAppDbContext db, RequestContext request, IClock clock)
     {
         _db = db;
         _request = request;
+        _clock = clock;
     }
 
     private int _lines;
@@ -38,6 +40,23 @@ public sealed class PriceHistoryService : IPriceHistoryWriter
             // Lines of one posting share a received time: a microsecond apart, so the last line is the latest price.
             EffectiveAt = lot.ReceivedAt.AddTicks(_lines++ * TimeSpan.TicksPerMicrosecond),
             CreatedAt = lot.ReceivedAt,
+            CreatedBy = _request.UserId,
+        });
+    }
+
+    public void AddPurchase(Guid stockItemId, Guid? inventoryLotId, decimal unitPrice, decimal quantity, Guid supplierId)
+    {
+        var now = _clock.UtcNow;
+        _db.PriceHistory.Add(new PriceHistoryEntry
+        {
+            StockItemId = stockItemId,
+            InventoryLotId = inventoryLotId,
+            Source = PriceSource.Purchase,
+            UnitPrice = unitPrice,
+            Quantity = quantity,
+            SupplierId = supplierId,
+            EffectiveAt = now.AddTicks(_lines++ * TimeSpan.TicksPerMicrosecond),
+            CreatedAt = now,
             CreatedBy = _request.UserId,
         });
     }

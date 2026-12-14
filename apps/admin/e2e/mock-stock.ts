@@ -16,7 +16,7 @@ export function stockMock() {
     const path = url.pathname.replace('/v1/', '')
     const json = request.headers()['content-type']?.includes('application/json')
     // The products mock leaves every upload that is not a product image to the others.
-    const design = request.method() === 'POST' && path === 'files' && request.postData()?.includes('label-design')
+    const design = request.method() === 'POST' && path === 'files' && /label-design|purchase-bill/.test(request.postData() ?? '')
     const body = json ? request.postDataJSON() : undefined
     const key = request.headers()['idempotency-key'] ?? null
     const answer = design ? server.addFile('application/pdf', 'design.pdf') : purchasing.handle(request.method(), path, url.searchParams, body, caller, key) ?? server.handle(request.method(), path, url.searchParams, body, caller, key)

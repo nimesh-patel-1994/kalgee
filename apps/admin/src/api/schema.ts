@@ -5108,6 +5108,7 @@ export interface components {
             outstanding: number;
         };
         PurchaseBill: components["schemas"]["PurchaseBillSummary"] & {
+            version: components["schemas"]["Version"];
             supplierGstin?: string | null;
             supplierStateCode?: string;
             supplyType: components["schemas"]["SupplyType"];

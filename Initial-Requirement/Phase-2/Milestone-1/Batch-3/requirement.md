@@ -1,6 +1,6 @@
 # WB-2.1.3: Purchase bills
 
-**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 3 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 3 | **Status:** DONE 2026-12-14 15:45 | **Points planned:** 6 | **Budget:** 90% of the day
 **Planned date:** 2026-12-16
 
 ## Goal

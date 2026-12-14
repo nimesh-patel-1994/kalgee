@@ -14,6 +14,12 @@ public static class PurchasingProblemCodes
     public const string PoNotEditable = "po-not-editable";
     public const string PoNotCancellable = "po-not-cancellable";
     public const string AlertNotOpen = "alert-not-open";
+    public const string PoNotReceivable = "po-not-receivable";
+    public const string ReceiptExceedsOpenQuantity = "receipt-exceeds-open-quantity";
+    public const string TooManyPhotos = "too-many-photos";
+    public const string BillNumberTaken = "bill-number-taken";
+    public const string GrnSupplierMismatch = "grn-supplier-mismatch";
+    public const string BillExceedsReceived = "bill-exceeds-received";
 }
 
 public sealed record PurchaseOrderLineRequest
@@ -119,7 +125,7 @@ public sealed record PurchaseOrderDto(
 
 public sealed class PurchaseOrderLineRequestValidator : AbstractValidator<PurchaseOrderLineRequest>
 {
-    private const decimal MaxRate = 99_999_999.9999m;
+    internal const decimal MaxRate = 99_999_999.9999m;
 
     public PurchaseOrderLineRequestValidator()
     {

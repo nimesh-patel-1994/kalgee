@@ -150,7 +150,13 @@ public sealed class FileService
             throw new PayloadTooLargeException(maxBytes);
         }
 
-        // The original is kept as it came; the renditions are made from the image decoded once, and an unreadable image is refused before anything is stored.
+        // A delivery photo is stored as written again from its pixels: no EXIF, location or trailing bytes (SEC-BE-025).
+        if (purpose == StoredFile.PurposeDeliveryPhoto)
+        {
+            content = _renditions.Reencode(content.ToArray(), MaxImageBytes);
+        }
+
+        // Any other original is kept as it came; the renditions are made from the image decoded once, and an unreadable image is refused before anything is stored.
         (byte[] Thumb, byte[] Medium)? renditions = purpose is StoredFile.PurposeProductImage or StoredFile.PurposeDeliveryPhoto ? _renditions.Create(content.ToArray()) : null;
         var companyId = _tenant.CompanyId;
         var id = StoredFile.NewId();

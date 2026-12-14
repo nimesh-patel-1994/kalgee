@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 using Kalgee.Application.Common;
 using Kalgee.Domain.Billing;
 
@@ -11,6 +13,8 @@ namespace Kalgee.Application.Purchasing;
 public sealed class DocumentNumberService
 {
     public const string PurchaseOrder = "PO";
+    public const string GoodsReceipt = "GRN";
+    public const string PurchaseBill = "PB";
 
     private readonly IAppDbContext _db;
 
@@ -26,6 +30,14 @@ public sealed class DocumentNumberService
         ArgumentException.ThrowIfNullOrEmpty(prefix);
         var financialYear = InvoiceNumber.FinancialYear(date);
         var scope = $"{prefix}:{companyId:N}";
-        return InvoiceNumber.Format(prefix, financialYear, await _db.NextDocumentNumberAsync(scope, financialYear, now, cancellationToken));
+        try
+        {
+            return InvoiceNumber.Format(prefix, financialYear, await _db.NextDocumentNumberAsync(scope, financialYear, now, cancellationToken));
+        }
+        catch (DbException ex) when (PurchaseOrderLock.IsLockTimeout(ex))
+        {
+            // The caller's lock_timeout also covers the counter row, held until the other create commits.
+            throw PurchaseOrderLock.Busy("Another document is being numbered. Try again.");
+        }
     }
 }

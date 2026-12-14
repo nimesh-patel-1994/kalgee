@@ -15,21 +15,26 @@ public static class TestImages
     /// <summary>An image of noise, which hardly compresses: about <paramref name="width"/> x <paramref name="height"/> bytes.</summary>
     public static byte[] Noise(int width, int height) => Build(width, height, row => System.Security.Cryptography.RandomNumberGenerator.Fill(row));
 
-    private static byte[] Build(int width, int height, Action<byte[]> fillRow)
+    /// <summary>
+    /// Black and white noise at one bit per pixel: the smallest file for its pixels, which grows when written again at 8 bits.
+    /// </summary>
+    public static byte[] BitNoise(int width, int height) => Build(width, height, row => System.Security.Cryptography.RandomNumberGenerator.Fill(row), bitDepth: 1, CompressionLevel.SmallestSize);
+
+    private static byte[] Build(int width, int height, Action<byte[]> fillRow, byte bitDepth = 8, CompressionLevel level = CompressionLevel.Fastest)
     {
         using var png = new MemoryStream();
         png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
         var header = new byte[13];
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(0), width);
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
-        header[8] = 8; // bit depth
+        header[8] = bitDepth;
         header[9] = 0; // grey
         Chunk(png, "IHDR", header);
 
         using var data = new MemoryStream();
-        using (var zlib = new ZLibStream(data, CompressionLevel.Fastest, leaveOpen: true))
+        using (var zlib = new ZLibStream(data, level, leaveOpen: true))
         {
-            var row = new byte[width];
+            var row = new byte[((width * bitDepth) + 7) / 8];
             for (var y = 0; y < height; y++)
             {
                 zlib.WriteByte(0); // filter: none

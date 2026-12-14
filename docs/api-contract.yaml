@@ -7701,8 +7701,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/PurchaseBillSummary'
         - type: object
-          required: [supplyType, subtotal, cgstTotal, sgstTotal, igstTotal, freight, otherCharges, roundOff, lines, paidAmount, debitNoteTotal]
+          required: [supplyType, subtotal, cgstTotal, sgstTotal, igstTotal, freight, otherCharges, roundOff, lines, paidAmount, debitNoteTotal, version]
           properties:
+            version: { $ref: '#/components/schemas/Version' }
             supplierGstin: { type: string, nullable: true }
             supplierStateCode: { type: string }
             supplyType: { $ref: '#/components/schemas/SupplyType' }

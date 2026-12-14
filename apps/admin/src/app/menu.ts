@@ -1,4 +1,4 @@
-import { Activity, Archive, ArrowUpDown, Bell, Boxes, CalendarClock, IndianRupee, Sticker, Trash2, Wheat, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, ShoppingCart, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, Archive, ArrowUpDown, Bell, Boxes, CalendarClock, IndianRupee, Sticker, Trash2, Wheat, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, PackageCheck, ShoppingCart, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { Access } from '@/features/access/permissions'
 import { PendingBadge } from '@/features/approvals/PendingBadge'
@@ -34,6 +34,8 @@ export const menuItems: MenuItem[] = [
   { group: 'Stock', to: '/packing-items', label: 'Packing', icon: Archive, access: { module: 'packing_items', action: 'view' } },
   { group: 'Stock', to: '/labels', label: 'Labels', icon: Sticker, access: { module: 'labels', action: 'view' } },
   { group: 'Purchasing', to: '/purchasing/orders', label: 'Purchase orders', icon: ShoppingCart, access: { module: 'purchase_orders', action: 'view' } },
+  { group: 'Purchasing', to: '/purchasing/receipts', label: 'Goods receipts', icon: PackageCheck, access: { module: 'goods_receipts', action: 'view' } },
+  { group: 'Purchasing', to: '/purchasing/bills', label: 'Purchase bills', icon: ReceiptText, access: { module: 'purchase_bills', action: 'view' } },
   { group: 'Masters', to: '/masters/categories', label: 'Categories', icon: Shapes, access: { module: 'categories', action: 'view' } },
   { group: 'Masters', to: '/masters/brands', label: 'Brands', icon: Tag, access: { module: 'brands', action: 'view' } },
   { group: 'Masters', to: '/masters/units', label: 'Units', icon: Ruler, access: { module: 'units', action: 'view' } },

@@ -66,6 +66,8 @@ public sealed class OrphanFileCleanupJob : IScheduledJob
             && !_db.Users.IgnoreQueryFilters().Any(u => u.PhotoFileId == f.Id)
             && !_db.Companies.IgnoreQueryFilters().Any(c => c.LogoFileId == f.Id)
             && !_db.ProductImages.IgnoreQueryFilters().Any(i => i.FileId == f.Id)
+            && !_db.GoodsReceiptPhotos.IgnoreQueryFilters().Any(p => p.FileId == f.Id)
+            && !_db.PurchaseBills.IgnoreQueryFilters().Any(b => b.AttachmentFileId == f.Id)
             && !_db.Labels.IgnoreQueryFilters().Any(l => l.DesignFileId == f.Id));
     }
 }

@@ -25,6 +25,8 @@ const modules: Schemas['Module'][] = [
   { code: 'labels', name: 'Labels', allowedActions: ['view', 'create', 'edit'] },
   { code: 'alerts', name: 'Alerts', allowedActions: ['view', 'edit'] },
   { code: 'purchase_orders', name: 'Purchase orders', allowedActions: ['view', 'create', 'edit'] },
+  { code: 'goods_receipts', name: 'Goods receipts', allowedActions: ['view', 'create'] },
+  { code: 'purchase_bills', name: 'Purchase bills', allowedActions: ['view', 'create'] },
 ]
 
 /** The Company Admin's role holds everything except `export`. */

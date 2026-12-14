@@ -186,6 +186,8 @@ app.MapProducts();
 app.MapStock();
 app.MapStockMasters();
 app.MapPurchaseOrders();
+app.MapGoodsReceipts();
+app.MapPurchaseBills();
 app.MapBarcodes();
 app.MapCompanySetup();
 app.MapStaff();

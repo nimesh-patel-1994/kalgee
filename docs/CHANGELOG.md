@@ -2,6 +2,28 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-137 - 2026-12-14 15:45 - WB-2.1.3 purchase bills closed out
+- TS-027, BE-076, BE-077, UI-069: IMPLEMENTED; REQ-039: IN-PROGRESS (bill PDF, payments and returns are WB-2.1.4). Done-when PASS (docs/test-results/WB-2.1.3.md).
+- Review fixes: stale bill draft cleared after a save; GST rate required with freight or other charges; receipt shows its own cost after billing; HSN stored on the bill line.
+- Contract: integer version added to PurchaseBill (additive) so a file can be attached to a saved bill; api-contract.approved.yaml not replaced.
+
+## CHG-136 - 2026-12-14 13:01 - WB-2.1.3 purchase bills, backend
+- BE-076, BE-077: NEW → IN-PROGRESS (purchase bills, prefill, attached file; migration Ms21PurchaseBills). getPurchaseBillPdf stays with BE-080 (WB-2.1.4).
+- Contract (additive): `PurchaseBill` returns `version`, which setPurchaseBillAttachment checks (409 `conflict-version`). api-contract.approved.yaml is unchanged.
+- Known shortcut (BE-077): outstanding is the grand total until payments and debit notes (WB-2.1.4).
+- Open for the spec owner: BE-T-179's example "3 × 33.3333, discount 10 = 89.99" gives 90.00 under the TS-027 rounding rule (89.99 is 3 × 33.33).
+
+## CHG-135 - 2026-12-14 12:45 - WB-2.1.3 admin UI started
+- UI-069: NEW → IN-PROGRESS (purchase bill screens).
+
+## CHG-134 - 2026-12-14 12:30 - WB-2.1.2 goods receipt closed out
+- TS-026, BE-074, BE-075, UI-068: IMPLEMENTED; REQ-079: IN-PROGRESS (billing, returns and payments follow). Done-when PASS (docs/test-results/WB-2.1.2.md).
+- Review fixes: submit waits for photo uploads; unknown-result message and safe retry; expiry check; number lock returns stock-busy; re-encoded photo kept within 2 MB; shared PO lock.
+- Spec wording: a photo already used is 422 image-in-use (as in the contract); a batch reaches its supplier through the receipt.
+
+## CHG-133 - 2026-12-14 08:50 - WB-2.1.2 goods receipt, backend
+- BE-074, BE-075: NEW → IN-PROGRESS (goods receipts and delivery photos; migration Ms21GoodsReceipts).
+
 ## CHG-132 - 2026-12-13 15:30 - Upload purposes delivery-photo and purchase-bill
 - Added ahead of WB-2.1.2 / 2.1.3 (developer approved) so the contract test passes: permissions goods_receipts:create and purchase_bills:create, PDF allowed for purchase-bill only, migration Ms21PurchaseUploadPurposes, one test (SEC-BE-025).
 - Still for WB-2.1.2 (SEC-BE-025): re-encode the stored delivery photo (the original is kept as uploaded, like product images); attaching files to receipts and bills, and the orphan clean-up references.

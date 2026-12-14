@@ -1,4 +1,4 @@
-// UI-065 to UI-067: purchase orders (TS-025) and the reads the order form needs.
+// UI-065 to UI-068: purchase orders (TS-025), goods receipts (TS-026) and the reads the forms need.
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, unwrap } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -143,5 +143,60 @@ export function useSupplyTypeQuery(supplierStateCode: string | undefined) {
     queryFn: supplierStateCode
       ? async () => (await unwrap(apiClient.POST('/v1/tax/place-of-supply', { body: { buyerStateCode: supplierStateCode } }))).supplyType
       : skipToken,
+  })
+}
+
+export type GoodsReceipt = Schemas['GoodsReceipt']
+export type GoodsReceiptSummary = Schemas['GoodsReceiptSummary']
+export type GoodsReceiptCreate = Schemas['GoodsReceiptCreate']
+
+export interface ReceiptListParams {
+  page: number
+  pageSize: number
+  purchaseOrderId?: string
+}
+
+const receiptKeys = {
+  all: ['goods-receipts'] as const,
+  list: (params: ReceiptListParams) => ['goods-receipts', 'list', params] as const,
+  one: (id: string) => ['goods-receipts', 'one', id] as const,
+}
+
+export function useReceiptsQuery(params: ReceiptListParams, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: receiptKeys.list(params),
+    queryFn: () => unwrap(apiClient.GET('/v1/goods-receipts', { params: { query: params } })),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useReceiptQuery(goodsReceiptId: string) {
+  return useQuery({
+    queryKey: receiptKeys.one(goodsReceiptId),
+    queryFn: () => unwrap(apiClient.GET('/v1/goods-receipts/{goodsReceiptId}', { params: { path: { goodsReceiptId } } })),
+  })
+}
+
+/** A receipt changes the order, its receipts, the stock and the alerts. */
+export function useCreateReceiptMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: GoodsReceiptCreate; idempotencyKey: string }) =>
+      unwrap(apiClient.POST('/v1/goods-receipts', { params: { header: { 'Idempotency-Key': idempotencyKey } }, body })),
+    onSuccess: (receipt) => queryClient.setQueryData(receiptKeys.one(receipt.id), receipt),
+    // Not returned: the form's callbacks must run before the re-read order (perhaps closed now) takes the form away.
+    onSettled: () => {
+      for (const queryKey of [receiptKeys.all, keys.all, ['stock'], ['alerts']]) void queryClient.invalidateQueries({ queryKey })
+    },
+  })
+}
+
+export function useAddReceiptPhotosMutation(goodsReceiptId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fileIds: string[]) =>
+      unwrap(apiClient.POST('/v1/goods-receipts/{goodsReceiptId}/photos', { params: { path: { goodsReceiptId } }, body: { fileIds } })),
+    onSuccess: (receipt) => queryClient.setQueryData(receiptKeys.one(goodsReceiptId), receipt),
   })
 }

@@ -195,6 +195,16 @@ public class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
 
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+
+    public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+
+    public DbSet<GoodsReceiptPhoto> GoodsReceiptPhotos => Set<GoodsReceiptPhoto>();
+
+    public DbSet<PurchaseBill> PurchaseBills => Set<PurchaseBill>();
+
+    public DbSet<PurchaseBillLine> PurchaseBillLines => Set<PurchaseBillLine>();
+
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 
     public DbSet<TaxSystem> TaxSystems => Set<TaxSystem>();

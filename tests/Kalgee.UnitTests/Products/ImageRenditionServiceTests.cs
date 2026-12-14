@@ -42,6 +42,8 @@ public sealed class ImageRenditionServiceTests
 
     private sealed class Recording : IImageProcessor
     {
+        public byte[] Reencode(byte[] content, long maxPixels, int maxBytes) => content;
+
         public long MaxPixels { get; private set; }
 
         public IReadOnlyList<int> Sides { get; private set; } = [];
@@ -56,6 +58,8 @@ public sealed class ImageRenditionServiceTests
 
     private sealed class Refusing : IImageProcessor
     {
+        public byte[] Reencode(byte[] content, long maxPixels, int maxBytes) => content;
+
         public IReadOnlyList<byte[]> RenderWebp(byte[] content, long maxPixels, IReadOnlyList<int> longestSides) =>
             throw new BusinessRuleException(ImageRenditionService.TooLarge, "Too many pixels.");
     }

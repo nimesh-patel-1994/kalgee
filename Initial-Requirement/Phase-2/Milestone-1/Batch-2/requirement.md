@@ -1,6 +1,6 @@
 # WB-2.1.2: Goods receipt (GRN)
 
-**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 2 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 2 | **Status:** DONE 2026-12-14 12:30 | **Points planned:** 6 | **Budget:** 90% of the day
 **Planned date:** 2026-12-15
 
 ## Goal

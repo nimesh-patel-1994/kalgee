@@ -350,22 +350,22 @@ Every item follows TS-025 to TS-029 and the "Shared rules for MS-2.1" there (per
   - Operations: createPurchaseOrderFromAlert.
   - Files/modules expected: `PurchaseOrderService.CreateFromAlertAsync` (supplier, quantity and rate rules; existing draft returned with 200 through `ux_purchase_orders_company_source_alert`).
   - Done when: BE-T-170 passes.
-- BE-074 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.2 Goods receipt: posting into lots and batches, open-quantity check under the PO lock, PO status; migration `Ms21GoodsReceipts`
+- BE-074 [IMPLEMENTED 2026-12-14 12:30] @PH-2 @WB-2.1.2 Goods receipt: posting into lots and batches, open-quantity check under the PO lock, PO status; migration `Ms21GoodsReceipts`
   - Implements: REQ-079, REQ-024, REQ-032, TS-026 (steps 1 to 3)
   - Operations: createGoodsReceipt, listGoodsReceipts, getGoodsReceipt; getPurchaseOrder gains received/open quantities, code and barcode.
   - Files/modules expected: `Domain/Purchasing/GoodsReceipt.cs`, `GoodsReceiptLine.cs`, `ReceiptRules.cs` (pure); `Application/Purchasing/GoodsReceiptService.cs` (PO row lock, then `StockPostingService.PostAsync(Purchase, ReceiveLine…)` with `SourceType = goods-receipt`, key completed in the transaction); `GoodsReceiptQueryService.cs` (TS-026.Q1); endpoints; migration `Ms21GoodsReceipts`.
   - Done when: BE-T-173 to BE-T-177 pass; BE-T-108 and BE-T-110 still pass.
-- BE-075 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.2 Delivery photos on a GRN
+- BE-075 [IMPLEMENTED 2026-12-14 12:30] @PH-2 @WB-2.1.2 Delivery photos on a GRN
   - Implements: REQ-079, TS-026 (step 4)
   - Operations: uploadFile (`delivery-photo`), addGoodsReceiptPhotos.
   - Files/modules expected: purpose row in the `FileService` purposes table (images, 2 MB, renditions, `goods_receipts:create`); `goods_receipt_photos`; `OrphanFileCleanupJob` treats GRN photos as referenced.
   - Done when: BE-T-178 passes; BE-T-165 still passes.
-- BE-076 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.3 Purchase bill: input GST per line, direct bill creates lots/batches, bill on a GRN records billed quantity and moves the lot to the bill rate, price history; migration `Ms21PurchaseBills`
+- BE-076 [IMPLEMENTED 2026-12-14 15:45] @PH-2 @WB-2.1.3 Purchase bill: input GST per line, direct bill creates lots/batches, bill on a GRN records billed quantity and moves the lot to the bill rate, price history; migration `Ms21PurchaseBills`
   - Implements: REQ-039, REQ-031, REQ-079, TS-027 (steps 1 to 4), decisions D-1 (1) and (4)
   - Operations: createPurchaseBill.
   - Files/modules expected: `Domain/Purchasing/PurchaseBill.cs`, `PurchaseBillLine.cs`, `BillCostRule.cs` (pure); `Application/Purchasing/PurchaseBillService.cs` (snapshot of GSTIN, state and rates; direct: `PostAsync(Purchase, ReceiveLine…)`; on GRN: PO lock, billed checks, `SetHoldingCostAsync`; `IPriceHistoryWriter` with `PriceSource.Purchase`); `StockPostingService.SetHoldingCostAsync` (item lock, unit cost only, audited); migration `Ms21PurchaseBills`.
   - Done when: BE-T-179 to BE-T-184 pass; BE-T-115 still passes.
-- BE-077 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.3 Bill reads, attachment and prefill from a GRN
+- BE-077 [IMPLEMENTED 2026-12-14 15:45] @PH-2 @WB-2.1.3 Bill reads, attachment and prefill from a GRN
   - Implements: REQ-039, TS-027 (step 5)
   - Operations: listPurchaseBills, getPurchaseBill, setPurchaseBillAttachment, getGoodsReceiptBillDraft, uploadFile (`purchase-bill`).
   - Files/modules expected: `PurchaseBillQueryService.cs` (TS-027.Q1); purpose `purchase-bill` (images 2 MB or PDF by `%PDF-` 5 MB, never parsed, `purchase_bills:create`); cleanup job reference; endpoints.
@@ -626,8 +626,8 @@ Unit = Domain/Application without database; integration = WebApplicationFactory 
 | BE-T-175 | GRN stock (int., WB-2.1.2) | finished goods line with expiry and MRP; raw material line; finished goods without expiry; batch number taken | batch created with supplier and PO rate (AC #2); lot exists, ledger shows a `purchase` movement, on hand up (AC #3); 400; 409 `holding-number-taken`, nothing saved | BE-074 |
 | BE-T-176 | GRN idempotency (int., WB-2.1.2) | same create twice with one key; fault after the posting; same key different body | one GRN, one movement (AC #4); nothing saved, no completed key; 422 `idempotency-key-reused` | BE-074 |
 | BE-T-177 | GRN concurrency (int., WB-2.1.2) | open 10, two parallel GRNs of 10 released by a barrier, 25 iterations | exactly one 201 and one 422; received 10; lot quantity 10; ledger sum 10 (AC #5) | BE-074 |
-| BE-T-178 | GRN photos and tenancy (int., WB-2.1.2) | upload `delivery-photo` PNG 1.5 MB; 3 MB; staff without `goods_receipts:create`; add 11th photo; photo used by another GRN; company B reads A's GRN or adds a photo | 201 with renditions; 413; 403; 422 `too-many-photos`; 409 `image-in-use`; 404 | BE-075 |
-| BE-T-179 | Purchase tax (unit, WB-2.1.3) | supplier same state 5 %; other state 18 %; discount 10 on 3 × 33.3333; freight 100 at 18 %; round-off 0.40; discount above quantity × rate | CGST 2.5 + SGST 2.5; IGST 18; taxable 89.99 rounded per line; freight taxed; totals add up to the paise; 400 | BE-076 |
+| BE-T-178 | GRN photos and tenancy (int., WB-2.1.2) | upload `delivery-photo` PNG 1.5 MB; 3 MB; staff without `goods_receipts:create`; add 11th photo; photo used by another GRN; company B reads A's GRN or adds a photo | 201 with renditions; 413; 403; 422 `too-many-photos`; 422 `image-in-use`; 404 | BE-075 |
+| BE-T-179 | Purchase tax (unit, WB-2.1.3) | supplier same state 5 %; other state 18 %; discount 10 on 3 × 33.3333 and on 3 × 33.33; freight 100 at 18 %; round-off 0.40; discount above quantity × rate | CGST 2.5 + SGST 2.5; IGST 18; taxable 90.00 and 89.99, rounded per line; freight taxed; totals add up to the paise; 400 | BE-076 |
 | BE-T-180 | Direct bill (int., WB-2.1.3) | bill for 100 kg raw material at 52 without a GRN; finished goods line without expiry | new lot of 100 kg at 52.0000, ledger `purchase` movement, price history row `purchase` 52 (AC WB-2.1.3 #1); 400 | BE-076 |
 | BE-T-181 | Bill on a GRN (int., WB-2.1.3) | GRN 100 at PO rate 50; 30 consumed by an adjustment; bill 100 at 55; then a second GRN of 40 billed 20 at 60 | stock unchanged, billed 100 on GRN and PO lines (AC #2); lot cost 55, earlier movements keep 50, valuation 70 × 55, price history 55 (D-1 (4)); lot cost (20 × 60 + 20 × PO rate) ÷ 40; over-billing 1 more → 422 `bill-exceeds-received` | BE-076 |
 | BE-T-182 | IGST on bills (int., WB-2.1.3) | company state 24, supplier 27, line 18 % | IGST 18 % captured per line as input tax, CGST/SGST 0, supply `inter-state` (AC #3) | BE-076 |

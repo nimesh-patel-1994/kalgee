@@ -19,6 +19,13 @@ public interface IImageProcessor
     /// </summary>
     /// <exception cref="BusinessRuleException">With code <c>image-too-large</c> or <c>image-unreadable</c>.</exception>
     IReadOnlyList<byte[]> RenderWebp(byte[] content, long maxPixels, IReadOnlyList<int> longestSides);
+
+    /// <summary>
+    /// The image decoded, turned upright and written again in its own format, so that nothing but its pixels remains (SEC-BE-025),
+    /// with less quality or a smaller size until it is at most <paramref name="maxBytes"/>.
+    /// </summary>
+    /// <exception cref="BusinessRuleException">With code <c>image-too-large</c> or <c>image-unreadable</c>.</exception>
+    byte[] Reencode(byte[] content, long maxPixels, int maxBytes);
 }
 
 /// <summary>The two renditions of a product image, 160 and 800 px (REQ-126), stored beside the original as <c>&lt;key&gt;_160</c> and <c>&lt;key&gt;_800</c>.</summary>
@@ -46,6 +53,8 @@ public sealed class ImageRenditionService
 
     /// <summary>The storage keys of both renditions of a file.</summary>
     public static IReadOnlyList<string> RenditionKeys(string storageKey) => [KeyOf(storageKey, ImageSize.Thumb), KeyOf(storageKey, ImageSize.Medium)];
+
+    public byte[] Reencode(byte[] content, int maxBytes) => _processor.Reencode(content, MaxPixels, maxBytes);
 
     public (byte[] Thumb, byte[] Medium) Create(byte[] content)
     {

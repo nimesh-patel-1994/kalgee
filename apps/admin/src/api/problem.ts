@@ -23,6 +23,8 @@ export interface AppProblem {
   planLimit?: { limit: string; used: number; max: number; upgradeHint: string }
   /** The numbers of a 422 `insufficient-stock` (TS-017): nothing was posted. */
   shortage?: { itemName: string; available: number; requested: number; unitCode: string }
+  /** The line of a 422 `receipt-exceeds-open-quantity` (TS-026): nothing was received. */
+  overReceipt?: { purchaseOrderLineId: string; open: number; requested: number }
 }
 
 const GENERIC_TITLE = 'Something went wrong. Please try again.'
@@ -54,6 +56,11 @@ function toImportFile({ missingColumns, unknownColumns, maxRows }: Record<string
   return { missingColumns: names(missingColumns), unknownColumns: names(unknownColumns), ...(typeof maxRows === 'number' && { maxRows }) }
 }
 
+function toOverReceipt({ purchaseOrderLineId, open, requested }: Record<string, unknown>): AppProblem['overReceipt'] {
+  if (typeof purchaseOrderLineId !== 'string' || typeof open !== 'number' || typeof requested !== 'number') return undefined
+  return { purchaseOrderLineId, open, requested }
+}
+
 /** Maps a problem+json body (or anything else, or nothing) and the HTTP status to an `AppProblem`. Never throws. */
 export function toProblem(body: unknown, status: number): AppProblem {
   if (!isRecord(body)) {
@@ -70,6 +77,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
   }
   const planLimit = code === 'plan-limit-reached' ? toPlanLimit(b) : undefined
   const shortage = code === 'insufficient-stock' ? toShortage(b) : undefined
+  const overReceipt = code === 'receipt-exceeds-open-quantity' ? toOverReceipt(b) : undefined
   return {
     status: typeof b.status === 'number' ? b.status : status,
     code,
@@ -80,6 +88,7 @@ export function toProblem(body: unknown, status: number): AppProblem {
     fieldErrors,
     ...(planLimit && { planLimit }),
     ...(shortage && { shortage }),
+    ...(overReceipt && { overReceipt }),
     ...((code === 'template-mismatch' || code === 'import-too-many-rows') && { importFile: toImportFile(b) }),
     ...(Array.isArray(b.refused) && { refused: b.refused.filter(isRefused) }),
   }

@@ -110,6 +110,12 @@ public static class ProblemCodes
     public const string PoNotEditable = PurchasingProblemCodes.PoNotEditable;
     public const string PoNotCancellable = PurchasingProblemCodes.PoNotCancellable;
     public const string AlertNotOpen = PurchasingProblemCodes.AlertNotOpen;
+    public const string PoNotReceivable = PurchasingProblemCodes.PoNotReceivable;
+    public const string ReceiptExceedsOpenQuantity = PurchasingProblemCodes.ReceiptExceedsOpenQuantity;
+    public const string TooManyPhotos = PurchasingProblemCodes.TooManyPhotos;
+    public const string BillNumberTaken = PurchasingProblemCodes.BillNumberTaken;
+    public const string GrnSupplierMismatch = PurchasingProblemCodes.GrnSupplierMismatch;
+    public const string BillExceedsReceived = PurchasingProblemCodes.BillExceedsReceived;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

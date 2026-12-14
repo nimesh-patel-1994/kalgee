@@ -134,6 +134,16 @@ public interface IAppDbContext
 
     DbSet<PurchaseOrderLine> PurchaseOrderLines { get; }
 
+    DbSet<GoodsReceipt> GoodsReceipts { get; }
+
+    DbSet<GoodsReceiptLine> GoodsReceiptLines { get; }
+
+    DbSet<GoodsReceiptPhoto> GoodsReceiptPhotos { get; }
+
+    DbSet<PurchaseBill> PurchaseBills { get; }
+
+    DbSet<PurchaseBillLine> PurchaseBillLines { get; }
+
     /// <summary>Locks a purchase order of the company until the current transaction ends; false when there is none.</summary>
     Task<bool> LockPurchaseOrderAsync(Guid companyId, Guid purchaseOrderId, CancellationToken cancellationToken);
 

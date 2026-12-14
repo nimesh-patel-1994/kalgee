@@ -12,6 +12,9 @@ namespace Kalgee.Application.Stock;
 public interface IPriceHistoryWriter
 {
     void Add(InventoryLot lot, decimal quantity, PriceSource source);
+
+    /// <summary>The net rate of a purchase bill line (TS-027): a lot has its id, a batch none.</summary>
+    void AddPurchase(Guid stockItemId, Guid? inventoryLotId, decimal unitPrice, decimal quantity, Guid supplierId);
 }
 
 /// <summary>

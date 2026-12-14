@@ -199,6 +199,15 @@ public sealed class OpenApiContractTests
         ("post", "/v1/purchase-orders/{purchaseOrderId}/reject"),
         ("post", "/v1/purchase-orders/{purchaseOrderId}/cancel"),
         ("post", "/v1/alerts/{alertId}/purchase-order"),
+        ("get", "/v1/goods-receipts"),
+        ("post", "/v1/goods-receipts"),
+        ("get", "/v1/goods-receipts/{goodsReceiptId}"),
+        ("post", "/v1/goods-receipts/{goodsReceiptId}/photos"),
+        ("get", "/v1/goods-receipts/{goodsReceiptId}/bill-draft"),
+        ("get", "/v1/purchase-bills"),
+        ("post", "/v1/purchase-bills"),
+        ("get", "/v1/purchase-bills/{purchaseBillId}"),
+        ("put", "/v1/purchase-bills/{purchaseBillId}/attachment"),
         ("get", "/v1/products/{productId}/barcode"),
         ("post", "/v1/barcode-labels/pdf"),
     ];
@@ -251,6 +260,54 @@ public sealed class OpenApiContractTests
         var operations = ImplementedOperations.Where(o => o.Path.Contains("purchase-order", StringComparison.Ordinal)
             || o.Path.StartsWith("/v1/approvals", StringComparison.Ordinal) || o.Path == "/v1/company/settings").ToList();
         Assert.Equal(14, operations.Count);
+        foreach (var (method, path) in operations)
+        {
+            CompareOperation(
+                $"{method.ToUpperInvariant()} {path}",
+                generated.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                contract.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                generated,
+                contract);
+        }
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-012")]
+    [Trait("Batch", "WB-2.1.2")]
+    public async Task GoodsReceiptOperations_MatchTheContract()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
+        var contract = new Document(LoadContract());
+
+        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/goods-receipts", StringComparison.Ordinal)
+            && !o.Path.EndsWith("/bill-draft", StringComparison.Ordinal)).ToList();
+        Assert.Equal(4, operations.Count);
+        foreach (var (method, path) in operations)
+        {
+            CompareOperation(
+                $"{method.ToUpperInvariant()} {path}",
+                generated.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                contract.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                generated,
+                contract);
+        }
+    }
+
+    [Fact]
+    [Trait("Scenario", "BE-T-012")]
+    [Trait("Batch", "WB-2.1.3")]
+    public async Task PurchaseBillOperations_MatchTheContract()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
+        var contract = new Document(LoadContract());
+
+        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/purchase-bills", StringComparison.Ordinal)
+            || o.Path.EndsWith("/bill-draft", StringComparison.Ordinal)).ToList();
+        Assert.Equal(5, operations.Count);
         foreach (var (method, path) in operations)
         {
             CompareOperation(

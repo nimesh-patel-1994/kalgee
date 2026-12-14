@@ -5,6 +5,27 @@
 > of truth for scope.
 
 
+## 2026-12-14: smoke passed; both batches committed
+- The developer ran start.cmd and smoke.cmd: both PASS (sign-in journey). Receiving and billing not yet clicked through by hand. WB-2.1.2 and WB-2.1.3 committed on the developer's request, not pushed. This replaces the "commit" and "smoke" items below.
+
+## 2026-12-14 15:45: WB-2.1.3 DONE (CHG-137); unattended run finished
+- WB-2.1.2 and WB-2.1.3 built, reviewed, tested; both Done-when PASS. Nothing committed; base d453134. 10% weekly usage after the reset.
+- For the developer: (1) commit and push; (2) confirm the added `version` field on PurchaseBill (api-contract.approved.yaml not replaced; oasdiff not run); (3) smoke: start.cmd then smoke.cmd, and click through receiving and billing; (4) a database that applied the first Ms21PurchaseBills migration (20261214072001) needs those two tables dropped or a reset; (5) full backend suite took 62 minutes here with coverage, so watch the 60-minute CI limit; 6 timeout failures passed on rerun; (6) rolling size is now 14.7 points per batch: approve a re-size of the batches not started, or keep them.
+- WB-2.1.4 to add: bill PDF assertion (BE-T-183), UI test of billed quantity on order and receipt views.
+- Next: /dev-pipeline:batch next (WB-2.1.4) in a fresh session.
+
+## 2026-12-14 13:00: WB-2.1.3 ACTIVE (unattended, same session as WB-2.1.2)
+- The app refused to start a new session from an automated turn, so WB-2.1.3 runs in the same session. 5% weekly at start. Do not commit; the developer will not answer. Order: backend (BE-076, BE-077, BE-T-179 to BE-T-185), admin (UI-069, UI-T-093, UI-T-094, e2e @WB-2.1.3), review, tester, Done-when, close-out.
+
+## 2026-12-14 12:45: WB-2.1.2 DONE (CHG-134)
+- Goods receipt built, reviewed, fixed and independently tested; Done-when PASS (docs/test-results/WB-2.1.2.md). Nothing committed; base d453134. WB-2.1.3 runs next in its own session in this folder.
+- For the developer: (1) a role that receives goods also needs purchase_orders:view; (2) staff roles need the purchasing permissions granted; (3) manual smoke: start.cmd then smoke.cmd; (4) WB-2.1.1 and 2.1.2 changes need commit and push; (5) WB-2.1.2 usage not measured (weekly reset).
+- Low: a toast colour-contrast flake can also hit the @WB-2.1.1 and @WB-1.2.3 journeys (scanned while fading).
+
+## 2026-12-14 08:35: WB-2.1.2 ACTIVE (unattended)
+- The developer asked: finish WB-2.1.2 with all testing, then WB-2.1.3 in a new session with all testing, without stopping; go past the weekly stop line (93% at start) and continue after each limit reset. They will not answer. Base d453134, nothing committed; do not commit.
+- Order: backend (BE-074, BE-075, BE-T-173 to BE-T-178), admin (UI-068, UI-T-091, UI-T-092, e2e @WB-2.1.2), review, tester, Done-when, close-out, then start WB-2.1.3 in a new session.
+
 ## 2026-12-13 15:30: upload purposes added (CHG-132)
 - The contract test passes again; this closes item (1) of the entry below. WB-2.1.2 must still re-encode delivery photos (SEC-BE-025). Nothing committed.
 

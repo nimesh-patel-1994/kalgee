@@ -22,6 +22,8 @@ public abstract class StockHolding : AuditedEntity, ITenantOwned
 {
     public const int MaxNumberLength = 30;
 
+    private decimal _unitCost;
+
     public Guid CompanyId { get; set; }
 
     public Guid StockItemId { get; init; }
@@ -31,7 +33,7 @@ public abstract class StockHolding : AuditedEntity, ITenantOwned
 
     public decimal QtyOnHand { get; internal set; }
 
-    public decimal UnitCost { get; init; }
+    public decimal UnitCost { get => _unitCost; init => _unitCost = value; }
 
     public DateOnly? ExpiryDate { get; init; }
 
@@ -45,6 +47,9 @@ public abstract class StockHolding : AuditedEntity, ITenantOwned
     public Guid? SourceId { get; init; }
 
     public abstract HoldingKind Kind { get; }
+
+    /// <summary>A purchase bill at another rate settles the cost (TS-027 step 4); movements already written keep theirs.</summary>
+    public void Revalue(decimal unitCost) => _unitCost = unitCost;
 
     /// <summary>The view of this holding that the allocator works on.</summary>
     public FefoHolding ToFefo() => new(Id, QtyOnHand, ExpiryDate, ReceivedAt, Status == HoldingStatus.Available);

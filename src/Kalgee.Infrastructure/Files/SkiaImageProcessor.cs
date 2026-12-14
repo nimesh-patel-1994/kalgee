@@ -14,11 +14,51 @@ namespace Kalgee.Infrastructure.Files;
 internal sealed class SkiaImageProcessor : IImageProcessor
 {
     private const int WebpQuality = 80;
+    private const int ReencodeQuality = 90;
+    private const int MinReencodeQuality = 60;
 
     public IReadOnlyList<byte[]> RenderWebp(byte[] content, long maxPixels, IReadOnlyList<int> longestSides)
     {
-        ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(longestSides);
+        using var bitmap = Decode(content, maxPixels, out _);
+        var renditions = new List<byte[]>(longestSides.Count);
+        foreach (var side in longestSides)
+        {
+            renditions.Add(Encode(bitmap, side));
+        }
+
+        return renditions;
+    }
+
+    public byte[] Reencode(byte[] content, long maxPixels, int maxBytes)
+    {
+        using var bitmap = Decode(content, maxPixels, out var format);
+        var quality = ReencodeQuality;
+        var scale = 1d;
+        while (true)
+        {
+            var encoded = Write(bitmap, format, quality, scale);
+            if (encoded.Length <= maxBytes)
+            {
+                return encoded;
+            }
+
+            // PNG has no quality to give up, so only its size can shrink.
+            if (format != SKEncodedImageFormat.Png && quality > MinReencodeQuality)
+            {
+                quality -= 15;
+            }
+            else
+            {
+                scale *= 0.8;
+            }
+        }
+    }
+
+    /// <summary>The upright pixels of an image, its size read and checked before they are decoded.</summary>
+    private static SKBitmap Decode(byte[] content, long maxPixels, out SKEncodedImageFormat format)
+    {
+        ArgumentNullException.ThrowIfNull(content);
         using var data = SKData.CreateCopy(content);
         using var codec = SKCodec.Create(data) ?? throw Unreadable();
         var size = codec.Info;
@@ -32,17 +72,22 @@ internal sealed class SkiaImageProcessor : IImageProcessor
             throw new BusinessRuleException(ImageRenditionService.TooLarge, "The image has too many pixels. Use one of at most 24 megapixels.");
         }
 
-        using var decoded = SKBitmap.Decode(codec) ?? throw Unreadable();
-        // A phone photo is stored sideways with an EXIF orientation: the renditions are made upright, as a browser shows the original.
-        using var upright = Orient(decoded, codec.EncodedOrigin);
-        var bitmap = upright ?? decoded;
-        var renditions = new List<byte[]>(longestSides.Count);
-        foreach (var side in longestSides)
+        format = codec.EncodedFormat;
+        var decoded = SKBitmap.Decode(codec) ?? throw Unreadable();
+        // A phone photo is stored sideways with an EXIF orientation: the result is upright, as a browser shows the original.
+        SKBitmap? upright = null;
+        try
         {
-            renditions.Add(Encode(bitmap, side));
+            upright = Orient(decoded, codec.EncodedOrigin);
+            return upright ?? decoded;
         }
-
-        return renditions;
+        finally
+        {
+            if (upright is not null)
+            {
+                decoded.Dispose();
+            }
+        }
     }
 
     /// <summary>The bitmap turned or mirrored to be upright; null when its orientation is already the normal one.</summary>
@@ -75,14 +120,16 @@ internal sealed class SkiaImageProcessor : IImageProcessor
     }
 
     /// <summary>The bitmap scaled down to a longest side of <paramref name="side"/>; never enlarged.</summary>
-    private static byte[] Encode(SKBitmap bitmap, int side)
+    private static byte[] Encode(SKBitmap bitmap, int side) =>
+        Write(bitmap, SKEncodedImageFormat.Webp, WebpQuality, Math.Min(1d, (double)side / Math.Max(bitmap.Width, bitmap.Height)));
+
+    private static byte[] Write(SKBitmap bitmap, SKEncodedImageFormat format, int quality, double scale)
     {
-        var scale = Math.Min(1d, (double)side / Math.Max(bitmap.Width, bitmap.Height));
         var width = Math.Max(1, (int)Math.Round(bitmap.Width * scale));
         var height = Math.Max(1, (int)Math.Round(bitmap.Height * scale));
-        using var resized = bitmap.Resize(new SKImageInfo(width, height), new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? throw Unreadable();
-        using var image = SKImage.FromBitmap(resized);
-        using var encoded = image.Encode(SKEncodedImageFormat.Webp, WebpQuality) ?? throw Unreadable();
+        using var resized = scale < 1 ? bitmap.Resize(new SKImageInfo(width, height), new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? throw Unreadable() : null;
+        using var image = SKImage.FromBitmap(resized ?? bitmap);
+        using var encoded = image.Encode(format, quality) ?? throw Unreadable();
         return encoded.ToArray();
     }
 

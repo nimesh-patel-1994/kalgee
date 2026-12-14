@@ -108,6 +108,17 @@ public sealed partial class StockPostingService
         return await _db.StockItems.Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id, cancellationToken);
     }
 
+    /// <summary>
+    /// A holding takes the cost a purchase bill settled (TS-027 step 4): under the item lock, the unit cost only, no movement. The
+    /// change is audited; the caller saves.
+    /// </summary>
+    public async Task SetHoldingCostAsync(Guid stockItemId, Guid holdingId, decimal unitCost, CancellationToken cancellationToken)
+    {
+        var items = await LockAsync([stockItemId], cancellationToken);
+        var holding = await HoldingAsync(items[stockItemId], holdingId, cancellationToken) ?? throw new NotFoundException();
+        holding.Revalue(unitCost);
+    }
+
     public async Task<PostedStock> PostAsync(StockPostingRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

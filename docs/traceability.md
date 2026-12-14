@@ -47,7 +47,7 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-036 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-037 | PH-1 | WB-1.4.3 | TS-018, TS-019 | BE-057, BE-058, BE-059; UI-051, UI-052, UI-053 | SEC-BE-019, SEC-BE-020 | - | - | IMPLEMENTED 2026-12-12 09:14 |
 | REQ-038 | PH-2 | WB-2.1.1, WB-2.1.5 | TS-025, TS-029 | BE-071, BE-072, BE-073, BE-081; UI-065, UI-066, UI-067, UI-073 | SEC-BE-020, SEC-BE-023, SEC-UI-010 | - | BE-T-166 to BE-T-172, BE-T-194; UI-T-087 to UI-T-090, UI-T-098 | NEW 2026-11-14 10:25 |
-| REQ-039 | PH-2 | WB-2.1.3, WB-2.1.5 | TS-027, TS-029 | BE-076, BE-077, BE-081; UI-069, UI-073 | SEC-BE-023, SEC-BE-024, SEC-BE-025, SEC-UI-010 | - | BE-T-179 to BE-T-185, BE-T-194; UI-T-093, UI-T-094, UI-T-098 | NEW 2026-11-14 10:25 |
+| REQ-039 | PH-2 | WB-2.1.3, WB-2.1.5 | TS-027, TS-029 | BE-076, BE-077, BE-081; UI-069, UI-073 | SEC-BE-023, SEC-BE-024, SEC-BE-025, SEC-UI-010 | - | BE-T-179 to BE-T-185, BE-T-194; UI-T-093, UI-T-094, UI-T-098 | IN-PROGRESS 2026-12-14 15:45 |
 | REQ-040 | PH-2 | WB-2.1.4, WB-2.1.5 | TS-028, TS-029 | BE-078, BE-079, BE-080, BE-081; UI-070, UI-071, UI-072, UI-073 | SEC-BE-023, SEC-BE-024, SEC-BE-025, SEC-UI-010 | - | BE-T-186 to BE-T-194; UI-T-095 to UI-T-098 | NEW 2026-11-14 10:25 |
 | REQ-041 | PH-2 | WB-2.2.1 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-042 | PH-2 | WB-2.2.1, WB-2.2.2 | - | - | - | - | - | NEW 2026-11-14 10:25 |
@@ -87,7 +87,7 @@ undefined apps/admin | docs/test-results/WB-1.3.0.md §3: AC-1, AC-2 src/shared/
 | REQ-076 | PH-3 | WB-3.2.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-077 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-078 | PH-3 | WB-3.1.3 | - | - | - | - | - | NEW 2026-11-14 10:25 |
-| REQ-079 | PH-2 | WB-2.1.2, WB-2.1.3, WB-2.1.4, WB-2.1.5 | TS-026, TS-027, TS-028, TS-029 | BE-074, BE-075, BE-076, BE-078, BE-081; UI-066, UI-068, UI-070, UI-073 | SEC-BE-023, SEC-BE-025, SEC-UI-010 | - | BE-T-173 to BE-T-178, BE-T-181, BE-T-188, BE-T-194; UI-T-091, UI-T-092, UI-T-095, UI-T-098 | NEW 2026-11-14 10:25 |
+| REQ-079 | PH-2 | WB-2.1.2, WB-2.1.3, WB-2.1.4, WB-2.1.5 | TS-026, TS-027, TS-028, TS-029 | BE-074, BE-075, BE-076, BE-078, BE-081; UI-066, UI-068, UI-070, UI-073 | SEC-BE-023, SEC-BE-025, SEC-UI-010 | - | BE-T-173 to BE-T-178, BE-T-181, BE-T-188, BE-T-194; UI-T-091, UI-T-092, UI-T-095, UI-T-098 | IN-PROGRESS 2026-12-14 12:30 |
 | REQ-080 | PH-2 | WB-2.4.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-081 | PH-3 | WB-3.1.4 | - | - | - | - | - | NEW 2026-11-14 10:25 |
 | REQ-082 | backlog | - | - | - | - | - | - | NEW 2026-11-14 10:25 |

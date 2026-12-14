@@ -1,5 +1,6 @@
 // UI-066: one purchase order: header, lines and the actions its status and the user's permissions allow.
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import type { AppProblem } from '@/api/problem'
 import { useMyPermissionsQuery } from '@/features/access/api'
@@ -12,6 +13,7 @@ import { formatDay, formatMoney, formatQuantity } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { FormError, FormNotice } from '@/shared/ui/form'
 import { useApproveOrderMutation, useCancelOrderMutation, useSubmitOrderMutation, type OrderDecision, type PurchaseOrder } from './api'
+import { OrderReceipts } from './OrderReceipts'
 import { OrderStatusBadge } from './OrderStatusBadge'
 import { RejectOrderDialog } from './RejectOrderDialog'
 
@@ -21,6 +23,7 @@ export function PurchaseOrderView({ order, onEdit, onReload }: { order: Purchase
   const canEdit = usePermission('purchase_orders', 'edit')
   const mine = useMyPermissionsQuery().data
   const companyAdmin = mine ? isAllowed(mine, 'company-setup') : false
+  const canReceive = usePermission('goods_receipts', 'create')
   const submit = useSubmitOrderMutation()
   const approve = useApproveOrderMutation()
   const cancel = useCancelOrderMutation()
@@ -148,6 +151,11 @@ export function PurchaseOrderView({ order, onEdit, onReload }: { order: Purchase
             </Button>
           </>
         )}
+        {canReceive && (order.status === 'approved' || order.status === 'partly-received') && (
+          <Button asChild>
+            <Link to={`/purchasing/orders/${order.id}/receive`}>Receive goods</Link>
+          </Button>
+        )}
         {cancellable && canEdit && (
           <ConfirmButton
             label="Cancel order"
@@ -160,6 +168,7 @@ export function PurchaseOrderView({ order, onEdit, onReload }: { order: Purchase
           />
         )}
       </div>
+      <OrderReceipts purchaseOrderId={order.id} />
       {rejecting && (
         <RejectOrderDialog
           order={order}

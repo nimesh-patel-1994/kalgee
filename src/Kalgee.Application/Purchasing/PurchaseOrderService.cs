@@ -1,5 +1,3 @@
-using System.Data.Common;
-
 using Kalgee.Application.Common;
 using Kalgee.Application.Common.Errors;
 using Kalgee.Application.Common.Idempotency;
@@ -25,7 +23,6 @@ namespace Kalgee.Application.Purchasing;
 /// </summary>
 public sealed class PurchaseOrderService
 {
-    private const string LockNotAvailable = "55P03";
     private const decimal MaxTotal = 9_999_999_999_999_999.99m;
 
     private readonly IAppDbContext _db;
@@ -63,7 +60,7 @@ public sealed class PurchaseOrderService
         var orderDate = request.OrderDate ?? await TodayAsync(cancellationToken);
         EnsureExpected(request.ExpectedDate, orderDate);
         var items = await LineItemsAsync(request.Lines, cancellationToken);
-        await EnsureRatesAsync(request.Lines, cancellationToken);
+        await PurchaseRates.EnsureKnownAsync(_db, request.Lines.Select(l => l.IgstRate), cancellationToken);
         var sums = await TotalsAsync(request.Lines, supplier, cancellationToken);
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
@@ -91,7 +88,7 @@ public sealed class PurchaseOrderService
         var orderDate = request.OrderDate ?? order.OrderDate;
         EnsureExpected(request.ExpectedDate, orderDate);
         var items = await LineItemsAsync(request.Lines, cancellationToken);
-        await EnsureRatesAsync(request.Lines, cancellationToken);
+        await PurchaseRates.EnsureKnownAsync(_db, request.Lines.Select(l => l.IgstRate), cancellationToken);
         var sums = await TotalsAsync(request.Lines, supplier, cancellationToken);
 
         order.SupplierId = supplier.Id;
@@ -331,20 +328,6 @@ public sealed class PurchaseOrderService
         return items.ToDictionary(i => i.Id);
     }
 
-    /// <summary>Every rate is one of the company's tax system (the tax master, TS-014).</summary>
-    private async Task EnsureRatesAsync(IReadOnlyList<PurchaseOrderLineRequest> lines, CancellationToken cancellationToken)
-    {
-        var systemId = await _db.CompanyTaxDefaults.AsNoTracking().Select(d => (Guid?)d.TaxSystemId).FirstOrDefaultAsync(cancellationToken)
-            ?? await _db.TaxSystems.Where(s => s.Code == TaxSystem.IndiaGst).Select(s => s.Id).SingleAsync(cancellationToken);
-        var wanted = lines.Select(l => l.IgstRate).Distinct().ToList();
-        var known = await _db.TaxRates.AsNoTracking().Where(r => r.TaxSystemId == systemId && wanted.Contains(r.Rate)).Select(r => r.Rate)
-            .ToListAsync(cancellationToken);
-        if (wanted.Except(known).Any())
-        {
-            throw new BusinessRuleException(TaxProblemCodes.RateNotInTaxMaster, "The GST rate is not a rate of the tax system.");
-        }
-    }
-
     private async Task<DocumentSums> TotalsAsync(IReadOnlyList<PurchaseOrderLineRequest> lines, Supplier supplier, CancellationToken cancellationToken)
     {
         var supply = await _queries.SupplyWithAsync(supplier.StateCode, cancellationToken);
@@ -393,17 +376,7 @@ public sealed class PurchaseOrderService
     /// <summary>The document row first (<c>SELECT … FOR UPDATE</c> by primary key), then the order and its lines.</summary>
     private async Task<(PurchaseOrder Order, List<PurchaseOrderLine> Lines)> LockAsync(Guid purchaseOrderId, CancellationToken cancellationToken)
     {
-        try
-        {
-            if (!await _db.LockPurchaseOrderAsync(CompanyId, purchaseOrderId, cancellationToken))
-            {
-                throw new NotFoundException();
-            }
-        }
-        catch (DbException ex) when (ex.SqlState == LockNotAvailable)
-        {
-            throw new ConflictException(StockProblemCodes.StockBusy, "The order is being changed by another request. Try again.") { RetryAfterSeconds = 1 };
-        }
+        await PurchaseOrderLock.AcquireAsync(_db, CompanyId, purchaseOrderId, cancellationToken);
 
         var order = await _db.PurchaseOrders.FirstAsync(o => o.Id == purchaseOrderId, cancellationToken);
         var lines = await _db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == purchaseOrderId).ToListAsync(cancellationToken);
