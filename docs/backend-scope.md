@@ -370,22 +370,22 @@ Every item follows TS-025 to TS-029 and the "Shared rules for MS-2.1" there (per
   - Operations: listPurchaseBills, getPurchaseBill, setPurchaseBillAttachment, getGoodsReceiptBillDraft, uploadFile (`purchase-bill`).
   - Files/modules expected: `PurchaseBillQueryService.cs` (TS-027.Q1); purpose `purchase-bill` (images 2 MB or PDF by `%PDF-` 5 MB, never parsed, `purchase_bills:create`); cleanup job reference; endpoints.
   - Done when: BE-T-185 passes.
-- BE-078 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Debit notes: return from the bill line's own lot or batch, tax reversed at the bill's rates; migration `Ms21PayablesAndReturns`
+- BE-078 [IMPLEMENTED 2026-12-16 10:00] @PH-2 @WB-2.1.4 Debit notes: return from the bill line's own lot or batch, tax reversed at the bill's rates; migration `Ms21PayablesAndReturns`
   - Implements: REQ-040, REQ-079, TS-028 (step 1), decision D-1 (3)
   - Operations: createDebitNote, listDebitNotes, getDebitNote.
   - Files/modules expected: `Domain/Purchasing/DebitNote.cs`, `DebitNoteLine.cs`; `Application/Purchasing/DebitNoteService.cs` (bill lock, `PostAsync(Return, IssueLine(pinned holding))`, `SourceType = debit-note`); migration `Ms21PayablesAndReturns` (all WB-2.1.4 tables, `payment_allocations` revoke).
   - Done when: BE-T-188 and BE-T-189 pass.
-- BE-079 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Supplier payments: full, partial, advance; allocation to bills under bill locks
+- BE-079 [IMPLEMENTED 2026-12-16 10:00] @PH-2 @WB-2.1.4 Supplier payments: full, partial, advance; allocation to bills under bill locks
   - Implements: REQ-040, TS-028 (steps 2 to 4)
   - Operations: createSupplierPayment, listSupplierPayments, getSupplierPayment, allocateSupplierPayment.
   - Files/modules expected: `Domain/Purchasing/SupplierPayment.cs`, `PaymentAllocation.cs`, `SupplierBalance.cs` (pure); `Application/Purchasing/SupplierPaymentService.cs`.
   - Done when: BE-T-186 (balances), BE-T-187, BE-T-190 and BE-T-191 pass.
-- BE-080 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Supplier ledger, payable ageing and bill PDF
+- BE-080 [IMPLEMENTED 2026-12-16 10:00] @PH-2 @WB-2.1.4 Supplier ledger, payable ageing and bill PDF
   - Implements: REQ-040, TS-028 (steps 5 to 7)
   - Operations: getSupplierLedger, getPayableAgeing, getPurchaseBillPdf.
   - Files/modules expected: `Domain/Purchasing/PayableAgeing.cs` (pure buckets); `Application/Purchasing/SupplierLedgerService.cs` (TS-028.Q1, Q2); `PurchaseBillPdfService.cs` + port `IPurchaseBillPdfRenderer`; `Infrastructure/Pdf/PurchaseBillPdfRenderer.cs` (MigraDoc, as `InvoicePdfRenderer`).
   - Done when: BE-T-186 (ageing), BE-T-192 and BE-T-193 pass.
-- BE-081 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.5 Milestone integration: purchasing journey, reconciliation, regression, demo
+- BE-081 [IMPLEMENTED 2026-12-16 11:30] @PH-2 @WB-2.1.5 Milestone integration: purchasing journey, reconciliation, regression, demo
   - Implements: REQ-038, REQ-039, REQ-040, REQ-079, REQ-NFR-001, TS-029
   - Files/modules expected: `tests/Kalgee.IntegrationTests/Journeys/PurchasingJourneyTests.cs`; seed sample purchasing data; `docs/demo/MS-2.1.md`, `docs/demo/data/MS-2.1/` (original dummy data); fixes found by the regression.
   - Done when: BE-T-194 passes and the whole suite passes, including BE-T-073 to BE-T-075 over the new routes.

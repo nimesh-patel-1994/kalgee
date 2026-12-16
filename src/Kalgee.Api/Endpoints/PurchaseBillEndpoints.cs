@@ -1,12 +1,13 @@
 using Kalgee.Api.Authorization;
 using Kalgee.Api.Filters;
+using Kalgee.Api.Startup;
 using Kalgee.Application.Common.Paging;
 using Kalgee.Application.Purchasing;
 using Kalgee.Domain.Access;
 
 namespace Kalgee.Api.Endpoints;
 
-/// <summary>Purchase bills, their attached file and the prefill from a goods receipt (TS-027).</summary>
+/// <summary>Purchase bills, their attached file, the prefill from a goods receipt (TS-027) and the printable PDF (TS-028).</summary>
 public static class PurchaseBillEndpoints
 {
     public static IEndpointRouteBuilder MapPurchaseBills(this IEndpointRouteBuilder app)
@@ -71,6 +72,19 @@ public static class PurchaseBillEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status409Conflict);
+
+        v1.MapGet("purchase-bills/{purchaseBillId:guid}/pdf", async (Guid purchaseBillId, PurchaseBillPdfService service, CancellationToken cancellationToken) =>
+            {
+                var file = await service.GetAsync(purchaseBillId, cancellationToken);
+                return Results.File(file.Content, "application/pdf", file.FileName);
+            })
+            .WithName("getPurchaseBillPdf")
+            .RequirePermission(ModuleCatalogue.PurchaseBills, PermissionAction.View)
+            .WithMetadata(RequestTimeouts.LongRunningEndpoint)
+            .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
 
         return app;
     }

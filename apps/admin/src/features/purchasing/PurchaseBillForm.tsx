@@ -151,7 +151,7 @@ export function PurchaseBillForm({ initialDraft }: { initialDraft?: PurchaseBill
       control={form.control}
       name={name}
       render={({ field }) => (
-        <FormField label={label} required={required} error={message} hint={hint}>
+        <FormField label={label} required={required} error={message} hint={hint} className="grid-cols-1">
           {(control) => (
             <Select
               value={field.value as string}
@@ -195,11 +195,11 @@ export function PurchaseBillForm({ initialDraft }: { initialDraft?: PurchaseBill
         ]
 
   return (
-    <form noValidate aria-label="Purchase bill" onSubmit={(event) => void onSubmit(event)} aria-busy={create.isPending} className="grid max-w-4xl gap-4">
+    <form noValidate aria-label="Purchase bill" onSubmit={(event) => void onSubmit(event)} aria-busy={create.isPending} className="grid max-w-4xl grid-cols-1 gap-4">
       <p className="rounded-lg border bg-muted p-3 text-sm">
         {goodsReceiptId ? 'Stock is added from the goods receipt; this bill records price and tax.' : 'Each line creates a new lot or batch.'}
       </p>
-      <div className="grid items-start gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         {choice(
           'supplierId',
           'Supplier',
@@ -223,6 +223,7 @@ export function PurchaseBillForm({ initialDraft }: { initialDraft?: PurchaseBill
         {canPickReceipt && (
           <FormField
             label="Against goods receipt"
+            className="grid-cols-1"
             hint={picking ? 'Loading the receipt…' : undefined}
             error={pickFailed ? 'The goods receipt could not be loaded.' : receipts.isError ? 'The goods receipts could not be loaded.' : undefined}
           >

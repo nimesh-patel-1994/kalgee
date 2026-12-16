@@ -93,6 +93,28 @@ public class AppDbContext : DbContext, IAppDbContext
         return locked.Count > 0;
     }
 
+    public async Task<int> LockPurchaseBillsAsync(Guid companyId, IReadOnlyCollection<Guid> purchaseBillIds, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        var ids = purchaseBillIds.ToArray();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        // In id order, so two requests over the same bills always lock them in the same order and cannot deadlock (TS-025 shared rules).
+        var locked = await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from purchase_bills where company_id = {companyId} and id = any({ids}) order by id for update")
+            .ToListAsync(cancellationToken);
+        return locked.Count;
+    }
+
+    public async Task<bool> LockSupplierPaymentAsync(Guid companyId, Guid supplierPaymentId, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        var locked = await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from supplier_payments where company_id = {companyId} and id = {supplierPaymentId} for update")
+            .ToListAsync(cancellationToken);
+        return locked.Count > 0;
+    }
+
     private static string ImportLockName(Guid jobId) => $"kalgee:import:{jobId}";
 
     public async Task<int> NextDocumentNumberAsync(string scope, string financialYear, DateTimeOffset now, CancellationToken cancellationToken)
@@ -204,6 +226,14 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<PurchaseBill> PurchaseBills => Set<PurchaseBill>();
 
     public DbSet<PurchaseBillLine> PurchaseBillLines => Set<PurchaseBillLine>();
+
+    public DbSet<DebitNote> DebitNotes => Set<DebitNote>();
+
+    public DbSet<DebitNoteLine> DebitNoteLines => Set<DebitNoteLine>();
+
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+
+    public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 

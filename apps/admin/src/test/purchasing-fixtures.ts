@@ -2,6 +2,7 @@
 // typed by the contract. Used by the unit tests (MSW) and the browser journeys.
 import type { components } from '../api/schema.ts'
 import { suppliers } from './masters-fixtures.ts'
+import { payablesServer } from './payables-fixtures.ts'
 import type { StockAnswer, StockCaller } from './stock-fixtures.ts'
 import type { stockMastersServer } from './stock-masters-fixtures.ts'
 
@@ -31,6 +32,8 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 
 export function purchasingServer(stock: ReturnType<typeof stockMastersServer>) {
   const state = { orders: [] as Order[], receipts: [] as Receipt[], bills: [] as Schemas['PurchaseBill'][], replies: new Map<string, StockAnswer>() }
+  // WB-2.1.4: debit notes, payments, ledger and ageing work on the same bills.
+  const payables = payablesServer(state.bills)
 
   function build(write: Schemas['PurchaseOrderWrite'], existing?: Order, over: Partial<Order> = {}): Order {
     const supplier = suppliers().find((s) => s.id === write.supplierId) ?? suppliers()[0]
@@ -202,7 +205,12 @@ export function purchasingServer(stock: ReturnType<typeof stockMastersServer>) {
     const n = state.bills.length + 1
     const lines = write.lines.map((line, index): Schemas['PurchaseBillLine'] => {
       const received = receipt?.lines.find((l) => l.id === line.goodsReceiptLineId)
-      if (received) received.billedQty = round3(received.billedQty + line.quantity)
+      if (received) {
+        received.billedQty = round3(received.billedQty + line.quantity)
+        // The order shows what is billed too.
+        const ordered = state.orders.find((o) => o.id === receipt!.purchaseOrderId)?.lines.find((l) => l.id === received.purchaseOrderLineId)
+        if (ordered) ordered.billedQty = round3(ordered.billedQty + line.quantity)
+      }
       const item = stock.state.items.find((i) => i.id === (received?.stockItemId ?? line.stockItemId))!
       const taxable = round2(line.quantity * line.rate - (line.discount ?? 0))
       return {
@@ -271,7 +279,7 @@ export function purchasingServer(stock: ReturnType<typeof stockMastersServer>) {
     if (!id) {
       if (method === 'POST') return createBill(body as Schemas['PurchaseBillCreate'])
       const status = query.get('status')
-      return paged(state.bills.filter((b) => !status || status === 'all' || (status === 'open') === b.outstanding > 0), query)
+      return paged(state.bills.filter((b) => (!status || status === 'all' || (status === 'open') === b.outstanding > 0) && (!query.get('supplierId') || b.supplierId === query.get('supplierId'))), query)
     }
     const bill = state.bills.find((b) => b.id === id)
     if (!bill) return notFound()
@@ -332,7 +340,8 @@ export function purchasingServer(stock: ReturnType<typeof stockMastersServer>) {
       return { status: 200, body: { sellerStateCode: COMPANY_STATE, buyerStateCode: buyer, placeOfSupply: buyer, supplyType, components: [] } }
     }
     const alertOrder = area === 'alerts' && action === 'purchase-order'
-    if (area !== 'purchase-orders' && area !== 'goods-receipts' && area !== 'purchase-bills' && !alertOrder) return undefined
+    const payable = ['debit-notes', 'supplier-payments', 'payables'].includes(area) || (area === 'suppliers' && action === 'ledger')
+    if (area !== 'purchase-orders' && area !== 'goods-receipts' && area !== 'purchase-bills' && !alertOrder && !payable) return undefined
     const replayed = key ? state.replies.get(key) : undefined
     if (replayed) return replayed
     const answer = run()
@@ -340,6 +349,7 @@ export function purchasingServer(stock: ReturnType<typeof stockMastersServer>) {
     return answer
 
     function run(): StockAnswer {
+      if (payable) return payables.handle(method, path, query, body, caller)
       if (area === 'goods-receipts') return receipts(method, id, action, query, body, caller)
       if (area === 'purchase-bills') return bills(method, id, query, body, caller)
       if (alertOrder) {
@@ -384,5 +394,5 @@ export function purchasingServer(stock: ReturnType<typeof stockMastersServer>) {
     }
   }
 
-  return { state, handle, add }
+  return { state, payables: payables.state, handle, add }
 }

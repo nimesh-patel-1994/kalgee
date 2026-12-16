@@ -208,6 +208,16 @@ public sealed class OpenApiContractTests
         ("post", "/v1/purchase-bills"),
         ("get", "/v1/purchase-bills/{purchaseBillId}"),
         ("put", "/v1/purchase-bills/{purchaseBillId}/attachment"),
+        ("get", "/v1/purchase-bills/{purchaseBillId}/pdf"),
+        ("get", "/v1/debit-notes"),
+        ("post", "/v1/debit-notes"),
+        ("get", "/v1/debit-notes/{debitNoteId}"),
+        ("get", "/v1/supplier-payments"),
+        ("post", "/v1/supplier-payments"),
+        ("get", "/v1/supplier-payments/{supplierPaymentId}"),
+        ("post", "/v1/supplier-payments/{supplierPaymentId}/allocations"),
+        ("get", "/v1/suppliers/{supplierId}/ledger"),
+        ("get", "/v1/payables/ageing"),
         ("get", "/v1/products/{productId}/barcode"),
         ("post", "/v1/barcode-labels/pdf"),
     ];
@@ -305,9 +315,35 @@ public sealed class OpenApiContractTests
         var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
         var contract = new Document(LoadContract());
 
-        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/purchase-bills", StringComparison.Ordinal)
-            || o.Path.EndsWith("/bill-draft", StringComparison.Ordinal)).ToList();
+        var operations = ImplementedOperations.Where(o => (o.Path.StartsWith("/v1/purchase-bills", StringComparison.Ordinal)
+            && !o.Path.EndsWith("/pdf", StringComparison.Ordinal)) || o.Path.EndsWith("/bill-draft", StringComparison.Ordinal)).ToList();
         Assert.Equal(5, operations.Count);
+        foreach (var (method, path) in operations)
+        {
+            CompareOperation(
+                $"{method.ToUpperInvariant()} {path}",
+                generated.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                contract.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                generated,
+                contract);
+        }
+    }
+
+    /// <summary>Debit notes, supplier payments, the ledger, the ageing and the bill PDF (WB-2.1.4), checked on their own under the batch.</summary>
+    [Fact]
+    [Trait("Scenario", "BE-T-012")]
+    [Trait("Batch", "WB-2.1.4")]
+    public async Task PayableOperations_MatchTheContract()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
+        var contract = new Document(LoadContract());
+
+        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/debit-notes", StringComparison.Ordinal)
+            || o.Path.StartsWith("/v1/supplier-payments", StringComparison.Ordinal) || o.Path.EndsWith("/ledger", StringComparison.Ordinal)
+            || o.Path == "/v1/payables/ageing" || (o.Path.EndsWith("/pdf", StringComparison.Ordinal) && o.Path.StartsWith("/v1/purchase-bills", StringComparison.Ordinal))).ToList();
+        Assert.Equal(10, operations.Count);
         foreach (var (method, path) in operations)
         {
             CompareOperation(

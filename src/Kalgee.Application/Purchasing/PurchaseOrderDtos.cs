@@ -20,6 +20,10 @@ public static class PurchasingProblemCodes
     public const string BillNumberTaken = "bill-number-taken";
     public const string GrnSupplierMismatch = "grn-supplier-mismatch";
     public const string BillExceedsReceived = "bill-exceeds-received";
+    public const string ReturnExceedsBilled = "return-exceeds-billed";
+    public const string AllocationExceedsOutstanding = "allocation-exceeds-outstanding";
+    public const string AllocationExceedsPayment = "allocation-exceeds-payment";
+    public const string AllocationSupplierMismatch = "allocation-supplier-mismatch";
 }
 
 public sealed record PurchaseOrderLineRequest

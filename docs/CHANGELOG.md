@@ -2,6 +2,74 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-161 - 2026-12-16 11:30 - WB-2.1.5 close-out (MS-2.1 integration)
+- WB-2.1.5: DONE; Done-when PASS (docs/test-results/WB-2.1.5.md): full backend 1,066 passed, 569 admin unit tests, 171 mocked e2e, live J-9 3 of 3, lint and typecheck clean after the one lint fix in the live spec.
+- BE-081, UI-073, TS-029: IMPLEMENTED. REQ-038, REQ-039, REQ-040, REQ-079: IMPLEMENTED.
+- Calibration row added by hand (5 planned, 5 done; usage not measured because of the weekly reset). The rolling figure stays 14.7 against about 6 planned: a re-size of unstarted batches needs the developer's OK and is not applied.
+- Waiting for the developer: the hand run of docs/demo/MS-2.1.md (section 18 sign-off), CA review of the bill PDF layout and debit note tax reversal, smoke, then milestone acceptance.
+
+## CHG-160 - 2026-12-16 11:00 - MS-2.1 demo script
+- New `docs/demo/MS-2.1.md` (86 steps, about 80 minutes): alert to purchase order, staff submission above the approval value, approval, reject and cancel, receiving 60 then 40 (scanned code, photo, over-receipt refused), bill at a higher rate, duplicate supplier bill number, PDF attachment, direct bill, part payment, advance and settle, debit note, supplier ledger, payable ageing, bill PDF, staff without rights, a second company, and the Demo Grains Co sample data. Final reconciliation table with the numbers of `PurchasingJourneyTests` (balance 1,176.25 = 5,465 - 4,000 - 288.75) and of the seeder (ageing net 4,760).
+- New dummy files in `docs/demo/data/MS-2.1/`: `delivery-photo.png` (generated picture) and `supplier-bill-SM-2.pdf` (one-page made-up bill).
+- Documents only; no code or contract changed. Steps not run against the live app (labels and numbers taken from the code, e2e journeys, integration journey and seeder).
+
+## CHG-151 - 2026-12-16 - WB-2.1.5 live J-9 on a throwaway database
+- UI-T-098 (live part): `apps/admin/e2e-live/purchasing.live.spec.ts` (`@WB-2.1.5 J-9`, run with `playwright.live.config.ts`, same LIVE_* variables as `products.live.spec.ts`): Super Admin creates a plan and two companies; Company Admin sets unit, supplier, raw material (default supplier), minimum 50 / reorder 100 on 10 kg, a Buyer role and staff user; the API restarts so the alert job runs; the buyer turns the alert into a draft, edits it to 100 at 220 and submits (waiting); the Company Admin approves; receive 60 (scanned code, photo) then 40 (closed); bill on the first receipt at 240; direct bill of 30 at 100; payment 6,000; advance 5,000 with 3,000 settled; return of 5; ledger 5,200, ageing, bill PDF (`%PDF-`); the second company sees no orders, bills, suppliers or ageing rows and not the first company's order page; no 5xx; axe at nine states.
+- Result: PASS 3 of 3 consecutive runs on fresh throwaway PostgreSQL 17 and Mailpit containers (about 1.5 min each). One earlier complete run failed once on an axe `color-contrast` (serious) on the payable ageing page right after the menu click; not reproduced in 3 runs and the node details were not captured (the scan now prints them). Reported, not fixed.
+- Findings, no product code changed: (1) the order form lists items through `GET /v1/stock/items`, which needs `stock:view`, so a buyer role with only the permissions of the mocked buyer (`e2e/mock-access.ts`: alerts, purchase orders, suppliers, raw materials, tax) sees "The suppliers, items or GST rates could not be loaded."; the live Buyer role therefore also has Stock: View, and the mocked role lacks it (mock gap, left as is after the freeze). (2) The invite mail waits in the API process memory (`SmtpEmailSender` background queue), so a test must read it before it stops the API.
+- UI-073: IN-PROGRESS → IMPLEMENTED (live J-9 passes; mocked J-9 and axe sweep were in CHG-150).
+- Cleanup: throwaway containers `wb215t-pg` and `wb215t-mail` and their volumes, the API and the admin dev server on 5183 were removed; the `kalgee-dev-*` containers were not touched.
+
+## CHG-150 - 2026-12-16 10:05 - WB-2.1.5 purchasing integration, admin
+- UI-073: NEW → IN-PROGRESS (stays IN-PROGRESS: the live J-9 run on a throwaway database needs the backend and Docker and was not run here).
+- UI-T-098 (mocked part): `apps/admin/e2e/journey-purchasing.spec.ts`, `@MS-2.1 J-9`: low-stock alert, draft edited to 100 at 220, submit above the approval value, Company Admin approves, receive 60 (scanned code, photo) then 40 (closed), bill on the first receipt at 240, direct bill of 30 at 100, partial payment 6,000, advance 5,000 with 3,000 settled on the second bill, return of 5 units, ledger closing 5,200 and ageing total 5,200, bill PDF download; axe scan on ten screens along the way.
+- UI-T-098 (axe): `apps/admin/e2e/purchasing-a11y.spec.ts`, 4 tests (light and dark, 375 and 1280 px) over every purchasing screen with data: 0 findings of any impact, no sideways scroll.
+- Fixes found by the scan (375 px): grids without a column template let long content widen the page: `grid-cols-1` on the purchase bill form, its supplier and "Against goods receipt" fields, the payable ageing wrapper and the supplier ledger wrapper; the ageing totals scroll region is now focusable with a name (`scrollable-region-focusable`).
+- Mocks: delivery-photo upload and thumbnail in `e2e/mock-stock.ts`; the buyer staff role of `e2e/mock-access.ts` also views suppliers, raw materials and tax (a buyer needs them to edit a draft order).
+- Hallmark `sloplint --scope app`: 0 FAIL; 1 REFLEX 7b (sidebar accent foreground, waived on the record in CHG-088 era), 4 WARN 70 (false positives on copy text in PurchaseBillForm, ReceiveForm, two stock dialogs), no Floor finding in the purchasing screens. Render tier not run.
+- Tests: lint, typecheck, 171 Playwright tests pass.
+
+## CHG-143 - 2026-12-16 09:20 - WB-2.1.5 purchasing integration, backend
+- BE-081: NEW → IN-PROGRESS (journey, cross-tenant coverage and sample data built; stays IN-PROGRESS until the full suite result is known).
+- BE-T-194: new `tests/Kalgee.IntegrationTests/Journeys/PurchasingJourneyTests.cs` (trait Batch=WB-2.1.5, fake clock): alert, draft PO, staff submit, Company Admin approval, GRN 60 then 40, bill at 55 on the first GRN, direct bill, part payment, advance settled, debit note of 5; on hand = Σ ledger, supplier balance = bills - payments - debit notes, ageing net = outstanding - unallocated, ledger and bill PDF; company B lists every purchasing route empty and gets 404 on A's ids. No bug found.
+- BE-T-073: no change needed; the cross-tenant suite reads routes from the running API and its plan test reports any uncovered id route; it passes over all MS-2.1 routes.
+- Sample data: `tools/DevSeed/PurchasingSampleSeeder.cs` (called by `DevSeedApp`): for Demo Grains Co two suppliers, two raw materials, an approved PO, a partial GRN, a bill, a part payment, a debit note and an unpaid direct bill; skipped when the company already has a purchase order; DevSeed run gives itself a throwaway `Auth:SigningKey` because the purchasing services need the notification options. `DevSeedTests` checks the records and that a second run adds none.
+- Known shortcut (BE-081): only the first demo company gets purchasing samples.
+- Not done here: `docs/demo/MS-2.1.md` and `docs/demo/data/MS-2.1/` (document files, left to the orchestrator).
+
+## CHG-142 - 2026-12-16 10:00 - WB-2.1.4 close-out
+- WB-2.1.4: DONE; Done-when PASS (docs/test-results/WB-2.1.4.md). BE-078, BE-079, BE-080, UI-070, UI-071, UI-072, TS-028: IN-PROGRESS → IMPLEMENTED. REQ-040 stays IN-PROGRESS until WB-2.1.5.
+- Calibration row added by hand (6 planned, 6 done; usage not measured because the weekly window reset); rolling figure unchanged at 14.7.
+- FEATURE.html: Returns and supplier payments added.
+
+## CHG-141 - 2026-12-16 - WB-2.1.4 admin review fix round 1
+- UI-070: a 422 `return-exceeds-billed` reads the bill again and shows "Only X can still be returned" on the offending line, input kept; the reload button of the save problem reads the bill again instead of closing the form; the estimate rounds per line in paise; role="status" on the estimate (axe); test UI-T-095 added.
+- UI-071: allocation row messages follow what is typed once shown; the client-computed leftover reads "Advance after saving: X (estimate)".
+- UI-072: payable ageing totals table scrolls on a narrow screen; the ledger balances list lost its aria-label; ageing columns typed without a cast.
+- UI-039: supplier details form stays mounted while the Ledger tab is open (unsaved edits survive).
+- Known shortcut (UI-070): the debit notes of a bill are read as one page of 100.
+- Known shortcut (UI-070): item-name matching of insufficient-stock to a line (see CHG-139) still applies; the same name on two lines gets the message twice.
+- isUnknown is imported from payment-values.ts instead of being copied.
+
+## CHG-140 - 2026-12-16 - WB-2.1.4 backend review fix round 1
+- BE-078: a return reverses taxable pro rata from the bill line's stored taxable (the last return takes the remainder), not quantity x 4-decimal net rate; TS-028 step 1 amended to say so; test added under BE-T-188.
+- Comments only: payment row lock order in AllocateAsync; shortcut(BE-080) bill PDF reads supplier name and address live.
+
+## CHG-139 - 2026-12-16 08:45 - WB-2.1.4 admin UI
+- UI-070, UI-071, UI-072: NEW → IN-PROGRESS (purchase return form and list/detail, supplier payments with allocation and settle-from-advance, supplier ledger tab, payable ageing, bill PDF).
+- Admin app: routes /purchasing/returns, /purchasing/payments, /purchasing/ageing and the Ledger tab at /masters/suppliers/:id?tab=ledger; menu entries and permission gating by purchase_returns and supplier_payments; one Idempotency-Key per submission.
+- Tests: UI-T-095, UI-T-096, UI-T-097 (payables.test.tsx), UI-T-094 area test for the billed quantity on the order and receipt views (WB-2.1.3 leftover), Playwright journey "@WB-2.1.4 partial payment, advance and a purchase return".
+- Known shortcut (UI-070): an insufficient-stock refusal is matched to the bill line by item name (the contract carries no line id); two lines of one item both get the message.
+- Known shortcut (UI-071): the open bills of a supplier are read in full (100 per page) for the allocation rows; upgrade when a supplier has hundreds of open bills.
+
+## CHG-138 - 2026-12-16 08:10 - WB-2.1.4 purchase returns and supplier payments, backend
+- BE-078, BE-079, BE-080: NEW → IN-PROGRESS (debit notes, supplier payments and allocation, ledger, ageing, bill PDF; migration Ms21PayablesAndReturns).
+- Contract: none changed; the ten operations are built as written (status codes, schemas and query names match; BE-T-012 contract test added for them).
+- The outstanding, paid amount and debit note total of a purchase bill are now real (the WB-2.1.3 shortcut of BE-077 is replaced): list filters open and paid use total less allocations and debit notes.
+- Leftover of WB-2.1.3: the bill PDF assertion added to BE-T-183.
+- Known shortcut (BE-080): the supplier ledger merges its range (at most 366 days, one supplier) in memory; upgrade with a SQL union and window when a supplier has thousands of documents a year.
+- Orphan file clean-up needs no change: debit notes and payments hold no files.
+
 ## CHG-137 - 2026-12-14 15:45 - WB-2.1.3 purchase bills closed out
 - TS-027, BE-076, BE-077, UI-069: IMPLEMENTED; REQ-039: IN-PROGRESS (bill PDF, payments and returns are WB-2.1.4). Done-when PASS (docs/test-results/WB-2.1.3.md).
 - Review fixes: stale bill draft cleared after a save; GST rate required with freight or other charges; receipt shows its own cost after billing; HSN stored on the bill line.

@@ -44,13 +44,16 @@ public sealed class PurchaseBillQueryService
             rows = rows.Where(b => b.BillDate <= to);
         }
 
-        // shortcut(BE-077): there are no payments or debit notes before WB-2.1.4, so what is outstanding is the total; upgrade with
-        // SupplierBalance (BE-079).
+        // Open is what SupplierBalance.BillOutstanding says is above 0: the total less allocations and debit notes.
         rows = (query.Status?.TrimToNull() ?? "all") switch
         {
             "all" => rows,
-            "open" => rows.Where(b => b.GrandTotal > 0),
-            "paid" => rows.Where(b => b.GrandTotal == 0),
+            "open" => rows.Where(b => b.GrandTotal
+                - (_db.PaymentAllocations.Where(a => a.PurchaseBillId == b.Id).Sum(a => (decimal?)a.Amount) ?? 0m)
+                - (_db.DebitNotes.Where(n => n.PurchaseBillId == b.Id).Sum(n => (decimal?)n.GrandTotal) ?? 0m) > 0m),
+            "paid" => rows.Where(b => b.GrandTotal
+                - (_db.PaymentAllocations.Where(a => a.PurchaseBillId == b.Id).Sum(a => (decimal?)a.Amount) ?? 0m)
+                - (_db.DebitNotes.Where(n => n.PurchaseBillId == b.Id).Sum(n => (decimal?)n.GrandTotal) ?? 0m) <= 0m),
             _ => throw new ValidationFailedException("status", "status must be one of: open, paid, all."),
         };
 
@@ -66,11 +69,13 @@ public sealed class PurchaseBillQueryService
         var total = await rows.LongCountAsync(cancellationToken);
         var bills = await rows.OrderByDescending(b => b.BillDate).ThenByDescending(b => b.Id).Skip(page.Skip).Take(page.PageSize)
             .ToListAsync(cancellationToken);
+        var settled = await PayableBalances.ForBillsAsync(_db, [.. bills.Select(b => b.Id)], cancellationToken);
         var supplierIds = bills.Select(b => b.SupplierId).Distinct().ToList();
         var suppliers = await _db.Suppliers.AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
         return PageResult<PurchaseBillSummaryDto>.From(
             [.. bills.Select(b => new PurchaseBillSummaryDto(
-                b.Id, b.Number, b.SupplierId, suppliers[b.SupplierId], b.SupplierBillNumber, b.BillDate, b.DueDate, b.GrandTotal, b.GrandTotal)
+                b.Id, b.Number, b.SupplierId, suppliers[b.SupplierId], b.SupplierBillNumber, b.BillDate, b.DueDate, b.GrandTotal,
+                settled.OutstandingOf(b.Id, b.GrandTotal))
             {
                 GoodsReceiptId = b.GoodsReceiptId,
             })],
@@ -148,10 +153,10 @@ public sealed class PurchaseBillQueryService
             : null;
         var inter = bill.SupplyType == SupplyType.InterState;
 
-        // shortcut(BE-077): nothing is paid or returned before WB-2.1.4, so all of it is outstanding; upgrade with BE-079.
+        var done = (await PayableBalances.ForBillsAsync(_db, [bill.Id], cancellationToken)).GetValueOrDefault(bill.Id, PayableBalances.Settled.None);
         return new PurchaseBillDto(
             bill.Id, bill.Number, bill.SupplierId, supplier, bill.SupplierBillNumber, bill.BillDate, bill.DueDate, bill.GrandTotal,
-            bill.GrandTotal, bill.SupplyType, bill.Subtotal, bill.Freight, bill.OtherCharges, bill.CgstTotal, bill.SgstTotal, bill.IgstTotal,
+            SupplierBalance.BillOutstanding(bill.GrandTotal, done.Allocated, done.DebitNotes), bill.SupplyType, bill.Subtotal, bill.Freight, bill.OtherCharges, bill.CgstTotal, bill.SgstTotal, bill.IgstTotal,
             bill.RoundOff,
             [.. lines.Select(l =>
             {
@@ -168,8 +173,8 @@ public sealed class PurchaseBillQueryService
                     HoldingNumber = holdingId is { } h ? numbers.GetValueOrDefault(h) : null,
                 };
             })],
-            PaidAmount: 0,
-            DebitNoteTotal: 0,
+            PaidAmount: done.Allocated,
+            DebitNoteTotal: done.DebitNotes,
             Version: bill.Version)
         {
             GoodsReceiptId = bill.GoodsReceiptId,

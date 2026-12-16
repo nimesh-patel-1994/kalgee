@@ -27,6 +27,8 @@ const modules: Schemas['Module'][] = [
   { code: 'purchase_orders', name: 'Purchase orders', allowedActions: ['view', 'create', 'edit'] },
   { code: 'goods_receipts', name: 'Goods receipts', allowedActions: ['view', 'create'] },
   { code: 'purchase_bills', name: 'Purchase bills', allowedActions: ['view', 'create'] },
+  { code: 'purchase_returns', name: 'Purchase returns', allowedActions: ['view', 'create'] },
+  { code: 'supplier_payments', name: 'Supplier payments', allowedActions: ['view', 'create'] },
 ]
 
 /** The Company Admin's role holds everything except `export`. */
@@ -47,7 +49,7 @@ const COMPANY_ADMIN_ACTOR: Pick<Schemas['AuditEntry'], 'actorName' | 'actorRoleK
 /** `salesStock`: the Sales role may also view and adjust stock (WB-1.4.2). `buyer`: and raise purchase orders from alerts (WB-2.1.1). */
 export function accessMock({ salesStock = false, buyer = false }: { salesStock?: boolean; buyer?: boolean } = {}) {
   const roles: Schemas['Role'][] = [
-    { id: uuid(3, 1), name: 'Sales', description: 'Counter sales team', isSystem: false, userCount: 1, permissions: [{ module: 'products', actions: ['view'] }, ...(salesStock ? [{ module: 'stock', actions: ['view' as const, 'edit' as const] }] : []), ...(buyer ? [{ module: 'alerts', actions: ['view' as const] }, { module: 'purchase_orders', actions: ['view' as const, 'create' as const, 'edit' as const] }] : [])], version: 1 },
+    { id: uuid(3, 1), name: 'Sales', description: 'Counter sales team', isSystem: false, userCount: 1, permissions: [{ module: 'products', actions: ['view'] }, ...(salesStock ? [{ module: 'stock', actions: ['view' as const, 'edit' as const] }] : []), ...(buyer ? [{ module: 'alerts', actions: ['view' as const] }, { module: 'purchase_orders', actions: ['view' as const, 'create' as const, 'edit' as const] }, ...['suppliers', 'raw_materials', 'tax'].map((module) => ({ module, actions: ['view' as const] }))] : [])], version: 1 },
   ]
   const staff: StaffAccount[] = [
     {

@@ -5,6 +5,16 @@
 > of truth for scope.
 
 
+## 2026-12-16 11:30: WB-2.1.5 DONE; MS-2.1 built, waiting for your acceptance (CHG-142 to CHG-161)
+- Both batches finished in one session, nothing committed (base 214221c). WB-2.1.5: journey BE-T-194, mocked J-9 `@MS-2.1`, live J-9 (3 of 3 on throwaway DBs), axe matrix, sample data in tools/DevSeed; independent test PASS (docs/test-results/WB-2.1.5.md). Full backend 1,066 passed.
+- For the developer: (1) follow docs/demo/MS-2.1.md by hand and fill section 18; (2) CA review of the bill PDF layout and debit note tax reversal; (3) smoke; (4) commit and push when you want (/push-plan); (5) a role that raises orders needs Stock: View; (6) rolling size 14.7 points vs about 6 planned: approve a re-size of the batches not started, or keep them; (7) usage for WB-2.1.4 and WB-2.1.5 was not measured (weekly reset); calibration rows written by hand.
+- Known shortcuts: ledger merge in memory (BE-080), insufficient-stock matched by item name and 100-note page (UI-070), sample purchasing data only for the first demo company (BE-081). One rare axe colour-contrast flake seen once on the ageing page.
+- Next: after acceptance, PH-2 MS-2.2 (sales): /dev-pipeline:batch next needs its specs approved (G2) first.
+
+## 2026-12-16 10:00: WB-2.1.4 DONE (CHG-138 to CHG-141)
+- Returns, supplier payments, ledger, ageing and bill PDF built; backend review (1 major) and admin review (1 major) fixed in one round each; independent tester PASS (docs/test-results/WB-2.1.4.md); admin lint, typecheck, 569 unit and 166 e2e re-run green after the fixes. WB-2.1.3 leftovers (BE-T-183 PDF assertion, billed-quantity UI test) done. Calibration row recorded by hand (usage not measured, weekly reset). Nothing committed; base 214221c.
+- Next: WB-2.1.5 (integration, demo script docs/demo/MS-2.1.md) in this session; Docker needed.
+
 ## 2026-12-14: smoke passed; both batches committed
 - The developer ran start.cmd and smoke.cmd: both PASS (sign-in journey). Receiving and billing not yet clicked through by hand. WB-2.1.2 and WB-2.1.3 committed on the developer's request, not pushed. This replaces the "commit" and "smoke" items below.
 

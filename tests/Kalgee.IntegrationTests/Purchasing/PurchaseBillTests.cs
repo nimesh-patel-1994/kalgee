@@ -9,6 +9,8 @@ using Kalgee.IntegrationTests.TestSupport;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using UglyToad.PdfPig;
+
 namespace Kalgee.IntegrationTests.Purchasing;
 
 /// <summary>Purchase bills: input GST, stock, lot cost, price history, the attached file (TS-027). Test data only.</summary>
@@ -206,6 +208,16 @@ public sealed class PurchaseBillTests : StockTestBase
         Assert.Equal((6m, 6m, 6m, 6m, 112m), (Dec(tax, "cgstRate"), Dec(tax, "sgstRate"), Dec(tax, "cgstAmount"), Dec(tax, "sgstAmount"), Dec(read, "grandTotal")));
         Assert.Equal("2106", Str(read.GetProperty("lines")[0], "hsnCode"));
         Assert.Equal("2106", await ScalarAsync($"select hsn_code from purchase_bill_lines where purchase_bill_id = '{IdOf(bill)}'"));
+
+        // The printed bill shows the same stored 12 percent (6 + 6) and amounts, not the product's new 18 (WB-2.1.3 leftover, AC 4).
+        using var pdfResponse = await admin.GetAsync($"{Bills}/{IdOf(bill)}/pdf");
+        Assert.Equal(HttpStatusCode.OK, pdfResponse.StatusCode);
+        using var pdf = PdfDocument.Open(await pdfResponse.Content.ReadAsByteArrayAsync());
+        var text = string.Join(' ', pdf.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text));
+        Assert.Contains("6% 6.00 + 6% 6.00", text, StringComparison.Ordinal);
+        Assert.Contains("112.00", text, StringComparison.Ordinal);
+        Assert.Contains("2106", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("9%", text, StringComparison.Ordinal);
     }
 
     [Fact]

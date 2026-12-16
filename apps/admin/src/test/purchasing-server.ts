@@ -1,4 +1,4 @@
-// Serves the WB-2.1.1 to WB-2.1.3 operations to the unit tests through MSW, on top of the masters, stock and alerts of `stock-masters-server.ts`.
+// Serves the WB-2.1.1 to WB-2.1.4 operations to the unit tests through MSW, on top of the masters, stock and alerts of `stock-masters-server.ts`.
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import { photoId, purchasingServer } from './purchasing-fixtures'
@@ -13,6 +13,8 @@ export const purchasingGrants = (orders: Schemas['Action'][] = ACTIONS) => [
   { module: 'purchase_orders', actions: orders },
   { module: 'goods_receipts', actions: ACTIONS },
   { module: 'purchase_bills', actions: ACTIONS },
+  { module: 'purchase_returns', actions: ACTIONS },
+  { module: 'supplier_payments', actions: ACTIONS },
 ]
 
 /** The product every finished good of the tests reads: 12 % GST. */
@@ -37,9 +39,11 @@ export function servePurchasing({
       calls.push({ call: 'POST /v1/files', query: new URL(request.url).searchParams, key: request.headers.get('Idempotency-Key') })
       return HttpResponse.json({ id: photoId(++uploads), purpose: 'delivery-photo', contentType: 'image/png', sizeBytes: 2048 }, { status: 201 })
     }),
+    // The printable bill: a few bytes under the number of the bill.
+    http.get('*/v1/purchase-bills/:id/pdf', () => new HttpResponse(new Uint8Array([37, 80, 68, 70]), { headers: { 'Content-Type': 'application/pdf' } })),
     http.get('*/v1/files/:fileId', () => new HttpResponse(new Uint8Array([137, 80, 78, 71]), { headers: { 'Content-Type': 'image/png' } })),
     http.get('*/v1/products/:productId', ({ params }) => HttpResponse.json({ id: params.productId, taxType: 'taxable', rates: { cgstRate: 6, sgstRate: 6, igstRate: PRODUCT_RATE } })),
-    http.all(/\/v1\/(purchase-orders|goods-receipts|purchase-bills|tax\/place-of-supply|alerts\/[^/]+\/purchase-order)(\/|\?|$)/, async ({ request }) => {
+    http.all(/\/v1\/(purchase-orders|goods-receipts|purchase-bills|debit-notes|supplier-payments|payables|suppliers\/[^/]+\/ledger|tax\/place-of-supply|alerts\/[^/]+\/purchase-order)(\/|\?|$)/, async ({ request }) => {
       const url = new URL(request.url)
       const path = url.pathname.split('/v1/')[1] ?? ''
       const text = await request.text()
@@ -58,5 +62,7 @@ export function servePurchasing({
   const seed = <T>(path: string, body: unknown) => purchasing.handle('POST', path, new URLSearchParams(), body, caller, null)!.body as T
   const receive = (body: Schemas['GoodsReceiptCreate']) => seed<Schemas['GoodsReceipt']>('goods-receipts', body)
   const bill = (body: Schemas['PurchaseBillCreate']) => seed<Schemas['PurchaseBill']>('purchase-bills', body)
-  return { stock: base.state, runAlertJob: base.runAlertJob, orders: purchasing.state.orders, receipts: purchasing.state.receipts, bills: purchasing.state.bills, add: purchasing.add, receive, bill, calls }
+  const payment = (body: Schemas['SupplierPaymentCreate']) => seed<Schemas['SupplierPayment']>('supplier-payments', body)
+  const debitNote = (body: Schemas['DebitNoteCreate']) => seed<Schemas['DebitNote']>('debit-notes', body)
+  return { stock: base.state, runAlertJob: base.runAlertJob, orders: purchasing.state.orders, receipts: purchasing.state.receipts, bills: purchasing.state.bills, notes: purchasing.payables.notes, payments: purchasing.payables.payments, add: purchasing.add, receive, bill, payment, debitNote, calls }
 }

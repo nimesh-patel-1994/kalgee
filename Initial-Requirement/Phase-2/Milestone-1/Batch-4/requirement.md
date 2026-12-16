@@ -1,6 +1,6 @@
 # WB-2.1.4: Purchase returns and supplier payments
 
-**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 4 | **Status:** DONE 2026-12-16 | **Points planned:** 6 | **Budget:** 90% of the day
 **Planned date:** 2026-12-17
 
 ## Goal

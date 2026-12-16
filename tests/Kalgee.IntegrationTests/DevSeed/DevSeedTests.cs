@@ -78,11 +78,14 @@ public sealed class DevSeedTests : AccessTestBase
             Assert.Equal(demo.StaffEmail, Assert.Single(list.GetProperty("items").EnumerateArray()).GetProperty("email").GetString());
         }
 
+        await AssertPurchasingSamplesAsync();
+
         var (again, second) = await RunAsync("Development", Phrase);
 
         Assert.True(again == 0, second);
         Assert.Contains("already there", second, StringComparison.Ordinal);
         Assert.Equal(companies + 2, await CompanyCountAsync());
+        await AssertPurchasingSamplesAsync();
     }
 
     private async Task<(int ExitCode, string Output)> RunAsync(string environment, string password)
@@ -94,6 +97,26 @@ public sealed class DevSeedTests : AccessTestBase
         return (exitCode, output.ToString());
     }
 
+
+    /// <summary>The first demo company holds the sample purchasing records, once, and they add up (WB-2.1.5): 4,920 billed less 2,000 paid and 410 returned.</summary>
+    private async Task AssertPurchasingSamplesAsync()
+    {
+        var admin = await SignInAsync(DemoSeeder.Companies[0].AdminEmail);
+        using var client = Bearer(admin.GetProperty("accessToken").GetString()!);
+        var counts = new List<int>();
+        foreach (var route in new[] { "purchase-orders", "goods-receipts", "purchase-bills", "supplier-payments", "debit-notes" })
+        {
+            counts.Add((await ExpectAsync(client.GetAsync("/v1/" + route), HttpStatusCode.OK)).GetProperty("items").GetArrayLength());
+        }
+
+        Assert.Equal([1, 1, 2, 1, 1], counts);
+        var suppliers = await ExpectAsync(client.GetAsync("/v1/payables/ageing"), HttpStatusCode.OK);
+        Assert.Equal(2, suppliers.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2510m + 2250m, suppliers.GetProperty("totals").GetProperty("net").GetDecimal());
+
+        using var other = Bearer((await SignInAsync(DemoSeeder.Companies[1].AdminEmail)).GetProperty("accessToken").GetString()!);
+        Assert.Empty((await ExpectAsync(other.GetAsync("/v1/purchase-orders"), HttpStatusCode.OK)).GetProperty("items").EnumerateArray());
+    }
     private Task<int> CompanyCountAsync() => InScopeAsync(services => services.GetRequiredService<TestDbContext>().Companies.CountAsync());
 
     private async Task<JsonElement> SignInAsync(string email)

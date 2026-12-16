@@ -281,6 +281,15 @@ public static class SchemaSql
         grant select, delete on purchase_bills, purchase_bill_lines to kalgee_purge;
         """;
 
+    /// <summary>
+    /// Debit notes and supplier payments (TS-028): the allocations of payments are append-only for the application role (SEC-BE-024),
+    /// and the purge role may read and delete the four new tables (offboarding).
+    /// </summary>
+    public const string PayablesAndReturns = """
+        revoke update, delete, truncate on payment_allocations from kalgee_app;
+        grant select, delete on debit_notes, debit_note_lines, supplier_payments, payment_allocations to kalgee_purge;
+        """;
+
     /// <summary>Rolling back: the older approval type CHECK and module list cannot hold the purchasing rows.</summary>
     public const string DropPurchaseOrdersData = """
         delete from approval_requests where request_type = 'purchase-order';

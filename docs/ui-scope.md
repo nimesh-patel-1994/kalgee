@@ -383,19 +383,19 @@ Every item: app admin; conventions of the MS-1.3 and MS-1.4 sections apply uncha
   - Implements: REQ-039, TS-027; Uses API: listPurchaseBills, createPurchaseBill, getPurchaseBill, getGoodsReceiptBillDraft, setPurchaseBillAttachment, uploadFile (`purchase-bill`), getFile, listSuppliers, listStockItems, listTaxRates, listGoodsReceipts
   - Behaviour: routes `/purchasing/bills`, `/purchasing/bills/new?goodsReceiptId=`, `/purchasing/bills/:purchaseBillId`. List: own number, supplier bill number, supplier, date, due date, total, outstanding, Open/Paid filter. Form: supplier*, supplier bill number* (`bill-number-taken` on the field), bill date*, "Against goods receipt" picker (prefills lines from the bill draft: quantity ≤ unbilled, rate = PO rate editable) or direct lines (item, holding fields as UI-068), discount, GST rate per line, freight and other charges each with a GST rate, round-off; CGST + SGST or IGST columns from the supplier's state; attachment (image 2 MB or PDF 5 MB). A note "Stock is added from the goods receipt; this bill records price and tax" on GRN bills, "Each line creates a new lot or batch" on direct bills. View: stored rates and amounts, attachment (image preview or PDF download), payments and debit notes once WB-2.1.4 exists.
   - Done when: UI-T-093 and UI-T-094 pass and the Playwright journey `@WB-2.1.3 bill on a receipt and a direct bill` passes.
-- UI-070 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Purchase return (debit note) form and list
+- UI-070 [IMPLEMENTED 2026-12-16 10:00] @PH-2 @WB-2.1.4 Purchase return (debit note) form and list
   - Implements: REQ-040, REQ-079, TS-028; Uses API: getPurchaseBill, createDebitNote, listDebitNotes, getDebitNote
   - Behaviour: "Return goods" on the bill view (`purchase_returns:create`): bill lines with holding number, billed, returned, quantity to return, reason*; tax reversal shown as estimate; `insufficient-stock` → "Only 3 kg left in lot L-261214-1" on the line; `return-exceeds-billed` on the line. Route `/purchasing/returns` list and detail.
   - Done when: UI-T-095 passes.
-- UI-071 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Supplier payment form with allocation, payment list
+- UI-071 [IMPLEMENTED 2026-12-16 10:00] @PH-2 @WB-2.1.4 Supplier payment form with allocation, payment list
   - Implements: REQ-040, TS-028; Uses API: createSupplierPayment, listSupplierPayments, getSupplierPayment, allocateSupplierPayment, listPurchaseBills (`status=open`)
   - Behaviour: route `/purchasing/payments` (`supplier_payments:view`), "Record payment" (`supplier_payments:create`): supplier*, date, amount*, mode* (Cash, UPI, Card, Bank, Cheque), reference, note, open bills of the supplier with outstanding and an amount per bill ("Allocate oldest first" button), unallocated remainder shown as "Advance"; payment detail with "Settle bills from advance". Allocation errors on the row.
   - Done when: UI-T-096 passes.
-- UI-072 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.4 Supplier ledger, payable ageing, bill print/PDF
+- UI-072 [IMPLEMENTED 2026-12-16 10:00] @PH-2 @WB-2.1.4 Supplier ledger, payable ageing, bill print/PDF
   - Implements: REQ-040, TS-028; Uses API: getSupplierLedger, getPayableAgeing, getPurchaseBillPdf
   - Behaviour: "Ledger" tab on the supplier page `/masters/suppliers/:supplierId?tab=ledger` (`supplier_payments:view`): date range (default 30 days), opening balance, rows (date, document, number, reference, debit, credit, running balance; numbers link to the document), closing balance. Route `/purchasing/ageing`: as-of date, buckets per supplier, totals row, unallocated credit column. Bill view "Download PDF" through `lib/download.ts`.
   - Done when: UI-T-097 passes and the Playwright journey `@WB-2.1.4 partial payment, advance and a purchase return` passes.
-- UI-073 [NEW 2026-12-13 12:05] @PH-2 @WB-2.1.5 Milestone integration: journey J-9, axe and Hallmark on the purchasing screens
+- UI-073 [IMPLEMENTED 2026-12-16 11:30] @PH-2 @WB-2.1.5 Milestone integration: journey J-9, axe and Hallmark on the purchasing screens
   - Implements: REQ-038, REQ-039, REQ-040, REQ-079, TS-029
   - Behaviour: menu entries of section 2; J-9 as in section 6, mocked (`@MS-2.1`) and live on a throwaway database.
   - Done when: UI-T-098 passes; axe has no serious or critical finding on the purchasing screens in light and dark at 375 and 1280 px; Hallmark has no Floor finding.

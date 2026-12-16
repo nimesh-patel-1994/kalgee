@@ -1,6 +1,6 @@
 # WB-2.1.5: Integration: purchasing
 
-**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 5 | **Status:** PLANNED | **Points planned:** 5 (integration) | **Budget:** 90% of the day
+**Milestone:** MS-2.1 (Purchasing) | **Phase:** PH-2 | **Day:** 5 | **Status:** DONE 2026-12-16 | **Points planned:** 5 (integration) | **Budget:** 90% of the day
 **Planned date:** 2026-12-18
 
 ## Goal

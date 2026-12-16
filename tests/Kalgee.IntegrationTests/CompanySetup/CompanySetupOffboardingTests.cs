@@ -25,6 +25,7 @@ namespace Kalgee.IntegrationTests.CompanySetup;
 [Trait("Batch", "WB-1.4.1")]
 [Trait("Batch", "WB-1.4.2")]
 [Trait("Batch", "WB-1.4.3")]
+[Trait("Batch", "WB-2.1.4")]
 [Trait("Scenario", "BE-T-148")]
 public sealed class CompanySetupOffboardingTests : CompanyTestBase
 {
@@ -40,7 +41,8 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         "tax_rate_changes", "import_jobs", "import_rows", "products", "product_images", "product_compliance", "stock_items",
         "inventory_lots", "stock_batches", "stock_movements", "stock_adjustments", "approval_requests",
         "raw_materials", "packing_items", "labels", "price_history", "alerts", "purchase_orders", "purchase_order_lines",
-        "goods_receipts", "goods_receipt_lines", "purchase_bills", "purchase_bill_lines"];
+        "goods_receipts", "goods_receipt_lines", "purchase_bills", "purchase_bill_lines", "debit_notes", "debit_note_lines", "supplier_payments",
+        "payment_allocations"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -178,7 +180,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         await ExpectAsync(clerk.SendAsync(adjustment), HttpStatusCode.Accepted);
     }
 
-    /// <summary>An approved purchase order, a goods receipt of it and the supplier's bill with its file.</summary>
+    /// <summary>An approved purchase order, a goods receipt of it, the supplier's bill with its file, a payment on it and a return.</summary>
     private static async Task PurchaseAsync(HttpClient admin, Guid supplierId, Guid stockItemId)
     {
         var orderId = await CreateAsync(admin, "/v1/purchase-orders", new { supplierId, lines = new[] { new { stockItemId, quantity = 1, rate = 10, igstRate = 0 } } });
@@ -196,7 +198,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         var receipt = await ExpectAsync(admin.GetAsync($"/v1/goods-receipts/{receiptId}"), HttpStatusCode.OK);
         using var file = Upload("%PDF-1.7 sample"u8.ToArray(), "bill.pdf", "purchase-bill");
         var fileId = (await ExpectAsync(admin.PostAsync("/v1/files", file), HttpStatusCode.Created)).GetProperty("id").GetGuid();
-        await CreateAsync(admin, "/v1/purchase-bills", new
+        var billId = await CreateAsync(admin, "/v1/purchase-bills", new
         {
             supplierId,
             supplierBillNumber = "S-1",
@@ -205,6 +207,9 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
             attachmentFileId = fileId,
             lines = new[] { new { goodsReceiptLineId = receipt.GetProperty("lines")[0].GetProperty("id").GetGuid(), quantity = 1, rate = 11, igstRate = 0 } },
         });
+        await CreateAsync(admin, "/v1/supplier-payments", new { supplierId, amount = 4, mode = "cash", allocations = new[] { new { purchaseBillId = billId, amount = 4 } } });
+        var billLineId = (await ExpectAsync(admin.GetAsync($"/v1/purchase-bills/{billId}"), HttpStatusCode.OK)).GetProperty("lines")[0].GetProperty("id").GetGuid();
+        await CreateAsync(admin, "/v1/debit-notes", new { purchaseBillId = billId, reason = "Damaged goods", lines = new[] { new { purchaseBillLineId = billLineId, quantity = 1 } } });
     }
 
     private static async Task CreateStockAsync(HttpClient client, object body)

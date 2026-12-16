@@ -144,6 +144,20 @@ public interface IAppDbContext
 
     DbSet<PurchaseBillLine> PurchaseBillLines { get; }
 
+    DbSet<DebitNote> DebitNotes { get; }
+
+    DbSet<DebitNoteLine> DebitNoteLines { get; }
+
+    DbSet<SupplierPayment> SupplierPayments { get; }
+
+    DbSet<PaymentAllocation> PaymentAllocations { get; }
+
+    /// <summary>Locks the purchase bills of the company in id order until the current transaction ends; how many were found.</summary>
+    Task<int> LockPurchaseBillsAsync(Guid companyId, IReadOnlyCollection<Guid> purchaseBillIds, CancellationToken cancellationToken);
+
+    /// <summary>Locks a supplier payment of the company until the current transaction ends; false when there is none.</summary>
+    Task<bool> LockSupplierPaymentAsync(Guid companyId, Guid supplierPaymentId, CancellationToken cancellationToken);
+
     /// <summary>Locks a purchase order of the company until the current transaction ends; false when there is none.</summary>
     Task<bool> LockPurchaseOrderAsync(Guid companyId, Guid purchaseOrderId, CancellationToken cancellationToken);
 

@@ -201,6 +201,16 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<PurchaseBillQueryService>();
         services.AddScoped<IValidator<PurchaseBillRequest>, PurchaseBillRequestValidator>();
         services.AddScoped<IValidator<BillAttachmentRequest>, BillAttachmentRequestValidator>();
+        services.AddScoped<DebitNoteService>();
+        services.AddScoped<DebitNoteQueryService>();
+        services.AddScoped<IValidator<DebitNoteRequest>, DebitNoteRequestValidator>();
+        services.AddScoped<SupplierPaymentService>();
+        services.AddScoped<SupplierPaymentQueryService>();
+        services.AddScoped<IValidator<SupplierPaymentRequest>, SupplierPaymentRequestValidator>();
+        services.AddScoped<IValidator<AllocationRequest>, AllocationRequestValidator>();
+        services.AddScoped<SupplierLedgerService>();
+        services.AddScoped<PurchaseBillPdfService>();
+        services.AddSingleton<IPurchaseBillPdfRenderer, PurchaseBillPdfRenderer>();
         services.AddScoped<PriceHistoryService>();
         services.AddScoped<IPriceHistoryWriter>(sp => sp.GetRequiredService<PriceHistoryService>());
         services.AddScoped<RawMaterialService>();

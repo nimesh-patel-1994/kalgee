@@ -214,3 +214,95 @@ internal sealed class PurchaseBillLineConfiguration : IEntityTypeConfiguration<P
         builder.HasOne<StockBatch>().WithMany().HasForeignKey(l => l.StockBatchId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class DebitNoteConfiguration : IEntityTypeConfiguration<DebitNote>
+{
+    public void Configure(EntityTypeBuilder<DebitNote> builder)
+    {
+        builder.ToTable("debit_notes", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_debit_notes_amounts",
+                "taxable_total >= 0 and cgst_total >= 0 and sgst_total >= 0 and igst_total >= 0 and grand_total >= 0");
+        });
+        builder.ConfigureEntity();
+        builder.Property(n => n.Number).HasMaxLength(PurchaseOrder.MaxNumberLength).IsRequired();
+        builder.Property(n => n.Reason).HasMaxLength(DebitNote.MaxReasonLength).IsRequired();
+        builder.Property(n => n.TaxableTotal).HasPrecision(18, 2);
+        builder.Property(n => n.CgstTotal).HasPrecision(18, 2);
+        builder.Property(n => n.SgstTotal).HasPrecision(18, 2);
+        builder.Property(n => n.IgstTotal).HasPrecision(18, 2);
+        builder.Property(n => n.GrandTotal).HasPrecision(18, 2);
+        builder.HasOne<Company>().WithMany().HasForeignKey(n => n.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PurchaseBill>().WithMany().HasForeignKey(n => n.PurchaseBillId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Supplier>().WithMany().HasForeignKey(n => n.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(n => new { n.CompanyId, n.Number }).IsUnique().HasDatabaseName("ux_debit_notes_company_number");
+        builder.HasIndex(n => new { n.CompanyId, n.SupplierId, n.NoteDate, n.Id }).HasDatabaseName("ix_debit_notes_company_supplier_date");
+        builder.HasIndex(n => new { n.CompanyId, n.PurchaseBillId }).HasDatabaseName("ix_debit_notes_company_bill");
+    }
+}
+
+internal sealed class DebitNoteLineConfiguration : IEntityTypeConfiguration<DebitNoteLine>
+{
+    public void Configure(EntityTypeBuilder<DebitNoteLine> builder)
+    {
+        builder.ToTable("debit_note_lines", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_debit_note_lines_amounts",
+                "quantity > 0 and net_rate >= 0 and taxable >= 0 and cgst_amount >= 0 and sgst_amount >= 0 and igst_amount >= 0");
+        });
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Quantity).HasPrecision(18, 3);
+        builder.Property(l => l.NetRate).HasPrecision(18, 4);
+        builder.Property(l => l.Taxable).HasPrecision(18, 2);
+        builder.Property(l => l.CgstAmount).HasPrecision(18, 2);
+        builder.Property(l => l.SgstAmount).HasPrecision(18, 2);
+        builder.Property(l => l.IgstAmount).HasPrecision(18, 2);
+        builder.HasOne<Company>().WithMany().HasForeignKey(l => l.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DebitNote>().WithMany().HasForeignKey(l => l.DebitNoteId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<PurchaseBillLine>().WithMany().HasForeignKey(l => l.PurchaseBillLineId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SupplierPaymentConfiguration : IEntityTypeConfiguration<SupplierPayment>
+{
+    public void Configure(EntityTypeBuilder<SupplierPayment> builder)
+    {
+        builder.ToTable("supplier_payments", t =>
+        {
+            t.HasCheckConstraint("ck_supplier_payments_mode", "mode in ('cash', 'upi', 'card', 'bank', 'cheque')");
+            t.HasCheckConstraint("ck_supplier_payments_amount", "amount > 0");
+            t.HasCheckConstraint("ck_supplier_payments_allocated", "allocated_amount >= 0 and allocated_amount <= amount");
+        });
+        builder.ConfigureEntity();
+        builder.Ignore(p => p.UnallocatedAmount);
+        builder.Property(p => p.Number).HasMaxLength(PurchaseOrder.MaxNumberLength).IsRequired();
+        builder.Property(p => p.Mode).HasConversion(v => EnumText.ToDb(v), v => EnumText.Parse<PaymentMode>(v)).IsRequired();
+        builder.Property(p => p.Reference).HasMaxLength(SupplierPayment.MaxReferenceLength);
+        builder.Property(p => p.Note).HasMaxLength(SupplierPayment.MaxNoteLength);
+        builder.Property(p => p.Amount).HasPrecision(18, 2);
+        builder.Property(p => p.AllocatedAmount).HasPrecision(18, 2);
+        builder.HasOne<Company>().WithMany().HasForeignKey(p => p.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Supplier>().WithMany().HasForeignKey(p => p.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => new { p.CompanyId, p.Number }).IsUnique().HasDatabaseName("ux_supplier_payments_company_number");
+        builder.HasIndex(p => new { p.CompanyId, p.SupplierId, p.PaidOn, p.Id }).HasDatabaseName("ix_supplier_payments_company_supplier_date");
+    }
+}
+
+internal sealed class PaymentAllocationConfiguration : IEntityTypeConfiguration<PaymentAllocation>
+{
+    public void Configure(EntityTypeBuilder<PaymentAllocation> builder)
+    {
+        builder.ToTable("payment_allocations", t => t.HasCheckConstraint("ck_payment_allocations_amount", "amount > 0"));
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Id).ValueGeneratedNever();
+        builder.Property(a => a.Amount).HasPrecision(18, 2);
+        builder.HasOne<Company>().WithMany().HasForeignKey(a => a.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SupplierPayment>().WithMany().HasForeignKey(a => a.SupplierPaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PurchaseBill>().WithMany().HasForeignKey(a => a.PurchaseBillId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => new { a.CompanyId, a.PurchaseBillId }).HasDatabaseName("ix_payment_allocations_company_bill");
+        builder.HasIndex(a => new { a.CompanyId, a.SupplierPaymentId }).HasDatabaseName("ix_payment_allocations_company_payment");
+    }
+}

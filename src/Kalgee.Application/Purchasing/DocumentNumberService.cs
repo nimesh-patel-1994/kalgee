@@ -15,6 +15,8 @@ public sealed class DocumentNumberService
     public const string PurchaseOrder = "PO";
     public const string GoodsReceipt = "GRN";
     public const string PurchaseBill = "PB";
+    public const string DebitNote = "DN";
+    public const string SupplierPayment = "PAY";
 
     private readonly IAppDbContext _db;
 

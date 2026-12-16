@@ -219,18 +219,18 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given 20 labels misprinted, when recorded, then label stock falls by 20 and the wastage report lists them.
     - Given a packing item below its minimum, when the alert job runs, then a low-stock alert appears.
-- REQ-038 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.1 Purchase orders are created with supplier, items and expected date and move through draft, approved, partly received and closed; a PO above a set value needs Admin approval; a low-stock alert can be turned into a draft PO in one click.
+- REQ-038 [IMPLEMENTED 2026-12-16 11:30] @PH-2 @WB-2.1.1 Purchase orders are created with supplier, items and expected date and move through draft, approved, partly received and closed; a PO above a set value needs Admin approval; a low-stock alert can be turned into a draft PO in one click.
   - priority: Must · ref: §4.9, §4.20, §13
   - Acceptance criteria:
     - Given a PO above the approval value, when it is submitted, then it stays in draft until the Admin approves it.
     - Given a low-stock alert, when the user clicks 'create PO', then a draft PO for that item and supplier is created.
-- REQ-039 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.3 Purchase bills are entered with supplier, date, items of any stock type (raw material, packing, label, finished goods), quantity, rate, tax, discount, freight and other charges, with an attached bill image or PDF; input GST (CGST/SGST/IGST) is captured per line with the supplier GSTIN, the tax rate is stored on the bill, and saving updates stock, lots and batches.
+- REQ-039 [IMPLEMENTED 2026-12-16 11:30] @PH-2 @WB-2.1.3 Purchase bills are entered with supplier, date, items of any stock type (raw material, packing, label, finished goods), quantity, rate, tax, discount, freight and other charges, with an attached bill image or PDF; input GST (CGST/SGST/IGST) is captured per line with the supplier GSTIN, the tax rate is stored on the bill, and saving updates stock, lots and batches.
   - priority: Must · ref: §4.9, §4.17
   - Acceptance criteria:
     - Given a purchase bill for 100 kg of raw material, when saved, then a new lot of 100 kg at the bill rate exists and the ledger shows a purchase movement.
     - Given a supplier in another state, when the bill is entered, then IGST is captured per line as input tax.
     - Given a saved bill, when the product's tax rate later changes, then the bill keeps the original rate.
-- REQ-040 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.4 Purchase returns are recorded as debit notes; supplier payments can be full, partial or advance with a payment mode and outstanding balance; a supplier ledger, payable ageing and bill print/PDF are available.
+- REQ-040 [IMPLEMENTED 2026-12-16 11:30] @PH-2 @WB-2.1.4 Purchase returns are recorded as debit notes; supplier payments can be full, partial or advance with a payment mode and outstanding balance; a supplier ledger, payable ageing and bill print/PDF are available.
   - priority: Must · ref: §4.9
   - Acceptance criteria:
     - Given a bill of 10,000 and a partial payment of 4,000, when the supplier ledger opens, then 6,000 is outstanding.
@@ -434,7 +434,7 @@ Kalgee is a multi-tenant inventory and ERP platform for small manufacturers and 
   - Acceptance criteria:
     - Given a counted 48 against 50 in the system, when the count is submitted, then a variance of -2 is shown and stock changes only after approval.
     - Given a 'damaged' write-off, when approved, then stock falls and the amount is booked to the matching expense.
-- REQ-079 [NEW 2026-11-14 10:25] @PH-2 @WB-2.1.2 Goods are received against a purchase order (GRN) with partial receipts, creating lots (raw material) and batches (finished goods bought from suppliers); ordered vs received vs billed quantities are compared and supplier returns recorded; a GRN create retried with the same request key never creates a duplicate and accepts delivery photos and scanned barcodes.
+- REQ-079 [IMPLEMENTED 2026-12-16 11:30] @PH-2 @WB-2.1.2 Goods are received against a purchase order (GRN) with partial receipts, creating lots (raw material) and batches (finished goods bought from suppliers); ordered vs received vs billed quantities are compared and supplier returns recorded; a GRN create retried with the same request key never creates a duplicate and accepts delivery photos and scanned barcodes.
   - priority: Must · ref: §4.20, §4.5, §14.4
   - Acceptance criteria:
     - Given a PO for 100 units and a receipt of 60, when the GRN is saved, then the PO is partly received with 40 open.

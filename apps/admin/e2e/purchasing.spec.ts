@@ -187,3 +187,100 @@ test('@WB-2.1.3 bill on a receipt and a direct bill', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'Purchase bills' }).getByRole('link')).toHaveCount(2)
   await scan(page, 'purchase bill list')
 })
+
+// UI-070 to UI-072 (WB-2.1.4): a partial payment, an advance set against a later bill, and a return to the supplier; the ledger, the
+// ageing and the bill PDF agree with them.
+test('@WB-2.1.4 partial payment, advance and a purchase return', async ({ page }) => {
+  // No toast transitions, so a scan never meets a half-faded toast.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  const heading = (name: string) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  const choose = async (label: RegExp, option: string | RegExp) => {
+    await page.getByRole('combobox', { name: label }).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+  }
+  const outstanding = (amount: string) => expect(page.getByText('Outstanding', { exact: true }).locator('xpath=following-sibling::dd[1]')).toHaveText(amount)
+  const directBill = async (supplierBillNumber: string, quantity: string) => {
+    await menu.getByRole('link', { name: 'Purchase bills' }).click()
+    await page.getByRole('link', { name: 'New bill' }).click()
+    await heading('New purchase bill')
+    await choose(/^Supplier/, 'Banyan Packaging Works')
+    await page.getByLabel('Supplier bill number').fill(supplierBillNumber)
+    await choose(/^Item/, /^Turmeric powder/)
+    await page.getByLabel(/^Quantity/).fill(quantity)
+    await page.getByLabel(/^Rate/).fill('100')
+    await choose(/^GST rate$/, '0 %')
+    await page.getByRole('button', { name: 'Save bill' }).click()
+  }
+  const pay = async (amount: string, mode: string) => {
+    await menu.getByRole('link', { name: 'Supplier payments' }).click()
+    await page.getByRole('button', { name: 'Record payment' }).click()
+    await choose(/^Supplier/, 'Banyan Packaging Works')
+    await page.getByLabel(/^Amount \(₹\)/).fill(amount)
+    await choose(/^Mode/, mode)
+  }
+  await page.goto('/login')
+  await signIn(page, USER.email, USER.password)
+
+  // A bill of 10,000, paid 4,000 against it: 6,000 is outstanding.
+  await directBill('BPW/201', '100')
+  await heading('PB/2627/00001')
+  await outstanding('₹10,000.00')
+  await pay('4000', 'UPI')
+  await page.getByLabel('Amount for PB/2627/00001').fill('4000')
+  await expect(page.getByText('Nothing left over')).toBeVisible()
+  await scan(page, 'payment form with an allocation')
+  await page.getByRole('button', { name: 'Save payment' }).click()
+  await heading('PAY/2627/00001')
+  await scan(page, 'payment with allocation')
+  await menu.getByRole('link', { name: 'Purchase bills' }).click()
+  await page.getByRole('link', { name: 'PB/2627/00001' }).click()
+  await outstanding('₹6,000.00')
+
+  // An advance of 5,000, set against a later bill of 3,000.
+  await pay('5000', 'Bank')
+  await expect(page.getByText('Advance after saving: ₹5,000.00 (estimate)')).toBeVisible()
+  await page.getByRole('button', { name: 'Save payment' }).click()
+  await heading('PAY/2627/00002')
+  await directBill('BPW/202', '30')
+  await heading('PB/2627/00002')
+  await menu.getByRole('link', { name: 'Supplier payments' }).click()
+  await page.getByRole('link', { name: 'PAY/2627/00002' }).click()
+  await heading('PAY/2627/00002')
+  await page.getByLabel('Amount for PB/2627/00002').fill('3000')
+  await scan(page, 'settle from advance')
+  await page.getByRole('button', { name: 'Settle bills from advance' }).click()
+  await expect(page.getByText('Advance available: ₹2,000.00.')).toBeVisible()
+  await scan(page, 'payment after settling')
+
+  // A return of 5 units against the first bill.
+  await menu.getByRole('link', { name: 'Purchase bills' }).click()
+  await page.getByRole('link', { name: 'PB/2627/00001' }).click()
+  await page.getByRole('button', { name: 'Return goods' }).click()
+  await page.getByLabel(/^Quantity to return/).fill('5')
+  await page.getByLabel('Reason').fill('Damaged in transit')
+  await scan(page, 'return form')
+  await page.getByRole('button', { name: 'Save debit note' }).click()
+  await expect(page.getByRole('link', { name: 'DN/2627/00001' })).toBeVisible()
+  await outstanding('₹5,500.00')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  expect((await download).suggestedFilename()).toBe('PB-2627-00001.pdf')
+  await scan(page, 'bill with a debit note')
+  await menu.getByRole('link', { name: 'Purchase returns' }).click()
+  await expect(page.getByRole('table', { name: 'Purchase returns' }).getByRole('link', { name: 'DN/2627/00001' })).toBeVisible()
+  await scan(page, 'purchase returns')
+
+  // The ledger: 13,000 billed, 9,000 paid, 500 returned = 3,500; the ageing nets the 2,000 of advance off the 5,500 owed.
+  await menu.getByRole('link', { name: 'Suppliers' }).click()
+  await page.getByRole('link', { name: 'Banyan Packaging Works', exact: true }).click()
+  await page.getByRole('tab', { name: 'Ledger' }).click()
+  await expect(page.getByRole('table', { name: 'Supplier ledger' }).getByRole('row')).toHaveCount(6)
+  await expect(page.getByText('Closing balance', { exact: true }).locator('xpath=following-sibling::dd[1]')).toHaveText('₹3,500.00')
+  await scan(page, 'supplier ledger')
+  await menu.getByRole('link', { name: 'Payable ageing' }).click()
+  const totals = page.getByRole('table', { name: 'Totals of all suppliers' })
+  await expect(totals.getByRole('row', { name: /^Totals/ })).toContainText('₹3,500.00')
+  await scan(page, 'payable ageing')
+})

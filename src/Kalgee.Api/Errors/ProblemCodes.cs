@@ -116,6 +116,10 @@ public static class ProblemCodes
     public const string BillNumberTaken = PurchasingProblemCodes.BillNumberTaken;
     public const string GrnSupplierMismatch = PurchasingProblemCodes.GrnSupplierMismatch;
     public const string BillExceedsReceived = PurchasingProblemCodes.BillExceedsReceived;
+    public const string ReturnExceedsBilled = PurchasingProblemCodes.ReturnExceedsBilled;
+    public const string AllocationExceedsOutstanding = PurchasingProblemCodes.AllocationExceedsOutstanding;
+    public const string AllocationExceedsPayment = PurchasingProblemCodes.AllocationExceedsPayment;
+    public const string AllocationSupplierMismatch = PurchasingProblemCodes.AllocationSupplierMismatch;
     public const string RefreshTokenInvalid = AuthProblemCodes.RefreshTokenInvalid;
     public const string RefreshRace = AuthProblemCodes.RefreshRace;
     public const string InvalidResetToken = AuthProblemCodes.InvalidResetToken;

@@ -1,5 +1,6 @@
 // UI-069: one saved bill with the server's stored rates and amounts, and its attachment.
-// Payments and debit notes are listed once WB-2.1.4 exists; their totals are shown from the bill.
+// UI-070: "Return goods" and the debit notes of the bill; UI-072: "Download PDF". Paid and debit note totals are the server's.
+import { useState } from 'react'
 import { useParams } from 'react-router'
 import { writeMessage } from '@/features/access/messages'
 import { usePermission } from '@/features/access/permissions'
@@ -7,14 +8,25 @@ import { problemOf } from '@/features/auth/messages'
 import { formatDay, formatMoney, formatQuantity, formatUnitPrice } from '@/shared/lib/format'
 import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
+import { Button } from '@/shared/ui/button'
+import { FormError } from '@/shared/ui/form'
 import { TextLink } from '@/shared/ui/text-link'
 import { BillFile } from './BillAttachment'
 import { useBillQuery, type PurchaseBill } from './bill-api'
+import { DebitNoteForm } from './DebitNoteForm'
+import { useDebitNotesQuery, useDownloadBillPdfMutation } from './payables-api'
 
 type LineTax = PurchaseBill['lines'][number]['tax']
 
-function BillView({ bill, onReload }: { bill: PurchaseBill; onReload: () => void }) {
+function BillView({ bill, onReload }: { bill: PurchaseBill; onReload: () => Promise<unknown> }) {
   const canViewReceipts = usePermission('goods_receipts', 'view')
+  const canReturn = usePermission('purchase_returns', 'create')
+  const canViewNotes = usePermission('purchase_returns', 'view')
+  const [returning, setReturning] = useState(false)
+  // shortcut(UI-070): the debit notes of one bill are read in one page of 100; upgrade when a bill can have more returns.
+  const notes = useDebitNotesQuery({ page: 1, pageSize: 100, purchaseBillId: bill.id }, canViewNotes)
+  const pdf = useDownloadBillPdfMutation()
+  const returnable = bill.lines.some((line) => line.quantity - line.returnedQty > 0)
   const inter = bill.supplyType === 'inter-state'
   const taxHeadings = inter ? ['IGST'] : ['CGST', 'SGST']
   const taxParts = (tax: LineTax | undefined): [number, number][] =>
@@ -65,6 +77,14 @@ function BillView({ bill, onReload }: { bill: PurchaseBill; onReload: () => void
 
   return (
     <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={pdf.isPending} onClick={() => pdf.mutate({ purchaseBillId: bill.id, number: bill.number })}>
+          Download PDF
+        </Button>
+        {canReturn && returnable && !returning && <Button onClick={() => setReturning(true)}>Return goods</Button>}
+      </div>
+      {pdf.isError && <FormError>The PDF could not be downloaded. {writeMessage(problemOf(pdf.error))}</FormError>}
+      {returning && <DebitNoteForm bill={bill} onRefresh={onReload} onCancel={() => setReturning(false)} onSaved={() => setReturning(false)} />}
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
         {details.map(
           ([term, value]) =>
@@ -131,6 +151,18 @@ function BillView({ bill, onReload }: { bill: PurchaseBill; onReload: () => void
           </div>
         ))}
       </dl>
+      {canViewNotes && notes.data && notes.data.totalCount > 0 && (
+        <section aria-label="Debit notes" className="grid gap-2">
+          <h2 className="text-lg font-semibold">Debit notes</h2>
+          <ul className="grid gap-1">
+            {notes.data.items.map((note) => (
+              <li key={note.id}>
+                <TextLink to={`/purchasing/returns/${note.id}`}>{note.number}</TextLink>, {formatDay(note.noteDate)}, {formatMoney(note.grandTotal)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <BillFile bill={bill} onReload={onReload} />
     </div>
   )
@@ -142,7 +174,7 @@ export default function PurchaseBillPage() {
   const title = bill.data?.number ?? 'Purchase bill'
 
   function content() {
-    if (bill.data) return <BillView key={bill.data.id} bill={bill.data} onReload={() => void bill.refetch()} />
+    if (bill.data) return <BillView key={bill.data.id} bill={bill.data} onReload={() => bill.refetch()} />
     if (!bill.isError) return <LoadingRows label="Loading purchase bill" />
     return <ErrorWithRetry message={`The purchase bill could not be loaded. ${writeMessage(problemOf(bill.error))}`} onRetry={() => void bill.refetch()} />
   }

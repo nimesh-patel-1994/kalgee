@@ -255,6 +255,29 @@ describe('UI-T-094: Bill list and view', () => {
     expect(await screen.findByText(/The file was not attached\. This file is already used\./)).toBeInTheDocument()
   })
 
+  it('UI-T-094: the billed quantity of a part-billed receipt shows on the purchase order view and on the goods receipt view', async () => {
+    const api = serve()
+    const receipt = api.receipts[0]
+    api.bill({
+      supplierId: supplierId(1),
+      supplierBillNumber: 'B-15',
+      billDate: today,
+      goodsReceiptId: receipt.id,
+      roundOff: 0,
+      lines: [{ goodsReceiptLineId: receipt.lines[0].id, quantity: 15, rate: 220, igstRate: 5 }],
+    })
+    const { router } = renderApp(`/purchasing/orders/${orderId(1)}`)
+    const orderRow = (await screen.findByRole('rowheader', { name: 'Turmeric powder' })).closest('tr')!
+    // Item, Ordered, Received, Billed, Open: 40 ordered and received, 15 billed.
+    expect(within(orderRow).getAllByRole('cell').slice(0, 4).map((cell) => cell.textContent)).toEqual(['40 kg', '40', '15', '0'])
+    await router.navigate(`/purchasing/receipts/${receipt.id}`)
+    await screen.findByRole('heading', { level: 1, name: receipt.number })
+    const receiptRow = (await screen.findByRole('rowheader', { name: 'Turmeric powder' })).closest('tr')!
+    expect(within(receiptRow).getAllByRole('cell').at(-1)).toHaveTextContent('15')
+    // 25 are still to bill, so the receipt offers Create bill.
+    expect(screen.getByRole('link', { name: 'Create bill' })).toBeInTheDocument()
+  })
+
   it('UI-T-094: a receipt offers Create bill only while something is unbilled and with the right', async () => {
     const api = serve()
     renderApp(`/purchasing/receipts/${receiptId(1)}`)

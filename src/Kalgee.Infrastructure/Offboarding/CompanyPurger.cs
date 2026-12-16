@@ -34,6 +34,10 @@ public sealed class CompanyPurger : ICompanyPurger
         // The purchase orders point at alerts, approval requests, stock rows and suppliers.
         // shortcut(BE-071): the company's number counters in document_sequences (company id and a number) stay, as the purge
         // role has no rights on that shared table; upgrade when the counters get their own tenant table.
+        "delete from payment_allocations where company_id = @company",
+        "delete from supplier_payments where company_id = @company",
+        "delete from debit_note_lines where company_id = @company",
+        "delete from debit_notes where company_id = @company",
         "delete from purchase_bill_lines where company_id = @company",
         "delete from purchase_bills where company_id = @company",
         "delete from goods_receipt_photos where company_id = @company",

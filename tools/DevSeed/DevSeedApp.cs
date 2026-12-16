@@ -39,16 +39,21 @@ public static class DevSeedApp
             return 1;
         }
 
+        // The purchasing services build the notification service, whose options insist on a signing key. This tool signs no token: a throwaway key per run.
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Auth:SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)) });
         builder.Services.AddInfrastructure(builder.Configuration);
         // Outside a request there is no Idempotency-Key, so the posting services (opening stock, adjustments, approvals) store nothing.
         builder.Services.AddScoped<IIdempotencyContext, NoIdempotencyContext>();
         builder.Services.AddSingleton<DemoSeeder>();
+        builder.Services.AddSingleton<PurchasingSampleSeeder>();
         // The host is never started, so none of the background services of the API runs here.
         using var host = builder.Build();
         IReadOnlyList<DemoCompany> created;
+        bool purchasing;
         try
         {
             created = await host.Services.GetRequiredService<DemoSeeder>().SeedAsync(password, CancellationToken.None);
+            purchasing = await host.Services.GetRequiredService<PurchasingSampleSeeder>().SeedAsync(DemoSeeder.Companies[0], CancellationToken.None);
         }
         catch (ArgumentException refused) when (refused.ParamName == "password")
         {
@@ -59,6 +64,11 @@ public static class DevSeedApp
         foreach (var company in created)
         {
             await output.WriteLineAsync($"Created {company.Name}: Admin {company.AdminEmail}, staff {company.StaffEmail}");
+        }
+
+        if (purchasing)
+        {
+            await output.WriteLineAsync($"Created sample purchasing records for {DemoSeeder.Companies[0].Name}.");
         }
 
         await output.WriteLineAsync(created.Count == 0 ? "The demo companies are already there." : "Sign in with the password you set in DevSeed__Password.");
