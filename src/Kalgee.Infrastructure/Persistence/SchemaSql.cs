@@ -290,6 +290,28 @@ public static class SchemaSql
         grant select, delete on debit_notes, debit_note_lines, supplier_payments, payment_allocations to kalgee_purge;
         """;
 
+    /// <summary>
+    /// Sales (TS-030): customers are searched and sorted by name without regard to case (expression index), the five new modules are
+    /// switched on in every existing plan cycle and subscription, and the purge role gets the new tables.
+    /// </summary>
+    public const string Sales = """
+        create index ix_customers_company_name on customers (company_id, lower(name));
+        update plan_cycles set modules = modules || array(select m from unnest(array['customers', 'sales_invoices', 'customer_receipts', 'sales_returns', 'delivery_challans']) m where m <> all(plan_cycles.modules));
+        update subscriptions set modules = modules || array(select m from unnest(array['customers', 'sales_invoices', 'customer_receipts', 'sales_returns', 'delivery_challans']) m where m <> all(subscriptions.modules));
+        grant select, delete on customers, sales_invoices, sales_invoice_lines, sales_invoice_charges to kalgee_purge;
+        """;
+
+    /// <summary>Invoice documents (TS-031): the purge role gets the share links.</summary>
+    public const string InvoiceDocuments = """
+        grant select, delete on invoice_share_links to kalgee_purge;
+        """;
+
+    /// <summary>Rolling back: the module lists lose the sales modules.</summary>
+    public const string DropSalesData = """
+        update plan_cycles set modules = array(select m from unnest(plan_cycles.modules) m where m not in ('customers', 'sales_invoices', 'customer_receipts', 'sales_returns', 'delivery_challans'));
+        update subscriptions set modules = array(select m from unnest(subscriptions.modules) m where m not in ('customers', 'sales_invoices', 'customer_receipts', 'sales_returns', 'delivery_challans'));
+        """;
+
     /// <summary>Rolling back: the older approval type CHECK and module list cannot hold the purchasing rows.</summary>
     public const string DropPurchaseOrdersData = """
         delete from approval_requests where request_type = 'purchase-order';

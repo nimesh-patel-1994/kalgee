@@ -15,6 +15,9 @@ public static class StockProblemCodes
 {
     public const string InsufficientStock = "insufficient-stock";
     public const string StockBusy = "stock-busy";
+
+    /// <summary>422 on a sale of a pinned batch that has expired (OQ-70).</summary>
+    public const string BatchExpired = "batch-expired";
     public const string OpeningStockClosed = "opening-stock-closed";
     public const string HoldingNumberTaken = "holding-number-taken";
     public const string ApprovalAlreadyDecided = "approval-already-decided";

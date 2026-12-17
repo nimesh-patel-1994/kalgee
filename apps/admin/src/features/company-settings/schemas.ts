@@ -29,6 +29,9 @@ export const invoiceSchema = z.object({
   invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,5}$/, 'Enter 1 to 5 capital letters or digits.'),
   invoiceTemplate: z.enum(['standard', 'thermal']),
   fssaiLicenceNumber: optionalPattern(/^[0-9]{14}$/, 'Enter the 14-digit FSSAI licence number.'),
+  invoiceTerms: optional(1000),
+  upiId: optionalPattern(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/, 'Enter a UPI ID such as name@bank.'),
+  printBankOnInvoice: z.boolean(),
 })
 export type InvoiceValues = z.infer<typeof invoiceSchema>
 

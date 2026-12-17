@@ -33,7 +33,7 @@ public sealed class EmailOptions
 
 /// <summary>
 /// Sends template emails over SMTP (TS-002 step 11). <see cref="SendAsync"/> only queues the message and a background loop
-/// delivers it, so the caller's response time does not depend on the mail server (forgot-password answers the same for known
+/// delivers it (an invoice email is delivered at once instead), so the caller's response time does not depend on the mail server (forgot-password answers the same for known
 /// and unknown accounts).
 /// shortcut(BE-010): the queue lives in memory (a restart loses queued mail, a failed send is logged and not retried); upgrade
 /// with an outbox when mail must survive a restart.
@@ -60,6 +60,12 @@ public sealed partial class SmtpEmailSender : BackgroundService, IEmailSender
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
+        // The user waits to hear whether the invoice email left, so it is delivered now and a failure reaches the caller.
+        if (message.Template == EmailTemplate.InvoiceShare)
+        {
+            return DeliverAsync(message, cancellationToken);
+        }
+
         if (!_queue.Writer.TryWrite(message))
         {
             LogDropped(message.Template, IdentifierMasker.Mask(message.To));
@@ -90,13 +96,32 @@ public sealed partial class SmtpEmailSender : BackgroundService, IEmailSender
         if (string.IsNullOrWhiteSpace(server.Host))
         {
             LogNotConfigured(message.Template);
+            if (message.Template == EmailTemplate.InvoiceShare)
+            {
+                throw new InvalidOperationException("Email is not configured.");
+            }
+
             return;
         }
 
         var content = EmailTemplates.Render(message);
         using var mail = new MailMessage(server.From, message.To) { Subject = content.Subject, Body = content.Text };
-        using var html = AlternateView.CreateAlternateViewFromString(content.Html, null, "text/html");
-        mail.AlternateViews.Add(html);
+        if (message.SenderName is { } senderName)
+        {
+            mail.From = new MailAddress(server.From, senderName);
+        }
+
+        if (message.ReplyTo is { } replyTo)
+        {
+            mail.ReplyToList.Add(replyTo);
+        }
+
+        using var html = content.Html.Length == 0 ? null : AlternateView.CreateAlternateViewFromString(content.Html, null, "text/html");
+        if (html is not null)
+        {
+            mail.AlternateViews.Add(html);
+        }
+
         using var client = new SmtpClient(server.Host, server.Port);
         if (server.User is { } user && server.Password is { } password)
         {

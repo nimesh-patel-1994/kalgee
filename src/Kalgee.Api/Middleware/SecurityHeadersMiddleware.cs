@@ -33,5 +33,12 @@ public sealed class SecurityHeadersMiddleware
         {
             headers.CacheControl = "no-store";
         }
+
+        // A shared invoice opens without sign-in: every answer, also a refusal, stays out of caches and search engines (SEC-BE-028).
+        if (path.StartsWithSegments("/v1/shared", StringComparison.OrdinalIgnoreCase))
+        {
+            headers.CacheControl = "no-store";
+            headers["X-Robots-Tag"] = "noindex";
+        }
     }
 }

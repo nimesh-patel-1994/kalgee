@@ -56,6 +56,9 @@ public sealed class IdempotencyFilter : IEndpointFilter
 
         switch (decision.Outcome)
         {
+            // A route whose answer holds a secret stores none of it: the handler answers the same request again.
+            case IdempotencyOutcome.Replay when accepted is { StoresNoBody: true }:
+                return await next(context);
             case IdempotencyOutcome.Replay:
                 return decision.ResponseBody is null
                     ? Results.StatusCode(decision.ResponseStatus ?? StatusCodes.Status200OK)
@@ -100,7 +103,7 @@ public sealed class IdempotencyFilter : IEndpointFilter
         {
             string? body = null;
             var payload = result is IValueHttpResult valueResult ? valueResult.Value : result;
-            if (payload is not null)
+            if (payload is not null && accepted is not { StoresNoBody: true })
             {
                 var json = services.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
                 body = JsonSerializer.Serialize(payload, payload.GetType(), json);
@@ -138,6 +141,17 @@ public static class IdempotencyFilterExtensions
     }
 
     /// <summary>
+    /// A create whose answer must not be stored: only the request hash is kept, so a changed request is still refused, and a
+    /// repeat runs the handler again, which must find what the first run made.
+    /// </summary>
+    public static RouteHandlerBuilder WithIdempotencyWithoutStoredBody(this RouteHandlerBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.WithMetadata(new IdempotencyKeyAccepted(StoresNoBody: true))
+            .AddEndpointFilter<RouteHandlerBuilder, IdempotencyFilter>();
+    }
+
+    /// <summary>
     /// A stock posting: the key is required (<paramref name="required"/> false where the contract makes it optional), the service completes it in its transaction (<c>IIdempotencyContext</c>) and a stale
     /// unfinished record of the same request may be taken over (TS-017 MS-1.4 step 8, SEC-BE-019).
     /// </summary>
@@ -150,4 +164,4 @@ public static class IdempotencyFilterExtensions
 }
 
 /// <summary>Endpoint metadata of a create that accepts <c>Idempotency-Key</c>; the mobile-readiness check reads it (TS-007).</summary>
-public sealed record IdempotencyKeyAccepted(bool Required = false, bool CompletesInTransaction = false);
+public sealed record IdempotencyKeyAccepted(bool Required = false, bool CompletesInTransaction = false, bool StoresNoBody = false);

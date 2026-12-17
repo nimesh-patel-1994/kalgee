@@ -13,6 +13,7 @@ import { productsMock } from './mock-products.ts'
 import { platformMock } from './mock-platform.ts'
 import { setupMock } from './mock-setup.ts'
 import { stockMock } from './mock-stock.ts'
+import { salesMock } from '../src/test/sales-fixtures.ts'
 
 // Contract guard for the mock: these bodies are typed by the types generated from docs/api-contract.yaml (the API is
 // compared with the same file by BE-T-012), so `npm run typecheck` fails when the mock drifts from the contract.
@@ -103,6 +104,7 @@ export async function mockApi(
   const imports = fresh?.imports ?? importsMock(productJourney ? productImport(() => products.state.products) : undefined)
   const products = productsMock(() => masters.state.defaults)
   const stock = stockMock()
+  const sales = salesMock()
   const billing = billingMock({ companyFacts: companies.billingFacts, offboardingOpen: platform.openFor, onPaid: companies.paid })
   if (companyInvoice && me.company) billing.seedCompanyInvoice(me.company.id ?? '', me.company.name ?? '')
   /** The signed-in staff member; undefined while it is the account chosen with `role`. */
@@ -240,6 +242,13 @@ export async function mockApi(
     if (await products.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
     if (productJourney) stockOfNewProducts(products.state.products, stock.state.items)
     if (await stock.handle(route, { companyAdmin: isCompanyAdmin || impersonation !== null, can, name: impersonation ? OWNER.fullName : profile().fullName })) return
+    // WB-2.2.1: customers, sellable products and sales invoices.
+    const answer = /^\/v1\/(customers|sales|sales-invoices)(\/|$)/.test(path)
+      ? sales.handle(request.method(), path.slice(4), new URL(request.url()).searchParams, body, request.headers()['idempotency-key'] ?? null)
+      : undefined
+    if (answer?.status === 204) return empty(route, 204)
+    if (answer?.contentType) return route.fulfill({ status: answer.status, contentType: answer.contentType, body: answer.body as string })
+    if (answer) return json(route, answer.status, answer.body)
     if (await masters.handle(route, { companyAdmin: isCompanyAdmin && impersonation === null, can })) return
     if (await billing.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null, companyAdmin: isCompanyAdmin })) return
     if (await platform.handle(route, { superAdmin: isSuperAdmin, asCompany: impersonation !== null }, companies)) return

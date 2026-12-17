@@ -14,14 +14,19 @@ public sealed record Allocation(decimal Requested, decimal Available, IReadOnlyL
 
 /// <summary>
 /// First expiry, first out (REQ-033, TS-017): available holdings with stock, ordered by expiry (none last), then by when they came in,
-/// then by id; a pinned holding is the only candidate. Pure: the caller reads the holdings and holds the item lock.
+/// then by id; a pinned holding is the only candidate. With <c>sellableOn</c> (sales, OQ-70) a holding that expired before that day
+/// is not a candidate. Pure: the caller reads the holdings and holds the item lock.
 /// </summary>
 public static class FefoAllocator
 {
     /// <summary>The FEFO order, the one place it is written: expiry (none last), then received at, then id.</summary>
     public static IComparer<FefoHolding> Order { get; } = Comparer<FefoHolding>.Create(Compare);
 
-    public static Allocation Allocate(IEnumerable<FefoHolding> holdings, decimal requested, Guid? pinnedHoldingId = null)
+    /// <summary>Whether the holding's expiry day is before <paramref name="day"/>; expiring that day is not expired.</summary>
+    public static bool IsExpired(DateOnly? expiryDate, DateOnly day) => expiryDate < day;
+
+    public static Allocation Allocate(
+        IEnumerable<FefoHolding> holdings, decimal requested, Guid? pinnedHoldingId = null, DateOnly? sellableOn = null)
     {
         ArgumentNullException.ThrowIfNull(holdings);
         if (requested <= 0)
@@ -31,6 +36,7 @@ public static class FefoAllocator
 
         var candidates = holdings
             .Where(h => h.Available && h.Quantity > 0 && (pinnedHoldingId is null || h.Id == pinnedHoldingId.Value))
+            .Where(h => sellableOn is not { } day || !IsExpired(h.ExpiryDate, day))
             .Order(Order)
             .ToList();
         var available = candidates.Sum(h => h.Quantity);

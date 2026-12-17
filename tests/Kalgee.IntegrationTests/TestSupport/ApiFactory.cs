@@ -110,7 +110,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .Append(SchemaSql.ImportGrants)
             .Append(SchemaSql.ProductIndexes).Append(SchemaSql.ProductGrants).Append(SchemaSql.StockEngine)
             .Append(SchemaSql.StockMasters).Append(SchemaSql.PurchaseOrders).Append(SchemaSql.GoodsReceiptGrants)
-            .Append(SchemaSql.PurchaseBills).Append(SchemaSql.PayablesAndReturns))
+            .Append(SchemaSql.PurchaseBills).Append(SchemaSql.PayablesAndReturns).Append(SchemaSql.Sales).Append(SchemaSql.InvoiceDocuments))
         {
             await owner.Database.ExecuteSqlRawAsync(sql);
         }
@@ -157,6 +157,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["ConnectionStrings:Purge"] = PostgresFixture.AsPurge(_connectionString),
                 ["Auth:SigningKey"] = SigningKey,
                 ["Auth:AdminBaseUrl"] = "http://admin.test",
+                ["Share:PublicBaseUrl"] = "https://api.test",
                 ["Email:Host"] = string.Empty,
                 ["Seed:SuperAdmin:Email"] = string.Empty,
                 ["Seed:SuperAdmin:Password"] = string.Empty,

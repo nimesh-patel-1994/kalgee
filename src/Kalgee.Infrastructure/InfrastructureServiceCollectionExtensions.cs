@@ -26,6 +26,7 @@ using Kalgee.Application.Products.Imports;
 using Kalgee.Application.Profile;
 using Kalgee.Application.Purchasing;
 using Kalgee.Application.Reference;
+using Kalgee.Application.Sales;
 using Kalgee.Application.Secrets;
 using Kalgee.Application.Staff;
 using Kalgee.Application.Stock;
@@ -54,6 +55,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Kalgee.Infrastructure;
@@ -211,6 +213,31 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<SupplierLedgerService>();
         services.AddScoped<PurchaseBillPdfService>();
         services.AddSingleton<IPurchaseBillPdfRenderer, PurchaseBillPdfRenderer>();
+        services.AddScoped<CustomerService>();
+        services.AddScoped<CustomerQueryService>();
+        services.AddScoped<IValidator<CustomerWriteRequest>, CustomerWriteRequestValidator>();
+        services.AddScoped<IValidator<CustomerUpdateRequest>, CustomerUpdateRequestValidator>();
+        services.AddScoped<SellableProductQueryService>();
+        services.AddScoped<SalesInvoiceService>();
+        services.AddScoped<SalesInvoiceQueryService>();
+        services.AddOptions<ShareOptions>()
+            .BindConfiguration(ShareOptions.SectionName)
+            .Validate(
+                o => o.PublicBaseUrl is { IsAbsoluteUri: true, Scheme: "http" or "https" },
+                "Share:PublicBaseUrl must be the absolute URL under which the API is reached (used in shared invoice links).")
+            .Validate<IHostEnvironment>(
+                (o, environment) => environment.IsDevelopment() || o.PublicBaseUrl?.Scheme == Uri.UriSchemeHttps,
+                "Share:PublicBaseUrl must be an https URL outside Development: a shared link carries its token.")
+            .ValidateOnStart();
+        services.AddSingleton<ISalesDocumentRenderer, SalesDocumentPdfRenderer>();
+        services.AddScoped<SalesInvoiceDocumentService>();
+        services.AddScoped<InvoiceShareService>();
+        services.AddScoped<SharedInvoiceLookup>();
+        services.AddScoped<SharedInvoiceService>();
+        services.AddScoped<IValidator<InvoiceShareLinkCreate>, InvoiceShareLinkCreateValidator>();
+        services.AddScoped<IValidator<InvoiceEmailRequest>, InvoiceEmailRequestValidator>();
+        services.AddScoped<IValidator<SalesInvoiceRequest>, SalesInvoiceRequestValidator>();
+        services.AddScoped<IValidator<CancelSalesInvoiceRequest>, CancelSalesInvoiceRequestValidator>();
         services.AddScoped<PriceHistoryService>();
         services.AddScoped<IPriceHistoryWriter>(sp => sp.GetRequiredService<PriceHistoryService>());
         services.AddScoped<RawMaterialService>();

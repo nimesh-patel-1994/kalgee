@@ -7,7 +7,7 @@ namespace Kalgee.Infrastructure.Email.Templates;
 public sealed record EmailContent(string Subject, string Text, string Html);
 
 /// <summary>
-/// The reset, invite and notification emails: plain text plus simple HTML. Every variable part is HTML-encoded; there is no
+/// The reset, invite and notification emails (plain text plus simple HTML) and the invoice link (plain text only). Every variable part is HTML-encoded; there is no
 /// user-controlled HTML (TS-002 step 11).
 /// </summary>
 public static class EmailTemplates
@@ -32,6 +32,11 @@ public static class EmailTemplates
                 message.Subject ?? throw new ArgumentException("A notification email needs a subject.", nameof(message)),
                 message.Text ?? throw new ArgumentException("A notification email needs a text.", nameof(message)),
                 "You can switch these emails off in your notification preferences."),
+            // Plain text only: the company, buyer and item words in it never become HTML (TS-031 step 7).
+            EmailTemplate.InvoiceShare => new EmailContent(
+                message.Subject ?? throw new ArgumentException("An invoice email needs a subject.", nameof(message)),
+                $"Hello{(message.RecipientName.Length == 0 ? string.Empty : " " + message.RecipientName)},\n\n{message.Text ?? throw new ArgumentException("An invoice email needs a text.", nameof(message))}\n",
+                string.Empty),
             _ => throw new ArgumentOutOfRangeException(nameof(message)),
         };
     }

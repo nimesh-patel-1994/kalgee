@@ -6,10 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 export function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: [string, string][] }) {
   const id = useId()
   return (
-    <div className="grid gap-1.5">
+    <div className="grid max-w-full min-w-0 grid-cols-1 gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="min-w-40">
+        <SelectTrigger id={id} className="max-w-full min-w-40">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

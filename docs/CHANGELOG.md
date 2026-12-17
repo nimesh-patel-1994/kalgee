@@ -2,6 +2,83 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-189 - 2026-12-17 22:00 - WB-2.2.2 verified, held for CA review
+- Independent test found one defect (wide logo ran off the page); fixed (CHG-188) and the batch tests re-run: 7 unit and 9 integration, 0 failed. BE-086, BE-087, UI-078 and TS-031 IMPLEMENTED. The batch is NOT marked DONE: the CA review of the invoice layout and of OQ-86 is pending.
+
+## CHG-188 - 2026-12-17 23:10 - WB-2.2.2 backend fix round 2 (independent test)
+- The invoice logo fits inside 80 x 40 mm (A4) or 72 x 20 mm (roll) and keeps its shape; the purchase bill PDF draws no logo. The thermal line amount is marked "(incl. GST)"; no number changed. Wide-logo and tall-logo tests added to BE-T-207.
+- CA samples (dummy data) in docs/test-results/samples/WB-2.2.2: intra-state B2B, walk-in B2C and cancelled added; the inter-state B2B pair (invoice-a4, invoice-thermal) regenerated. BE-086 stays IN-PROGRESS; the CA review is still open.
+
+## CHG-187 - 2026-12-17 21:15 - WB-2.2.2 backend fix round 1
+- Invoice email: stored names are put on one line; the buyer is greeted by name only at the buyer's own address. `Share:PublicBaseUrl` must be https outside Development (the API does not start otherwise). The PDF no longer splits a word after a line break.
+- `createInvoiceShareLink`: the same Idempotency-Key with a changed request, or for a revoked link, is 422 `idempotency-key-reused` (the request hash is kept, the answer with the token is not).
+- BE-T-207 also opens a shared link of a company with logo and bank details. BE-086, BE-087 and TS-031 stay IN-PROGRESS.
+
+## CHG-186 - 2026-12-17 21:04 - WB-2.2.2 admin fix round 1
+- UI-078 (stays IN-PROGRESS): in the share dialog a mail that was not sent offers "Get a link to copy", which opens the Link tab; "Daily email limit reached" shows only for `email-limit-reached`, not for other 429 answers. UI-T-104 extended.
+
+## CHG-185 - 2026-12-17 20:30 - WB-2.2.2 admin: invoice PDF, sharing and invoice settings
+- UI-078: NEW → IN-PROGRESS (built). "Print / PDF" and "Share" on the invoice view (`InvoicePrintMenu`, `ShareInvoiceDialog`, `documents-api.ts`); "Invoice terms", "UPI ID for payment QR" and "Print bank details on invoices" on the company settings Invoices tab. UI-T-103 and UI-T-104 in `invoice-documents.test.tsx`; journey `@WB-2.2.2` in `e2e/sales-documents.spec.ts` (light and dark, 375 and 1280 px, axe). Sales mock serves the PDF, share links and email.
+- Choices: "Print" sends no `format`, so the server uses the company template (staff cannot read the settings); the email limit and mail failure messages point to the Link tab. The public share link needs nothing in the admin app (the API serves it).
+
+## CHG-184 - 2026-12-17 20:55 - WB-2.2.2 backend: coverage and contract test
+- Tests BE-T-204 (unit) and BE-T-205 to BE-T-209 (integration, `Sales/InvoiceDocumentTests.cs`). Cross-tenant suite covers the share-link and email routes and pins the new exemption of the token route; offboarding test covers `invoice_share_links` (purged, not exported); the test schema applies `SchemaSql.InvoiceDocuments`.
+- `shortcut(BE-086)` of CHG-170 is closed: the contract test compares the three invoice settings fields again. No change to docs/api-contract.yaml.
+
+## CHG-183 - 2026-12-17 20:54 - WB-2.2.2 backend: share links, shared PDF and invoice email
+- BE-087: NEW → IN-PROGRESS (built). Share-link create, list and revoke; anonymous `GET /v1/shared/invoices/{token}` (30 a minute per address, no-store, noindex, the token kept out of logs by `ShareTokenRedaction`); invoice email (200 per company in 24 hours), delivered at once so that `sent` is true only when the mail server took it. New setting `Share:PublicBaseUrl` (required at start-up).
+- Choice: a repeated `createInvoiceShareLink` with the same Idempotency-Key returns the same link with a new token (the earlier one stops working), so that no token is stored in the idempotency table.
+
+## CHG-182 - 2026-12-17 20:53 - WB-2.2.2 backend: GST invoice PDF and invoice settings
+- BE-086, TS-031: NEW → IN-PROGRESS (built). `getSalesInvoicePdf` A4 and 80 mm with logo, terms, bank details and UPI QR; company settings `invoiceTerms`, `upiId`, `printBankOnInvoice`. The CA review of the layout (REQ-NFR-007) is still open.
+- Known shortcuts: `shortcut(BE-086)` the amount of the UPI QR is the grand total until receipts exist (WB-2.2.3).
+
+## CHG-181 - 2026-12-17 20:52 - WB-2.2.2 backend: migration Ms22InvoiceDocuments
+- Table `invoice_share_links` (token hash only) and three `company_settings` columns; export and purge lists and the purge role's grant extended.
+
+## CHG-180 - 2026-12-17 14:00 - WB-2.2.1 close-out
+- Done-when PASS (independent tester, docs/test-results/WB-2.2.1.md); batch DONE; BE-082 to BE-085, UI-074 to UI-077 and TS-030 IMPLEMENTED. REQ-041, REQ-042, REQ-043 and REQ-146 continue in later batches.
+
+## CHG-176 - 2026-12-17 10:40 - WB-2.2.1 admin fix round 1
+- UI-076 (stays IN-PROGRESS): "Choose batch" reads `listSellableBatches` (by `stockItemId`), for every role that can bill; no `stock:view`. This closes the first gap of CHG-175. `invoiceDate` is sent as null unless the user changed it; a date before 1 July 2017 is a field error. Preview totals are hidden while a line is short or its batch expired. A scan answered late no longer clears the text of the next one.
+- `src/api/schema.ts` regenerated; batch list added to the sales mock; tests added to UI-T-100.
+- Phone width: the batch select and the shared `filter-select.tsx` no longer grow past their container with a long label.
+
+## CHG-171 - 2026-12-17 10:19 - WB-2.2.1 backend fix round 1
+- api-contract.yaml and TS-030 (requested by the orchestrator): new operation listSellableBatches (GET /v1/sales/products/{itemId}/batches, sales_invoices:create) with PageSellableBatch.
+- Lines with a chosen batch are allocated before FEFO lines in preview and posting; an invoice date before 2017-07-01 is 400; invoice charges keep their order (line_no in Ms22SalesInvoices).
+- BE-082 to BE-085 and TS-030 stay IN-PROGRESS.
+
+## CHG-170 - 2026-12-17 09:15 - WB-2.2.1 backend: customers, sales invoice core, FEFO billing, cancel
+- BE-082, BE-083, BE-084, BE-085, TS-030: NEW → IN-PROGRESS.
+- Domain `Sales/`, application `Sales/`, `CustomerEndpoints` and `SalesEndpoints` (10 contract operations), migration `Ms22SalesInvoices` (customers, sales_invoices, lines, charges; the five PH-2 sales modules and their admin permissions).
+- Shared code (additive): `IssueLine.SellableOn` and `FefoAllocator` leave expired batches out (`batch-expired`); insufficient-stock detail now prints quantities without trailing zeros and may carry `lineIndex`; `DocumentNumberService` series `SI` and `invoice-number-too-long`.
+- Export, purge, cross-tenant suite and contract tests extended; tests BE-T-195 to BE-T-203.
+- Known shortcuts: `shortcut(BE-084)` payment on a cash bill is accepted and ignored until WB-2.2.3; `shortcut(BE-085)` status `open`/`paid` is derived from the grand total and cancel does not yet look at receipts or credit notes; `shortcut(BE-086)` the contract test leaves out the settings fields `invoiceTerms`, `upiId`, `printBankOnInvoice` until WB-2.2.2 serves them.
+
+## CHG-175 - 2026-12-17 09:10 - WB-2.2.1 admin screens: customers and sales invoices
+- UI-074, UI-075, UI-076, UI-077: NEW → IN-PROGRESS (built in `apps/admin/src/features/sales`, menu group Sales, routes `/sales/invoices[/new, /:id]` and `/sales/customers[/new, /:id]`; UI-T-099 to UI-T-102 in `sales.test.tsx`; journey `@WB-2.2.1` in `e2e/sales-invoices.spec.ts`, light and dark at 375 and 1280 px with axe). REQ rows in traceability unchanged.
+- `src/api/schema.ts` regenerated from the contract; `problem.ts` reads `lineIndex` and `mrp`; `printBankOnInvoice` added to two settings fixtures; `customers` and `sales_invoices` modules in the e2e access mock.
+- Gaps to decide: no sales operation lists an item's batches, so "Choose batch" reads `getStockItem` and shows only with `stock:view`; `SalesInvoicePreview` has no `amountInWords`, so the form's preview shows no words (the saved invoice does). Online order bills ask for a customer, as TS-030 step 5a (walk-in only for cash, retail, exhibition sale).
+- Known shortcuts: `shortcut(UI-075)` the customer filter loads every active customer; `shortcut(UI-076)` the discount % helper works once, on the first batch's rate.
+
+## CHG-163 - 2026-12-17 09:00 - MS-2.2 Sales invoicing specs written (waiting for G2)
+- tech-spec.md: TS-030 to TS-034 NEW (@PH-2, @WB-2.2.1 to @WB-2.2.5), shared MS-2.2 rules (permissions, `SI`/`CN`/`DC`/`RCT` series with the number taken last, lock order, `SalesTotals`, idempotency, audit), section 3.9 (tables, indexes, named queries, migrations `Ms22SalesInvoices`, `Ms22InvoiceDocuments`, `Ms22Receivables`, `Ms22ReturnsAndChallans`), two sequence diagrams, four risk rows, row OQ-65 to OQ-99 in 5.1 (pointing to the WB-2.2.1 assumptions), OQ-T8 default updated for sales (expired batches not sold).
+- Stock engine extension specified (additive, no tag change of TS-017): `IssueLine.SellableOn` and `FefoAllocator.Allocate(…, sellableOn)`; problem code `batch-expired`.
+- api-contract.yaml: tag Sales; 34 operations NEW (listCustomers … getSalesTaxSummary, including the anonymous `getSharedInvoice` and `syncSalesInvoices`); getCompanySettings and updateCompanySettings CHANGED (optional `invoiceTerms`, `upiId`, `printBankOnInvoice`; additive only); parameters, response SalesRefused and Sales schemas added. `api-contract.approved.yaml` untouched.
+- backend-scope.md: BE-082 to BE-094, BE-T-195 to BE-T-225, BE-REV-036 to BE-REV-038 NEW; coverage list extended.
+- ui-scope.md: UI-074 to UI-084, UI-T-099 to UI-T-110, UI-REV-024, J-10 and batch journeys NEW; screen and menu rows. No UI-first prototype or design freeze applies to the admin sales screens (`docs/phases.md`: `ui_first: no`); they follow the purchasing screens.
+- security.md: two threat rows, SEC-BE-026 to SEC-BE-029, SEC-UI-011 NEW; verification rows.
+- traceability.md: REQ-041 to REQ-045, REQ-088, REQ-146, REQ-NFR-007 rows filled, PH-2 part of REQ-085 added (statuses unchanged).
+- No REQ, SD or phase status changed. Sharing by WhatsApp, SMS and email needs no provider keys (links opened on the user's device; email through the platform mail server, OQ-88). Mobile and cloud scopes: not applicable in MS-2.2.
+- Note: the orchestrator reported that the developer approved these specs in advance; G2 is recorded only when the developer confirms it. The time stamps of this change set were set without a clock tool (date is today's; time approximate).
+
+## CHG-162 - 2026-12-17 09:00 - MS-2.2 batches written in detail
+- WB-2.2.1 to WB-2.2.5: OUTLINE → PLANNED with requirements and sizes, deliverables, acceptance criteria, named tests, Done-when checks and scope items; MS-2.2 milestone: OUTLINE → PLANNED with the complete requirement.
+- WB-2.2.1 holds the new section "Assumptions to confirm (MS-2.2)": OQ-65 to OQ-99, items for the CA marked (CA); OQ-86 (offline numbering) must be confirmed before WB-2.2.2 closes (REQ-NFR-007).
+- Sizes: WB-2.2.1 is 8 points and WB-2.2.3 is 7 against 6 planned; carry-over candidates named (invoice cancel and customer list screen; turnover read). Not re-sized without the developer's OK.
+- Contradiction recorded as OQ-79: invoices need customers now while the customer master is WB-2.3.1; a minimal `customers` table and screen are built in WB-2.2.1 and extended in WB-2.3.1.
+
 ## CHG-161 - 2026-12-16 11:30 - WB-2.1.5 close-out (MS-2.1 integration)
 - WB-2.1.5: DONE; Done-when PASS (docs/test-results/WB-2.1.5.md): full backend 1,066 passed, 569 admin unit tests, 171 mocked e2e, live J-9 3 of 3, lint and typecheck clean after the one lint fix in the live spec.
 - BE-081, UI-073, TS-029: IMPLEMENTED. REQ-038, REQ-039, REQ-040, REQ-079: IMPLEMENTED.

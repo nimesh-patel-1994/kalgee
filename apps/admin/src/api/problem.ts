@@ -25,6 +25,9 @@ export interface AppProblem {
   shortage?: { itemName: string; available: number; requested: number; unitCode: string }
   /** The line of a 422 `receipt-exceeds-open-quantity` (TS-026): nothing was received. */
   overReceipt?: { purchaseOrderLineId: string; open: number; requested: number }
+  /** The request line a sales refusal is about (TS-030), with the MRP of a `price-above-mrp`. */
+  lineIndex?: number
+  mrp?: number
 }
 
 const GENERIC_TITLE = 'Something went wrong. Please try again.'
@@ -89,6 +92,8 @@ export function toProblem(body: unknown, status: number): AppProblem {
     ...(planLimit && { planLimit }),
     ...(shortage && { shortage }),
     ...(overReceipt && { overReceipt }),
+    ...(typeof b.lineIndex === 'number' && { lineIndex: b.lineIndex }),
+    ...(typeof b.mrp === 'number' && { mrp: b.mrp }),
     ...((code === 'template-mismatch' || code === 'import-too-many-rows') && { importFile: toImportFile(b) }),
     ...(Array.isArray(b.refused) && { refused: b.refused.filter(isRefused) }),
   }

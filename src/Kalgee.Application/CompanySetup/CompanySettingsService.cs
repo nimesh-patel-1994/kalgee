@@ -75,6 +75,9 @@ public sealed class CompanySettingsService
             FssaiLicenceNumber = settings.FssaiLicenceNumber,
             IdleTimeoutMinutes = settings.IdleTimeoutMinutes,
             PoApprovalValue = settings.PoApprovalValue,
+            InvoiceTerms = settings.InvoiceTerms,
+            UpiId = settings.UpiId,
+            PrintBankOnInvoice = settings.PrintBankOnInvoice,
             UpdatedAt = saved?.UpdatedAt,
         };
     }
@@ -170,6 +173,17 @@ public sealed class CompanySettingsService
             settings.IdleTimeoutMinutes = request.IdleTimeoutMinutes;
         }
 
+        if (request.Has(nameof(request.InvoiceTerms)))
+        {
+            settings.InvoiceTerms = request.InvoiceTerms.TrimToNull();
+        }
+
+        if (request.Has(nameof(request.UpiId)))
+        {
+            settings.UpiId = request.UpiId.TrimToNull();
+        }
+
+        settings.PrintBankOnInvoice = request.PrintBankOnInvoice ?? settings.PrintBankOnInvoice;
         settings.InvoiceTemplate = request.InvoiceTemplate ?? settings.InvoiceTemplate;
         settings.InvoicePrefix = request.InvoicePrefix ?? settings.InvoicePrefix;
         settings.ApprovalValue = request.ApprovalValue ?? settings.ApprovalValue;

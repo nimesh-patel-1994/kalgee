@@ -11,9 +11,12 @@ public static class InvoiceNumber
     /// <summary>The financial year of a date as its two short years: May 2026 and March 2027 are both <c>2627</c>.</summary>
     public static string FinancialYear(DateOnly date)
     {
-        var start = date.Month >= 4 ? date.Year : date.Year - 1;
+        var start = FinancialYearStart(date).Year;
         return string.Create(CultureInfo.InvariantCulture, $"{start % 100:00}{(start + 1) % 100:00}");
     }
+
+    /// <summary>1 April that opens the financial year of the date.</summary>
+    public static DateOnly FinancialYearStart(DateOnly date) => new(date.Month >= 4 ? date.Year : date.Year - 1, 4, 1);
 
     public static string Format(string prefix, string financialYear, int sequence)
     {

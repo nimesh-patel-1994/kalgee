@@ -2704,6 +2704,516 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customers by name (TS-030.Q3; WB-2.2.1, minimal record until WB-2.3.1) */
+        get: operations["listCustomers"];
+        put?: never;
+        /** Add a customer (also the quick add of the invoice form; WB-2.2.1) */
+        post: operations["createCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer with balance (balance from WB-2.2.3) */
+        get: operations["getCustomer"];
+        /** Edit or deactivate a customer (saved invoices keep their own copy of the buyer details) */
+        put: operations["updateCustomer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer ledger: opening balance, invoices, receipts and credit notes with running balance (TS-032.Q1; WB-2.2.3) */
+        get: operations["getCustomerLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active finished-goods products for billing with sellable stock (expired batches left out) and the FEFO-first batch (TS-030.Q1; WB-2.2.1) */
+        get: operations["listSellableProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/products/{itemId}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Batches of one finished-goods stock item that a bill may pin: available, not expired, FEFO order, no cost (TS-030 step 2; WB-2.2.1) */
+        get: operations["listSellableBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Server-computed invoice before saving: FEFO batch split, rates, place of supply, supply type, suggested B2B/B2C, tax and totals; problems per line instead of errors; nothing saved, no lock (TS-030 step 4; WB-2.2.1) */
+        post: operations["previewSalesInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales invoices, newest first (TS-030.Q2; WB-2.2.1; open/paid filters from WB-2.2.3) */
+        get: operations["listSalesInvoices"];
+        put?: never;
+        /**
+         * Issue a GST invoice: FEFO batches (expired left out), stock deducted all-or-nothing, tax by place of supply, B2B/B2C stored, next number of the financial-year series taken last; from a delivery challan no stock moves (WB-2.2.1; challan lines WB-2.2.4; cash-bill payment WB-2.2.3)
+         * @description 422 `insufficient-stock` (extensions `itemName`, `available`, `requested`, `unitCode`, `lineIndex`), `batch-expired`, `price-above-mrp`, `customer-required`, `customer-inactive`, `b2b-needs-gstin`, `product-not-sellable`, `rate-not-in-tax-master`, `invoice-date-before-last`, `invoice-number-too-long`, `challan-quantity-exceeded`, `hsn-six-digits-required` (never in PH-2), `idempotency-key-reused`; 409 `stock-busy` (Retry-After 1), `idempotency-in-progress`; 400 `payment-not-allowed` (payment on a non-cash bill)
+         */
+        post: operations["createSalesInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices/{salesInvoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoice with snapshots, lines per batch, stored rates and amounts, charges, totals, server and device times; receipts and outstanding (WB-2.2.3), credit notes (WB-2.2.4) */
+        get: operations["getSalesInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices/{salesInvoiceId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel on the invoice date only, with no receipt and no credit note; stock back to the same batches; the number stays used (TS-030 step 7, OQ-69; WB-2.2.1)
+         * @description 422 `invoice-not-cancellable` (`detail` says why), `idempotency-key-reused`; 409 `conflict-version`, `stock-busy`, `idempotency-in-progress`
+         */
+        post: operations["cancelSalesInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices/{salesInvoiceId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GST tax invoice PDF, A4 or 80 mm thermal, branded (TS-031 steps 2 to 5; WB-2.2.2); Content-Disposition attachment `<number>.pdf` */
+        get: operations["getSalesInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices/{salesInvoiceId}/share-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Share links of an invoice, newest first (no tokens; WB-2.2.2) */
+        get: operations["listInvoiceShareLinks"];
+        put?: never;
+        /** Make a secure link to the invoice PDF (30 days by default, revocable) with a ready message, a wa.me URL and an sms: URI the user opens on their own device; no provider keys (TS-031 step 6, OQ-88; WB-2.2.2) */
+        post: operations["createInvoiceShareLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices/{salesInvoiceId}/share-links/{shareLinkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a share link at once (repeat is a no-op; WB-2.2.2) */
+        delete: operations["revokeInvoiceShareLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales-invoices/{salesInvoiceId}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a link to the invoice through the platform mail server (company name as sender name, company email as reply-to); 202 with sent=false when the mail server fails after the link is made (TS-031 step 7; WB-2.2.2)
+         * @description 429 `email-limit-reached` (200 invoice emails per company per day); 400 when there is no address
+         */
+        post: operations["emailSalesInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/invoices/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anonymous: the invoice PDF behind a share link, inline (TS-031 step 8; WB-2.2.2). Unknown, expired or revoked tokens and suspended companies all give the same 404 `share-link-invalid` */
+        get: operations["getSharedInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customer-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payments received, newest first, with unallocated amount (WB-2.2.3) */
+        get: operations["listCustomerReceipts"];
+        put?: never;
+        /**
+         * Record a full, partial or advance payment with mode; optional allocations to open invoices of the customer; the rest stays as advance (TS-032 step 1; WB-2.2.3)
+         * @description 422 `allocation-exceeds-outstanding`, `allocation-exceeds-receipt`, `allocation-customer-mismatch`, `invoice-cancelled`, `customer-inactive`, `idempotency-key-reused`; 409 `stock-busy` (invoice lock), `idempotency-in-progress`
+         */
+        post: operations["createCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customer-receipts/{customerReceiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Receipt with its allocations (WB-2.2.3) */
+        get: operations["getCustomerReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customer-receipts/{customerReceiptId}/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle open invoices of the same customer from the receipt's unallocated amount (advance) (TS-032 step 3; WB-2.2.3)
+         * @description 422 `allocation-exceeds-outstanding`, `allocation-exceeds-receipt`, `allocation-customer-mismatch`, `invoice-cancelled`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`
+         */
+        post: operations["allocateCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivables/ageing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outstanding per customer by days past due (not due, 1-30, 31-60, 61-90, over 90) and unallocated credit (TS-032.Q2; WB-2.2.3) */
+        get: operations["getReceivableAgeing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/turnover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Financial-year turnover so far without GST: invoices minus credit notes, B2B/B2C and by month (TS-032.Q3, OQ-94; WB-2.2.3) */
+        get: operations["getSalesTurnover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sync/sales-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offline queue upload (PH-6 app): up to 50 invoices processed in order, each in its own transaction; per item accepted (final server number), conflict (stock or batch changed) or rejected; a repeated clientId returns the first result; device time kept (TS-032 step 8, OQ-86, OQ-87; WB-2.2.3)
+         * @description Always 200 with one result per item in request order. Minimum supported app version: none yet (first app is PH-6).
+         */
+        post: operations["syncSalesInvoices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit notes (sales returns), newest first (WB-2.2.4) */
+        get: operations["listCreditNotes"];
+        put?: never;
+        /**
+         * Sales return against an invoice: stock back to the same batch (unless not restocked), tax reversed at the invoice's rates, B2B/B2C inherited, balance reduced (TS-033 step 1; WB-2.2.4)
+         * @description 422 `return-exceeds-sold` (`lineIndex`), `invoice-cancelled`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`
+         */
+        post: operations["createCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credit-notes/{creditNoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit note with lines and tax (WB-2.2.4) */
+        get: operations["getCreditNote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/credit-notes/{creditNoteId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit note PDF, A4 or thermal (WB-2.2.4) */
+        get: operations["getCreditNotePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delivery-challans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivery challans, newest first (WB-2.2.4) */
+        get: operations["listDeliveryChallans"];
+        put?: never;
+        /**
+         * Send stock out without a sale (exhibition, on approval, other): FEFO batches, expired left out, stock leaves on-hand; no tax (TS-033 step 2; WB-2.2.4)
+         * @description 422 `insufficient-stock` (`lineIndex`), `batch-expired`, `product-not-sellable`, `customer-inactive`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`
+         */
+        post: operations["createDeliveryChallan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delivery-challans/{deliveryChallanId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Challan with lines (sent, invoiced, returned, open) and its invoices (WB-2.2.4) */
+        get: operations["getDeliveryChallan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delivery-challans/{deliveryChallanId}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring unsold challan stock back to the same batches; the challan closes when nothing is open (TS-033 step 4; WB-2.2.4)
+         * @description 422 `challan-quantity-exceeded` (`lineIndex`), `challan-closed`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`
+         */
+        post: operations["returnDeliveryChallanStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delivery-challans/{deliveryChallanId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivery challan PDF ("Not a tax invoice"), A4 or thermal (WB-2.2.4) */
+        get: operations["getDeliveryChallanPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/tax-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Output tax for a period with B2B and B2C (invoices, credit notes, net) totalled separately (TS-033.Q1; WB-2.2.4) */
+        get: operations["getSalesTaxSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3658,6 +4168,15 @@ export interface components {
              * @description PH-2 (TS-025, OQ-57): purchase orders whose grand total is above this value need approval; empty = approvalValue
              */
             poApprovalValue?: number | null;
+            /** @description PH-2 (TS-031): plain text printed on sales invoices */
+            invoiceTerms?: string | null;
+            /** @description PH-2 (TS-031): UPI ID for the payment QR on invoices; empty = no QR */
+            upiId?: string | null;
+            /**
+             * @description PH-2 (TS-031): print bank details (full account number) on invoices
+             * @default true
+             */
+            printBankOnInvoice: boolean;
             /** @description Empty means the platform default */
             idleTimeoutMinutes?: number | null;
             readonly effectiveIdleTimeoutMinutes: number;
@@ -3688,6 +4207,12 @@ export interface components {
              * @description PH-2 (TS-025); null clears it
              */
             poApprovalValue?: number | null;
+            /** @description PH-2 (TS-031); null clears it */
+            invoiceTerms?: string | null;
+            /** @description PH-2 (TS-031); null clears it */
+            upiId?: string | null;
+            /** @description PH-2 (TS-031) */
+            printBankOnInvoice?: boolean;
             idleTimeoutMinutes?: number | null;
             /** @enum {string} */
             rmcPriceBasis?: "latest" | "average" | "batch_actual";
@@ -5349,6 +5874,836 @@ export interface components {
              */
             net: number;
         };
+        /** @enum {string} */
+        CustomerType: "retail" | "wholesale";
+        /** @description GST state code of gst_states */
+        StateCode: string;
+        /** @description Format and checksum checked on the server */
+        Gstin: string;
+        IndianMobile: string;
+        CustomerAddress: {
+            line1?: string | null;
+            line2?: string | null;
+            city?: string | null;
+            pincode?: string | null;
+            /** @description Required on a shipping address; on billing taken from the GSTIN when there is one */
+            stateCode?: components["schemas"]["StateCode"] | null;
+        };
+        CustomerWrite: {
+            name: string;
+            mobile?: components["schemas"]["IndianMobile"] | null;
+            /** Format: email */
+            email?: string | null;
+            gstin?: components["schemas"]["Gstin"] | null;
+            /** @description Required without a GSTIN; must match the GSTIN when both are sent */
+            stateCode?: components["schemas"]["StateCode"] | null;
+            billingAddress?: components["schemas"]["CustomerAddress"];
+            shippingAddress?: components["schemas"]["CustomerAddress"] | null;
+            /** @default retail */
+            customerType: components["schemas"]["CustomerType"];
+            /** @default 0 */
+            paymentTermsDays: number;
+        };
+        CustomerUpdate: components["schemas"]["CustomerWrite"] & {
+            active: boolean;
+            version: components["schemas"]["Version"];
+        };
+        Customer: components["schemas"]["CustomerWrite"] & {
+            /** Format: uuid */
+            id: string;
+            active: boolean;
+            /**
+             * Format: double
+             * @description Positive = receivable (from WB-2.2.3; null before)
+             */
+            balance?: number | null;
+            version: components["schemas"]["Version"];
+        };
+        PageCustomer: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Customer"][];
+        };
+        PageInvoiceShareLink: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["InvoiceShareLink"][];
+        };
+        /** @enum {string} */
+        BillType: "cash" | "credit" | "wholesale" | "retail" | "exhibition-sale" | "online-order";
+        /**
+         * @description Export is a future value; clients must tolerate unknown values
+         * @enum {string}
+         */
+        InvoiceType: "b2b" | "b2c";
+        /** @enum {string} */
+        SalesInvoiceStatus: "issued" | "cancelled";
+        SellableBatch: {
+            /** Format: uuid */
+            batchId: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            sellingPrice: number;
+            /** Format: double */
+            mrp: number;
+        };
+        SellableProduct: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            stockItemId: string;
+            name: string;
+            sku?: string | null;
+            barcode?: string | null;
+            unitCode: string;
+            unitDecimals: number;
+            hsnCode: string;
+            /** Format: double */
+            igstRate: number;
+            taxType: components["schemas"]["TaxType"];
+            /** Format: double */
+            sellingPrice: number;
+            /** Format: double */
+            wholesalePrice?: number | null;
+            /** Format: double */
+            mrp: number;
+            /**
+             * Format: double
+             * @description Available, not expired
+             */
+            sellableQty: number;
+            /** @description The batch FEFO takes first */
+            firstBatch?: components["schemas"]["SellableBatch"] | null;
+        };
+        PageSellableProduct: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SellableProduct"][];
+        };
+        PageSellableBatch: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SellableBatch"][];
+        };
+        /** @description Direct sale: productId (+ optional batchId to pin a batch). From a challan: deliveryChallanLineId only (WB-2.2.4). */
+        SalesLineWrite: {
+            /** Format: uuid */
+            productId?: string | null;
+            /**
+             * Format: uuid
+             * @description Pin a batch; empty = FEFO (expired batches never)
+             */
+            batchId?: string | null;
+            /** Format: uuid */
+            deliveryChallanLineId?: string | null;
+            quantity: components["schemas"]["Quantity"];
+            /** @description Empty = batch selling price, or wholesale price on a wholesale bill (OQ-72); with or without GST per the company setting */
+            rate?: components["schemas"]["UnitRate"] | null;
+            /** @description Amount, at most quantity x rate; split pro rata when the line splits over batches */
+            discount?: components["schemas"]["Money"];
+        };
+        SalesChargeWrite: {
+            /** @example Packing */
+            label: string;
+            /**
+             * Format: double
+             * @description Before tax
+             */
+            amount: number;
+            igstRate: components["schemas"]["IgstRate"];
+        };
+        TransportDetails: {
+            transporterName?: string | null;
+            transporterId?: string | null;
+            vehicleNumber?: string | null;
+            ewayBillNumber?: string | null;
+        };
+        SalesInvoiceCreate: {
+            billType: components["schemas"]["BillType"];
+            /**
+             * Format: date
+             * @description Default company today; not in the future; not before the last invoice date of the series (except sync)
+             */
+            invoiceDate?: string | null;
+            /**
+             * Format: uuid
+             * @description Required for credit and wholesale bills
+             */
+            customerId?: string | null;
+            /** @description Walk-in buyer without a customer record (cash, retail, exhibition-sale; always B2C) */
+            walkIn?: {
+                /** @description Default "Cash customer" */
+                name?: string | null;
+                mobile?: components["schemas"]["IndianMobile"] | null;
+            } | null;
+            /** @description With a customer: GSTIN for this sale (overrides the record) */
+            buyerGstin?: components["schemas"]["Gstin"] | null;
+            shipTo?: {
+                address: string;
+                stateCode: components["schemas"]["StateCode"];
+            } | null;
+            /** @description Empty = derived (OQ-74) */
+            placeOfSupplyStateCode?: components["schemas"]["StateCode"] | null;
+            /** @description Empty = the suggestion (b2b with a buyer GSTIN) */
+            invoiceType?: components["schemas"]["InvoiceType"] | null;
+            /**
+             * Format: uuid
+             * @description Invoice the sold units of this challan (WB-2.2.4); every line then names deliveryChallanLineId
+             */
+            deliveryChallanId?: string | null;
+            lines: components["schemas"]["SalesLineWrite"][];
+            charges?: components["schemas"]["SalesChargeWrite"][];
+            transport?: components["schemas"]["TransportDetails"];
+            notes?: string | null;
+            /**
+             * Format: date-time
+             * @description Stored as "created on device" only
+             */
+            deviceCreatedAt?: string | null;
+            /** @description Cash bills only (WB-2.2.3): the automatic receipt's mode and reference */
+            payment?: {
+                /** @default cash */
+                mode: components["schemas"]["PaymentMode"];
+                reference?: string | null;
+            } | null;
+        };
+        SalesInvoiceLine: {
+            /** Format: uuid */
+            id: string;
+            /** @description The request line it came from (a split gives several lines with one index) */
+            requestLineIndex: number;
+            /** Format: uuid */
+            productId: string;
+            itemName: string;
+            hsnCode: string;
+            unitCode: string;
+            /** Format: uuid */
+            batchId: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            /** Format: double */
+            mrp: number;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            rate: number;
+            /** Format: double */
+            discount: number;
+            taxType: components["schemas"]["TaxType"];
+            /** Format: double */
+            taxable: number;
+            tax: components["schemas"]["LineTax"];
+            /** Format: double */
+            lineTotal: number;
+            /** Format: double */
+            returnedQty: number;
+            /** Format: uuid */
+            deliveryChallanLineId?: string | null;
+        };
+        SalesInvoiceCharge: {
+            label: string;
+            /** Format: double */
+            amount: number;
+            tax: components["schemas"]["LineTax"];
+        };
+        SalesParty: {
+            name: string;
+            gstin?: string | null;
+            mobile?: string | null;
+            email?: string | null;
+            address?: string | null;
+            stateCode?: string | null;
+            stateName?: string | null;
+        };
+        SalesInvoiceSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example INV/2627/00001 */
+            number: string;
+            /** Format: date */
+            invoiceDate: string;
+            billType: components["schemas"]["BillType"];
+            invoiceType: components["schemas"]["InvoiceType"];
+            status: components["schemas"]["SalesInvoiceStatus"];
+            /** Format: uuid */
+            customerId?: string | null;
+            buyerName: string;
+            /** Format: double */
+            grandTotal: number;
+            /**
+             * Format: double
+             * @description From WB-2.2.3
+             */
+            outstanding?: number | null;
+            /** Format: date */
+            dueDate?: string;
+            /** @enum {string} */
+            source?: "web" | "sync";
+            version: components["schemas"]["Version"];
+        };
+        SalesInvoice: components["schemas"]["SalesInvoiceSummary"] & {
+            seller: components["schemas"]["SalesParty"];
+            buyer: components["schemas"]["SalesParty"];
+            shipTo?: components["schemas"]["SalesParty"] | null;
+            placeOfSupplyStateCode: string;
+            placeOfSupplyStateName?: string;
+            supplyType: components["schemas"]["SupplyType"];
+            pricesIncludeTax: boolean;
+            lines: components["schemas"]["SalesInvoiceLine"][];
+            charges: components["schemas"]["SalesInvoiceCharge"][];
+            /** Format: double */
+            taxableTotal: number;
+            /** Format: double */
+            cgstTotal: number;
+            /** Format: double */
+            sgstTotal: number;
+            /** Format: double */
+            igstTotal: number;
+            /** Format: double */
+            chargesTotal: number;
+            /** Format: double */
+            roundOff: number;
+            amountInWords?: string;
+            notes?: string | null;
+            transport?: components["schemas"]["TransportDetails"];
+            /** @description Reserved for the Release 2 e-invoice module; always null values in PH-2 */
+            eInvoice?: {
+                irn?: string | null;
+                ackNumber?: string | null;
+                /** Format: date-time */
+                ackDate?: string | null;
+            };
+            /** Format: uuid */
+            deliveryChallanId?: string | null;
+            /**
+             * Format: date-time
+             * @description Server time
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Created on device (sync or a client that sent it)
+             */
+            deviceCreatedAt?: string | null;
+            /** @description Device reference of an offline bill */
+            provisionalNumber?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            cancelReason?: string | null;
+            /**
+             * Format: double
+             * @description From WB-2.2.3
+             */
+            paidAmount?: number | null;
+            /**
+             * Format: double
+             * @description From WB-2.2.4
+             */
+            creditNoteTotal?: number | null;
+            /** @description From WB-2.2.3 */
+            receipts?: {
+                /** Format: uuid */
+                customerReceiptId: string;
+                number: string;
+                /** Format: double */
+                amount: number;
+                mode: components["schemas"]["PaymentMode"];
+                /** Format: date */
+                receivedOn: string;
+            }[];
+            /** @description From WB-2.2.4 */
+            creditNotes?: {
+                /** Format: uuid */
+                creditNoteId: string;
+                number: string;
+                /** Format: double */
+                grandTotal: number;
+            }[];
+        };
+        PageSalesInvoice: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SalesInvoiceSummary"][];
+        };
+        SalesInvoicePreview: {
+            suggestedInvoiceType: components["schemas"]["InvoiceType"];
+            invoiceType: components["schemas"]["InvoiceType"];
+            placeOfSupplyStateCode: string;
+            /** @enum {string} */
+            placeOfSupplySource: "chosen" | "ship-to" | "gstin" | "billing" | "company";
+            supplyType: components["schemas"]["SupplyType"];
+            /** @description IGST rates of the tax master, for the charge rate select (a sales role needs no tax:view) */
+            gstRates?: number[];
+            /** @description One entry per batch part, in request order */
+            lines: {
+                requestLineIndex: number;
+                /** Format: uuid */
+                batchId: string;
+                batchNumber: string;
+                /** Format: date */
+                expiryDate: string;
+                /** Format: double */
+                mrp: number;
+                /** Format: double */
+                quantity: number;
+                /** Format: double */
+                rate: number;
+                /** Format: double */
+                discount?: number;
+                /** Format: double */
+                taxable: number;
+                tax: components["schemas"]["LineTax"];
+                /** Format: double */
+                lineTotal: number;
+            }[];
+            problems: {
+                requestLineIndex: number;
+                /** @enum {string} */
+                code: "insufficient-stock" | "batch-expired" | "price-above-mrp";
+                message: string;
+                /** Format: double */
+                available?: number | null;
+                /** Format: double */
+                mrp?: number | null;
+            }[];
+            /** Format: double */
+            taxableTotal: number;
+            /** Format: double */
+            cgstTotal: number;
+            /** Format: double */
+            sgstTotal: number;
+            /** Format: double */
+            igstTotal: number;
+            /** Format: double */
+            chargesTotal: number;
+            /** Format: double */
+            roundOff: number;
+            /** Format: double */
+            grandTotal: number;
+        };
+        CancelSalesInvoice: {
+            reason: string;
+            version: components["schemas"]["Version"];
+        };
+        InvoiceShareLinkCreate: {
+            /** @enum {string} */
+            channel: "link" | "whatsapp" | "sms";
+            /** @description Default the buyer's mobile */
+            mobile?: components["schemas"]["IndianMobile"] | null;
+            /** @default 30 */
+            expiresInDays: number;
+        };
+        InvoiceShareLink: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            channel: "link" | "whatsapp" | "sms" | "email";
+            /** @description Masked */
+            recipient?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            revokedAt?: string | null;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt?: string | null;
+        };
+        InvoiceShareLinkCreated: components["schemas"]["InvoiceShareLink"] & {
+            /**
+             * Format: uri
+             * @description Contains the token; shown only in this response
+             */
+            url: string;
+            message: string;
+            /**
+             * Format: uri
+             * @description https://wa.me/... to open on the user's device
+             */
+            whatsappUrl?: string | null;
+            /** @description sms:+91...?body=... to open on the user's device */
+            smsUri?: string | null;
+        };
+        InvoiceEmailRequest: {
+            /**
+             * Format: email
+             * @description Default the buyer's email; 400 when neither exists
+             */
+            to?: string | null;
+            /** @default 30 */
+            expiresInDays: number;
+        };
+        InvoiceEmailResult: {
+            shareLink: components["schemas"]["InvoiceShareLink"];
+            /** @description False when the mail server failed; the link still works */
+            sent: boolean;
+        };
+        ReceiptAllocationWrite: {
+            /** Format: uuid */
+            salesInvoiceId: string;
+            /** Format: double */
+            amount: number;
+        };
+        CustomerReceiptCreate: {
+            /** Format: uuid */
+            customerId: string;
+            /**
+             * Format: date
+             * @description Default company today; not in the future
+             */
+            receivedOn?: string | null;
+            /** Format: double */
+            amount: number;
+            mode: components["schemas"]["PaymentMode"];
+            reference?: string | null;
+            note?: string | null;
+            allocations?: components["schemas"]["ReceiptAllocationWrite"][];
+        };
+        ReceiptAllocationRequest: {
+            allocations: components["schemas"]["ReceiptAllocationWrite"][];
+        };
+        CustomerReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** @example RCT/2627/00001 */
+            number: string;
+            /**
+             * Format: uuid
+             * @description Null for the receipt of a walk-in cash bill
+             */
+            customerId?: string | null;
+            customerName?: string | null;
+            /**
+             * Format: uuid
+             * @description Set on the automatic receipt of a cash bill
+             */
+            salesInvoiceId?: string | null;
+            /** Format: date */
+            receivedOn: string;
+            /** Format: double */
+            amount: number;
+            mode: components["schemas"]["PaymentMode"];
+            reference?: string | null;
+            note?: string | null;
+            /** Format: double */
+            allocatedAmount: number;
+            /** Format: double */
+            unallocatedAmount: number;
+            allocations: {
+                /** Format: uuid */
+                salesInvoiceId: string;
+                salesInvoiceNumber: string;
+                /** Format: double */
+                amount: number;
+                /** Format: date-time */
+                allocatedAt: string;
+            }[];
+        };
+        PageCustomerReceipt: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CustomerReceipt"][];
+        };
+        CustomerLedger: components["schemas"]["PageMeta"] & {
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            /**
+             * Format: double
+             * @description Positive = receivable from the customer
+             */
+            openingBalance: number;
+            /** Format: double */
+            closingBalance: number;
+            items: {
+                /** Format: date */
+                date: string;
+                /** @enum {string} */
+                documentType: "invoice" | "receipt" | "credit-note";
+                /** Format: uuid */
+                documentId: string;
+                number: string;
+                /** @description Receipts only */
+                mode?: components["schemas"]["PaymentMode"] | null;
+                /** @description "cancelled" for a cancelled invoice (amount 0) */
+                status?: string | null;
+                /**
+                 * Format: double
+                 * @description Invoices
+                 */
+                debit: number;
+                /**
+                 * Format: double
+                 * @description Receipts and credit notes
+                 */
+                credit: number;
+                /** Format: double */
+                balance: number;
+            }[];
+        };
+        ReceivableAgeingRow: {
+            /**
+             * Format: uuid
+             * @description Null on the totals row
+             */
+            customerId?: string | null;
+            customerName?: string | null;
+            /** Format: double */
+            notDue: number;
+            /** Format: double */
+            days1To30: number;
+            /** Format: double */
+            days31To60: number;
+            /** Format: double */
+            days61To90: number;
+            /** Format: double */
+            over90: number;
+            /**
+             * Format: double
+             * @description Unallocated receipts and credit-note excess
+             */
+            unallocatedCredit: number;
+            /** Format: double */
+            net: number;
+        };
+        ReceivableAgeing: components["schemas"]["PageMeta"] & {
+            /** Format: date */
+            asOf: string;
+            totals: components["schemas"]["ReceivableAgeingRow"];
+            items: components["schemas"]["ReceivableAgeingRow"][];
+        };
+        TurnoverAmounts: {
+            /** Format: double */
+            b2b: number;
+            /** Format: double */
+            b2c: number;
+            /** Format: double */
+            total: number;
+        };
+        SalesTurnover: {
+            /** @example 2627 */
+            financialYear: string;
+            invoices: components["schemas"]["TurnoverAmounts"];
+            creditNotes: components["schemas"]["TurnoverAmounts"];
+            net: components["schemas"]["TurnoverAmounts"];
+            months: {
+                month: string;
+                net: components["schemas"]["TurnoverAmounts"];
+            }[];
+        };
+        SalesSyncItem: {
+            /**
+             * @description Only sales-invoice in PH-2 (stock scans are lookups, OQ-87)
+             * @enum {string}
+             */
+            kind: "sales-invoice";
+            /**
+             * Format: uuid
+             * @description Idempotency identity, unique per company
+             */
+            clientId: string;
+            provisionalNumber?: string | null;
+            /** Format: date-time */
+            deviceCreatedAt: string;
+            invoice: components["schemas"]["SalesInvoiceCreate"];
+        };
+        SalesSyncRequest: {
+            deviceLabel?: string | null;
+            items: components["schemas"]["SalesSyncItem"][];
+        };
+        SalesSyncResult: {
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * @description Clients must tolerate unknown values
+             * @enum {string}
+             */
+            result: "accepted" | "conflict" | "rejected";
+            /** Format: uuid */
+            salesInvoiceId?: string | null;
+            /** @description Final GST number (accepted) */
+            number?: string | null;
+            /** Format: date-time */
+            createdAt?: string | null;
+            /** Format: date-time */
+            deviceCreatedAt?: string | null;
+            /** @description conflict: insufficient-stock, batch-expired, price-above-mrp; rejected: the problem code */
+            code?: string | null;
+            problem?: components["schemas"]["Problem"] | null;
+        };
+        SalesSyncResponse: {
+            results: components["schemas"]["SalesSyncResult"][];
+        };
+        CreditNoteCreate: {
+            /** Format: uuid */
+            salesInvoiceId: string;
+            /**
+             * Format: date
+             * @description Default company today; not before the invoice date
+             */
+            noteDate?: string | null;
+            reason: string;
+            lines: {
+                /** Format: uuid */
+                salesInvoiceLineId: string;
+                quantity: components["schemas"]["Quantity"];
+                /**
+                 * @description False = damaged, not put back in stock
+                 * @default true
+                 */
+                restock: boolean;
+            }[];
+        };
+        CreditNote: {
+            /** Format: uuid */
+            id: string;
+            /** @example CN/2627/00001 */
+            number: string;
+            /** Format: uuid */
+            salesInvoiceId: string;
+            salesInvoiceNumber: string;
+            /** Format: uuid */
+            customerId?: string | null;
+            buyerName: string;
+            invoiceType: components["schemas"]["InvoiceType"];
+            /** Format: date */
+            noteDate: string;
+            reason: string;
+            supplyType: components["schemas"]["SupplyType"];
+            /** Format: double */
+            taxableTotal: number;
+            /** Format: double */
+            cgstTotal: number;
+            /** Format: double */
+            sgstTotal: number;
+            /** Format: double */
+            igstTotal: number;
+            /** Format: double */
+            roundOff: number;
+            /** Format: double */
+            grandTotal: number;
+            lines: {
+                /** Format: uuid */
+                salesInvoiceLineId: string;
+                itemName: string;
+                batchNumber: string;
+                /** Format: double */
+                quantity: number;
+                restocked: boolean;
+                /** Format: double */
+                taxable: number;
+                tax: components["schemas"]["LineTax"];
+            }[];
+        };
+        PageCreditNote: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CreditNote"][];
+        };
+        /** @enum {string} */
+        ChallanPurpose: "exhibition" | "on-approval" | "other";
+        DeliveryChallanCreate: {
+            purpose: components["schemas"]["ChallanPurpose"];
+            /**
+             * Format: date
+             * @description Default company today
+             */
+            challanDate?: string | null;
+            /** Format: uuid */
+            customerId?: string | null;
+            /** @description Required without a customer */
+            consigneeName?: string | null;
+            consigneeAddress?: string | null;
+            notes?: string | null;
+            lines: {
+                /** Format: uuid */
+                productId: string;
+                quantity: components["schemas"]["Quantity"];
+                /** Format: uuid */
+                batchId?: string | null;
+            }[];
+        };
+        DeliveryChallanLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            itemName: string;
+            unitCode: string;
+            /** Format: uuid */
+            batchId: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            /** Format: double */
+            quantity: number;
+            /**
+             * Format: double
+             * @description Information value (batch selling price), no tax
+             */
+            rate: number;
+            /** Format: double */
+            invoicedQty: number;
+            /** Format: double */
+            returnedQty: number;
+            /** Format: double */
+            openQty: number;
+        };
+        DeliveryChallan: {
+            /** Format: uuid */
+            id: string;
+            /** @example DC/2627/00001 */
+            number: string;
+            /** Format: date */
+            challanDate: string;
+            purpose: components["schemas"]["ChallanPurpose"];
+            /** Format: uuid */
+            customerId?: string | null;
+            consigneeName: string;
+            consigneeAddress?: string | null;
+            /** @enum {string} */
+            status: "open" | "closed";
+            /** Format: double */
+            valueTotal: number;
+            notes?: string | null;
+            lines: components["schemas"]["DeliveryChallanLine"][];
+            invoices: {
+                /** Format: uuid */
+                salesInvoiceId: string;
+                number: string;
+            }[];
+            version: components["schemas"]["Version"];
+        };
+        PageDeliveryChallan: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DeliveryChallan"][];
+        };
+        ChallanReturnRequest: {
+            lines: {
+                /** Format: uuid */
+                deliveryChallanLineId: string;
+                quantity: components["schemas"]["Quantity"];
+            }[];
+        };
+        SalesTaxAmounts: {
+            count: number;
+            /** Format: double */
+            taxable: number;
+            /** Format: double */
+            cgst: number;
+            /** Format: double */
+            sgst: number;
+            /** Format: double */
+            igst: number;
+            /** Format: double */
+            total: number;
+        };
+        SalesTaxRow: {
+            invoiceType: components["schemas"]["InvoiceType"];
+            invoices: components["schemas"]["SalesTaxAmounts"];
+            creditNotes: components["schemas"]["SalesTaxAmounts"];
+            net: components["schemas"]["SalesTaxAmounts"];
+        };
+        SalesTaxSummary: {
+            /** Format: date */
+            fromDate: string;
+            /** Format: date */
+            toDate: string;
+            rows: components["schemas"]["SalesTaxRow"][];
+            total: components["schemas"]["SalesTaxAmounts"];
+            cancelledCount: number;
+        };
     };
     responses: {
         /** @description `validation-failed` with field errors */
@@ -5443,6 +6798,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Sales business rule refused (PH-2, TS-030 to TS-033); the operation description lists its codes; line-related codes carry `lineIndex` (index of the request line). Nothing is saved or posted. */
+        SalesRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         Page: number;
@@ -5488,6 +6852,14 @@ export interface components {
         PurchaseBillId: string;
         DebitNoteId: string;
         SupplierPaymentId: string;
+        CustomerId: string;
+        SalesInvoiceId: string;
+        ShareLinkId: string;
+        CustomerReceiptId: string;
+        CreditNoteId: string;
+        DeliveryChallanId: string;
+        /** @description a4 or thermal (80 mm); default the company's invoice template setting */
+        DocumentFormat: "a4" | "thermal";
         ImportEntity: "categories" | "brands" | "units" | "suppliers" | "products";
         ConversionId: string;
         FeatureCode: components["schemas"]["FeatureCode"];
@@ -12330,6 +13702,1053 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayableAgeing"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    listCustomers: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                customerType?: components["schemas"]["CustomerType"];
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCustomer"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; a retry with the same key and body replays the first result (kept 7 days) */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerWrite"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    getCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    updateCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Customer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+        };
+    };
+    getCustomerLedger: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Default 30 days ago; range at most 366 days */
+                fromDate?: string;
+                /** @description Inclusive; default today */
+                toDate?: string;
+            };
+            header?: never;
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ledger */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedger"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    listSellableProducts: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                pageSize?: number;
+                /** @description Name or SKU (contains) or barcode (exact) */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSellableProduct"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    listSellableBatches: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path: {
+                /** @description stockItemId of the sellable product */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSellableBatch"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    previewSalesInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesInvoiceCreate"];
+            };
+        };
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoicePreview"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    listSalesInvoices: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                customerId?: string;
+                billType?: components["schemas"]["BillType"];
+                invoiceType?: components["schemas"]["InvoiceType"];
+                status?: "all" | "issued" | "cancelled" | "open" | "paid";
+                fromDate?: string;
+                toDate?: string;
+                sort?: "-invoiceDate" | "invoiceDate" | "-grandTotal";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSalesInvoice"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createSalesInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesInvoiceCreate"];
+            };
+        };
+        responses: {
+            /** @description Issued and posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoice"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    getSalesInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesInvoiceId: components["parameters"]["SalesInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoice"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    cancelSalesInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                salesInvoiceId: components["parameters"]["SalesInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelSalesInvoice"];
+            };
+        };
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoice"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    getSalesInvoicePdf: {
+        parameters: {
+            query?: {
+                /** @description a4 or thermal (80 mm); default the company's invoice template setting */
+                format?: components["parameters"]["DocumentFormat"];
+            };
+            header?: never;
+            path: {
+                salesInvoiceId: components["parameters"]["SalesInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    listInvoiceShareLinks: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path: {
+                salesInvoiceId: components["parameters"]["SalesInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInvoiceShareLink"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    createInvoiceShareLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; a retry with the same key and body replays the first result (kept 7 days) */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                salesInvoiceId: components["parameters"]["SalesInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceShareLinkCreate"];
+            };
+        };
+        responses: {
+            /** @description Link (the token is returned only here) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareLinkCreated"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    revokeInvoiceShareLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesInvoiceId: components["parameters"]["SalesInvoiceId"];
+                shareLinkId: components["parameters"]["ShareLinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    emailSalesInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                salesInvoiceId: components["parameters"]["SalesInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Link made; email handed to the mail server or not */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEmailResult"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            429: components["responses"]["Problem429"];
+        };
+    };
+    getSharedInvoice: {
+        parameters: {
+            query?: {
+                /** @description a4 or thermal (80 mm); default the company's invoice template setting */
+                format?: components["parameters"]["DocumentFormat"];
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF (Cache-Control no-store, X-Robots-Tag noindex) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["Problem404"];
+            429: components["responses"]["Problem429"];
+        };
+    };
+    listCustomerReceipts: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                customerId?: string;
+                salesInvoiceId?: string;
+                unallocatedOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCustomerReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerReceiptCreate"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    getCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerReceiptId: components["parameters"]["CustomerReceiptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceipt"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    allocateCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                customerReceiptId: components["parameters"]["CustomerReceiptId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptAllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceipt"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    getReceivableAgeing: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Default company today */
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ageing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableAgeing"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    getSalesTurnover: {
+        parameters: {
+            query?: {
+                /** @description Default the current one */
+                financialYear?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Turnover */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTurnover"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    syncSalesInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSyncResponse"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    listCreditNotes: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                customerId?: string;
+                salesInvoiceId?: string;
+                invoiceType?: components["schemas"]["InvoiceType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCreditNote"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createCreditNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Saved and posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNote"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    getCreditNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                creditNoteId: components["parameters"]["CreditNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Credit note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNote"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    getCreditNotePdf: {
+        parameters: {
+            query?: {
+                /** @description a4 or thermal (80 mm); default the company's invoice template setting */
+                format?: components["parameters"]["DocumentFormat"];
+            };
+            header?: never;
+            path: {
+                creditNoteId: components["parameters"]["CreditNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    listDeliveryChallans: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description Values above 100 are refused with 400 */
+                pageSize?: components["parameters"]["PageSize"];
+                /** @description Case-insensitive search text */
+                q?: components["parameters"]["Q"];
+                status?: "all" | "open" | "closed";
+                purpose?: components["schemas"]["ChallanPurpose"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDeliveryChallan"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
+    createDeliveryChallan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChallanCreate"];
+            };
+        };
+        responses: {
+            /** @description Saved and posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChallan"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    getDeliveryChallan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deliveryChallanId: components["parameters"]["DeliveryChallanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Challan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChallan"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    returnDeliveryChallanStock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated UUID; required on stock postings, approvals and payments */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                deliveryChallanId: components["parameters"]["DeliveryChallanId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallanReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description Challan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChallan"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["StockConflict"];
+            422: components["responses"]["SalesRefused"];
+        };
+    };
+    getDeliveryChallanPdf: {
+        parameters: {
+            query?: {
+                /** @description a4 or thermal (80 mm); default the company's invoice template setting */
+                format?: components["parameters"]["DocumentFormat"];
+            };
+            header?: never;
+            path: {
+                deliveryChallanId: components["parameters"]["DeliveryChallanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    getSalesTaxSummary: {
+        parameters: {
+            query: {
+                fromDate: string;
+                /** @description Inclusive; range at most 366 days */
+                toDate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTaxSummary"];
                 };
             };
             400: components["responses"]["ValidationProblem"];

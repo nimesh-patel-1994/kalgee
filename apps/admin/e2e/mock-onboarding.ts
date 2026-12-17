@@ -89,6 +89,7 @@ export function newCompanyMocks({
       bank: { bankName: null, branch: null, ifsc: null, accountHolder: null, accountNumber: { configured: false, last4: null } },
       invoiceTemplate: 'standard',
       invoicePrefix: 'INV',
+      printBankOnInvoice: true,
       invoiceNumberExample: 'INV/2627/00001',
       expiryAlertDays: [30, 15, 7],
       approvalValue: 5000,

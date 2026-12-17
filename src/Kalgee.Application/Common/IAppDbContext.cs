@@ -12,6 +12,7 @@ using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
 using Kalgee.Domain.Products;
 using Kalgee.Domain.Purchasing;
+using Kalgee.Domain.Sales;
 using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Stock;
 using Kalgee.Domain.StockMasters;
@@ -160,6 +161,22 @@ public interface IAppDbContext
 
     /// <summary>Locks a purchase order of the company until the current transaction ends; false when there is none.</summary>
     Task<bool> LockPurchaseOrderAsync(Guid companyId, Guid purchaseOrderId, CancellationToken cancellationToken);
+
+    DbSet<Customer> Customers { get; }
+
+    DbSet<SalesInvoice> SalesInvoices { get; }
+
+    DbSet<SalesInvoiceLine> SalesInvoiceLines { get; }
+
+    DbSet<SalesInvoiceCharge> SalesInvoiceCharges { get; }
+
+    DbSet<InvoiceShareLink> InvoiceShareLinks { get; }
+
+    /// <summary>Holds the company's daily invoice-email count still until the transaction ends.</summary>
+    Task LockInvoiceEmailsAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>Locks a sales invoice of the company until the current transaction ends; false when there is none.</summary>
+    Task<bool> LockSalesInvoiceAsync(Guid companyId, Guid salesInvoiceId, CancellationToken cancellationToken);
 
     DbSet<RawMaterial> RawMaterials { get; }
 

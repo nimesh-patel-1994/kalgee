@@ -52,6 +52,7 @@ The total is an estimate. The web system (PH-1 to PH-5) is 93 work batches (abou
 | WB-2.1.3 | 2026-12-14 | 6 | 6 | 5 | 14.7 | |
 | WB-2.1.4 | 2026-12-16 | 6 | 6 | - | 14.7 | weekly reset during the batch; usage not measured; 2 review fix rounds |
 | WB-2.1.5 | 2026-12-16 | 5 | 5 | - | 14.7 | weekly reset during the batch; usage not measured; integration batch |
+| WB-2.2.1 | 2026-12-17 | 8 | 8 | - | 14.7 | usage not measured (status line stale, window reset); 1 review fix round |
 
 ## Re-plans
 | Date | Why | What moved |

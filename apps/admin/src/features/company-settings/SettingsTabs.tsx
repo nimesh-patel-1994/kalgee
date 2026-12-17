@@ -1,5 +1,5 @@
 // UI-033: the tabs that save into the company settings record: bank, invoices, alerts, stock rules and session.
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Controller, useFieldArray } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useSession } from '@/features/auth/api'
@@ -7,7 +7,10 @@ import { SecretField } from '@/shared/secret-field'
 import { Button } from '@/shared/ui/button'
 import { FormError, FormField } from '@/shared/ui/form'
 import { Input } from '@/shared/ui/input'
+import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { Switch } from '@/shared/ui/switch'
+import { Textarea } from '@/shared/ui/textarea'
 import { useSaveCompanySettingsMutation, type CompanySettings, type CompanySettingsUpdate } from './api'
 import { alertSchema, bankSchema, invoiceSchema, MAX_ALERT_STEPS, rmcSchema, sessionSchema, type AlertValues, type BankValues, type InvoiceValues, type RmcValues, type SessionValues } from './schemas'
 import { SectionShell } from './SectionShell'
@@ -95,9 +98,17 @@ const invoiceValues = (settings: CompanySettings): InvoiceValues => ({
   invoicePrefix: settings.invoicePrefix,
   invoiceTemplate: settings.invoiceTemplate,
   fssaiLicenceNumber: settings.fssaiLicenceNumber ?? '',
+  invoiceTerms: settings.invoiceTerms ?? '',
+  upiId: settings.upiId ?? '',
+  printBankOnInvoice: settings.printBankOnInvoice,
 })
 
-const invoiceBody = (values: InvoiceValues) => ({ ...values, fssaiLicenceNumber: values.fssaiLicenceNumber || null })
+const invoiceBody = (values: InvoiceValues) => ({
+  ...values,
+  fssaiLicenceNumber: values.fssaiLicenceNumber || null,
+  invoiceTerms: values.invoiceTerms || null,
+  upiId: values.upiId || null,
+})
 
 export function InvoicesTab({ settings, refetch }: SettingsTabProps) {
   const section = useSectionForm<CompanySettings, InvoiceValues, CompanySettingsUpdate>({
@@ -111,6 +122,7 @@ export function InvoicesTab({ settings, refetch }: SettingsTabProps) {
   })
   const { form, pending } = section
   const { errors, isDirty } = form.formState
+  const bankSwitch = useId()
 
   return (
     <SectionShell label="Invoice settings" section={section} dirty={isDirty}>
@@ -143,7 +155,23 @@ export function InvoicesTab({ settings, refetch }: SettingsTabProps) {
         <FormField label="FSSAI licence number" hint="Optional. 14 digits." error={errors.fssaiLicenceNumber?.message}>
           {(control) => <Input {...control} {...form.register('fssaiLicenceNumber')} inputMode="numeric" maxLength={14} autoComplete="off" disabled={pending} />}
         </FormField>
+        <FormField label="UPI ID for payment QR" hint="Optional. Empty: invoices have no payment QR." error={errors.upiId?.message}>
+          {(control) => <Input {...control} {...form.register('upiId')} maxLength={320} autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={pending} />}
+        </FormField>
       </div>
+      <FormField label="Invoice terms" hint="Printed on every invoice. Up to 1,000 characters." error={errors.invoiceTerms?.message}>
+        {(control) => <Textarea {...control} {...form.register('invoiceTerms')} rows={4} maxLength={1000} disabled={pending} />}
+      </FormField>
+      <Controller
+        control={form.control}
+        name="printBankOnInvoice"
+        render={({ field }) => (
+          <div className="flex items-center gap-3">
+            <Switch id={bankSwitch} ref={field.ref} checked={field.value} onCheckedChange={field.onChange} onBlur={field.onBlur} disabled={pending} />
+            <Label htmlFor={bankSwitch}>Print bank details on invoices</Label>
+          </div>
+        )}
+      />
     </SectionShell>
   )
 }

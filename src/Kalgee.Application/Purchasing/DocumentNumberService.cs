@@ -1,6 +1,7 @@
 using System.Data.Common;
 
 using Kalgee.Application.Common;
+using Kalgee.Application.Common.Errors;
 using Kalgee.Domain.Billing;
 
 namespace Kalgee.Application.Purchasing;
@@ -18,6 +19,11 @@ public sealed class DocumentNumberService
     public const string DebitNote = "DN";
     public const string SupplierPayment = "PAY";
 
+    /// <summary>The series code of sales invoices; the printed prefix is the company setting (OQ-67).</summary>
+    public const string SalesInvoice = "SI";
+
+    public const string NumberTooLong = "invoice-number-too-long";
+
     private readonly IAppDbContext _db;
 
     public DocumentNumberService(IAppDbContext db) => _db = db;
@@ -27,14 +33,31 @@ public sealed class DocumentNumberService
     /// <param name="date">The document date, which decides the financial year.</param>
     /// <param name="now">The time stamp of the counter row.</param>
     /// <param name="cancellationToken">The request's token.</param>
-    public async Task<string> NextAsync(string prefix, Guid companyId, DateOnly date, DateTimeOffset now, CancellationToken cancellationToken)
+    public Task<string> NextAsync(string prefix, Guid companyId, DateOnly date, DateTimeOffset now, CancellationToken cancellationToken) =>
+        NextAsync(prefix, prefix, companyId, date, now, cancellationToken);
+
+    /// <summary>
+    /// The next number of the series <paramref name="seriesCode"/> printed with <paramref name="printedPrefix"/>: a change of the
+    /// prefix continues the count (OQ-67). 422 <c>invoice-number-too-long</c> above 16 characters (OQ-65).
+    /// </summary>
+    public async Task<string> NextAsync(
+        string seriesCode, string printedPrefix, Guid companyId, DateOnly date, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(prefix);
+        ArgumentException.ThrowIfNullOrEmpty(seriesCode);
+        ArgumentException.ThrowIfNullOrEmpty(printedPrefix);
         var financialYear = InvoiceNumber.FinancialYear(date);
-        var scope = $"{prefix}:{companyId:N}";
+        var scope = $"{seriesCode}:{companyId:N}";
         try
         {
-            return InvoiceNumber.Format(prefix, financialYear, await _db.NextDocumentNumberAsync(scope, financialYear, now, cancellationToken));
+            var sequence = await _db.NextDocumentNumberAsync(scope, financialYear, now, cancellationToken);
+            try
+            {
+                return InvoiceNumber.Format(printedPrefix, financialYear, sequence);
+            }
+            catch (InvalidOperationException)
+            {
+                throw new BusinessRuleException(NumberTooLong, "The next number of this year would be longer than 16 characters.");
+            }
         }
         catch (DbException ex) when (PurchaseOrderLock.IsLockTimeout(ex))
         {

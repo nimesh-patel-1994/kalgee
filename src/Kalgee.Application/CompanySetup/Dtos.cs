@@ -100,6 +100,12 @@ public sealed record CompanySettingsDto(
     public decimal? PoApprovalValue { get; init; }
 
     public DateTimeOffset? UpdatedAt { get; init; }
+
+    public string? InvoiceTerms { get; init; }
+
+    public string? UpiId { get; init; }
+
+    public bool PrintBankOnInvoice { get; init; }
 }
 
 /// <summary>Only the fields that are sent change; a text or the idle timeout sent as null is cleared.</summary>
@@ -112,6 +118,8 @@ public sealed record CompanySettingsUpdateRequest : PartialUpdate
     private string? _accountHolder;
     private int? _idleTimeoutMinutes;
     private decimal? _poApprovalValue;
+    private string? _invoiceTerms;
+    private string? _upiId;
 
     public required long Version { get; init; }
 
@@ -197,6 +205,28 @@ public sealed record CompanySettingsUpdateRequest : PartialUpdate
     }
 
     public RmcPriceBasis? RmcPriceBasis { get; init; }
+
+    public string? InvoiceTerms
+    {
+        get => _invoiceTerms;
+        set
+        {
+            _invoiceTerms = value;
+            Sent();
+        }
+    }
+
+    public string? UpiId
+    {
+        get => _upiId;
+        set
+        {
+            _upiId = value;
+            Sent();
+        }
+    }
+
+    public bool? PrintBankOnInvoice { get; init; }
 }
 
 public sealed class CompanyProfileUpdateRequestValidator : AbstractValidator<CompanyProfileUpdateRequest>
@@ -246,5 +276,9 @@ public sealed class CompanySettingsUpdateRequestValidator : AbstractValidator<Co
             .InclusiveBetween(CompanySettings.MinIdleTimeoutMinutes, CompanySettings.MaxIdleTimeoutMinutes)
             .When(r => r.IdleTimeoutMinutes is not null);
         RuleFor(r => r.RmcPriceBasis).IsInEnum();
+        RuleFor(r => r.InvoiceTerms).MaximumLength(CompanySettings.MaxTermsLength);
+        RuleFor(r => r.UpiId).Matches(CompanySettings.UpiIdPattern).MaximumLength(CompanySettings.MaxUpiIdLength)
+            .WithMessage("Enter a UPI ID, for example shop@okbank.")
+            .When(r => !string.IsNullOrEmpty(r.UpiId));
     }
 }

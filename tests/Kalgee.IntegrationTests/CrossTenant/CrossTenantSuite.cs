@@ -66,6 +66,10 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/roles/{roleId}"] = r => r.RoleId,
         ["/v1/staff/{userId}"] = r => r.StaffId,
         ["/v1/suppliers/{supplierId}"] = r => r.SupplierId,
+        ["/v1/customers/{customerId}"] = r => r.CustomerId,
+        ["/v1/sales/products/{itemId}"] = r => r.StockItemId,
+        ["/v1/sales-invoices/{salesInvoiceId}"] = r => r.SalesInvoiceId,
+        ["/v1/sales-invoices/{salesInvoiceId}/share-links/{shareLinkId}"] = r => r.ShareLinkId,
         ["/v1/unit-conversions/{conversionId}"] = r => r.ConversionId,
         ["/v1/units/{unitId}"] = r => r.UnitId,
         ["/v1/stock/items/{stockItemId}"] = r => r.StockItemId,
@@ -120,6 +124,10 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/units/{unitId}"] = _ => new { code = "ren", name = "Renamed unit", decimals = 0, version = 0 },
         ["PUT /v1/brands/{brandId}"] = _ => new { name = "Renamed brand", version = 0 },
         ["PUT /v1/categories/{categoryId}"] = _ => new { name = "Renamed category", profileCode = "other", version = 0 },
+        ["PUT /v1/customers/{customerId}"] = _ => new { name = "Renamed customer", stateCode = "24", active = true, version = 0 },
+        ["POST /v1/sales-invoices/{salesInvoiceId}/cancel"] = _ => new { reason = "Cross-tenant check", version = 0 },
+        ["POST /v1/sales-invoices/{salesInvoiceId}/share-links"] = _ => new { channel = "link" },
+        ["POST /v1/sales-invoices/{salesInvoiceId}/email"] = _ => new { to = "buyer@example.test" },
         ["PUT /v1/suppliers/{supplierId}"] = _ => new { name = "Renamed supplier", stateCode = "24", version = 0 },
         ["PUT /v1/products/{productId}"] = r => new { name = "Renamed product", sku = $"REN-{r.ProductId:N}", categoryId = r.OwnCategoryId, unitId = r.BaseUnitId, mrp = 100, sellingPrice = 95, hsnCode = "2106", taxType = "exempt", taxOnDefault = false, version = 0 },
         ["PUT /v1/products/{productId}/images"] = _ => new { fileIds = Array.Empty<Guid>(), version = 0 },
@@ -315,6 +323,32 @@ public sealed class CrossTenantSuite : CompanyTestBase
             Task.FromResult(Posting("/v1/debit-notes", ReturnBody(other.PurchaseBillId, own.PurchaseBillLineId)))),
         ["POST /v1/debit-notes body:lines.purchaseBillLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
             Task.FromResult(Posting("/v1/debit-notes", ReturnBody(own.PurchaseBillId, other.PurchaseBillLineId)))),
+        ["GET /v1/sales-invoices query:customerId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/sales-invoices?customerId={other.CustomerId}"))),
+        ["POST /v1/sales-invoices body:customerId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices", SaleBody(other.CustomerId, new { productId = own.ProductId, quantity = 1 })))),
+        ["POST /v1/sales-invoices body:lines.productId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices", SaleBody(own.CustomerId, new { productId = other.ProductId, quantity = 1 })))),
+        ["POST /v1/sales-invoices body:lines.batchId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, batchId = other.BatchId })))),
+        ["POST /v1/sales-invoices body:deliveryChallanId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices", new { billType = "cash", deliveryChallanId = other.SalesInvoiceId, lines = new[] { new { productId = own.ProductId, quantity = 1 } } })))
+        { NoControl = true },
+        ["POST /v1/sales-invoices body:lines.deliveryChallanLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, deliveryChallanLineId = other.SalesInvoiceId }))))
+        { NoControl = true },
+        ["POST /v1/sales-invoices/preview body:customerId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(other.CustomerId, new { productId = own.ProductId, quantity = 1 })))),
+        ["POST /v1/sales-invoices/preview body:lines.productId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(own.CustomerId, new { productId = other.ProductId, quantity = 1 })))),
+        ["POST /v1/sales-invoices/preview body:lines.batchId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, batchId = other.BatchId })))),
+        ["POST /v1/sales-invoices/preview body:deliveryChallanId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices/preview", new { billType = "cash", deliveryChallanId = other.SalesInvoiceId, lines = new[] { new { productId = own.ProductId, quantity = 1 } } })))
+        { NoControl = true },
+        ["POST /v1/sales-invoices/preview body:lines.deliveryChallanLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, deliveryChallanLineId = other.SalesInvoiceId }))))
+        { NoControl = true },
         ["GET /v1/supplier-payments query:supplierId"] = new(HttpStatusCode.OK, (_, _, other) =>
             Task.FromResult(Get($"/v1/supplier-payments?supplierId={other.SupplierId}"))),
         ["POST /v1/supplier-payments body:supplierId"] = new(HttpStatusCode.NotFound, (_, _, other) =>
@@ -361,6 +395,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         "/v1/audit-log", "/v1/auth/sessions", "/v1/brands", "/v1/categories", "/v1/suppliers", "/v1/tax/rate-changes", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
         "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units", "/v1/stock/adjustments", "/v1/approvals", "/v1/purchase-orders", "/v1/goods-receipts", "/v1/purchase-bills",
         "/v1/debit-notes", "/v1/supplier-payments", "/v1/payables/ageing",
+        "/v1/customers", "/v1/sales-invoices", "/v1/sales/products",
         "/v1/raw-materials", "/v1/packing-items", "/v1/labels", "/v1/alerts", "/v1/stock/wastage", "/v1/stock/expiry", "/v1/stock/valuation",
     ];
 
@@ -397,7 +432,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         Assert.Equal(
             [
                 "/v1/announcements/{announcementId}/dismiss", "/v1/company/master-configuration/{featureCode}", "/v1/exports/{entity}",
-                "/v1/imports/{entity}", "/v1/imports/{entity}/template", "/v1/platform/reports/{report}",
+                "/v1/imports/{entity}", "/v1/imports/{entity}/template", "/v1/platform/reports/{report}", "/v1/shared/invoices/{token}",
             ],
             Routes().Where(r => r.Endpoint.Metadata.GetMetadata<CrossTenantExemptAttribute>() is not null)
                 .Select(r => r.Path)
@@ -472,7 +507,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         var rowsOfA = await RowsOfAsync(world.A);
         Assert.All(idsOfB, id => Assert.DoesNotContain(id.ToString(), rowsOfA, StringComparison.OrdinalIgnoreCase));
 
-        foreach (var (key, foreign) in ForeignIds)
+        foreach (var (key, foreign) in ForeignIds.Where(f => !f.Value.NoControl))
         {
             var caller = foreign.Expected == HttpStatusCode.Forbidden ? world.Platform : world.AdminB;
             using var request = await foreign.Request(caller, world.B, world.B);
@@ -505,7 +540,9 @@ public sealed class CrossTenantSuite : CompanyTestBase
             foreach (var (name, caller, actingAs) in world.CallersOfA)
             {
                 var expected = IsPlatform(endpoint) || (actingAs && RefusesImpersonation(endpoint)) ? HttpStatusCode.Forbidden : HttpStatusCode.OK;
-                using var response = await caller.GetAsync($"{path}?pageSize=100");
+                // The billing picker allows 25 rows a page at most (contract).
+                var pageSize = PageSizeOf(path);
+                using var response = await caller.GetAsync($"{path}?pageSize={pageSize}");
                 var body = await response.Content.ReadAsStringAsync();
                 Assert.True(response.StatusCode == expected, $"{name}: GET {path} answered {(int)response.StatusCode}, expected {(int)expected}. {body}");
                 Assert.All(idsOfB, id => Assert.False(body.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase), $"{name}: GET {path} shows {id} of company B."));
@@ -518,9 +555,9 @@ public sealed class CrossTenantSuite : CompanyTestBase
 
             if (CompanyReads.Contains(path))
             {
-                var own = await world.AdminB.GetStringAsync($"{path}?pageSize=100");
+                var own = await world.AdminB.GetStringAsync($"{path}?pageSize={PageSizeOf(path)}");
                 Assert.True(idsOfB.Any(id => own.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)), $"Control GET {path} shows nothing of company B.");
-                var mine = await world.AdminA.GetStringAsync($"{path}?pageSize=100");
+                var mine = await world.AdminA.GetStringAsync($"{path}?pageSize={PageSizeOf(path)}");
                 Assert.True(idsOfA.Any(id => mine.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)), $"GET {path} shows nothing of company A.");
             }
         }
@@ -664,7 +701,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
         name,
         planType = "inventory",
         version,
-        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "stock", "suppliers", "tax", "units", "raw_materials", "packing_items", "labels", "alerts", "purchase_orders", "goods_receipts", "purchase_bills", "purchase_returns", "supplier_payments" } } },
+        cycles = new[] { new { cycle = "monthly", price = 499, trialDays = 0, graceDays = 3, ecommerce = false, modules = new[] { "brands", "categories", "products", "stock", "suppliers", "tax", "units", "raw_materials", "packing_items", "labels", "alerts", "purchase_orders", "goods_receipts", "purchase_bills", "purchase_returns", "supplier_payments", "customers", "sales_invoices", "customer_receipts", "sales_returns", "delivery_challans" } } },
     };
 
     private static object EveryPermission() => Permissions([.. ModuleCatalogue.Everything.Grants.Select(g => g.ToString())]);
@@ -912,6 +949,13 @@ public sealed class CrossTenantSuite : CompanyTestBase
         using var returnRequest = Posting("/v1/debit-notes", ReturnBody(purchaseBillId, purchaseBillLineId));
         var debitNoteId = (await ExpectAsync(admin.SendAsync(returnRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
+        var customerId = await CreateAsync(admin, "/v1/customers", new { name = $"{name} customer", stateCode = "24" });
+        using var saleRequest = Posting("/v1/sales-invoices", SaleBody(customerId, new { productId, quantity = 1 }));
+        var salesInvoiceId = (await ExpectAsync(admin.SendAsync(saleRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+        using var shareRequest = Posting($"/v1/sales-invoices/{salesInvoiceId}/share-links", new { channel = "link" });
+        var shareLinkId = (await ExpectAsync(admin.SendAsync(shareRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
         var records = new Records(companyId, adminId, adminRoleId, logoId, roleId, fileId, staff.GetProperty("id").GetGuid(), sessionId, planId, notification.Id, invoiceId, announcementId, categoryId, offboarding.Id, unitId, baseUnitId, conversionId, ownCategoryId, subCategoryId, brandId, supplierId, importJobId, importRowId, productId, imageFileId)
         {
             StockItemId = stockItemId,
@@ -939,6 +983,9 @@ public sealed class CrossTenantSuite : CompanyTestBase
             SparePhotoFileId = photoIds[1],
             LowStockAlertId = lowStockAlertId,
             ApprovalId = approvalId,
+            CustomerId = customerId,
+            SalesInvoiceId = salesInvoiceId,
+            ShareLinkId = shareLinkId,
         };
         return (records, admin);
     }
@@ -963,6 +1010,11 @@ public sealed class CrossTenantSuite : CompanyTestBase
     };
 
     /// <summary>One unit of a bill line returned to the supplier.</summary>
+    private static int PageSizeOf(string path) => path == "/v1/sales/products" ? 25 : 100;
+
+    private static object SaleBody(Guid customerId, object line) =>
+        new { billType = "cash", customerId, lines = new[] { line }, charges = new[] { new { label = "Packing", amount = 1, igstRate = 0 } } };
+
     private static object ReturnBody(Guid purchaseBillId, Guid purchaseBillLineId) => new
     {
         purchaseBillId,
@@ -1302,6 +1354,12 @@ public sealed class CrossTenantSuite : CompanyTestBase
         public Guid SpareBillFileId { get; init; }
 
         public Guid LowStockAlertId { get; init; }
+
+        public Guid CustomerId { get; init; }
+
+        public Guid SalesInvoiceId { get; init; }
+
+        public Guid ShareLinkId { get; init; }
     }
 
     private sealed record World(Records A, Records B, HttpClient Platform, HttpClient AdminA, HttpClient AdminB, HttpClient ActingAsA)
@@ -1339,5 +1397,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
     {
         /// <summary>An own-account route: a 'login as' token is refused before the body is read.</summary>
         public bool RefusedWhenActingAs { get; init; }
+
+        /// <summary>The field is refused for every id until a later batch, so no request of the company itself can succeed.</summary>
+        public bool NoControl { get; init; }
     }
 }

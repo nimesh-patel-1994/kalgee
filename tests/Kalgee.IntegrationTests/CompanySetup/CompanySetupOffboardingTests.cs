@@ -26,6 +26,7 @@ namespace Kalgee.IntegrationTests.CompanySetup;
 [Trait("Batch", "WB-1.4.2")]
 [Trait("Batch", "WB-1.4.3")]
 [Trait("Batch", "WB-2.1.4")]
+[Trait("Batch", "WB-2.2.1")]
 [Trait("Scenario", "BE-T-148")]
 public sealed class CompanySetupOffboardingTests : CompanyTestBase
 {
@@ -33,8 +34,8 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
     private const string AccountNumber = "000987654321";
     private const string ApiKey = "dummy-company-key-987"; // secret-scan:ignore (dummy)
 
-    /// <summary>Tables with a company that are left out of the export: the record of the offboarding itself.</summary>
-    private static readonly string[] LeftOut = ["offboarding_requests"];
+    /// <summary>Tables with a company that are left out of the export: the record of the offboarding itself, and share token hashes.</summary>
+    private static readonly string[] LeftOut = ["offboarding_requests", "invoice_share_links"];
 
     private static readonly string[] NewTables =
         ["company_settings", "master_configuration", "units", "unit_conversions", "categories", "brands", "suppliers", "company_tax_defaults",
@@ -42,7 +43,7 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         "inventory_lots", "stock_batches", "stock_movements", "stock_adjustments", "approval_requests",
         "raw_materials", "packing_items", "labels", "price_history", "alerts", "purchase_orders", "purchase_order_lines",
         "goods_receipts", "goods_receipt_lines", "purchase_bills", "purchase_bill_lines", "debit_notes", "debit_note_lines", "supplier_payments",
-        "payment_allocations"];
+        "payment_allocations", "customers", "sales_invoices", "sales_invoice_lines", "sales_invoice_charges"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -102,7 +103,8 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         await RunAsync(OffboardingDeletionJob.JobName);
         Assert.All(renditions, path => Assert.False(File.Exists(path), path));
 
-        foreach (var table in NewTables)
+        // Share links are not exported (hashes only) but are purged.
+        foreach (var table in NewTables.Append("invoice_share_links"))
         {
             Assert.Equal(["0"], await ListAsync($"select count(*)::text from {table} where company_id = '{CompanyA}'"));
         }
@@ -169,6 +171,15 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
             HttpStatusCode.OK);
         await RunAsync(StockAlertJob.JobName);
         await PurchaseAsync(admin, supplierId, rawItemId);
+        var customerId = await CreateAsync(admin, "/v1/customers", new { name = "Sample Customer", stateCode = "24" });
+        var salesInvoiceId = await CreateAsync(admin, "/v1/sales-invoices", new
+        {
+            billType = "cash",
+            customerId,
+            lines = new[] { new { productId, quantity = 1, rate = 50 } },
+            charges = new[] { new { label = "Packing", amount = 1, igstRate = 0 } },
+        });
+        await ExpectAsync(admin.PostAsJsonAsync($"/v1/sales-invoices/{salesInvoiceId}/share-links", new { channel = "link" }), HttpStatusCode.Created);
 
         var role = await AddRoleAsync(companyId, "Stock clerk", "stock:view", "stock:edit");
         var clerk = await AsAsync(await AddStaffAsync(companyId, $"Clerk {companyId:N}", role));

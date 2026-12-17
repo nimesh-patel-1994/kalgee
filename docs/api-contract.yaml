@@ -43,6 +43,8 @@ tags:
   - name: Stock masters
   - name: Alerts and barcodes
   - name: Purchasing
+  - name: Sales
+    description: 'PH-2 MS-2.2 (TS-030 to TS-033, written 2026-12-17, waiting for G2). Defaults OQ-65 to OQ-99 in WB-2.2.1. The batch delivering each operation is named in its summary.'
 
 paths:
   # ------------------------------------------------------------------ WB-1.1.1
@@ -2385,8 +2387,8 @@ paths:
       tags: [Company settings]
       operationId: getCompanySettings
       summary: 'Tax details, bank details (account number masked), invoice template and numbering, alerts, approval value, PO approval value (PH-2), idle timeout, RMC basis, stock rules (read-only)'
-      x-status: CHANGED 2026-12-13 12:05   # optional poApprovalValue added (TS-025)
-      x-implements: [REQ-059, REQ-003, REQ-NFR-008, REQ-038]
+      x-status: CHANGED 2026-12-17 09:00   # optional poApprovalValue (TS-025); invoiceTerms, upiId, printBankOnInvoice added (TS-031, WB-2.2.2; additive)
+      x-implements: [REQ-059, REQ-003, REQ-NFR-008, REQ-038, REQ-042]
       x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
       responses:
         "200":
@@ -2400,8 +2402,8 @@ paths:
       tags: [Company settings]
       operationId: updateCompanySettings
       summary: 'Save the fields that are sent; FEFO and no-negative-stock cannot be changed'
-      x-status: CHANGED 2026-12-13 12:05   # optional poApprovalValue added (TS-025)
-      x-implements: [REQ-059, REQ-003, REQ-NFR-008, REQ-038]
+      x-status: CHANGED 2026-12-17 09:00   # optional poApprovalValue (TS-025); invoiceTerms, upiId, printBankOnInvoice added (TS-031, WB-2.2.2; additive)
+      x-implements: [REQ-059, REQ-003, REQ-NFR-008, REQ-038, REQ-042]
       x-auth: company-admin  # also the Super Admin through 'login as' (RequireCompanySetup, TS-012 step 9)
       requestBody:
         required: true
@@ -4842,6 +4844,627 @@ paths:
         "401": { $ref: '#/components/responses/Problem401' }
         "403": { $ref: '#/components/responses/Problem403' }
 
+  # ---------------- PH-2 MS-2.2 Sales invoicing (TS-030 to TS-033) ----------------
+  /v1/customers:
+    get:
+      tags: [Sales]
+      operationId: listCustomers
+      summary: 'Customers by name (TS-030.Q3; WB-2.2.1, minimal record until WB-2.3.1)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041]
+      x-permission: customers:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: customerType, in: query, schema: { $ref: '#/components/schemas/CustomerType' } }
+        - { name: active, in: query, schema: { type: boolean, default: true } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageCustomer' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Sales]
+      operationId: createCustomer
+      summary: 'Add a customer (also the quick add of the invoice form; WB-2.2.1)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041, REQ-085]
+      x-permission: customers:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerWrite' } } } }
+      responses:
+        "201": { description: 'Created', content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+  /v1/customers/{customerId}:
+    get:
+      tags: [Sales]
+      operationId: getCustomer
+      summary: 'Customer with balance (balance from WB-2.2.3)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041, REQ-044]
+      x-permission: customers:view
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      responses:
+        "200": { description: 'Customer', content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+    put:
+      tags: [Sales]
+      operationId: updateCustomer
+      summary: 'Edit or deactivate a customer (saved invoices keep their own copy of the buyer details)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041]
+      x-permission: customers:edit
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerUpdate' } } } }
+      responses:
+        "200": { description: 'Customer', content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+  /v1/customers/{customerId}/ledger:
+    get:
+      tags: [Sales]
+      operationId: getCustomerLedger
+      summary: 'Customer ledger: opening balance, invoices, receipts and credit notes with running balance (TS-032.Q1; WB-2.2.3)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-044]
+      x-permission: customer_receipts:view
+      parameters:
+        - { $ref: '#/components/parameters/CustomerId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: fromDate, in: query, schema: { type: string, format: date }, description: 'Default 30 days ago; range at most 366 days' }
+        - { name: toDate, in: query, schema: { type: string, format: date }, description: 'Inclusive; default today' }
+      responses:
+        "200": { description: 'Ledger', content: { application/json: { schema: { $ref: '#/components/schemas/CustomerLedger' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/sales/products:
+    get:
+      tags: [Sales]
+      operationId: listSellableProducts
+      summary: 'Active finished-goods products for billing with sellable stock (expired batches left out) and the FEFO-first batch (TS-030.Q1; WB-2.2.1)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041]
+      x-permission: sales_invoices:create
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 25, default: 10 } }
+        - { name: q, in: query, description: 'Name or SKU (contains) or barcode (exact)', schema: { type: string, maxLength: 100 } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageSellableProduct' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+  /v1/sales/products/{itemId}/batches:
+    get:
+      tags: [Sales]
+      operationId: listSellableBatches
+      summary: 'Batches of one finished-goods stock item that a bill may pin: available, not expired, FEFO order, no cost (TS-030 step 2; WB-2.2.1)'
+      x-status: NEW 2026-12-17 10:20
+      x-implements: [REQ-041]
+      x-permission: sales_invoices:create
+      parameters:
+        - { name: itemId, in: path, required: true, description: 'stockItemId of the sellable product', schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageSellableBatch' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/sales-invoices/preview:
+    post:
+      tags: [Sales]
+      operationId: previewSalesInvoice
+      summary: 'Server-computed invoice before saving: FEFO batch split, rates, place of supply, supply type, suggested B2B/B2C, tax and totals; problems per line instead of errors; nothing saved, no lock (TS-030 step 4; WB-2.2.1)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041, REQ-042, REQ-085]
+      x-permission: sales_invoices:create
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SalesInvoiceCreate' } } } }
+      responses:
+        "200": { description: 'Preview', content: { application/json: { schema: { $ref: '#/components/schemas/SalesInvoicePreview' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/sales-invoices:
+    get:
+      tags: [Sales]
+      operationId: listSalesInvoices
+      summary: 'Sales invoices, newest first (TS-030.Q2; WB-2.2.1; open/paid filters from WB-2.2.3)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041, REQ-042]
+      x-permission: sales_invoices:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: customerId, in: query, schema: { type: string, format: uuid } }
+        - { name: billType, in: query, schema: { $ref: '#/components/schemas/BillType' } }
+        - { name: invoiceType, in: query, schema: { $ref: '#/components/schemas/InvoiceType' } }
+        - { name: status, in: query, schema: { type: string, enum: [all, issued, cancelled, open, paid], default: all } }
+        - { name: fromDate, in: query, schema: { type: string, format: date } }
+        - { name: toDate, in: query, schema: { type: string, format: date } }
+        - { name: sort, in: query, schema: { type: string, enum: [-invoiceDate, invoiceDate, -grandTotal], default: -invoiceDate } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageSalesInvoice' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Sales]
+      operationId: createSalesInvoice
+      summary: 'Issue a GST invoice: FEFO batches (expired left out), stock deducted all-or-nothing, tax by place of supply, B2B/B2C stored, next number of the financial-year series taken last; from a delivery challan no stock moves (WB-2.2.1; challan lines WB-2.2.4; cash-bill payment WB-2.2.3)'
+      description: '422 `insufficient-stock` (extensions `itemName`, `available`, `requested`, `unitCode`, `lineIndex`), `batch-expired`, `price-above-mrp`, `customer-required`, `customer-inactive`, `b2b-needs-gstin`, `product-not-sellable`, `rate-not-in-tax-master`, `invoice-date-before-last`, `invoice-number-too-long`, `challan-quantity-exceeded`, `hsn-six-digits-required` (never in PH-2), `idempotency-key-reused`; 409 `stock-busy` (Retry-After 1), `idempotency-in-progress`; 400 `payment-not-allowed` (payment on a non-cash bill)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041, REQ-042, REQ-043, REQ-085, REQ-088, REQ-146]
+      x-permission: sales_invoices:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SalesInvoiceCreate' } } } }
+      responses:
+        "201": { description: 'Issued and posted', content: { application/json: { schema: { $ref: '#/components/schemas/SalesInvoice' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/sales-invoices/{salesInvoiceId}:
+    get:
+      tags: [Sales]
+      operationId: getSalesInvoice
+      summary: 'Invoice with snapshots, lines per batch, stored rates and amounts, charges, totals, server and device times; receipts and outstanding (WB-2.2.3), credit notes (WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041, REQ-042, REQ-044, REQ-146]
+      x-permission: sales_invoices:view
+      parameters:
+        - { $ref: '#/components/parameters/SalesInvoiceId' }
+      responses:
+        "200": { description: 'Invoice', content: { application/json: { schema: { $ref: '#/components/schemas/SalesInvoice' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/sales-invoices/{salesInvoiceId}/cancel:
+    post:
+      tags: [Sales]
+      operationId: cancelSalesInvoice
+      summary: 'Cancel on the invoice date only, with no receipt and no credit note; stock back to the same batches; the number stays used (TS-030 step 7, OQ-69; WB-2.2.1)'
+      description: '422 `invoice-not-cancellable` (`detail` says why), `idempotency-key-reused`; 409 `conflict-version`, `stock-busy`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-041]
+      x-permission: sales_invoices:edit
+      parameters:
+        - { $ref: '#/components/parameters/SalesInvoiceId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CancelSalesInvoice' } } } }
+      responses:
+        "200": { description: 'Cancelled', content: { application/json: { schema: { $ref: '#/components/schemas/SalesInvoice' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/sales-invoices/{salesInvoiceId}/pdf:
+    get:
+      tags: [Sales]
+      operationId: getSalesInvoicePdf
+      summary: 'GST tax invoice PDF, A4 or 80 mm thermal, branded (TS-031 steps 2 to 5; WB-2.2.2); Content-Disposition attachment `<number>.pdf`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-042]
+      x-permission: sales_invoices:view
+      parameters:
+        - { $ref: '#/components/parameters/SalesInvoiceId' }
+        - { $ref: '#/components/parameters/DocumentFormat' }
+      responses:
+        "200": { description: 'PDF', content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/sales-invoices/{salesInvoiceId}/share-links:
+    get:
+      tags: [Sales]
+      operationId: listInvoiceShareLinks
+      summary: 'Share links of an invoice, newest first (no tokens; WB-2.2.2)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-042]
+      x-permission: sales_invoices:view
+      parameters:
+        - { $ref: '#/components/parameters/SalesInvoiceId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageInvoiceShareLink' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+    post:
+      tags: [Sales]
+      operationId: createInvoiceShareLink
+      summary: 'Make a secure link to the invoice PDF (30 days by default, revocable) with a ready message, a wa.me URL and an sms: URI the user opens on their own device; no provider keys (TS-031 step 6, OQ-88; WB-2.2.2)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-042]
+      x-permission: sales_invoices:create
+      parameters:
+        - { $ref: '#/components/parameters/SalesInvoiceId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvoiceShareLinkCreate' } } } }
+      responses:
+        "201": { description: 'Link (the token is returned only here)', content: { application/json: { schema: { $ref: '#/components/schemas/InvoiceShareLinkCreated' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/sales-invoices/{salesInvoiceId}/share-links/{shareLinkId}:
+    delete:
+      tags: [Sales]
+      operationId: revokeInvoiceShareLink
+      summary: 'Revoke a share link at once (repeat is a no-op; WB-2.2.2)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-042]
+      x-permission: sales_invoices:create
+      parameters:
+        - { $ref: '#/components/parameters/SalesInvoiceId' }
+        - { $ref: '#/components/parameters/ShareLinkId' }
+      responses:
+        "204": { description: 'Revoked' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/sales-invoices/{salesInvoiceId}/email:
+    post:
+      tags: [Sales]
+      operationId: emailSalesInvoice
+      summary: 'Email a link to the invoice through the platform mail server (company name as sender name, company email as reply-to); 202 with sent=false when the mail server fails after the link is made (TS-031 step 7; WB-2.2.2)'
+      description: '429 `email-limit-reached` (200 invoice emails per company per day); 400 when there is no address'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-042]
+      x-permission: sales_invoices:create
+      parameters:
+        - { $ref: '#/components/parameters/SalesInvoiceId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvoiceEmailRequest' } } } }
+      responses:
+        "202": { description: 'Link made; email handed to the mail server or not', content: { application/json: { schema: { $ref: '#/components/schemas/InvoiceEmailResult' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "429": { $ref: '#/components/responses/Problem429' }
+  /v1/shared/invoices/{token}:
+    get:
+      tags: [Sales]
+      operationId: getSharedInvoice
+      summary: 'Anonymous: the invoice PDF behind a share link, inline (TS-031 step 8; WB-2.2.2). Unknown, expired or revoked tokens and suspended companies all give the same 404 `share-link-invalid`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-042]
+      x-auth: anonymous
+      x-rate-limit: 30 per minute per IP
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' } }
+        - { $ref: '#/components/parameters/DocumentFormat' }
+      responses:
+        "200": { description: 'PDF (Cache-Control no-store, X-Robots-Tag noindex)', content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "429": { $ref: '#/components/responses/Problem429' }
+  /v1/customer-receipts:
+    get:
+      tags: [Sales]
+      operationId: listCustomerReceipts
+      summary: 'Payments received, newest first, with unallocated amount (WB-2.2.3)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-044]
+      x-permission: customer_receipts:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: customerId, in: query, schema: { type: string, format: uuid } }
+        - { name: salesInvoiceId, in: query, schema: { type: string, format: uuid } }
+        - { name: unallocatedOnly, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageCustomerReceipt' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Sales]
+      operationId: createCustomerReceipt
+      summary: 'Record a full, partial or advance payment with mode; optional allocations to open invoices of the customer; the rest stays as advance (TS-032 step 1; WB-2.2.3)'
+      description: '422 `allocation-exceeds-outstanding`, `allocation-exceeds-receipt`, `allocation-customer-mismatch`, `invoice-cancelled`, `customer-inactive`, `idempotency-key-reused`; 409 `stock-busy` (invoice lock), `idempotency-in-progress`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-044]
+      x-permission: customer_receipts:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerReceiptCreate' } } } }
+      responses:
+        "201": { description: 'Recorded', content: { application/json: { schema: { $ref: '#/components/schemas/CustomerReceipt' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/customer-receipts/{customerReceiptId}:
+    get:
+      tags: [Sales]
+      operationId: getCustomerReceipt
+      summary: 'Receipt with its allocations (WB-2.2.3)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-044]
+      x-permission: customer_receipts:view
+      parameters:
+        - { $ref: '#/components/parameters/CustomerReceiptId' }
+      responses:
+        "200": { description: 'Receipt', content: { application/json: { schema: { $ref: '#/components/schemas/CustomerReceipt' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/customer-receipts/{customerReceiptId}/allocations:
+    post:
+      tags: [Sales]
+      operationId: allocateCustomerReceipt
+      summary: 'Settle open invoices of the same customer from the receipt''s unallocated amount (advance) (TS-032 step 3; WB-2.2.3)'
+      description: '422 `allocation-exceeds-outstanding`, `allocation-exceeds-receipt`, `allocation-customer-mismatch`, `invoice-cancelled`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-044]
+      x-permission: customer_receipts:create
+      parameters:
+        - { $ref: '#/components/parameters/CustomerReceiptId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptAllocationRequest' } } } }
+      responses:
+        "200": { description: 'Receipt', content: { application/json: { schema: { $ref: '#/components/schemas/CustomerReceipt' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/Problem409' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/receivables/ageing:
+    get:
+      tags: [Sales]
+      operationId: getReceivableAgeing
+      summary: 'Outstanding per customer by days past due (not due, 1-30, 31-60, 61-90, over 90) and unallocated credit (TS-032.Q2; WB-2.2.3)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-044]
+      x-permission: customer_receipts:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: asOf, in: query, schema: { type: string, format: date }, description: 'Default company today' }
+      responses:
+        "200": { description: 'Ageing', content: { application/json: { schema: { $ref: '#/components/schemas/ReceivableAgeing' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+  /v1/sales/turnover:
+    get:
+      tags: [Sales]
+      operationId: getSalesTurnover
+      summary: 'Financial-year turnover so far without GST: invoices minus credit notes, B2B/B2C and by month (TS-032.Q3, OQ-94; WB-2.2.3)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-086]
+      x-permission: sales_invoices:view
+      parameters:
+        - { name: financialYear, in: query, schema: { type: string, pattern: '^[0-9]{4}$', example: '2627' }, description: 'Default the current one' }
+      responses:
+        "200": { description: 'Turnover', content: { application/json: { schema: { $ref: '#/components/schemas/SalesTurnover' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+  /v1/sync/sales-invoices:
+    post:
+      tags: [Sales]
+      operationId: syncSalesInvoices
+      summary: 'Offline queue upload (PH-6 app): up to 50 invoices processed in order, each in its own transaction; per item accepted (final server number), conflict (stock or batch changed) or rejected; a repeated clientId returns the first result; device time kept (TS-032 step 8, OQ-86, OQ-87; WB-2.2.3)'
+      description: 'Always 200 with one result per item in request order. Minimum supported app version: none yet (first app is PH-6).'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-146]
+      x-permission: sales_invoices:create
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SalesSyncRequest' } } } }
+      responses:
+        "200": { description: 'Results', content: { application/json: { schema: { $ref: '#/components/schemas/SalesSyncResponse' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+  /v1/credit-notes:
+    get:
+      tags: [Sales]
+      operationId: listCreditNotes
+      summary: 'Credit notes (sales returns), newest first (WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-045]
+      x-permission: sales_returns:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: customerId, in: query, schema: { type: string, format: uuid } }
+        - { name: salesInvoiceId, in: query, schema: { type: string, format: uuid } }
+        - { name: invoiceType, in: query, schema: { $ref: '#/components/schemas/InvoiceType' } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageCreditNote' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Sales]
+      operationId: createCreditNote
+      summary: 'Sales return against an invoice: stock back to the same batch (unless not restocked), tax reversed at the invoice''s rates, B2B/B2C inherited, balance reduced (TS-033 step 1; WB-2.2.4)'
+      description: '422 `return-exceeds-sold` (`lineIndex`), `invoice-cancelled`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-045]
+      x-permission: sales_returns:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreditNoteCreate' } } } }
+      responses:
+        "201": { description: 'Saved and posted', content: { application/json: { schema: { $ref: '#/components/schemas/CreditNote' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/credit-notes/{creditNoteId}:
+    get:
+      tags: [Sales]
+      operationId: getCreditNote
+      summary: 'Credit note with lines and tax (WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-045]
+      x-permission: sales_returns:view
+      parameters:
+        - { $ref: '#/components/parameters/CreditNoteId' }
+      responses:
+        "200": { description: 'Credit note', content: { application/json: { schema: { $ref: '#/components/schemas/CreditNote' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/credit-notes/{creditNoteId}/pdf:
+    get:
+      tags: [Sales]
+      operationId: getCreditNotePdf
+      summary: 'Credit note PDF, A4 or thermal (WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-045]
+      x-permission: sales_returns:view
+      parameters:
+        - { $ref: '#/components/parameters/CreditNoteId' }
+        - { $ref: '#/components/parameters/DocumentFormat' }
+      responses:
+        "200": { description: 'PDF', content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/delivery-challans:
+    get:
+      tags: [Sales]
+      operationId: listDeliveryChallans
+      summary: 'Delivery challans, newest first (WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-088]
+      x-permission: delivery_challans:view
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { $ref: '#/components/parameters/Q' }
+        - { name: status, in: query, schema: { type: string, enum: [all, open, closed], default: all } }
+        - { name: purpose, in: query, schema: { $ref: '#/components/schemas/ChallanPurpose' } }
+      responses:
+        "200": { description: 'Page', content: { application/json: { schema: { $ref: '#/components/schemas/PageDeliveryChallan' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+    post:
+      tags: [Sales]
+      operationId: createDeliveryChallan
+      summary: 'Send stock out without a sale (exhibition, on approval, other): FEFO batches, expired left out, stock leaves on-hand; no tax (TS-033 step 2; WB-2.2.4)'
+      description: '422 `insufficient-stock` (`lineIndex`), `batch-expired`, `product-not-sellable`, `customer-inactive`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-088]
+      x-permission: delivery_challans:create
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryChallanCreate' } } } }
+      responses:
+        "201": { description: 'Saved and posted', content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryChallan' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/delivery-challans/{deliveryChallanId}:
+    get:
+      tags: [Sales]
+      operationId: getDeliveryChallan
+      summary: 'Challan with lines (sent, invoiced, returned, open) and its invoices (WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-088]
+      x-permission: delivery_challans:view
+      parameters:
+        - { $ref: '#/components/parameters/DeliveryChallanId' }
+      responses:
+        "200": { description: 'Challan', content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryChallan' } } } }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/delivery-challans/{deliveryChallanId}/returns:
+    post:
+      tags: [Sales]
+      operationId: returnDeliveryChallanStock
+      summary: 'Bring unsold challan stock back to the same batches; the challan closes when nothing is open (TS-033 step 4; WB-2.2.4)'
+      description: '422 `challan-quantity-exceeded` (`lineIndex`), `challan-closed`, `idempotency-key-reused`; 409 `stock-busy`, `idempotency-in-progress`'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-088]
+      x-permission: delivery_challans:edit
+      parameters:
+        - { $ref: '#/components/parameters/DeliveryChallanId' }
+        - { $ref: '#/components/parameters/IdempotencyKeyRequired' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChallanReturnRequest' } } } }
+      responses:
+        "200": { description: 'Challan', content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryChallan' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+        "409": { $ref: '#/components/responses/StockConflict' }
+        "422": { $ref: '#/components/responses/SalesRefused' }
+  /v1/delivery-challans/{deliveryChallanId}/pdf:
+    get:
+      tags: [Sales]
+      operationId: getDeliveryChallanPdf
+      summary: 'Delivery challan PDF ("Not a tax invoice"), A4 or thermal (WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-088]
+      x-permission: delivery_challans:view
+      parameters:
+        - { $ref: '#/components/parameters/DeliveryChallanId' }
+        - { $ref: '#/components/parameters/DocumentFormat' }
+      responses:
+        "200": { description: 'PDF', content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+        "404": { $ref: '#/components/responses/Problem404' }
+  /v1/sales/tax-summary:
+    get:
+      tags: [Sales]
+      operationId: getSalesTaxSummary
+      summary: 'Output tax for a period with B2B and B2C (invoices, credit notes, net) totalled separately (TS-033.Q1; WB-2.2.4)'
+      x-status: NEW 2026-12-17 09:00
+      x-implements: [REQ-045]
+      x-permission: sales_invoices:view
+      parameters:
+        - { name: fromDate, in: query, required: true, schema: { type: string, format: date } }
+        - { name: toDate, in: query, required: true, schema: { type: string, format: date }, description: 'Inclusive; range at most 366 days' }
+      responses:
+        "200": { description: 'Summary', content: { application/json: { schema: { $ref: '#/components/schemas/SalesTaxSummary' } } } }
+        "400": { $ref: '#/components/responses/ValidationProblem' }
+        "401": { $ref: '#/components/responses/Problem401' }
+        "403": { $ref: '#/components/responses/Problem403' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -4924,6 +5547,17 @@ components:
     PurchaseBillId: { name: purchaseBillId, in: path, required: true, schema: { type: string, format: uuid } }
     DebitNoteId: { name: debitNoteId, in: path, required: true, schema: { type: string, format: uuid } }
     SupplierPaymentId: { name: supplierPaymentId, in: path, required: true, schema: { type: string, format: uuid } }
+    CustomerId: { name: customerId, in: path, required: true, schema: { type: string, format: uuid } }
+    SalesInvoiceId: { name: salesInvoiceId, in: path, required: true, schema: { type: string, format: uuid } }
+    ShareLinkId: { name: shareLinkId, in: path, required: true, schema: { type: string, format: uuid } }
+    CustomerReceiptId: { name: customerReceiptId, in: path, required: true, schema: { type: string, format: uuid } }
+    CreditNoteId: { name: creditNoteId, in: path, required: true, schema: { type: string, format: uuid } }
+    DeliveryChallanId: { name: deliveryChallanId, in: path, required: true, schema: { type: string, format: uuid } }
+    DocumentFormat:
+      name: format
+      in: query
+      description: 'a4 or thermal (80 mm); default the company''s invoice template setting'
+      schema: { type: string, enum: [a4, thermal] }
     ImportEntity:
       name: entity
       in: path
@@ -4994,6 +5628,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     PurchaseRefused:
       description: 'Purchasing business rule refused (PH-2, TS-025 to TS-028); the operation description lists its codes. Nothing is saved or posted.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    SalesRefused:
+      description: 'Sales business rule refused (PH-2, TS-030 to TS-033); the operation description lists its codes; line-related codes carry `lineIndex` (index of the request line). Nothing is saved or posted.'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -6194,6 +6833,9 @@ components:
           items: { type: integer, minimum: 1, maximum: 365 }
         approvalValue: { type: number, format: double, minimum: 0, maximum: 99999999, description: 'Stock adjustments above this value need approval (TS-017)' }
         poApprovalValue: { type: number, format: double, minimum: 0, maximum: 99999999, nullable: true, description: 'PH-2 (TS-025, OQ-57): purchase orders whose grand total is above this value need approval; empty = approvalValue' }
+        invoiceTerms: { type: string, maxLength: 1000, nullable: true, description: 'PH-2 (TS-031): plain text printed on sales invoices' }
+        upiId: { type: string, maxLength: 320, nullable: true, description: 'PH-2 (TS-031): UPI ID for the payment QR on invoices; empty = no QR' }
+        printBankOnInvoice: { type: boolean, default: true, description: 'PH-2 (TS-031): print bank details (full account number) on invoices' }
         idleTimeoutMinutes: { type: integer, minimum: 5, maximum: 240, nullable: true, description: 'Empty means the platform default' }
         effectiveIdleTimeoutMinutes: { type: integer, readOnly: true }
         rmcPriceBasis: { type: string, enum: [latest, average, batch_actual] }
@@ -6222,6 +6864,9 @@ components:
           items: { type: integer, minimum: 1, maximum: 365 }
         approvalValue: { type: number, format: double, minimum: 0, maximum: 99999999 }
         poApprovalValue: { type: number, format: double, minimum: 0, maximum: 99999999, nullable: true, description: 'PH-2 (TS-025); null clears it' }
+        invoiceTerms: { type: string, maxLength: 1000, nullable: true, description: 'PH-2 (TS-031); null clears it' }
+        upiId: { type: string, pattern: '^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$', nullable: true, description: 'PH-2 (TS-031); null clears it' }
+        printBankOnInvoice: { type: boolean, description: 'PH-2 (TS-031)' }
         idleTimeoutMinutes: { type: integer, minimum: 5, maximum: 240, nullable: true }
         rmcPriceBasis: { type: string, enum: [latest, average, batch_actual] }
         version: { $ref: '#/components/schemas/Version' }
@@ -7908,3 +8553,714 @@ components:
         over90: { type: number, format: double }
         unallocatedCredit: { type: number, format: double, description: 'Unallocated payments and debit-note excess' }
         net: { type: number, format: double, description: 'Sum of buckets minus unallocated credit' }
+
+    # ---------------- PH-2 MS-2.2 Sales invoicing ----------------
+    CustomerType: { type: string, enum: [retail, wholesale] }
+    StateCode: { type: string, pattern: '^[0-9]{2}$', description: 'GST state code of gst_states' }
+    Gstin: { type: string, pattern: '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$', description: 'Format and checksum checked on the server' }
+    IndianMobile: { type: string, pattern: '^(\+91)?[6-9][0-9]{9}$' }
+    CustomerAddress:
+      type: object
+      properties:
+        line1: { type: string, maxLength: 120, nullable: true }
+        line2: { type: string, maxLength: 120, nullable: true }
+        city: { type: string, maxLength: 60, nullable: true }
+        pincode: { type: string, pattern: '^[1-9][0-9]{5}$', nullable: true }
+        stateCode: { allOf: [ { $ref: '#/components/schemas/StateCode' } ], nullable: true, description: 'Required on a shipping address; on billing taken from the GSTIN when there is one' }
+    CustomerWrite:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        mobile: { allOf: [ { $ref: '#/components/schemas/IndianMobile' } ], nullable: true }
+        email: { type: string, format: email, maxLength: 254, nullable: true }
+        gstin: { allOf: [ { $ref: '#/components/schemas/Gstin' } ], nullable: true }
+        stateCode: { allOf: [ { $ref: '#/components/schemas/StateCode' } ], nullable: true, description: 'Required without a GSTIN; must match the GSTIN when both are sent' }
+        billingAddress: { $ref: '#/components/schemas/CustomerAddress' }
+        shippingAddress: { allOf: [ { $ref: '#/components/schemas/CustomerAddress' } ], nullable: true }
+        customerType: { allOf: [ { $ref: '#/components/schemas/CustomerType' } ], default: retail }
+        paymentTermsDays: { type: integer, minimum: 0, maximum: 365, default: 0 }
+    CustomerUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CustomerWrite'
+        - type: object
+          required: [active, version]
+          properties:
+            active: { type: boolean }
+            version: { $ref: '#/components/schemas/Version' }
+    Customer:
+      allOf:
+        - $ref: '#/components/schemas/CustomerWrite'
+        - type: object
+          required: [id, stateCode, active, version]
+          properties:
+            id: { type: string, format: uuid }
+            active: { type: boolean }
+            balance: { type: number, format: double, nullable: true, description: 'Positive = receivable (from WB-2.2.3; null before)' }
+            version: { $ref: '#/components/schemas/Version' }
+    PageCustomer:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+    PageInvoiceShareLink:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/InvoiceShareLink' } }
+    BillType: { type: string, enum: [cash, credit, wholesale, retail, exhibition-sale, online-order] }
+    InvoiceType: { type: string, enum: [b2b, b2c], description: 'Export is a future value; clients must tolerate unknown values' }
+    SalesInvoiceStatus: { type: string, enum: [issued, cancelled] }
+    SellableBatch:
+      type: object
+      required: [batchId, batchNumber, expiryDate, quantity, sellingPrice, mrp]
+      properties:
+        batchId: { type: string, format: uuid }
+        batchNumber: { type: string }
+        expiryDate: { type: string, format: date }
+        quantity: { type: number, format: double }
+        sellingPrice: { type: number, format: double }
+        mrp: { type: number, format: double }
+    SellableProduct:
+      type: object
+      required: [productId, stockItemId, name, unitCode, unitDecimals, hsnCode, igstRate, taxType, sellingPrice, mrp, sellableQty]
+      properties:
+        productId: { type: string, format: uuid }
+        stockItemId: { type: string, format: uuid }
+        name: { type: string }
+        sku: { type: string, nullable: true }
+        barcode: { type: string, nullable: true }
+        unitCode: { type: string }
+        unitDecimals: { type: integer }
+        hsnCode: { type: string }
+        igstRate: { type: number, format: double }
+        taxType: { $ref: '#/components/schemas/TaxType' }
+        sellingPrice: { type: number, format: double }
+        wholesalePrice: { type: number, format: double, nullable: true }
+        mrp: { type: number, format: double }
+        sellableQty: { type: number, format: double, description: 'Available, not expired' }
+        firstBatch: { allOf: [ { $ref: '#/components/schemas/SellableBatch' } ], nullable: true, description: 'The batch FEFO takes first' }
+    PageSellableProduct:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SellableProduct' } }
+    PageSellableBatch:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SellableBatch' } }
+    SalesLineWrite:
+      type: object
+      description: 'Direct sale: productId (+ optional batchId to pin a batch). From a challan: deliveryChallanLineId only (WB-2.2.4).'
+      required: [quantity]
+      properties:
+        productId: { type: string, format: uuid, nullable: true }
+        batchId: { type: string, format: uuid, nullable: true, description: 'Pin a batch; empty = FEFO (expired batches never)' }
+        deliveryChallanLineId: { type: string, format: uuid, nullable: true }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        rate: { allOf: [ { $ref: '#/components/schemas/UnitRate' } ], nullable: true, description: 'Empty = batch selling price, or wholesale price on a wholesale bill (OQ-72); with or without GST per the company setting' }
+        discount: { allOf: [ { $ref: '#/components/schemas/Money' } ], description: 'Amount, at most quantity x rate; split pro rata when the line splits over batches' }
+    SalesChargeWrite:
+      type: object
+      required: [label, amount, igstRate]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 40, example: 'Packing' }
+        amount: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 99999999.99, description: 'Before tax' }
+        igstRate: { $ref: '#/components/schemas/IgstRate' }
+    TransportDetails:
+      type: object
+      properties:
+        transporterName: { type: string, maxLength: 100, nullable: true }
+        transporterId: { type: string, maxLength: 15, nullable: true }
+        vehicleNumber: { type: string, maxLength: 15, nullable: true }
+        ewayBillNumber: { type: string, maxLength: 12, nullable: true }
+    SalesInvoiceCreate:
+      type: object
+      required: [billType, lines]
+      properties:
+        billType: { $ref: '#/components/schemas/BillType' }
+        invoiceDate: { type: string, format: date, nullable: true, description: 'Default company today; not in the future; not before the last invoice date of the series (except sync)' }
+        customerId: { type: string, format: uuid, nullable: true, description: 'Required for credit and wholesale bills' }
+        walkIn:
+          type: object
+          nullable: true
+          description: 'Walk-in buyer without a customer record (cash, retail, exhibition-sale; always B2C)'
+          properties:
+            name: { type: string, maxLength: 120, nullable: true, description: 'Default "Cash customer"' }
+            mobile: { allOf: [ { $ref: '#/components/schemas/IndianMobile' } ], nullable: true }
+        buyerGstin: { allOf: [ { $ref: '#/components/schemas/Gstin' } ], nullable: true, description: 'With a customer: GSTIN for this sale (overrides the record)' }
+        shipTo:
+          type: object
+          nullable: true
+          required: [address, stateCode]
+          properties:
+            address: { type: string, maxLength: 400 }
+            stateCode: { $ref: '#/components/schemas/StateCode' }
+        placeOfSupplyStateCode: { allOf: [ { $ref: '#/components/schemas/StateCode' } ], nullable: true, description: 'Empty = derived (OQ-74)' }
+        invoiceType: { allOf: [ { $ref: '#/components/schemas/InvoiceType' } ], nullable: true, description: 'Empty = the suggestion (b2b with a buyer GSTIN)' }
+        deliveryChallanId: { type: string, format: uuid, nullable: true, description: 'Invoice the sold units of this challan (WB-2.2.4); every line then names deliveryChallanLineId' }
+        lines: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/SalesLineWrite' } }
+        charges: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/SalesChargeWrite' } }
+        transport: { $ref: '#/components/schemas/TransportDetails' }
+        notes: { type: string, maxLength: 500, nullable: true }
+        deviceCreatedAt: { type: string, format: date-time, nullable: true, description: 'Stored as "created on device" only' }
+        payment:
+          type: object
+          nullable: true
+          description: 'Cash bills only (WB-2.2.3): the automatic receipt''s mode and reference'
+          properties:
+            mode: { allOf: [ { $ref: '#/components/schemas/PaymentMode' } ], default: cash }
+            reference: { type: string, maxLength: 40, nullable: true }
+    SalesInvoiceLine:
+      type: object
+      required: [id, requestLineIndex, productId, itemName, hsnCode, unitCode, batchId, batchNumber, expiryDate, mrp, quantity, rate, discount, taxType, taxable, tax, lineTotal, returnedQty]
+      properties:
+        id: { type: string, format: uuid }
+        requestLineIndex: { type: integer, description: 'The request line it came from (a split gives several lines with one index)' }
+        productId: { type: string, format: uuid }
+        itemName: { type: string }
+        hsnCode: { type: string }
+        unitCode: { type: string }
+        batchId: { type: string, format: uuid }
+        batchNumber: { type: string }
+        expiryDate: { type: string, format: date }
+        mrp: { type: number, format: double }
+        quantity: { type: number, format: double }
+        rate: { type: number, format: double }
+        discount: { type: number, format: double }
+        taxType: { $ref: '#/components/schemas/TaxType' }
+        taxable: { type: number, format: double }
+        tax: { $ref: '#/components/schemas/LineTax' }
+        lineTotal: { type: number, format: double }
+        returnedQty: { type: number, format: double }
+        deliveryChallanLineId: { type: string, format: uuid, nullable: true }
+    SalesInvoiceCharge:
+      type: object
+      required: [label, amount, tax]
+      properties:
+        label: { type: string }
+        amount: { type: number, format: double }
+        tax: { $ref: '#/components/schemas/LineTax' }
+    SalesParty:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        gstin: { type: string, nullable: true }
+        mobile: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        stateCode: { type: string, nullable: true }
+        stateName: { type: string, nullable: true }
+    SalesInvoiceSummary:
+      type: object
+      required: [id, number, invoiceDate, billType, invoiceType, status, buyerName, grandTotal, version]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'INV/2627/00001' }
+        invoiceDate: { type: string, format: date }
+        billType: { $ref: '#/components/schemas/BillType' }
+        invoiceType: { $ref: '#/components/schemas/InvoiceType' }
+        status: { $ref: '#/components/schemas/SalesInvoiceStatus' }
+        customerId: { type: string, format: uuid, nullable: true }
+        buyerName: { type: string }
+        grandTotal: { type: number, format: double }
+        outstanding: { type: number, format: double, nullable: true, description: 'From WB-2.2.3' }
+        dueDate: { type: string, format: date }
+        source: { type: string, enum: [web, sync] }
+        version: { $ref: '#/components/schemas/Version' }
+    SalesInvoice:
+      allOf:
+        - $ref: '#/components/schemas/SalesInvoiceSummary'
+        - type: object
+          required: [seller, buyer, placeOfSupplyStateCode, supplyType, pricesIncludeTax, lines, charges, taxableTotal, cgstTotal, sgstTotal, igstTotal, chargesTotal, roundOff, createdAt]
+          properties:
+            seller: { $ref: '#/components/schemas/SalesParty' }
+            buyer: { $ref: '#/components/schemas/SalesParty' }
+            shipTo: { allOf: [ { $ref: '#/components/schemas/SalesParty' } ], nullable: true }
+            placeOfSupplyStateCode: { type: string }
+            placeOfSupplyStateName: { type: string }
+            supplyType: { $ref: '#/components/schemas/SupplyType' }
+            pricesIncludeTax: { type: boolean }
+            lines: { type: array, items: { $ref: '#/components/schemas/SalesInvoiceLine' } }
+            charges: { type: array, items: { $ref: '#/components/schemas/SalesInvoiceCharge' } }
+            taxableTotal: { type: number, format: double }
+            cgstTotal: { type: number, format: double }
+            sgstTotal: { type: number, format: double }
+            igstTotal: { type: number, format: double }
+            chargesTotal: { type: number, format: double }
+            roundOff: { type: number, format: double }
+            amountInWords: { type: string }
+            notes: { type: string, nullable: true }
+            transport: { $ref: '#/components/schemas/TransportDetails' }
+            eInvoice:
+              type: object
+              description: 'Reserved for the Release 2 e-invoice module; always null values in PH-2'
+              properties:
+                irn: { type: string, nullable: true }
+                ackNumber: { type: string, nullable: true }
+                ackDate: { type: string, format: date-time, nullable: true }
+            deliveryChallanId: { type: string, format: uuid, nullable: true }
+            createdAt: { type: string, format: date-time, description: 'Server time' }
+            deviceCreatedAt: { type: string, format: date-time, nullable: true, description: 'Created on device (sync or a client that sent it)' }
+            provisionalNumber: { type: string, nullable: true, description: 'Device reference of an offline bill' }
+            cancelledAt: { type: string, format: date-time, nullable: true }
+            cancelReason: { type: string, nullable: true }
+            paidAmount: { type: number, format: double, nullable: true, description: 'From WB-2.2.3' }
+            creditNoteTotal: { type: number, format: double, nullable: true, description: 'From WB-2.2.4' }
+            receipts:
+              type: array
+              description: 'From WB-2.2.3'
+              items:
+                type: object
+                required: [customerReceiptId, number, amount, mode, receivedOn]
+                properties:
+                  customerReceiptId: { type: string, format: uuid }
+                  number: { type: string }
+                  amount: { type: number, format: double }
+                  mode: { $ref: '#/components/schemas/PaymentMode' }
+                  receivedOn: { type: string, format: date }
+            creditNotes:
+              type: array
+              description: 'From WB-2.2.4'
+              items:
+                type: object
+                required: [creditNoteId, number, grandTotal]
+                properties:
+                  creditNoteId: { type: string, format: uuid }
+                  number: { type: string }
+                  grandTotal: { type: number, format: double }
+    PageSalesInvoice:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SalesInvoiceSummary' } }
+    SalesInvoicePreview:
+      type: object
+      required: [suggestedInvoiceType, invoiceType, placeOfSupplyStateCode, placeOfSupplySource, supplyType, lines, problems, taxableTotal, cgstTotal, sgstTotal, igstTotal, chargesTotal, roundOff, grandTotal]
+      properties:
+        suggestedInvoiceType: { $ref: '#/components/schemas/InvoiceType' }
+        invoiceType: { $ref: '#/components/schemas/InvoiceType' }
+        placeOfSupplyStateCode: { type: string }
+        placeOfSupplySource: { type: string, enum: [chosen, ship-to, gstin, billing, company] }
+        supplyType: { $ref: '#/components/schemas/SupplyType' }
+        gstRates: { type: array, items: { type: number, format: double }, description: 'IGST rates of the tax master, for the charge rate select (a sales role needs no tax:view)' }
+        lines:
+          type: array
+          description: 'One entry per batch part, in request order'
+          items:
+            type: object
+            required: [requestLineIndex, batchId, batchNumber, expiryDate, mrp, quantity, rate, taxable, tax, lineTotal]
+            properties:
+              requestLineIndex: { type: integer }
+              batchId: { type: string, format: uuid }
+              batchNumber: { type: string }
+              expiryDate: { type: string, format: date }
+              mrp: { type: number, format: double }
+              quantity: { type: number, format: double }
+              rate: { type: number, format: double }
+              discount: { type: number, format: double }
+              taxable: { type: number, format: double }
+              tax: { $ref: '#/components/schemas/LineTax' }
+              lineTotal: { type: number, format: double }
+        problems:
+          type: array
+          items:
+            type: object
+            required: [requestLineIndex, code, message]
+            properties:
+              requestLineIndex: { type: integer }
+              code: { type: string, enum: [insufficient-stock, batch-expired, price-above-mrp] }
+              message: { type: string }
+              available: { type: number, format: double, nullable: true }
+              mrp: { type: number, format: double, nullable: true }
+        taxableTotal: { type: number, format: double }
+        cgstTotal: { type: number, format: double }
+        sgstTotal: { type: number, format: double }
+        igstTotal: { type: number, format: double }
+        chargesTotal: { type: number, format: double }
+        roundOff: { type: number, format: double }
+        grandTotal: { type: number, format: double }
+    CancelSalesInvoice:
+      type: object
+      required: [reason, version]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        version: { $ref: '#/components/schemas/Version' }
+    InvoiceShareLinkCreate:
+      type: object
+      required: [channel]
+      properties:
+        channel: { type: string, enum: [link, whatsapp, sms] }
+        mobile: { allOf: [ { $ref: '#/components/schemas/IndianMobile' } ], nullable: true, description: 'Default the buyer''s mobile' }
+        expiresInDays: { type: integer, minimum: 1, maximum: 30, default: 30 }
+    InvoiceShareLink:
+      type: object
+      required: [id, channel, createdAt, expiresAt, openCount]
+      properties:
+        id: { type: string, format: uuid }
+        channel: { type: string, enum: [link, whatsapp, sms, email] }
+        recipient: { type: string, nullable: true, description: 'Masked' }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        openCount: { type: integer }
+        lastOpenedAt: { type: string, format: date-time, nullable: true }
+    InvoiceShareLinkCreated:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceShareLink'
+        - type: object
+          required: [url, message]
+          properties:
+            url: { type: string, format: uri, description: 'Contains the token; shown only in this response' }
+            message: { type: string, maxLength: 300 }
+            whatsappUrl: { type: string, format: uri, nullable: true, description: 'https://wa.me/... to open on the user''s device' }
+            smsUri: { type: string, nullable: true, description: 'sms:+91...?body=... to open on the user''s device' }
+    InvoiceEmailRequest:
+      type: object
+      properties:
+        to: { type: string, format: email, maxLength: 254, nullable: true, description: 'Default the buyer''s email; 400 when neither exists' }
+        expiresInDays: { type: integer, minimum: 1, maximum: 30, default: 30 }
+    InvoiceEmailResult:
+      type: object
+      required: [shareLink, sent]
+      properties:
+        shareLink: { $ref: '#/components/schemas/InvoiceShareLink' }
+        sent: { type: boolean, description: 'False when the mail server failed; the link still works' }
+    ReceiptAllocationWrite:
+      type: object
+      required: [salesInvoiceId, amount]
+      properties:
+        salesInvoiceId: { type: string, format: uuid }
+        amount: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 99999999.99 }
+    CustomerReceiptCreate:
+      type: object
+      required: [customerId, amount, mode]
+      properties:
+        customerId: { type: string, format: uuid }
+        receivedOn: { type: string, format: date, nullable: true, description: 'Default company today; not in the future' }
+        amount: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 99999999.99 }
+        mode: { $ref: '#/components/schemas/PaymentMode' }
+        reference: { type: string, maxLength: 40, nullable: true }
+        note: { type: string, maxLength: 500, nullable: true }
+        allocations: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ReceiptAllocationWrite' } }
+    ReceiptAllocationRequest:
+      type: object
+      required: [allocations]
+      properties:
+        allocations: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/ReceiptAllocationWrite' } }
+    CustomerReceipt:
+      type: object
+      required: [id, number, receivedOn, amount, mode, allocatedAmount, unallocatedAmount, allocations]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'RCT/2627/00001' }
+        customerId: { type: string, format: uuid, nullable: true, description: 'Null for the receipt of a walk-in cash bill' }
+        customerName: { type: string, nullable: true }
+        salesInvoiceId: { type: string, format: uuid, nullable: true, description: 'Set on the automatic receipt of a cash bill' }
+        receivedOn: { type: string, format: date }
+        amount: { type: number, format: double }
+        mode: { $ref: '#/components/schemas/PaymentMode' }
+        reference: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        allocatedAmount: { type: number, format: double }
+        unallocatedAmount: { type: number, format: double }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [salesInvoiceId, salesInvoiceNumber, amount, allocatedAt]
+            properties:
+              salesInvoiceId: { type: string, format: uuid }
+              salesInvoiceNumber: { type: string }
+              amount: { type: number, format: double }
+              allocatedAt: { type: string, format: date-time }
+    PageCustomerReceipt:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CustomerReceipt' } }
+    CustomerLedger:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [customerId, customerName, openingBalance, closingBalance, items]
+          properties:
+            customerId: { type: string, format: uuid }
+            customerName: { type: string }
+            openingBalance: { type: number, format: double, description: 'Positive = receivable from the customer' }
+            closingBalance: { type: number, format: double }
+            items:
+              type: array
+              items:
+                type: object
+                required: [date, documentType, documentId, number, debit, credit, balance]
+                properties:
+                  date: { type: string, format: date }
+                  documentType: { type: string, enum: [invoice, receipt, credit-note] }
+                  documentId: { type: string, format: uuid }
+                  number: { type: string }
+                  mode: { allOf: [ { $ref: '#/components/schemas/PaymentMode' } ], nullable: true, description: 'Receipts only' }
+                  status: { type: string, nullable: true, description: '"cancelled" for a cancelled invoice (amount 0)' }
+                  debit: { type: number, format: double, description: 'Invoices' }
+                  credit: { type: number, format: double, description: 'Receipts and credit notes' }
+                  balance: { type: number, format: double }
+    ReceivableAgeingRow:
+      type: object
+      required: [notDue, days1To30, days31To60, days61To90, over90, unallocatedCredit, net]
+      properties:
+        customerId: { type: string, format: uuid, nullable: true, description: 'Null on the totals row' }
+        customerName: { type: string, nullable: true }
+        notDue: { type: number, format: double }
+        days1To30: { type: number, format: double }
+        days31To60: { type: number, format: double }
+        days61To90: { type: number, format: double }
+        over90: { type: number, format: double }
+        unallocatedCredit: { type: number, format: double, description: 'Unallocated receipts and credit-note excess' }
+        net: { type: number, format: double }
+    ReceivableAgeing:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [asOf, totals, items]
+          properties:
+            asOf: { type: string, format: date }
+            totals: { $ref: '#/components/schemas/ReceivableAgeingRow' }
+            items: { type: array, items: { $ref: '#/components/schemas/ReceivableAgeingRow' } }
+    TurnoverAmounts:
+      type: object
+      required: [b2b, b2c, total]
+      properties:
+        b2b: { type: number, format: double }
+        b2c: { type: number, format: double }
+        total: { type: number, format: double }
+    SalesTurnover:
+      type: object
+      required: [financialYear, invoices, creditNotes, net, months]
+      properties:
+        financialYear: { type: string, example: '2627' }
+        invoices: { $ref: '#/components/schemas/TurnoverAmounts' }
+        creditNotes: { $ref: '#/components/schemas/TurnoverAmounts' }
+        net: { $ref: '#/components/schemas/TurnoverAmounts' }
+        months:
+          type: array
+          maxItems: 12
+          items:
+            type: object
+            required: [month, net]
+            properties:
+              month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+              net: { $ref: '#/components/schemas/TurnoverAmounts' }
+    SalesSyncItem:
+      type: object
+      required: [kind, clientId, deviceCreatedAt, invoice]
+      properties:
+        kind: { type: string, enum: [sales-invoice], description: 'Only sales-invoice in PH-2 (stock scans are lookups, OQ-87)' }
+        clientId: { type: string, format: uuid, description: 'Idempotency identity, unique per company' }
+        provisionalNumber: { type: string, maxLength: 30, nullable: true }
+        deviceCreatedAt: { type: string, format: date-time }
+        invoice: { $ref: '#/components/schemas/SalesInvoiceCreate' }
+    SalesSyncRequest:
+      type: object
+      required: [items]
+      properties:
+        deviceLabel: { type: string, maxLength: 60, nullable: true }
+        items: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/SalesSyncItem' } }
+    SalesSyncResult:
+      type: object
+      required: [clientId, result]
+      properties:
+        clientId: { type: string, format: uuid }
+        result: { type: string, enum: [accepted, conflict, rejected], description: 'Clients must tolerate unknown values' }
+        salesInvoiceId: { type: string, format: uuid, nullable: true }
+        number: { type: string, nullable: true, description: 'Final GST number (accepted)' }
+        createdAt: { type: string, format: date-time, nullable: true }
+        deviceCreatedAt: { type: string, format: date-time, nullable: true }
+        code: { type: string, nullable: true, description: 'conflict: insufficient-stock, batch-expired, price-above-mrp; rejected: the problem code' }
+        problem: { allOf: [ { $ref: '#/components/schemas/Problem' } ], nullable: true }
+    SalesSyncResponse:
+      type: object
+      required: [results]
+      properties:
+        results: { type: array, items: { $ref: '#/components/schemas/SalesSyncResult' } }
+    CreditNoteCreate:
+      type: object
+      required: [salesInvoiceId, reason, lines]
+      properties:
+        salesInvoiceId: { type: string, format: uuid }
+        noteDate: { type: string, format: date, nullable: true, description: 'Default company today; not before the invoice date' }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [salesInvoiceLineId, quantity]
+            properties:
+              salesInvoiceLineId: { type: string, format: uuid }
+              quantity: { $ref: '#/components/schemas/Quantity' }
+              restock: { type: boolean, default: true, description: 'False = damaged, not put back in stock' }
+    CreditNote:
+      type: object
+      required: [id, number, salesInvoiceId, salesInvoiceNumber, invoiceType, noteDate, reason, buyerName, supplyType, taxableTotal, cgstTotal, sgstTotal, igstTotal, roundOff, grandTotal, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'CN/2627/00001' }
+        salesInvoiceId: { type: string, format: uuid }
+        salesInvoiceNumber: { type: string }
+        customerId: { type: string, format: uuid, nullable: true }
+        buyerName: { type: string }
+        invoiceType: { $ref: '#/components/schemas/InvoiceType' }
+        noteDate: { type: string, format: date }
+        reason: { type: string }
+        supplyType: { $ref: '#/components/schemas/SupplyType' }
+        taxableTotal: { type: number, format: double }
+        cgstTotal: { type: number, format: double }
+        sgstTotal: { type: number, format: double }
+        igstTotal: { type: number, format: double }
+        roundOff: { type: number, format: double }
+        grandTotal: { type: number, format: double }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [salesInvoiceLineId, itemName, batchNumber, quantity, restocked, taxable, tax]
+            properties:
+              salesInvoiceLineId: { type: string, format: uuid }
+              itemName: { type: string }
+              batchNumber: { type: string }
+              quantity: { type: number, format: double }
+              restocked: { type: boolean }
+              taxable: { type: number, format: double }
+              tax: { $ref: '#/components/schemas/LineTax' }
+    PageCreditNote:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CreditNote' } }
+    ChallanPurpose: { type: string, enum: [exhibition, on-approval, other] }
+    DeliveryChallanCreate:
+      type: object
+      required: [purpose, lines]
+      properties:
+        purpose: { $ref: '#/components/schemas/ChallanPurpose' }
+        challanDate: { type: string, format: date, nullable: true, description: 'Default company today' }
+        customerId: { type: string, format: uuid, nullable: true }
+        consigneeName: { type: string, maxLength: 120, nullable: true, description: 'Required without a customer' }
+        consigneeAddress: { type: string, maxLength: 400, nullable: true }
+        notes: { type: string, maxLength: 500, nullable: true }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [productId, quantity]
+            properties:
+              productId: { type: string, format: uuid }
+              quantity: { $ref: '#/components/schemas/Quantity' }
+              batchId: { type: string, format: uuid, nullable: true }
+    DeliveryChallanLine:
+      type: object
+      required: [id, productId, itemName, unitCode, batchId, batchNumber, expiryDate, quantity, rate, invoicedQty, returnedQty, openQty]
+      properties:
+        id: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        itemName: { type: string }
+        unitCode: { type: string }
+        batchId: { type: string, format: uuid }
+        batchNumber: { type: string }
+        expiryDate: { type: string, format: date }
+        quantity: { type: number, format: double }
+        rate: { type: number, format: double, description: 'Information value (batch selling price), no tax' }
+        invoicedQty: { type: number, format: double }
+        returnedQty: { type: number, format: double }
+        openQty: { type: number, format: double }
+    DeliveryChallan:
+      type: object
+      required: [id, number, challanDate, purpose, consigneeName, status, valueTotal, lines, invoices, version]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: 'DC/2627/00001' }
+        challanDate: { type: string, format: date }
+        purpose: { $ref: '#/components/schemas/ChallanPurpose' }
+        customerId: { type: string, format: uuid, nullable: true }
+        consigneeName: { type: string }
+        consigneeAddress: { type: string, nullable: true }
+        status: { type: string, enum: [open, closed] }
+        valueTotal: { type: number, format: double }
+        notes: { type: string, nullable: true }
+        lines: { type: array, items: { $ref: '#/components/schemas/DeliveryChallanLine' } }
+        invoices:
+          type: array
+          items:
+            type: object
+            required: [salesInvoiceId, number]
+            properties:
+              salesInvoiceId: { type: string, format: uuid }
+              number: { type: string }
+        version: { $ref: '#/components/schemas/Version' }
+    PageDeliveryChallan:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/DeliveryChallan' } }
+    ChallanReturnRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [deliveryChallanLineId, quantity]
+            properties:
+              deliveryChallanLineId: { type: string, format: uuid }
+              quantity: { $ref: '#/components/schemas/Quantity' }
+    SalesTaxAmounts:
+      type: object
+      required: [count, taxable, cgst, sgst, igst, total]
+      properties:
+        count: { type: integer }
+        taxable: { type: number, format: double }
+        cgst: { type: number, format: double }
+        sgst: { type: number, format: double }
+        igst: { type: number, format: double }
+        total: { type: number, format: double }
+    SalesTaxRow:
+      type: object
+      required: [invoiceType, invoices, creditNotes, net]
+      properties:
+        invoiceType: { $ref: '#/components/schemas/InvoiceType' }
+        invoices: { $ref: '#/components/schemas/SalesTaxAmounts' }
+        creditNotes: { $ref: '#/components/schemas/SalesTaxAmounts' }
+        net: { $ref: '#/components/schemas/SalesTaxAmounts' }
+    SalesTaxSummary:
+      type: object
+      required: [fromDate, toDate, rows, total, cancelledCount]
+      properties:
+        fromDate: { type: string, format: date }
+        toDate: { type: string, format: date }
+        rows: { type: array, items: { $ref: '#/components/schemas/SalesTaxRow' } }
+        total: { $ref: '#/components/schemas/SalesTaxAmounts' }
+        cancelledCount: { type: integer }

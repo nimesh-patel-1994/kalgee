@@ -19,6 +19,12 @@ public sealed class NotFoundException : AppException
         : base("not-found", message)
     {
     }
+
+    /// <summary>A 404 with its own code, for example `share-link-invalid`.</summary>
+    public NotFoundException(string code, string message)
+        : base(code, message)
+    {
+    }
 }
 
 public sealed class ConflictException : AppException

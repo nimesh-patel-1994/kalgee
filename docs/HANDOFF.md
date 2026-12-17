@@ -5,6 +5,20 @@
 > of truth for scope.
 
 
+## 2026-12-17 22:00 - WB-2.2.1 DONE, WB-2.2.2 built and tested (replaces the usage-limit note below)
+
+- Branch `feature/ms-2.2-sales`; nothing committed on it yet.
+- WB-2.2.2 stays ACTIVE until the CA reviews `docs/test-results/samples/WB-2.2.2/` and OQ-86; then mark it DONE and add its calibration row.
+- Developer: test with `docs/demo/MS-2.1.md` then `docs/demo/MS-2.2.md`; check OQ-65 to OQ-99 in the Batch-1 requirement file.
+- Next build: WB-2.2.3 (payments, ledger, offline sync).
+
+## 2026-12-17 - usage limit during WB-2.2.2 (resume here)
+
+- Branch `feature/ms-2.2-sales`; nothing committed on it yet.
+- MS-2.2 specs written and G2 approved in advance (assumptions OQ-65 to OQ-99 to check).
+- WB-2.2.1 DONE: independent test PASS (docs/test-results/WB-2.2.1.md).
+- WB-2.2.2 ACTIVE, both builders stopped early. Code under src/, tests/ and apps/admin may be half-written and may not build: check `git status`, then finish BE-086, BE-087, UI-078 per Batch-2/requirement.md (CHG-181 to CHG-187), review, test. It stays open until the CA reviews the invoice layout.
+
 ## 2026-12-16 11:30: WB-2.1.5 DONE; MS-2.1 built, waiting for your acceptance (CHG-142 to CHG-161)
 - Both batches finished in one session, nothing committed (base 214221c). WB-2.1.5: journey BE-T-194, mocked J-9 `@MS-2.1`, live J-9 (3 of 3 on throwaway DBs), axe matrix, sample data in tools/DevSeed; independent test PASS (docs/test-results/WB-2.1.5.md). Full backend 1,066 passed.
 - For the developer: (1) follow docs/demo/MS-2.1.md by hand and fill section 18; (2) CA review of the bill PDF layout and debit note tax reversal; (3) smoke; (4) commit and push when you want (/push-plan); (5) a role that raises orders needs Stock: View; (6) rolling size 14.7 points vs about 6 planned: approve a re-size of the batches not started, or keep them; (7) usage for WB-2.1.4 and WB-2.1.5 was not measured (weekly reset); calibration rows written by hand.

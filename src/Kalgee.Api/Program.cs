@@ -35,6 +35,8 @@ builder.Services.AddSerilog((services, logger) => logger
     // The framework's exception-handler log carries the exception message (may hold secrets); ProblemDetailsExceptionHandler logs instead.
     .MinimumLevel.Override("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", Serilog.Events.LogEventLevel.Fatal)
     .Enrich.FromLogContext()
+    // After the log context, which brings the request path into every event.
+    .Enrich.With<ShareTokenRedaction>()
     .Destructure.With<RedactionPolicy>()
     .Filter.ByExcluding(ExpectedRefusalLogFilter.IsExpectedRefusal)
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
@@ -189,6 +191,10 @@ app.MapPurchaseOrders();
 app.MapGoodsReceipts();
 app.MapPurchaseBills();
 app.MapPayables();
+app.MapCustomers();
+app.MapSales();
+app.MapSalesDocuments();
+app.MapSharedDocuments();
 app.MapBarcodes();
 app.MapCompanySetup();
 app.MapStaff();

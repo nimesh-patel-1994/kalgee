@@ -220,6 +220,17 @@ public sealed class OpenApiContractTests
         ("get", "/v1/payables/ageing"),
         ("get", "/v1/products/{productId}/barcode"),
         ("post", "/v1/barcode-labels/pdf"),
+        ("get", "/v1/customers"),
+        ("post", "/v1/customers"),
+        ("get", "/v1/customers/{customerId}"),
+        ("put", "/v1/customers/{customerId}"),
+        ("get", "/v1/sales/products"),
+        ("get", "/v1/sales/products/{itemId}/batches"),
+        ("post", "/v1/sales-invoices/preview"),
+        ("get", "/v1/sales-invoices"),
+        ("post", "/v1/sales-invoices"),
+        ("get", "/v1/sales-invoices/{salesInvoiceId}"),
+        ("post", "/v1/sales-invoices/{salesInvoiceId}/cancel"),
     ];
 
     [Fact]
@@ -344,6 +355,31 @@ public sealed class OpenApiContractTests
             || o.Path.StartsWith("/v1/supplier-payments", StringComparison.Ordinal) || o.Path.EndsWith("/ledger", StringComparison.Ordinal)
             || o.Path == "/v1/payables/ageing" || (o.Path.EndsWith("/pdf", StringComparison.Ordinal) && o.Path.StartsWith("/v1/purchase-bills", StringComparison.Ordinal))).ToList();
         Assert.Equal(10, operations.Count);
+        foreach (var (method, path) in operations)
+        {
+            CompareOperation(
+                $"{method.ToUpperInvariant()} {path}",
+                generated.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                contract.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                generated,
+                contract);
+        }
+    }
+
+    /// <summary>Customers, sellable products and sales invoices (WB-2.2.1), checked on their own under the batch.</summary>
+    [Fact]
+    [Trait("Scenario", "BE-T-012")]
+    [Trait("Batch", "WB-2.2.1")]
+    public async Task SalesOperations_MatchTheContract()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
+        var contract = new Document(LoadContract());
+
+        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/customers", StringComparison.Ordinal)
+            || o.Path.StartsWith("/v1/sales", StringComparison.Ordinal)).ToList();
+        Assert.Equal(11, operations.Count);
         foreach (var (method, path) in operations)
         {
             CompareOperation(

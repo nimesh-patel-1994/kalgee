@@ -14,6 +14,7 @@ using Kalgee.Domain.Notifications;
 using Kalgee.Domain.Platform;
 using Kalgee.Domain.Products;
 using Kalgee.Domain.Purchasing;
+using Kalgee.Domain.Sales;
 using Kalgee.Domain.Secrets;
 using Kalgee.Domain.Stock;
 using Kalgee.Domain.StockMasters;
@@ -81,6 +82,16 @@ public class AppDbContext : DbContext, IAppDbContext
         return await Database
             .SqlQuery<Guid>($"select id as \"Value\" from stock_items where company_id = {companyId} and id = any({ids}) order by id for update")
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> LockSalesInvoiceAsync(Guid companyId, Guid salesInvoiceId, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        var locked = await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from sales_invoices where company_id = {companyId} and id = {salesInvoiceId} for update")
+            .ToListAsync(cancellationToken);
+        return locked.Count > 0;
     }
 
     public async Task<bool> LockPurchaseOrderAsync(Guid companyId, Guid purchaseOrderId, CancellationToken cancellationToken)
@@ -226,6 +237,19 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<PurchaseBill> PurchaseBills => Set<PurchaseBill>();
 
     public DbSet<PurchaseBillLine> PurchaseBillLines => Set<PurchaseBillLine>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+
+    public DbSet<SalesInvoiceLine> SalesInvoiceLines => Set<SalesInvoiceLine>();
+
+    public DbSet<SalesInvoiceCharge> SalesInvoiceCharges => Set<SalesInvoiceCharge>();
+
+    public DbSet<InvoiceShareLink> InvoiceShareLinks => Set<InvoiceShareLink>();
+
+    public Task LockInvoiceEmailsAsync(Guid companyId, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({"invoice-email:" + companyId}, 0))", cancellationToken);
 
     public DbSet<DebitNote> DebitNotes => Set<DebitNote>();
 

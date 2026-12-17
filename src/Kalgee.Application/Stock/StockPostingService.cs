@@ -20,7 +20,14 @@ public sealed record ReceiveLine(Guid StockItemId, NewHolding Holding) : StockLi
 public sealed record IncreaseLine(Guid StockItemId, Guid HoldingId, decimal Quantity) : StockLine(StockItemId);
 
 /// <summary>Stock goes out by FEFO, or from the one pinned holding.</summary>
-public sealed record IssueLine(Guid StockItemId, decimal Quantity, Guid? PinnedHoldingId) : StockLine(StockItemId);
+public sealed record IssueLine(Guid StockItemId, decimal Quantity, Guid? PinnedHoldingId) : StockLine(StockItemId)
+{
+    /// <summary>A sale (OQ-70): holdings expired before this day are left out and a pinned expired one is refused.</summary>
+    public DateOnly? SellableOn { get; init; }
+
+    /// <summary>The line of the caller's request, sent as <c>lineIndex</c> on a refusal.</summary>
+    public int? RequestLine { get; init; }
+}
 
 /// <summary>A new holding with every value settled (defaults filled, references checked) by <see cref="NewHoldings"/>.</summary>
 public sealed record NewHolding(
@@ -37,7 +44,11 @@ public sealed record StockPostingRequest(MovementSource Source, IReadOnlyList<St
 }
 
 /// <summary>What a posting did: the ledger rows in line order, with the items as they are now.</summary>
-public sealed record PostedStock(IReadOnlyList<StockMovement> Movements, IReadOnlyDictionary<Guid, StockItem> Items, IReadOnlyDictionary<Guid, StockHolding> Holdings);
+public sealed record PostedStock(IReadOnlyList<StockMovement> Movements, IReadOnlyDictionary<Guid, StockItem> Items, IReadOnlyDictionary<Guid, StockHolding> Holdings)
+{
+    /// <summary>For each movement, the index of the posting line that made it (an issue may take several holdings).</summary>
+    public IReadOnlyList<int> LineOfMovement { get; init; } = [];
+}
 
 /// <summary>
 /// The only writer of stock quantities (SD-106, TS-017): inside the caller's transaction it locks the items in id order (5 s at most),
@@ -128,9 +139,11 @@ public sealed partial class StockPostingService
         var numbers = new HoldingNumberGenerator(_db, await CompanyCalendar.TodayAsync(_db, _request.CompanyId!.Value, now, cancellationToken));
         var movements = new List<StockMovement>();
         var holdings = new Dictionary<Guid, StockHolding>();
+        var lineOfMovement = new List<int>();
 
-        foreach (var line in request.Lines)
+        for (var index = 0; index < request.Lines.Count; index++)
         {
+            var line = request.Lines[index];
             var item = items[line.StockItemId];
             switch (line)
             {
@@ -155,11 +168,16 @@ public sealed partial class StockPostingService
                 default:
                     throw new InvalidOperationException($"Unknown stock line {line.GetType().Name}.");
             }
+
+            while (lineOfMovement.Count < movements.Count)
+            {
+                lineOfMovement.Add(index);
+            }
         }
 
         _db.StockMovements.AddRange(movements);
         await SaveAsync(cancellationToken);
-        return new PostedStock(movements, items, holdings);
+        return new PostedStock(movements, items, holdings) { LineOfMovement = lineOfMovement };
     }
 
     /// <summary>
@@ -189,17 +207,27 @@ public sealed partial class StockPostingService
             : await (tracked ? db.InventoryLots : db.InventoryLots.AsNoTracking()).FirstOrDefaultAsync(l => l.Id == holdingId && l.StockItemId == item.Id, cancellationToken);
 
     /// <summary>422 <c>insufficient-stock</c> naming the item, what is available and what was asked (REQ-025 AC 2).</summary>
-    internal static BusinessRuleException Insufficient(StockItemInfo info, decimal available, decimal requested) =>
-        new(StockProblemCodes.InsufficientStock, string.Create(CultureInfo.InvariantCulture, $"Not enough stock of {info.Name}: {available} available, {requested} requested."))
+    internal static BusinessRuleException Insufficient(StockItemInfo info, decimal available, decimal requested, int? requestLine = null)
+    {
+        var extensions = new Dictionary<string, object>
         {
-            Extensions = new Dictionary<string, object>
-            {
-                ["itemName"] = info.Name,
-                ["available"] = available,
-                ["requested"] = requested,
-                ["unitCode"] = info.UnitCode,
-            },
+            ["itemName"] = info.Name,
+            ["available"] = available,
+            ["requested"] = requested,
+            ["unitCode"] = info.UnitCode,
         };
+        if (requestLine is { } index)
+        {
+            extensions["lineIndex"] = index;
+        }
+
+        return new BusinessRuleException(
+            StockProblemCodes.InsufficientStock,
+            string.Create(CultureInfo.InvariantCulture, $"Not enough stock of {info.Name}: {available:0.###} available, {requested:0.###} requested."))
+        {
+            Extensions = extensions,
+        };
+    }
 
     private async Task<StockHolding?> HoldingAsync(StockItem item, Guid holdingId, CancellationToken cancellationToken) =>
         await FindHoldingAsync(_db, item, holdingId, tracked: true, cancellationToken);
@@ -207,18 +235,41 @@ public sealed partial class StockPostingService
     private async Task<List<(StockHolding Holding, decimal Quantity)>> AllocateAsync(StockItem item, IssueLine issue, CancellationToken cancellationToken)
     {
         var held = await AvailableHoldingsAsync(_db, item, tracked: true, cancellationToken);
-        if (issue.PinnedHoldingId is { } pinned && held.All(h => h.Id != pinned) && await HoldingAsync(item, pinned, cancellationToken) is null)
+        if (issue.PinnedHoldingId is { } pinned)
         {
-            throw new NotFoundException();
+            var holding = held.FirstOrDefault(h => h.Id == pinned) ?? await HoldingAsync(item, pinned, cancellationToken)
+                ?? throw new NotFoundException();
+            if (issue.SellableOn is { } day && FefoAllocator.IsExpired(holding.ExpiryDate, day))
+            {
+                throw Expired(holding, issue.RequestLine);
+            }
         }
 
-        var allocation = FefoAllocator.Allocate(held.Select(h => h.ToFefo()), issue.Quantity, issue.PinnedHoldingId);
+        var allocation = FefoAllocator.Allocate(held.Select(h => h.ToFefo()), issue.Quantity, issue.PinnedHoldingId, issue.SellableOn);
         if (!allocation.Sufficient)
         {
-            throw Insufficient(await StockItemNames.ReadAsync(_db, item, cancellationToken), allocation.Available, issue.Quantity);
+            throw Insufficient(await StockItemNames.ReadAsync(_db, item, cancellationToken), allocation.Available, issue.Quantity, issue.RequestLine);
         }
 
         return [.. allocation.Lines.Select(l => (held.Single(h => h.Id == l.HoldingId), l.Quantity))];
+    }
+
+    private static BusinessRuleException Expired(StockHolding holding, int? requestLine)
+    {
+        var extensions = new Dictionary<string, object>
+        {
+            ["batchNumber"] = holding.Number,
+            ["expiryDate"] = holding.ExpiryDate!.Value,
+        };
+        if (requestLine is { } index)
+        {
+            extensions["lineIndex"] = index;
+        }
+
+        return new BusinessRuleException(StockProblemCodes.BatchExpired, $"Batch {holding.Number} has expired and cannot be sold.")
+        {
+            Extensions = extensions,
+        };
     }
 
     private async Task<StockHolding> NewAsync(

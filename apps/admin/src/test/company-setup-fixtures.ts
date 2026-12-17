@@ -30,6 +30,7 @@ export const companySettings: Schemas['CompanySettings'] = {
   bank: { bankName: 'Example Co-operative Bank', branch: 'Navrangpura', ifsc: 'ABCD0123456', accountHolder: 'Sunrise Foods', accountNumber: { configured: true, last4: '4321' } },
   invoiceTemplate: 'standard',
   invoicePrefix: 'INV',
+  printBankOnInvoice: true,
   invoiceNumberExample: 'INV/2627/00001',
   expiryAlertDays: [30, 15, 7],
   approvalValue: 5000,

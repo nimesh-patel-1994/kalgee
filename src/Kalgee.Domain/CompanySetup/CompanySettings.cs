@@ -40,7 +40,22 @@ public sealed class CompanySettings : AuditedEntity, ITenantOwned
 
     public const int MaxIdleTimeoutMinutes = 240;
 
+    public const int MaxTermsLength = 1000;
+
+    public const int MaxUpiIdLength = 320;
+
+    /// <summary>A UPI virtual payment address.</summary>
+    public const string UpiIdPattern = @"^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}\z";
+
     public Guid CompanyId { get; set; }
+
+    /// <summary>Plain text printed on sales invoices; line breaks are kept.</summary>
+    public string? InvoiceTerms { get; set; }
+
+    /// <summary>For the payment QR; printed on every invoice, so stored plain.</summary>
+    public string? UpiId { get; set; }
+
+    public bool PrintBankOnInvoice { get; set; } = true;
 
     public string? FssaiLicenceNumber { get; set; }
 

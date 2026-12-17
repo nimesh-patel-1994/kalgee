@@ -1,9 +1,9 @@
-import { Activity, Archive, Banknote, Hourglass, Undo2, ArrowUpDown, Bell, Boxes, CalendarClock, IndianRupee, Sticker, Trash2, Wheat, ClipboardCheck, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, PackageCheck, ShoppingCart, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, Archive, Banknote, Hourglass, Undo2, ArrowUpDown, Bell, Boxes, CalendarClock, IndianRupee, Sticker, Trash2, Wheat, ClipboardCheck, Contact, FileText, Building2, ChartColumn, CircleUser, CreditCard, FolderTree, LayoutDashboard, Megaphone, Package, PackageMinus, Percent, ReceiptText, Ruler, PackageCheck, ShoppingCart, Settings, Shapes, SlidersHorizontal, Store, ShieldCheck, Tag, Truck, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { Access } from '@/features/access/permissions'
 import { PendingBadge } from '@/features/approvals/PendingBadge'
 
-export type MenuGroup = 'Workspace' | 'Stock' | 'Purchasing' | 'Masters' | 'Team' | 'Settings' | 'Platform' | 'Your account'
+export type MenuGroup = 'Workspace' | 'Stock' | 'Purchasing' | 'Sales' | 'Masters' | 'Team' | 'Settings' | 'Platform' | 'Your account'
 
 export interface MenuItem {
   /** The heading the entry sits under; entries of a group follow each other. */
@@ -39,6 +39,8 @@ export const menuItems: MenuItem[] = [
   { group: 'Purchasing', to: '/purchasing/returns', label: 'Purchase returns', icon: Undo2, access: { module: 'purchase_returns', action: 'view' } },
   { group: 'Purchasing', to: '/purchasing/payments', label: 'Supplier payments', icon: Banknote, access: { module: 'supplier_payments', action: 'view' } },
   { group: 'Purchasing', to: '/purchasing/ageing', label: 'Payable ageing', icon: Hourglass, access: { module: 'supplier_payments', action: 'view' } },
+  { group: 'Sales', to: '/sales/invoices', label: 'Sales invoices', icon: FileText, access: { module: 'sales_invoices', action: 'view' } },
+  { group: 'Sales', to: '/sales/customers', label: 'Customers', icon: Contact, access: { module: 'customers', action: 'view' } },
   { group: 'Masters', to: '/masters/categories', label: 'Categories', icon: Shapes, access: { module: 'categories', action: 'view' } },
   { group: 'Masters', to: '/masters/brands', label: 'Brands', icon: Tag, access: { module: 'brands', action: 'view' } },
   { group: 'Masters', to: '/masters/units', label: 'Units', icon: Ruler, access: { module: 'units', action: 'view' } },

@@ -24,6 +24,8 @@ public static class AuthRateLimits
     public const string Reset = "reset";
     public const string RazorpayWebhook = "razorpay-webhook";
     public const string Health = "health";
+    public const string SharedDocument = "shared-document";
+    public const int SharedDocumentPerMinute = 30;
     public const int HealthPerMinute = 300;
 
     public static IServiceCollection AddAuthRateLimits(this IServiceCollection services)
@@ -48,6 +50,8 @@ public static class AuthRateLimits
             AddPerIp(options, RazorpayWebhook, 120, TimeSpan.FromMinutes(1));
             // Start and smoke scripts poll about once a second, container probes every few seconds (SEC-013).
             AddPerIp(options, Health, HealthPerMinute, TimeSpan.FromMinutes(1));
+            // Anonymous and renders a PDF (SEC-BE-028).
+            AddPerIp(options, SharedDocument, SharedDocumentPerMinute, TimeSpan.FromMinutes(1));
         });
     }
 
