@@ -1,6 +1,6 @@
 # WB-2.2.3: Payments and receivables
 
-**Milestone:** MS-2.2 (Sales invoicing) | **Phase:** PH-2 | **Day:** 3 | **Status:** PLANNED | **Points planned:** 6 (sized 7 below) | **Budget:** 90% of the day
+**Milestone:** MS-2.2 (Sales invoicing) | **Phase:** PH-2 | **Day:** 3 | **Status:** DONE 2026-12-18 | **Points planned:** 6 (sized 7 below) | **Budget:** 90% of the day
 **Planned date:** 2026-12-21
 
 ## Goal

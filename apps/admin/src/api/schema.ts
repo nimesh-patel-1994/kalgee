@@ -2820,7 +2820,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a GST invoice: FEFO batches (expired left out), stock deducted all-or-nothing, tax by place of supply, B2B/B2C stored, next number of the financial-year series taken last; from a delivery challan no stock moves (WB-2.2.1; challan lines WB-2.2.4; cash-bill payment WB-2.2.3)
-         * @description 422 `insufficient-stock` (extensions `itemName`, `available`, `requested`, `unitCode`, `lineIndex`), `batch-expired`, `price-above-mrp`, `customer-required`, `customer-inactive`, `b2b-needs-gstin`, `product-not-sellable`, `rate-not-in-tax-master`, `invoice-date-before-last`, `invoice-number-too-long`, `challan-quantity-exceeded`, `hsn-six-digits-required` (never in PH-2), `idempotency-key-reused`; 409 `stock-busy` (Retry-After 1), `idempotency-in-progress`; 400 `payment-not-allowed` (payment on a non-cash bill)
+         * @description 422 `insufficient-stock` (extensions `itemName`, `available`, `requested`, `unitCode`, `lineIndex`), `batch-expired`, `price-above-mrp`, `customer-required`, `customer-inactive`, `b2b-needs-gstin`, `product-not-sellable`, `rate-not-in-tax-master`, `invoice-date-before-last`, `invoice-number-too-long`, `challan-quantity-exceeded`, `challan-closed` (the challan named is closed), `hsn-six-digits-required` (never in PH-2), `idempotency-key-reused`; 409 `stock-busy` (Retry-After 1), `idempotency-in-progress`; 400 `payment-not-allowed` (payment on a non-cash bill)
          */
         post: operations["createSalesInvoice"];
         delete?: never;
@@ -2856,8 +2856,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel on the invoice date only, with no receipt and no credit note; stock back to the same batches; the number stays used (TS-030 step 7, OQ-69; WB-2.2.1)
-         * @description 422 `invoice-not-cancellable` (`detail` says why), `idempotency-key-reused`; 409 `conflict-version`, `stock-busy`, `idempotency-in-progress`
+         * Cancel on the invoice date only, with no receipt set against it other than the bill's own automatic one, and no credit note; stock back to the same batches; the number stays used (TS-030 step 7, OQ-69; WB-2.2.1)
+         * @description 422 `invoice-not-cancellable` (`detail` says why), `idempotency-key-reused`; 409 `conflict-version`, `stock-busy`, `idempotency-in-progress`. The automatic receipt of a cash bill is voided by a same-day cancel (receipt `status` void); any other allocation blocks the cancel. For a non-cash payment mode on a cash bill no refund is recorded anywhere: accepted until Release 2 (cash refunds).
          */
         post: operations["cancelSalesInvoice"];
         delete?: never;
@@ -6364,6 +6364,11 @@ export interface components {
             /** @example RCT/2627/00001 */
             number: string;
             /**
+             * @description Derived: void for the automatic receipt of a cancelled cash bill (left out of balances and ageing)
+             * @enum {string}
+             */
+            status: "active" | "void";
+            /**
              * Format: uuid
              * @description Null for the receipt of a walk-in cash bill
              */
@@ -6521,7 +6526,7 @@ export interface components {
             createdAt?: string | null;
             /** Format: date-time */
             deviceCreatedAt?: string | null;
-            /** @description conflict: insufficient-stock, batch-expired, price-above-mrp; rejected: the problem code */
+            /** @description conflict: insufficient-stock, batch-expired, price-above-mrp; rejected: the problem code; rejected with stock-busy (problem status 409): the stock was locked by another request, nothing was recorded, send the item again */
             code?: string | null;
             problem?: components["schemas"]["Problem"] | null;
         };
@@ -6689,11 +6694,24 @@ export interface components {
             /** Format: double */
             total: number;
         };
+        /** @description Invoices less credit notes: money only, no count (a count of the difference means nothing) */
+        SalesTaxNet: {
+            /** Format: double */
+            taxable: number;
+            /** Format: double */
+            cgst: number;
+            /** Format: double */
+            sgst: number;
+            /** Format: double */
+            igst: number;
+            /** Format: double */
+            total: number;
+        };
         SalesTaxRow: {
             invoiceType: components["schemas"]["InvoiceType"];
             invoices: components["schemas"]["SalesTaxAmounts"];
             creditNotes: components["schemas"]["SalesTaxAmounts"];
-            net: components["schemas"]["SalesTaxAmounts"];
+            net: components["schemas"]["SalesTaxNet"];
         };
         SalesTaxSummary: {
             /** Format: date */
@@ -6701,7 +6719,7 @@ export interface components {
             /** Format: date */
             toDate: string;
             rows: components["schemas"]["SalesTaxRow"][];
-            total: components["schemas"]["SalesTaxAmounts"];
+            total: components["schemas"]["SalesTaxNet"];
             cancelledCount: number;
         };
     };
@@ -14383,7 +14401,7 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Values above 100 are refused with 400 */
                 pageSize?: components["parameters"]["PageSize"];
-                /** @description Default company today */
+                /** @description Default company today. Invoices, receipts and allocations after the end of that day are left out, so balances and buckets are those of that day */
                 asOf?: string;
             };
             header?: never;

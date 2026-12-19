@@ -2,6 +2,122 @@
 
 > Append-only. One entry per change set. Newest first. Times in the user's local timezone.
 
+## CHG-218 - 2026-12-19 12:00 - WB-2.2.4 close-out
+- Done-when PASS (independent tester, docs/test-results/WB-2.2.4.md); batch DONE; BE-091 to BE-093, UI-081 to UI-083 and TS-033 IMPLEMENTED. REQ-045 and REQ-088 done. Open for the CA: OQ-100 (per-note rounding residue).
+
+## CHG-217 - 2026-12-19 13:00 - WB-2.2.4 admin fix round 2
+- F-1: an issued invoice with a credit note shows "This invoice has a credit note and cannot be cancelled." where Cancel would be (test added in UI-T-107). F-2 not done: the estimate cannot know what earlier notes took of a line, so it stays labelled an estimate.
+
+## CHG-216 - 2026-12-18 13:00 - WB-2.2.4 admin fix round 1
+- Invoice view: an invoice from a challan shows no "Cancel invoice" and says "Raise a credit note instead"; the cancel dialog already shows the server's `detail` (the mock now refuses a challan invoice with `invoice-not-cancellable`).
+- Invoice from a challan: preview problems show on their line, and a shortfall or expired batch hides the totals and disables Save; the customer is no longer read (the challan's customer id and consignee name are used), so a user without customers view gets no error.
+- Tax summary: the Net group has no count (contract `SalesTaxNet`, schema.ts regenerated from the contract as it stands), and a line explains that invoice taxable includes other charges while credit-note taxable does not.
+- Tests: 3 new cases in UI-T-108, tax summary expectations changed. Lint, typecheck, 670 unit tests with coverage and the whole browser suite (187) pass after the last code change.
+
+## CHG-215 - 2026-12-18 12:30 - WB-2.2.4 backend fix round 1
+- Credit note tax now has a remainder like taxable: the return that takes the last quantity reverses the line stored CGST, SGST and IGST less what earlier notes reversed (`CreditNoteReversal.Tax`); tests: unit and a full return in seven parts.
+- Tax summary: `net` and `total` no longer carry `count` (new contract schema `SalesTaxNet`, money only); `invoices` and `creditNotes` keep their counts. Not released, so no client break; admin UI must stop reading net.count.
+- An invoice or preview naming a closed challan now answers 422 `challan-closed` (contract refusal list of the invoice create extended); a lost race on the last quantity now reports `challan-closed`.
+- OQ-100 (CA) assumption added to the Batch-4 requirement.md: per-note whole-rupee rounding can leave up to 0.50 rupee residue per note; the rounding is unchanged.
+
+## CHG-214 - 2026-12-18 12:10 - WB-2.2.4 admin: tests and journey
+- UI-T-107 to UI-T-109 in `features/sales/returns.test.tsx` (30 cases: credit note B2B and B2C, restock on and off, return above sold and the server's `return-exceeds-sold`, cash bill kept paid, ledger link, denied and failed loads; challan create, invoice of sold units, `challan-quantity-exceeded` on the client and from the server, return unsold and close, customer rules, PDF; tax summary rows, 367-day range, 375 px sticky column, Retry). Playwright journey `@WB-2.2.4 credit note and a challan invoiced in part` with axe in light and dark at 375 and 1280 px (`e2e/sales-returns.spec.ts`).
+- Result: lint, typecheck, 667 unit tests with coverage and 187 browser tests pass; schema.ts regenerated from the contract at the end (no difference).
+
+## CHG-213 - 2026-12-18 12:05 - WB-2.2.4 admin: mocks behave like the server
+- `sales-fixtures.ts` (unit tests and browser journeys): stock per batch is now kept (a sale or a challan takes it, a restocked credit note or a returned challan gives it back to the same batch); a credit note reduces the outstanding but not `paidAmount` (a cash bill stays paid), the excess is customer credit in the ageing, the balance, ledger rows and turnover (credit notes netted) follow; cancel is refused after a return; the last return of a line takes the remainder of the taxable and tax; challan create (FEFO, `insufficient-stock` with `lineIndex`, consignee rule), return, status and invoice-from-challan (no stock moved, `challan-quantity-exceeded`); tax summary. Idempotency keys replay as on the server.
+- `sales-server.ts`, `e2e/mock-api.ts`, `e2e/mock-access.ts`: new routes and the modules `sales_returns` and `delivery_challans`. Creating an invoice now also refreshes the challans.
+
+## CHG-212 - 2026-12-18 12:00 - WB-2.2.4 admin: UI-083 sales tax summary
+- UI-083 [NEW → IN-PROGRESS]: route `/sales/tax-summary` (`sales_invoices:view`), last month by default or a custom range (refused on the page above 366 days), B2B and B2C rows with Invoices, Credit notes and Net, a total row and the cancelled count; first column sticky and the table scrolls on a phone. Menu entry "Sales tax summary".
+
+## CHG-211 - 2026-12-18 11:55 - WB-2.2.4 admin: UI-082 delivery challans
+- UI-082 [NEW → IN-PROGRESS]: routes `/sales/challans`, `/new`, `/:deliveryChallanId` (`delivery_challans`): list with status and purpose filters, form (purpose, date, customer or consignee, product lines with an optional batch, notes), view (sent, invoiced, returned, open, value for information, invoices of the challan, PDF), "Return unsold" dialog (`delivery_challans:edit`) and "Invoice sold units" which opens `/sales/invoices/new?deliveryChallanId=` (the invoice form of the open lines, preview from the server, customer fixed to the challan's). Menu entry "Delivery challans".
+
+## CHG-210 - 2026-12-18 11:50 - WB-2.2.4 admin: UI-081 credit notes
+- UI-081 [NEW → IN-PROGRESS]: "Return goods" on the issued invoice (`sales_returns:create`: quantity per line up to sold less returned, "Put back in stock", reason, labelled estimate of the reversal), credit notes of the invoice listed on the invoice view, routes `/sales/credit-notes` and `/sales/credit-notes/:creditNoteId` (`sales_returns:view`) with PDF download, menu entry "Credit notes". The customer ledger links credit notes to their page (the shortcut(UI-080) text is gone).
+- Assumptions: tax summary `total` = taxable plus tax and the net `count` = invoices less credit notes (the contract does not define them; the screen shows the server's numbers as given). Known shortcut: none new in code. Not marked IMPLEMENTED.
+
+## CHG-209 - 2026-12-18 21:00 - WB-2.2.4 backend tests
+- BE-T-218 to BE-T-224 written under Batch=WB-2.2.4: unit (`ReturnRulesTests`), integration (`CreditNoteTests`, `ChallanTests`, `TaxSummaryTests`, `HsnRequirementTests`), cross-tenant cases for the new ids and bodies (the four old challan cases now expect 404 with a control), contract test `ReturnOperations_MatchTheContract` (10 operations), export and purge lists extended. `ApiFactory` got `ServiceOverrides` for test doubles.
+
+## CHG-208 - 2026-12-18 20:50 - BE-093 six-digit HSN check (switched off)
+- `IHsnRequirement` with `NoSixDigitHsnRequirement` registered; invoices (draft, create, preview) and challans refuse a short HSN with 422 `hsn-six-digits-required` and the line index only when the requirement says true. Status BE-093 NEW to IN-PROGRESS.
+
+## CHG-207 - 2026-12-18 20:40 - BE-092 B2B/B2C tax summary and credit note inheritance
+- `GET /v1/sales/tax-summary` (range of at most 366 days; invoices and credit notes by type, net, cancelled count). Credit notes inherit B2B or B2C from the invoice. Status BE-092 NEW to IN-PROGRESS.
+
+## CHG-206 - 2026-12-18 20:30 - Delivery challans (BE-091 part 2)
+- `DeliveryChallanService`: issue from FEFO or pinned batches without an invoice (`delivery-challan` issue movements), return of unsold stock to the same batch (`challan-closed`, `challan-quantity-exceeded`), challan PDF (A4 and roll, "Not a tax invoice"). Invoices accept `deliveryChallanId` and challan lines (partial invoicing, no stock posting, challan batches); the old 400 for challan ids is gone and the columns have real foreign keys. An invoice that came from a challan is not cancellable (own rule: raise a credit note).
+
+## CHG-205 - 2026-12-18 20:20 - Credit notes replace the stand-ins
+- shortcut(BE-088), shortcut(BE-085) and shortcut(BE-089) removed: credit notes are subtracted from invoice outstanding, customer balance, ledger (credit-note rows and opening balance), ageing (unallocated credit), turnover (net) and receipt allocation; an invoice with a credit note cannot be cancelled (422 `invoice-not-cancellable`).
+
+## CHG-204 - 2026-12-18 20:10 - Credit notes (BE-091 part 1)
+- `CreditNoteService`: pro rata from the stored taxable (the last return takes the remainder), return limited to billed less returned (`return-exceeds-sold`), stock back to the original batch through the stock engine (`credit-note` return movement; `restock=false` posts nothing), tax at the invoice's stored rates, note number `CN` taken last under the document and item locks; list, get and PDF. Status BE-091 NEW to IN-PROGRESS.
+
+## CHG-203 - 2026-12-18 20:00 - Migration Ms22ReturnsAndChallans (TS-033)
+- Tables `credit_notes`, `credit_note_lines`, `delivery_challans`, `delivery_challan_lines`; foreign keys from `sales_invoices.delivery_challan_id` and `sales_invoice_lines.delivery_challan_line_id`; purge-role grant (`SchemaSql.ReturnsAndChallans`); company export and purge extended. Status TS-033 NEW to IN-PROGRESS.
+
+## CHG-202 - 2026-12-18 20:00 - WB-2.2.3 close-out
+- Done-when PASS (independent tester, docs/test-results/WB-2.2.3.md); batch DONE; BE-088 to BE-090, UI-079, UI-080 and TS-032 IMPLEMENTED. REQ-044 done; REQ-146 sync endpoint done (phone upload in PH-6).
+
+## CHG-201 - 2026-12-18 14:00 - WB-2.2.3 admin fix round 1
+- Cancel on the invoice view no longer depends on `paidAmount`: it shows for an issued invoice dated today with no credit note, and the server refuses when a payment is set against it (its `detail` is shown in the dialog). A same-day cash bill, paid by its own receipt, is therefore cancellable.
+- Receipt `status` (`active | void`, contract change of CHG-200; schema.ts regenerated): a "Void" badge on the payment list and the payment page, no "Settle invoices from advance" on a void receipt. The mock voids the automatic receipt of a cancelled cash bill and leaves it out of outstanding, balance, ledger and ageing.
+- Tests: cash bill cancelled and its receipt void, credit invoice with a payment refused with the server's reason, void receipt in the list and out of the ledger; journey step cancels the card cash bill and sees the void receipt (turnover now 200). Lint, typecheck, unit (57 files, 637 tests, coverage run) and the whole Playwright suite (183) pass. UI-079 and UI-080 stay IN-PROGRESS.
+
+## CHG-200 - 2026-12-18 13:00 - WB-2.2.3 backend fix round 1
+- Sync: a busy stock lock (409 stock-busy) on one item is now that item's result (`rejected`, code stock-busy, problem status 409, nothing recorded), so the request always answers 200 with one result per item. Test: a held lock on one item, the other item accepted, the resend accepted.
+- Receipts: derived `status` (active | void) on every CustomerReceipt (list, detail, create); void for the automatic receipt of a cancelled cash bill. Contract: `status` added (required, additive); code and test in `CustomerReceiptTests`.
+- Ageing `asOf`: invoices dated after it, receipts after it and allocations made after it (company timezone) are left out, so balances and buckets are those of that day. Test `AgeingAsOfAPastDay_IsTheStateOfThatDay_NotOfToday`.
+- Contract text (no shape change): `cancelSalesInvoice` (the bill's own automatic receipt is voided, any other allocation blocks; no refund is recorded for a non-cash mode on a cash bill, accepted until Release 2), `SalesSyncResult.code` (stock-busy), ageing `asOf`. TS-030 step 7 and TS-032 step 8 updated to match.
+
+## CHG-199 - 2026-12-18 08:10 - WB-2.2.3 admin: verification and known shortcuts
+- Lint, typecheck and token contrast pass; unit tests 57 files, 634 tests, 0 failed, coverage run (lines 93.9 %, branches 83 %); the whole Playwright suite 183 passed, among them the four runs of the journey `@WB-2.2.3 part payment, advance and the customer ledger` (light and dark, 375 and 1280 px) with the accessibility scan and the sideways-scroll check on every screen of the journey.
+- UI-079 and UI-080 stay IN-PROGRESS: the orchestrator marks them IMPLEMENTED after the independent test. No change to docs/api-contract.yaml (schema.ts regenerated, no difference).
+- Known shortcuts: `shortcut(UI-079)` all open invoices of the customer are read for the allocation rows (all pages); upgrade when a customer has hundreds of open invoices. `shortcut(UI-080)` a credit note in the ledger is shown as text: its page comes with UI-081 (WB-2.2.4).
+- Not built here, by the scope: the offline sync endpoint has no admin screen (the phone uploads in PH-6); the receipt list has no filters (the contract offers customer, invoice and unallocated-only; nothing in UI-079 asks for them).
+
+## CHG-198 - 2026-12-18 08:05 - WB-2.2.3 admin: tests and mocks
+- UI-T-105 and UI-T-106 (`features/sales/receipts.test.tsx`, 23 cases): receipt form (2,000 UPI allocated leaves 3,000 outstanding, 3,000 stays an advance, oldest first, settle 2,000 from an advance of 3,000 leaves 1,000, row error from the client and from a 422, total above the receipt, same key after a server failure, customer pre-filled from the customer page and the invoice view, cash bill paid by card sends `payment.mode = card`, rights), ledger (opening balance, cancelled invoice, running balance as served, links, 367 days refused), ageing (10 and 45 days overdue in 1 to 30 and 31 to 60, later date, totals row), turnover card, invoice list outstanding and open and paid filters, customer balance, synced invoice times.
+- Journey `@WB-2.2.3 part payment, advance and the customer ledger` (`e2e/sales-receivables.spec.ts`): credit invoice of 224, 100 by UPI allocated, 300 advance by bank of which 124 settles the invoice, a cash bill paid by card, ledger closing balance -176, ageing, turnover.
+- Mock (`src/test/sales-fixtures.ts`, used by the unit tests and the browser journeys): receipts with allocation and the contract's refusal codes, cash-bill receipt, outstanding and receipts on the invoice, customer balance, ledger, ageing, turnover, status open and paid. `e2e/mock-access.ts` gets the module `customer_receipts`. The existing sales tests pass unchanged.
+
+## CHG-197 - 2026-12-18 07:58 - WB-2.2.3 admin: customer ledger, receivable ageing, turnover, synced-invoice times
+- UI-080: NEW → IN-PROGRESS (built). "Ledger" tab on the customer page (`?tab=ledger`, `customer_receipts:view`): date range (30 days by default, at most 366), opening and closing balance, rows with mode, debit, credit and the running balance as the server gives it, numbers linking to the invoice and the receipt, cancelled invoices marked. `/sales/ageing`: as-of date, buckets per customer, unallocated credit, totals of all customers, customer names linking to the ledger. Turnover card on `/sales/invoices`: B2B, B2C and total of the financial year without GST, months on request (a failure of the card does not stop the list). Invoice view: "Created on device" (with the device reference) and "Synced" for `source = sync`, "Created" otherwise.
+- Menu: "Customer payments" and "Receivable ageing" under Sales.
+
+## CHG-196 - 2026-12-18 07:50 - WB-2.2.3 admin: outstanding, balance and cash-bill payment
+- UI-079 (continued): the invoice view shows Received and Outstanding and a "Payments received" table (receipt number links to the receipt, mode, amount); "Record payment" opens the form with the customer filled, from the invoice view (only when something is outstanding) and from the customer page. The invoice list has an Outstanding column and the statuses Open and Paid. The customer list has a Balance column. The invoice form asks "Paid by" (Cash by default) and a reference for a Cash bill; the body carries `payment` only when it is not the default, and the preview never carries it (the figures do not depend on it). A sale also refreshes the turnover.
+- Choices: the cancel button stays hidden when anything is received (a cash bill is paid in full, so it cannot be cancelled, as the server refuses a cancellation with an allocation, TS-030 step 7).
+
+## CHG-195 - 2026-12-18 07:30 - WB-2.2.3 admin: customer payments (receipts)
+- UI-079: NEW → IN-PROGRESS (built). `/sales/receipts` (list: number, customer, date, mode, amount, advance; "Record payment" with `customer_receipts:create`; `?record=1&customerId=` opens the form pre-filled), form (customer, date, amount, mode Cash/UPI/Card/Bank/Cheque, reference, note, the customer's open invoices with outstanding and an amount each, "Allocate oldest first", "Advance after saving (estimate)"), `/sales/receipts/:customerReceiptId` (details, allocations, "Settle invoices from advance"). One Idempotency-Key per submission, reused for a retry of the same values; a network or server failure says the result is unknown; 422 `allocation-exceeds-outstanding` re-reads the open invoices and marks the rows. Files: `receipts-api.ts`, `receipt-values.ts`, `ReceiptForm.tsx`, `ReceiptsPage.tsx`, `ReceiptPage.tsx`, `InvoiceAllocationTable.tsx` (sales copies of the purchasing payment screens, which are untouched; the mode list and the range rule are reused).
+- Assumptions: the contract's `listSalesInvoices` status `open` gives the open invoices; the allocation rows use `dueDate` (or the invoice date when it is missing) for "oldest first".
+
+## CHG-194 - 2026-12-18 07:20 - WB-2.2.3 backend: tests
+- BE-T-210 (unit, 25 cases in `ReceivableRulesTests`), BE-T-211 to BE-T-213 (`CustomerReceiptTests`: part UPI payment, cash-bill receipt, allocation rules, two receipts racing on one invoice x10, idempotency and permissions), BE-T-214 and BE-T-215 (`ReceivableReadTests`), BE-T-216 and BE-T-217 (`SalesSyncTests`, 25-iteration same-client race). Cross-tenant suite, export/purge test and OpenAPI contract test extended (new test `ReceivableOperations_MatchTheContract`, 8 operations).
+- The test factory applies `SchemaSql.Receivables` (as it does for the other tables). The QR section of BE-T-207 now uses a credit bill, because a paid cash bill has nothing outstanding and so no QR (TS-031 step 4 as upgraded here).
+
+## CHG-193 - 2026-12-18 07:15 - WB-2.2.3 backend: offline invoice sync
+- BE-090: NEW -> IN-PROGRESS (built). `POST /v1/sync/sales-invoices` (`sales_invoices:create`): up to 50 items, one result each (accepted / conflict / rejected), always 200. Idempotent per `clientId` (advisory lock per client plus the unique index), stock and batch expiry re-checked, prices and totals recomputed, device `invoiceDate` ignored (the device day, never after today), device time kept as `deviceCreatedAt`, refused when more than 5 minutes ahead or older than 7 days.
+- Conflicts: insufficient-stock, batch-expired, price-above-mrp; everything else is rejected. A busy lock fails the whole request with 409 stock-busy (the contract lists no 409 for sync: reported).
+- TS-032: NEW -> IN-PROGRESS.
+
+## CHG-192 - 2026-12-18 07:10 - WB-2.2.3 backend: ledger, ageing, turnover
+- BE-089: NEW -> IN-PROGRESS (built). `GET /v1/customers/{id}/ledger` (range at most 366 days, 30 by default, opening and closing balance), `GET /v1/receivables/ageing` (reuses the payable buckets), `GET /v1/sales/turnover` (financial year, B2B/B2C, by month).
+- Known shortcuts: `shortcut(BE-089)` ledger rows are merged in memory (fine for a range of a year); credit notes are zero in the ledger and in turnover until WB-2.2.4. Turnover counts taxable value including charges.
+
+## CHG-191 - 2026-12-18 07:05 - WB-2.2.3 backend: receipts and allocations
+- BE-088: NEW -> IN-PROGRESS (built). Migration `Ms22Receivables` (tables `customer_receipts`, `receipt_allocations`, the latter append-only for the app role). `POST/GET /v1/customer-receipts`, `GET /v1/customer-receipts/{id}`, `POST .../allocations`. Lock order: invoice rows, receipt row, number series; two receipts racing on one invoice cannot over-allocate.
+- Cash bills record their receipt automatically (shortcut(BE-084) removed); open/paid and the invoice's outstanding, paid amount and receipts come from real allocations; the cancel check refuses a receipt that is not the bill's own automatic one. The automatic receipt of a cancelled cash bill is void (left out of balances, shown as 0 / cancelled in the ledger) so that the same-day cancel of a cash bill still works (BE-T-203); this reads TS-030 step 7 as "a receipt the customer made".
+- UPI QR on the invoice PDF uses the outstanding amount (shortcut(BE-086) removed). Offboarding export and purge cover both tables.
+- Known shortcut: `shortcut(BE-088)` and `shortcut(BE-085)` credit notes are not subtracted from balances nor do they block a cancel until WB-2.2.4. Customer `balance` is filled on `GET customers/{id}` only, not in the list.
+
+## CHG-190 - 2026-12-18 07:00 - WB-2.2.3 backend: started
+- BE-088, BE-089, BE-090 and TS-032 set IN-PROGRESS. No change to docs/api-contract.yaml. Docker Desktop was started for the integration tests.
+
 ## CHG-189 - 2026-12-17 22:00 - WB-2.2.2 verified, held for CA review
 - Independent test found one defect (wide logo ran off the page); fixed (CHG-188) and the batch tests re-run: 7 unit and 9 integration, 0 failed. BE-086, BE-087, UI-078 and TS-031 IMPLEMENTED. The batch is NOT marked DONE: the CA review of the invoice layout and of OQ-86 is pending.
 

@@ -32,6 +32,7 @@ import { CustomerPicker } from './CustomerPicker'
 import { InvoiceLine } from './InvoiceLine'
 import { allowsWalkIn, BILL_TYPES, emptyInvoice, FIRST_DATE, invoiceSchema, lineMessage, lineOf, MAX_CHARGES, MAX_LINES, previewBody, toInvoiceBody, type InvoiceValues } from './invoice-values'
 import { ProductSearch } from './ProductSearch'
+import { MODES } from './receipt-values'
 
 const LIST = '/sales/invoices'
 const AUTO = 'auto'
@@ -178,6 +179,15 @@ export function SalesInvoiceForm() {
             {(control) => <Input {...control} {...text('invoiceDate')} type="date" min={FIRST_DATE} max={today} />}
           </FormField>
         </div>
+
+        {values.billType === 'cash' && (
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <ChoiceField form={form} name="payMode" label="Paid by" options={MODES} disabled={disabled} />
+            <FormField label="Payment reference" hint="For example a UPI or card slip number." error={errors.payReference?.message}>
+              {(control) => <Input {...control} {...text('payReference')} maxLength={40} />}
+            </FormField>
+          </div>
+        )}
 
         {canViewCustomers ? (
           <CustomerPicker customer={customer} required={!walkIn} error={errors.customerId?.message} disabled={disabled} onPick={pickCustomer} />

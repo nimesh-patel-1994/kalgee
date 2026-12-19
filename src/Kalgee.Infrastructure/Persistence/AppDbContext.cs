@@ -94,6 +94,45 @@ public class AppDbContext : DbContext, IAppDbContext
         return locked.Count > 0;
     }
 
+    public async Task<int> LockSalesInvoicesAsync(Guid companyId, IReadOnlyCollection<Guid> salesInvoiceIds, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        var ids = salesInvoiceIds.ToArray();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        // In id order, so two requests over the same invoices always lock them in the same order and cannot deadlock (TS-032).
+        var locked = await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from sales_invoices where company_id = {companyId} and id = any({ids}) order by id for update")
+            .ToListAsync(cancellationToken);
+        return locked.Count;
+    }
+
+    public async Task<bool> LockDeliveryChallanAsync(Guid companyId, Guid deliveryChallanId, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        var locked = await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from delivery_challans where company_id = {companyId} and id = {deliveryChallanId} for update")
+            .ToListAsync(cancellationToken);
+        return locked.Count > 0;
+    }
+
+    public async Task<bool> LockCustomerReceiptAsync(Guid companyId, Guid customerReceiptId, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        var locked = await Database
+            .SqlQuery<Guid>($"select id as \"Value\" from customer_receipts where company_id = {companyId} and id = {customerReceiptId} for update")
+            .ToListAsync(cancellationToken);
+        return locked.Count > 0;
+    }
+
+    public async Task LockSyncClientAsync(Guid companyId, Guid clientId, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        await Database.ExecuteSqlAsync($"set local lock_timeout = '5s'", cancellationToken);
+        await Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({"sync-client:" + companyId + ":" + clientId}, 0))", cancellationToken);
+    }
+
     public async Task<bool> LockPurchaseOrderAsync(Guid companyId, Guid purchaseOrderId, CancellationToken cancellationToken)
     {
         RequireTransaction();
@@ -258,6 +297,18 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
 
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+
+    public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
+
+    public DbSet<DeliveryChallan> DeliveryChallans => Set<DeliveryChallan>();
+
+    public DbSet<DeliveryChallanLine> DeliveryChallanLines => Set<DeliveryChallanLine>();
+
+    public DbSet<CustomerReceipt> CustomerReceipts => Set<CustomerReceipt>();
+
+    public DbSet<ReceiptAllocation> ReceiptAllocations => Set<ReceiptAllocation>();
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 

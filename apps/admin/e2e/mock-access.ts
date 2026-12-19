@@ -31,6 +31,9 @@ const modules: Schemas['Module'][] = [
   { code: 'supplier_payments', name: 'Supplier payments', allowedActions: ['view', 'create'] },
   { code: 'customers', name: 'Customers', allowedActions: ['view', 'create', 'edit'] },
   { code: 'sales_invoices', name: 'Sales invoices', allowedActions: ['view', 'create', 'edit'] },
+  { code: 'customer_receipts', name: 'Customer receipts', allowedActions: ['view', 'create'] },
+  { code: 'sales_returns', name: 'Sales returns', allowedActions: ['view', 'create'] },
+  { code: 'delivery_challans', name: 'Delivery challans', allowedActions: ['view', 'create', 'edit'] },
 ]
 
 /** The Company Admin's role holds everything except `export`. */

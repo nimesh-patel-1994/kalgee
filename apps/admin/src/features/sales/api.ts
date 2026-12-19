@@ -31,7 +31,7 @@ export interface InvoiceListParams {
   customerId?: string
   billType?: BillType
   invoiceType?: InvoiceType
-  status?: 'issued' | 'cancelled'
+  status?: 'issued' | 'cancelled' | 'open' | 'paid'
   fromDate?: string
   toDate?: string
 }
@@ -146,7 +146,7 @@ function useInvoiceMutation<Variables>(mutationFn: (variables: Variables) => Pro
     mutationFn,
     onSuccess: (invoice) => queryClient.setQueryData(invoiceKeys.one(invoice.id), invoice),
     onSettled: () => {
-      for (const key of ['stock', 'alerts', 'sellable-products']) void queryClient.invalidateQueries({ queryKey: [key] })
+      for (const key of ['stock', 'alerts', 'sellable-products', 'sales-turnover', 'delivery-challans']) void queryClient.invalidateQueries({ queryKey: [key] })
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.all, refetchType: 'none' })
     },
   })

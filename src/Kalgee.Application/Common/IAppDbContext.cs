@@ -178,6 +178,30 @@ public interface IAppDbContext
     /// <summary>Locks a sales invoice of the company until the current transaction ends; false when there is none.</summary>
     Task<bool> LockSalesInvoiceAsync(Guid companyId, Guid salesInvoiceId, CancellationToken cancellationToken);
 
+    /// <summary>Locks sales invoices of the company in id order until the current transaction ends; how many were found.</summary>
+    Task<int> LockSalesInvoicesAsync(Guid companyId, IReadOnlyCollection<Guid> salesInvoiceIds, CancellationToken cancellationToken);
+
+    /// <summary>Locks a customer receipt of the company until the current transaction ends; false when there is none.</summary>
+    Task<bool> LockCustomerReceiptAsync(Guid companyId, Guid customerReceiptId, CancellationToken cancellationToken);
+
+    /// <summary>Holds one offline <c>clientId</c> of the company still until the transaction ends, so a replay waits for the first upload.</summary>
+    Task LockSyncClientAsync(Guid companyId, Guid clientId, CancellationToken cancellationToken);
+
+    /// <summary>Locks a delivery challan of the company until the current transaction ends; false when there is none.</summary>
+    Task<bool> LockDeliveryChallanAsync(Guid companyId, Guid deliveryChallanId, CancellationToken cancellationToken);
+
+    DbSet<CreditNote> CreditNotes { get; }
+
+    DbSet<CreditNoteLine> CreditNoteLines { get; }
+
+    DbSet<DeliveryChallan> DeliveryChallans { get; }
+
+    DbSet<DeliveryChallanLine> DeliveryChallanLines { get; }
+
+    DbSet<CustomerReceipt> CustomerReceipts { get; }
+
+    DbSet<ReceiptAllocation> ReceiptAllocations { get; }
+
     DbSet<RawMaterial> RawMaterials { get; }
 
     DbSet<PackingItem> PackingItems { get; }

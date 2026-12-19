@@ -243,7 +243,7 @@ export async function mockApi(
     if (productJourney) stockOfNewProducts(products.state.products, stock.state.items)
     if (await stock.handle(route, { companyAdmin: isCompanyAdmin || impersonation !== null, can, name: impersonation ? OWNER.fullName : profile().fullName })) return
     // WB-2.2.1: customers, sellable products and sales invoices.
-    const answer = /^\/v1\/(customers|sales|sales-invoices)(\/|$)/.test(path)
+    const answer = /^\/v1\/(customers|sales|sales-invoices|customer-receipts|receivables|credit-notes|delivery-challans)(\/|$)/.test(path)
       ? sales.handle(request.method(), path.slice(4), new URL(request.url()).searchParams, body, request.headers()['idempotency-key'] ?? null)
       : undefined
     if (answer?.status === 204) return empty(route, 204)

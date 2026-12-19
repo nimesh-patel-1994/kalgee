@@ -11,7 +11,9 @@ using Kalgee.Application.Files;
 using Kalgee.Application.Secrets;
 using Kalgee.Domain.CompanySetup;
 using Kalgee.Domain.Products;
+using Kalgee.Domain.Purchasing;
 using Kalgee.Domain.Sales;
+using Kalgee.Domain.Tax;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -33,15 +35,31 @@ public sealed record SalesDocumentModel(SalesInvoiceDto Invoice)
     public PrintBank? Bank { get; init; }
 
     public byte[]? UpiQr { get; init; }
+
+    /// <summary>Set when the document is a credit note: the invoice it is against and why (TS-033 step 1).</summary>
+    public CreditNoteHeading? CreditNote { get; init; }
+}
+
+/// <summary>What a printed credit note says about the invoice it is against.</summary>
+public sealed record CreditNoteHeading(string AgainstNumber, DateOnly AgainstDate, string Reason);
+
+/// <summary>Everything a printed delivery challan shows (TS-033 step 4): no tax, the seller and the consignee.</summary>
+public sealed record ChallanDocumentModel(DeliveryChallanDto Challan, SalesPartyDto Seller, SalesPartyDto Consignee)
+{
+    public string? FssaiLicence { get; init; }
+
+    public byte[]? Logo { get; init; }
 }
 
 public sealed record SalesDocumentFile(byte[] Content, string FileName);
 #pragma warning restore CA1819
 
-/// <summary>Draws the GST invoice as an A4 page or an 80 mm roll (TS-031 step 5).</summary>
+/// <summary>Draws the GST invoice, the credit note and the delivery challan as an A4 page or an 80 mm roll (TS-031 step 5, TS-033).</summary>
 public interface ISalesDocumentRenderer
 {
     byte[] Render(SalesDocumentModel model, InvoiceTemplate format);
+
+    byte[] RenderChallan(ChallanDocumentModel model, InvoiceTemplate format);
 }
 
 /// <summary>
@@ -62,6 +80,8 @@ public sealed class SalesInvoiceDocumentService
     private readonly IAuditWriter _events;
     private readonly IBarcodeRenderer _barcodes;
     private readonly ISalesDocumentRenderer _renderer;
+    private readonly CreditNoteQueryService _creditNotes;
+    private readonly DeliveryChallanQueryService _challans;
 
     public SalesInvoiceDocumentService(
         IAppDbContext db,
@@ -71,8 +91,12 @@ public sealed class SalesInvoiceDocumentService
         ISecretStore secrets,
         IAuditWriter events,
         IBarcodeRenderer barcodes,
-        ISalesDocumentRenderer renderer)
+        ISalesDocumentRenderer renderer,
+        CreditNoteQueryService creditNotes,
+        DeliveryChallanQueryService challans)
     {
+        _creditNotes = creditNotes;
+        _challans = challans;
         _db = db;
         _request = request;
         _invoices = invoices;
@@ -109,6 +133,91 @@ public sealed class SalesInvoiceDocumentService
         return new SalesDocumentFile(
             _renderer.Render(model, format ?? settings.InvoiceTemplate),
             invoice.Number.Replace('/', '-') + ".pdf");
+    }
+
+    /// <summary>
+    /// The credit note as a printed document (TS-033 step 1): the model of the invoice with the note's lines and totals, titled "Credit
+    /// Note" and "Against invoice N dated D", with no QR code, bank details or transport.
+    /// </summary>
+    public async Task<SalesDocumentFile> GetCreditNotePdfAsync(Guid creditNoteId, InvoiceTemplate? format, CancellationToken cancellationToken)
+    {
+        var companyId = _request.CompanyId ?? throw new ForbiddenException();
+        var note = await _creditNotes.GetAsync(creditNoteId, cancellationToken);
+        var invoice = await _invoices.GetAsync(note.SalesInvoiceId, cancellationToken);
+        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? new CompanySettings();
+        var company = await _db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, cancellationToken);
+        var lines = note.Lines.Select(l =>
+        {
+            var line = invoice.Lines.Single(x => x.Id == l.SalesInvoiceLineId);
+            return line with
+            {
+                Quantity = l.Quantity,
+                Rate = Math.Round(l.Taxable / l.Quantity, 4, MidpointRounding.AwayFromZero),
+                Discount = 0,
+                Taxable = l.Taxable,
+                Tax = l.Tax,
+                LineTotal = l.Taxable + l.Tax.CgstAmount + l.Tax.SgstAmount + l.Tax.IgstAmount,
+                ReturnedQty = 0,
+            };
+        }).ToList();
+        var printed = invoice with
+        {
+            Number = note.Number,
+            InvoiceDate = note.NoteDate,
+            Status = SalesInvoiceStatus.Issued,
+            InvoiceType = note.InvoiceType,
+            GrandTotal = note.GrandTotal,
+            Lines = lines,
+            Charges = [],
+            TaxableTotal = note.TaxableTotal,
+            CgstTotal = note.CgstTotal,
+            SgstTotal = note.SgstTotal,
+            IgstTotal = note.IgstTotal,
+            ChargesTotal = 0,
+            RoundOff = note.RoundOff,
+            AmountInWords = AmountInWords.Rupees(note.GrandTotal),
+            Notes = null,
+            Transport = new TransportDetailsDto(),
+            EInvoice = new EInvoiceDto(null, null, null),
+        };
+        var model = new SalesDocumentModel(printed)
+        {
+            FssaiLicence = settings.FssaiLicenceNumber,
+            Logo = company.LogoFileId is { } logoId ? await LogoAsync(logoId, cancellationToken) : null,
+            CreditNote = new CreditNoteHeading(invoice.Number, invoice.InvoiceDate, note.Reason),
+        };
+        return new SalesDocumentFile(_renderer.Render(model, format ?? settings.InvoiceTemplate), note.Number.Replace('/', '-') + ".pdf");
+    }
+
+    /// <summary>The delivery challan as a printed document (TS-033 step 4): no tax columns, the purpose, "Not a tax invoice".</summary>
+    public async Task<SalesDocumentFile> GetChallanPdfAsync(Guid deliveryChallanId, InvoiceTemplate? format, CancellationToken cancellationToken)
+    {
+        var companyId = _request.CompanyId ?? throw new ForbiddenException();
+        var challan = await _challans.GetAsync(deliveryChallanId, cancellationToken);
+        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? new CompanySettings();
+        var company = await _db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, cancellationToken);
+        var seller = new SalesPartyDto(company.Name)
+        {
+            Gstin = company.Gstin,
+            Mobile = company.ContactPhone,
+            Email = company.ContactEmail,
+            Address = string.Join(", ", new[] { company.AddressLine1, company.AddressLine2, company.City, company.Pincode }.Where(p => !string.IsNullOrEmpty(p))),
+            StateCode = company.StateCode,
+            StateName = GstStates.All.FirstOrDefault(s => s.Code == company.StateCode)?.Name,
+        };
+        var consignee = new SalesPartyDto(challan.ConsigneeName) { Address = challan.ConsigneeAddress };
+        if (challan.CustomerId is { } customerId
+            && await _db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken) is { } customer)
+        {
+            consignee = consignee with { Gstin = customer.Gstin, Mobile = customer.Mobile, StateCode = customer.StateCode, StateName = GstStates.All.FirstOrDefault(s => s.Code == customer.StateCode)?.Name };
+        }
+
+        var model = new ChallanDocumentModel(challan, seller, consignee)
+        {
+            FssaiLicence = settings.FssaiLicenceNumber,
+            Logo = company.LogoFileId is { } logoId ? await LogoAsync(logoId, cancellationToken) : null,
+        };
+        return new SalesDocumentFile(_renderer.RenderChallan(model, format ?? settings.InvoiceTemplate), challan.Number.Replace('/', '-') + ".pdf");
     }
 
     private async Task<byte[]?> LogoAsync(Guid fileId, CancellationToken cancellationToken)
@@ -164,8 +273,8 @@ public sealed class SalesInvoiceDocumentService
 
     private byte[]? UpiQr(string? upiId, string companyName, SalesInvoiceDto invoice)
     {
-        // shortcut(BE-086): the amount due is the grand total while there are no receipts; upgrade with WB-2.2.3 to the outstanding amount.
-        var due = invoice.GrandTotal;
+        // The amount due is what is still outstanding after the receipts (a paid cash bill has no QR).
+        var due = invoice.Outstanding ?? invoice.GrandTotal;
         if (upiId is null || invoice.Status == SalesInvoiceStatus.Cancelled || due <= 0)
         {
             return null;

@@ -52,14 +52,17 @@ public sealed class SalesInvoiceQueryService
             rows = rows.Where(i => i.InvoiceDate <= to);
         }
 
-        // shortcut(BE-085): nothing is paid before receipts exist; upgrade with WB-2.2.3 to use the outstanding amount for open and paid.
         rows = (query.Status?.TrimToNull() ?? "all") switch
         {
             "all" => rows,
             "issued" => rows.Where(i => i.Status == SalesInvoiceStatus.Issued),
             "cancelled" => rows.Where(i => i.Status == SalesInvoiceStatus.Cancelled),
-            "open" => rows.Where(i => i.Status == SalesInvoiceStatus.Issued && i.GrandTotal > 0),
-            "paid" => rows.Where(i => i.Status == SalesInvoiceStatus.Issued && i.GrandTotal <= 0),
+            "open" => rows.Where(i => i.Status == SalesInvoiceStatus.Issued
+                && i.GrandTotal > (_db.ReceiptAllocations.Where(a => a.SalesInvoiceId == i.Id).Sum(a => (decimal?)a.Amount) ?? 0)
+                    + (_db.CreditNotes.Where(n => n.SalesInvoiceId == i.Id).Sum(n => (decimal?)n.GrandTotal) ?? 0)),
+            "paid" => rows.Where(i => i.Status == SalesInvoiceStatus.Issued
+                && i.GrandTotal <= (_db.ReceiptAllocations.Where(a => a.SalesInvoiceId == i.Id).Sum(a => (decimal?)a.Amount) ?? 0)
+                    + (_db.CreditNotes.Where(n => n.SalesInvoiceId == i.Id).Sum(n => (decimal?)n.GrandTotal) ?? 0)),
             _ => throw new ValidationFailedException("status", "status must be one of: all, issued, cancelled, open, paid."),
         };
 
@@ -81,11 +84,14 @@ public sealed class SalesInvoiceQueryService
         };
         var total = await rows.LongCountAsync(cancellationToken);
         var invoices = await ordered.Skip(page.Skip).Take(page.PageSize).ToListAsync(cancellationToken);
+        var allocated = await ReceivableBalances.AllocatedAsync(_db, [.. invoices.Select(i => i.Id)], cancellationToken);
+        var credited = await ReceivableBalances.CreditedAsync(_db, [.. invoices.Select(i => i.Id)], cancellationToken);
         return PageResult<SalesInvoiceSummaryDto>.From(
             [.. invoices.Select(i => new SalesInvoiceSummaryDto(
                 i.Id, i.Number, i.InvoiceDate, i.BillType, i.InvoiceType, i.Status, i.BuyerName, i.GrandTotal, i.Version)
             {
                 CustomerId = i.CustomerId,
+                Outstanding = OutstandingOf(i, allocated.GetValueOrDefault(i.Id), credited.GetValueOrDefault(i.Id)),
                 DueDate = i.DueDate,
                 Source = i.Source,
             })],
@@ -100,6 +106,10 @@ public sealed class SalesInvoiceQueryService
         return await ToDtoAsync(invoice, cancellationToken);
     }
 
+    /// <summary>What the invoice still owes; a cancelled invoice owes nothing.</summary>
+    private static decimal OutstandingOf(SalesInvoice invoice, decimal allocated, decimal credited) =>
+        invoice.Status == SalesInvoiceStatus.Cancelled ? 0 : CustomerBalance.InvoiceOutstanding(invoice.GrandTotal, allocated, credited);
+
     internal static LineTaxDto Tax(SalesAmount a) =>
         new(a.IgstRate, a.CgstRate, a.SgstRate, a.Amounts.Cgst, a.Amounts.Sgst, a.Amounts.Igst);
 
@@ -111,6 +121,18 @@ public sealed class SalesInvoiceQueryService
             .ToListAsync(cancellationToken);
         // The seller's GSTIN and state are the invoice's own; name, address and contact are the company's of today.
         var company = await _db.Companies.AsNoTracking().FirstAsync(c => c.Id == invoice.CompanyId, cancellationToken);
+        // The receipts of a cancelled invoice are void with it, so they are not shown as paid.
+        List<SalesReceiptRefDto> receipts = invoice.Status == SalesInvoiceStatus.Cancelled
+            ? []
+            : await (from a in _db.ReceiptAllocations.AsNoTracking()
+                     join r in _db.CustomerReceipts.AsNoTracking() on a.CustomerReceiptId equals r.Id
+                     where a.SalesInvoiceId == invoice.Id
+                     orderby r.ReceivedOn, a.AllocatedAt, a.Id
+                     select new SalesReceiptRefDto(r.Id, r.Number, a.Amount, r.Mode, r.ReceivedOn)).ToListAsync(cancellationToken);
+        var paid = receipts.Sum(r => r.Amount);
+        var creditNotes = await _db.CreditNotes.AsNoTracking().Where(n => n.SalesInvoiceId == invoice.Id).OrderBy(n => n.NoteDate).ThenBy(n => n.Id)
+            .Select(n => new SalesCreditNoteRefDto(n.Id, n.Number, n.GrandTotal)).ToListAsync(cancellationToken);
+        var credited = creditNotes.Sum(n => n.GrandTotal);
 
         return new SalesInvoiceDto(
             invoice.Id, invoice.Number, invoice.InvoiceDate, invoice.BillType, invoice.InvoiceType, invoice.Status, invoice.BuyerName,
@@ -154,8 +176,13 @@ public sealed class SalesInvoiceQueryService
             invoice.CreatedAt)
         {
             CustomerId = invoice.CustomerId,
+            Outstanding = OutstandingOf(invoice, paid, credited),
             DueDate = invoice.DueDate,
             Source = invoice.Source,
+            PaidAmount = paid,
+            CreditNoteTotal = credited,
+            Receipts = receipts,
+            CreditNotes = creditNotes,
             ShipTo = invoice.ShipToStateCode is null
                 ? null
                 : new SalesPartyDto(invoice.BuyerName)

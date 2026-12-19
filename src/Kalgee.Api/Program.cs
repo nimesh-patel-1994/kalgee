@@ -194,6 +194,8 @@ app.MapPayables();
 app.MapCustomers();
 app.MapSales();
 app.MapSalesDocuments();
+app.MapReceivables();
+app.MapSalesReturns();
 app.MapSharedDocuments();
 app.MapBarcodes();
 app.MapCompanySetup();

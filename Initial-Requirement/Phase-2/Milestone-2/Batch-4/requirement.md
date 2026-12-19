@@ -1,6 +1,6 @@
 # WB-2.2.4: Returns, credit notes and delivery challans
 
-**Milestone:** MS-2.2 (Sales invoicing) | **Phase:** PH-2 | **Day:** 4 | **Status:** PLANNED | **Points planned:** 6 | **Budget:** 90% of the day
+**Milestone:** MS-2.2 (Sales invoicing) | **Phase:** PH-2 | **Day:** 4 | **Status:** DONE 2026-12-19 | **Points planned:** 6 | **Budget:** 90% of the day
 **Planned date:** 2026-12-22
 
 ## Goal
@@ -39,6 +39,10 @@ Docker running. `dotnet test Kalgee.sln --filter "Batch=WB-2.2.4"` runs at least
 
 ## Scope items
 TS-033; BE-091, BE-092, BE-093; UI-081, UI-082, UI-083; SEC-BE-026, SEC-BE-027, SEC-UI-011 (parts). Migration: `Ms22ReturnsAndChallans`.
+
+## Assumptions awaiting the CA
+
+- OQ-100 (CA) [ASSUMPTION]: each credit note is rounded to whole rupees on its own, like an invoice. After a full return in several notes this can leave up to 0.50 rupee of residue per note against the invoice, shown as a small outstanding amount or customer credit. Example: three lines of 100.40 make an invoice of 301 (301.20 rounded); three notes of 100.40 each round to 100, so 1 rupee stays on the invoice. Question for the CA: should the last return take the remainder of the invoice grand total (so the notes add up to the invoice exactly)? Built as per-note rounding until answered; taxable and tax of a line already add up exactly (the last quantity takes the remainder).
 
 ## Out of scope (moves to a later batch)
 - Sales debit notes, cash refunds (later); exhibition stall billing and stock transfer (PH-3, reuses the challan); the GST ledger and CA pack (WB-3.4.1 to WB-3.4.3); the turnover popups and switching the HSN check on (WB-3.4.1).

@@ -47,9 +47,16 @@ public sealed class CompanyPurger : ICompanyPurger
         "delete from purchase_orders where company_id = @company",
         // The sales invoices point at customers, products, stock rows and batches.
         "delete from invoice_share_links where company_id = @company",
+        "delete from receipt_allocations where company_id = @company",
+        "delete from customer_receipts where company_id = @company",
+        "delete from credit_note_lines where company_id = @company",
+        "delete from credit_notes where company_id = @company",
         "delete from sales_invoice_charges where company_id = @company",
         "delete from sales_invoice_lines where company_id = @company",
         "delete from sales_invoices where company_id = @company",
+        // The challan lines are pointed at by invoice lines, the challans by invoices: after them.
+        "delete from delivery_challan_lines where company_id = @company",
+        "delete from delivery_challans where company_id = @company",
         "delete from customers where company_id = @company",
         "delete from alerts where company_id = @company",
         "delete from price_history where company_id = @company",

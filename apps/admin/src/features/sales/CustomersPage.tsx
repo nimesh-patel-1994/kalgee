@@ -7,6 +7,7 @@ import { problemOf } from '@/features/auth/messages'
 import { useGstStatesQuery } from '@/features/platform-companies/api'
 import { DataTable, type Columns } from '@/shared/data-table'
 import { FilterSelect } from '@/shared/filter-select'
+import { formatMoney } from '@/shared/lib/format'
 import { PageHeader } from '@/shared/page-header'
 import { FIRST_PAGE, toPageParams } from '@/shared/paging'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
@@ -47,6 +48,8 @@ export default function CustomersPage() {
     { id: 'gstin', header: 'GSTIN', cell: ({ row }) => row.original.gstin },
     { id: 'state', header: 'State', cell: ({ row }) => states.data?.get(row.original.stateCode ?? '') ?? row.original.stateCode },
     { id: 'type', header: 'Type', cell: ({ row }) => CUSTOMER_TYPES.find(([code]) => code === row.original.customerType)?.[1] },
+    // Positive is owed by the customer; null until the server knows.
+    { id: 'balance', header: 'Balance', cell: ({ row }) => (row.original.balance == null ? '' : formatMoney(row.original.balance)) },
     { id: 'active', header: 'Status', cell: ({ row }) => <Badge variant={row.original.active ? 'secondary' : 'outline'}>{row.original.active ? 'Active' : 'Inactive'}</Badge> },
   ]
 

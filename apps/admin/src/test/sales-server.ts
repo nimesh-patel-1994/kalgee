@@ -1,4 +1,4 @@
-// Serves the WB-2.2.1 operations to the unit tests through MSW and records what was asked.
+// Serves the WB-2.2.1 to WB-2.2.4 operations to the unit tests through MSW and records what was asked.
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import { salesMock, salesStates } from './sales-fixtures'
@@ -6,9 +6,12 @@ import { server } from './server'
 
 type Schemas = components['schemas']
 
-export const salesGrants = (invoices: Schemas['Action'][] = ['view', 'create', 'edit'], customers: Schemas['Action'][] = ['view', 'create', 'edit']): Schemas['ModulePermission'][] => [
+export const salesGrants = (invoices: Schemas['Action'][] = ['view', 'create', 'edit'], customers: Schemas['Action'][] = ['view', 'create', 'edit'], receipts: Schemas['Action'][] = ['view', 'create'], returns: Schemas['Action'][] = ['view', 'create'], challanActions: Schemas['Action'][] = ['view', 'create', 'edit']): Schemas['ModulePermission'][] => [
   { module: 'sales_invoices', actions: invoices },
   { module: 'customers', actions: customers },
+  { module: 'customer_receipts', actions: receipts },
+  { module: 'sales_returns', actions: returns },
+  { module: 'delivery_challans', actions: challanActions },
 ]
 
 export function serveSales({ grants = salesGrants() }: { grants?: Schemas['ModulePermission'][] } = {}) {
@@ -19,7 +22,7 @@ export function serveSales({ grants = salesGrants() }: { grants?: Schemas['Modul
     http.get('*/v1/reference/gst-states', () =>
       HttpResponse.json({ page: 1, pageSize: 100, totalCount: 2, hasNextPage: false, items: Object.entries(salesStates).map(([code, name]) => ({ code, name })) } satisfies Schemas['PageGstState']),
     ),
-    http.all(/\/v1\/(customers|sales|sales-invoices)(\/|\?|$)/, async ({ request }) => {
+    http.all(/\/v1\/(customers|sales|sales-invoices|customer-receipts|receivables|credit-notes|delivery-challans)(\/|\?|$)/, async ({ request }) => {
       const url = new URL(request.url)
       const path = url.pathname.split('/v1/')[1] ?? ''
       const text = await request.text()
@@ -37,7 +40,12 @@ export function serveSales({ grants = salesGrants() }: { grants?: Schemas['Modul
     }),
   )
   /** A write made directly in the mock, to set a test up. */
-  const seed = (body: Schemas['SalesInvoiceCreate']) => mock.handle('POST', 'sales-invoices', new URLSearchParams(), body, null)!.body as Schemas['SalesInvoice']
+  // The stored invoice itself, so that a test may change it (a status, a date); a read adds what the receipts made of it.
+  const seed = (body: Schemas['SalesInvoiceCreate']) => {
+    const saved = mock.handle('POST', 'sales-invoices', new URLSearchParams(), body, null)!.body as Schemas['SalesInvoice']
+    return mock.invoices.find((invoice) => invoice.id === saved.id)!
+  }
+  const receipt = (body: Schemas['CustomerReceiptCreate']) => mock.handle('POST', 'customer-receipts', new URLSearchParams(), body, null)!.body as Schemas['CustomerReceipt']
   const posts = (call = 'POST /v1/sales-invoices') => calls.filter((c) => c.call === call)
-  return { ...mock, calls, seed, posts }
+  return { ...mock, calls, seed, receipt, posts }
 }

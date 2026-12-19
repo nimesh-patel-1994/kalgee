@@ -69,6 +69,9 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["/v1/customers/{customerId}"] = r => r.CustomerId,
         ["/v1/sales/products/{itemId}"] = r => r.StockItemId,
         ["/v1/sales-invoices/{salesInvoiceId}"] = r => r.SalesInvoiceId,
+        ["/v1/customer-receipts/{customerReceiptId}"] = r => r.CustomerReceiptId,
+        ["/v1/credit-notes/{creditNoteId}"] = r => r.CreditNoteId,
+        ["/v1/delivery-challans/{deliveryChallanId}"] = r => r.DeliveryChallanId,
         ["/v1/sales-invoices/{salesInvoiceId}/share-links/{shareLinkId}"] = r => r.ShareLinkId,
         ["/v1/unit-conversions/{conversionId}"] = r => r.ConversionId,
         ["/v1/units/{unitId}"] = r => r.UnitId,
@@ -97,6 +100,8 @@ public sealed class CrossTenantSuite : CompanyTestBase
         ["PUT /v1/purchase-orders/{purchaseOrderId}"] = r => new { supplierId = r.SupplierId, lines = new[] { new { stockItemId = r.LotItemId, quantity = 1, rate = 1, igstRate = 0 } }, version = 0 },
         ["POST /v1/goods-receipts/{goodsReceiptId}/photos"] = r => new { fileIds = new[] { r.ReceiptPhotoFileId } },
         ["PUT /v1/purchase-bills/{purchaseBillId}/attachment"] = r => new { fileId = r.BillFileId, version = 0 },
+        ["POST /v1/customer-receipts/{customerReceiptId}/allocations"] = r => new { allocations = new[] { new { salesInvoiceId = r.OpenInvoiceId, amount = 1 } } },
+        ["POST /v1/delivery-challans/{deliveryChallanId}/returns"] = r => new { lines = new[] { new { deliveryChallanLineId = r.DeliveryChallanLineId, quantity = 1 } } },
         ["POST /v1/supplier-payments/{supplierPaymentId}/allocations"] = r => new { allocations = new[] { new { purchaseBillId = r.PurchaseBillId, amount = 1 } } },
         ["POST /v1/purchase-orders/{purchaseOrderId}/submit"] = _ => new { version = 0 },
         ["POST /v1/purchase-orders/{purchaseOrderId}/approve"] = _ => new { version = 0 },
@@ -331,24 +336,61 @@ public sealed class CrossTenantSuite : CompanyTestBase
             Task.FromResult(Posting("/v1/sales-invoices", SaleBody(own.CustomerId, new { productId = other.ProductId, quantity = 1 })))),
         ["POST /v1/sales-invoices body:lines.batchId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
             Task.FromResult(Posting("/v1/sales-invoices", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, batchId = other.BatchId })))),
-        ["POST /v1/sales-invoices body:deliveryChallanId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
-            Task.FromResult(Posting("/v1/sales-invoices", new { billType = "cash", deliveryChallanId = other.SalesInvoiceId, lines = new[] { new { productId = own.ProductId, quantity = 1 } } })))
-        { NoControl = true },
-        ["POST /v1/sales-invoices body:lines.deliveryChallanLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
-            Task.FromResult(Posting("/v1/sales-invoices", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, deliveryChallanLineId = other.SalesInvoiceId }))))
-        { NoControl = true },
+        ["POST /v1/sales-invoices body:deliveryChallanId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices", new { billType = "cash", deliveryChallanId = other.DeliveryChallanId, lines = new[] { new { deliveryChallanLineId = own.DeliveryChallanLineId, quantity = 1 } } }))),
+        ["POST /v1/sales-invoices body:lines.deliveryChallanLineId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices", ChallanSale(own.DeliveryChallanId, other.DeliveryChallanLineId)))),
         ["POST /v1/sales-invoices/preview body:customerId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
             Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(other.CustomerId, new { productId = own.ProductId, quantity = 1 })))),
         ["POST /v1/sales-invoices/preview body:lines.productId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
             Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(own.CustomerId, new { productId = other.ProductId, quantity = 1 })))),
         ["POST /v1/sales-invoices/preview body:lines.batchId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
             Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, batchId = other.BatchId })))),
-        ["POST /v1/sales-invoices/preview body:deliveryChallanId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
-            Task.FromResult(Posting("/v1/sales-invoices/preview", new { billType = "cash", deliveryChallanId = other.SalesInvoiceId, lines = new[] { new { productId = own.ProductId, quantity = 1 } } })))
-        { NoControl = true },
-        ["POST /v1/sales-invoices/preview body:lines.deliveryChallanLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
-            Task.FromResult(Posting("/v1/sales-invoices/preview", SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, deliveryChallanLineId = other.SalesInvoiceId }))))
-        { NoControl = true },
+        ["POST /v1/sales-invoices/preview body:deliveryChallanId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices/preview", new { billType = "cash", deliveryChallanId = other.DeliveryChallanId, lines = new[] { new { deliveryChallanLineId = own.DeliveryChallanLineId, quantity = 1 } } }))),
+        ["POST /v1/sales-invoices/preview body:lines.deliveryChallanLineId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/sales-invoices/preview", ChallanSale(own.DeliveryChallanId, other.DeliveryChallanLineId)))),
+        // Credit notes, delivery challans and the tax summary (WB-2.2.4): the invoice, its lines, the customer, the products, the batches and the challan are the company's own.
+        ["GET /v1/credit-notes query:customerId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/credit-notes?customerId={other.CustomerId}"))),
+        ["GET /v1/credit-notes query:salesInvoiceId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/credit-notes?salesInvoiceId={other.ReturnInvoiceId}"))),
+        ["POST /v1/credit-notes body:salesInvoiceId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/credit-notes", CreditNoteBody(other.ReturnInvoiceId, own.ReturnInvoiceLineId)))),
+        ["POST /v1/credit-notes body:lines.salesInvoiceLineId"] = new(HttpStatusCode.BadRequest, (_, own, other) =>
+            Task.FromResult(Posting("/v1/credit-notes", CreditNoteBody(own.ReturnInvoiceId, other.ReturnInvoiceLineId)))),
+        ["POST /v1/delivery-challans body:customerId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/delivery-challans", ChallanBody(other.CustomerId, own.ProductId, null)))),
+        ["POST /v1/delivery-challans body:lines.productId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/delivery-challans", ChallanBody(own.CustomerId, other.ProductId, null)))),
+        ["POST /v1/delivery-challans body:lines.batchId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/delivery-challans", ChallanBody(own.CustomerId, own.ProductId, other.BatchId)))),
+        ["POST /v1/delivery-challans/{deliveryChallanId}/returns body:lines.deliveryChallanLineId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting($"/v1/delivery-challans/{own.DeliveryChallanId}/returns", new { lines = new[] { new { deliveryChallanLineId = other.DeliveryChallanLineId, quantity = 1 } } }))),
+        // Receipts and the offline sync (WB-2.2.3): the customer, the invoices and the products are the company's own. The sync answers 200
+        // with a result per item whatever it refuses, so the refusals of its items are asserted by BE-T-217.
+        ["GET /v1/customer-receipts query:customerId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/customer-receipts?customerId={other.CustomerId}"))),
+        ["GET /v1/customer-receipts query:salesInvoiceId"] = new(HttpStatusCode.OK, (_, _, other) =>
+            Task.FromResult(Get($"/v1/customer-receipts?salesInvoiceId={other.OpenInvoiceId}"))),
+        ["POST /v1/customer-receipts body:customerId"] = new(HttpStatusCode.NotFound, (_, _, other) =>
+            Task.FromResult(Posting("/v1/customer-receipts", CustomerReceiptBody(other.CustomerId)))),
+        ["POST /v1/customer-receipts body:allocations.salesInvoiceId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting("/v1/customer-receipts", CustomerReceiptBody(own.CustomerId, other.OpenInvoiceId)))),
+        ["POST /v1/customer-receipts/{customerReceiptId}/allocations body:allocations.salesInvoiceId"] = new(HttpStatusCode.NotFound, (_, own, other) =>
+            Task.FromResult(Posting($"/v1/customer-receipts/{own.CustomerReceiptId}/allocations", new { allocations = new[] { new { salesInvoiceId = other.OpenInvoiceId, amount = 1 } } }))),
+        ["POST /v1/sync/sales-invoices body:items.clientId"] = new(HttpStatusCode.OK, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/sync/sales-invoices", SyncBody(other.SyncClientId, new { billType = "cash", lines = new[] { new { productId = own.ProductId, quantity = 1 } } })))),
+        ["POST /v1/sync/sales-invoices body:items.invoice.customerId"] = new(HttpStatusCode.OK, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/sync/sales-invoices", SyncBody(Guid.NewGuid(), SaleBody(other.CustomerId, new { productId = own.ProductId, quantity = 1 }))))),
+        ["POST /v1/sync/sales-invoices body:items.invoice.lines.productId"] = new(HttpStatusCode.OK, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/sync/sales-invoices", SyncBody(Guid.NewGuid(), SaleBody(own.CustomerId, new { productId = other.ProductId, quantity = 1 }))))),
+        ["POST /v1/sync/sales-invoices body:items.invoice.lines.batchId"] = new(HttpStatusCode.OK, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/sync/sales-invoices", SyncBody(Guid.NewGuid(), SaleBody(own.CustomerId, new { productId = own.ProductId, quantity = 1, batchId = other.BatchId }))))),
+        ["POST /v1/sync/sales-invoices body:items.invoice.deliveryChallanId"] = new(HttpStatusCode.OK, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/sync/sales-invoices", SyncBody(Guid.NewGuid(), new { billType = "cash", deliveryChallanId = other.DeliveryChallanId, lines = new[] { new { deliveryChallanLineId = own.DeliveryChallanLineId, quantity = 1 } } })))),
+        ["POST /v1/sync/sales-invoices body:items.invoice.lines.deliveryChallanLineId"] = new(HttpStatusCode.OK, (_, own, other) =>
+            Task.FromResult(Send(HttpMethod.Post, "/v1/sync/sales-invoices", SyncBody(Guid.NewGuid(), ChallanSale(own.DeliveryChallanId, other.DeliveryChallanLineId))))),
         ["GET /v1/supplier-payments query:supplierId"] = new(HttpStatusCode.OK, (_, _, other) =>
             Task.FromResult(Get($"/v1/supplier-payments?supplierId={other.SupplierId}"))),
         ["POST /v1/supplier-payments body:supplierId"] = new(HttpStatusCode.NotFound, (_, _, other) =>
@@ -394,7 +436,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     [
         "/v1/audit-log", "/v1/auth/sessions", "/v1/brands", "/v1/categories", "/v1/suppliers", "/v1/tax/rate-changes", "/v1/company/profile", "/v1/company/subscription", "/v1/company/subscription/invoices", "/v1/me", "/v1/notifications",
         "/v1/products", "/v1/roles", "/v1/staff", "/v1/unit-conversions", "/v1/units", "/v1/stock/adjustments", "/v1/approvals", "/v1/purchase-orders", "/v1/goods-receipts", "/v1/purchase-bills",
-        "/v1/debit-notes", "/v1/supplier-payments", "/v1/payables/ageing",
+        "/v1/debit-notes", "/v1/supplier-payments", "/v1/payables/ageing", "/v1/customer-receipts", "/v1/receivables/ageing", "/v1/credit-notes", "/v1/delivery-challans",
         "/v1/customers", "/v1/sales-invoices", "/v1/sales/products",
         "/v1/raw-materials", "/v1/packing-items", "/v1/labels", "/v1/alerts", "/v1/stock/wastage", "/v1/stock/expiry", "/v1/stock/valuation",
     ];
@@ -403,7 +445,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     /// Reads without a route parameter that need a query: the cases of <see cref="ForeignIds"/> cover the unit conversion, and
     /// <see cref="ReadsWithoutAnId_NeverShowAnotherCompany"/> reads the stock list with its required <c>itemType</c>.
     /// </summary>
-    private static readonly HashSet<string> QueryOnlyReads = ["/v1/units/convert", StockItems];
+    private static readonly HashSet<string> QueryOnlyReads = ["/v1/units/convert", StockItems, "/v1/sales/tax-summary"];
 
     private const string StockItems = "/v1/stock/items";
 
@@ -413,7 +455,7 @@ public sealed class CrossTenantSuite : CompanyTestBase
     /// </summary>
     private static readonly HashSet<string> ReferenceReads =
         ["/health", "/v1/announcements/active", "/v1/company/master-configuration", "/v1/company/settings", "/v1/me/notification-preferences", "/v1/me/permissions", "/v1/modules", "/v1/notifications/unread-count", "/v1/reference/gst-states",
-            "/v1/company/tax-defaults", "/v1/products/defaults", "/v1/reference/compliance-profiles", SeededList, "/v1/tax/rates", "/v1/tax/systems"];
+            "/v1/company/tax-defaults", "/v1/sales/turnover", "/v1/products/defaults", "/v1/reference/compliance-profiles", SeededList, "/v1/tax/rates", "/v1/tax/systems"];
 
     public CrossTenantSuite(PostgresFixture postgres)
         : base(postgres)
@@ -953,6 +995,24 @@ public sealed class CrossTenantSuite : CompanyTestBase
         using var saleRequest = Posting("/v1/sales-invoices", SaleBody(customerId, new { productId, quantity = 1 }));
         var salesInvoiceId = (await ExpectAsync(admin.SendAsync(saleRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
+        // An invoice on credit with 1 of a receipt set against it and the rest of the receipt an advance, and one queued offline invoice.
+        using var creditRequest = Posting("/v1/sales-invoices", new { billType = "credit", customerId, lines = new[] { new { productId, quantity = 1 } } });
+        var openInvoiceId = (await ExpectAsync(admin.SendAsync(creditRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        using var customerReceiptRequest = Posting("/v1/customer-receipts", CustomerReceiptBody(customerId, openInvoiceId));
+        var customerReceiptId = (await ExpectAsync(admin.SendAsync(customerReceiptRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        // An invoice of 2 units with a credit note of 1, and a challan of 2 units.
+        using var returnInvoiceRequest = Posting("/v1/sales-invoices", SaleBody(customerId, new { productId, quantity = 2 }));
+        var returnInvoice = await ExpectAsync(admin.SendAsync(returnInvoiceRequest), HttpStatusCode.Created);
+        var returnInvoiceId = returnInvoice.GetProperty("id").GetGuid();
+        var returnInvoiceLineId = returnInvoice.GetProperty("lines")[0].GetProperty("id").GetGuid();
+        using var creditNoteRequest = Posting("/v1/credit-notes", CreditNoteBody(returnInvoiceId, returnInvoiceLineId));
+        var creditNoteId = (await ExpectAsync(admin.SendAsync(creditNoteRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        using var challanRequest = Posting("/v1/delivery-challans", ChallanBody(customerId, productId, null));
+        var challan = await ExpectAsync(admin.SendAsync(challanRequest), HttpStatusCode.Created);
+        var syncClientId = Guid.NewGuid();
+        using var syncRequest = Send(HttpMethod.Post, "/v1/sync/sales-invoices", SyncBody(syncClientId, new { billType = "cash", lines = new[] { new { productId, quantity = 1 } } }));
+        Assert.Equal("accepted", (await ExpectAsync(admin.SendAsync(syncRequest), HttpStatusCode.OK)).GetProperty("results")[0].GetProperty("result").GetString());
+
         using var shareRequest = Posting($"/v1/sales-invoices/{salesInvoiceId}/share-links", new { channel = "link" });
         var shareLinkId = (await ExpectAsync(admin.SendAsync(shareRequest), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
@@ -985,6 +1045,14 @@ public sealed class CrossTenantSuite : CompanyTestBase
             ApprovalId = approvalId,
             CustomerId = customerId,
             SalesInvoiceId = salesInvoiceId,
+            OpenInvoiceId = openInvoiceId,
+            CustomerReceiptId = customerReceiptId,
+            ReturnInvoiceId = returnInvoiceId,
+            ReturnInvoiceLineId = returnInvoiceLineId,
+            CreditNoteId = creditNoteId,
+            DeliveryChallanId = challan.GetProperty("id").GetGuid(),
+            DeliveryChallanLineId = challan.GetProperty("lines")[0].GetProperty("id").GetGuid(),
+            SyncClientId = syncClientId,
             ShareLinkId = shareLinkId,
         };
         return (records, admin);
@@ -1012,8 +1080,39 @@ public sealed class CrossTenantSuite : CompanyTestBase
     /// <summary>One unit of a bill line returned to the supplier.</summary>
     private static int PageSizeOf(string path) => path == "/v1/sales/products" ? 25 : 100;
 
+    /// <summary>A receipt of 10 from the customer, with 1 set against the invoice when one is named.</summary>
+    private static object CustomerReceiptBody(Guid customerId, Guid? salesInvoiceId = null) => new
+    {
+        customerId,
+        amount = 10,
+        mode = "cash",
+        allocations = salesInvoiceId is { } id ? (object)new[] { new { salesInvoiceId = id, amount = 1 } } : Array.Empty<object>(),
+    };
+
+    /// <summary>One queued offline invoice; the device time is near the fake clock of the suite.</summary>
+    private static object SyncBody(Guid clientId, object invoice) =>
+        new { items = new[] { new { kind = "sales-invoice", clientId, deviceCreatedAt = "2026-11-15T09:30:00Z", invoice } } };
+
     private static object SaleBody(Guid customerId, object line) =>
         new { billType = "cash", customerId, lines = new[] { line }, charges = new[] { new { label = "Packing", amount = 1, igstRate = 0 } } };
+
+    /// <summary>A bill of one unit of a challan line, the challan and the line given.</summary>
+    private static object ChallanSale(Guid deliveryChallanId, Guid deliveryChallanLineId) =>
+        new { billType = "cash", deliveryChallanId, lines = new[] { new { deliveryChallanLineId, quantity = 1 } } };
+
+    private static object CreditNoteBody(Guid salesInvoiceId, Guid salesInvoiceLineId) => new
+    {
+        salesInvoiceId,
+        reason = "Cross-tenant check",
+        lines = new[] { new { salesInvoiceLineId, quantity = 1 } },
+    };
+
+    private static object ChallanBody(Guid customerId, Guid productId, Guid? batchId) => new
+    {
+        purpose = "on-approval",
+        customerId,
+        lines = new[] { new { productId, quantity = 1, batchId } },
+    };
 
     private static object ReturnBody(Guid purchaseBillId, Guid purchaseBillLineId) => new
     {
@@ -1358,6 +1457,22 @@ public sealed class CrossTenantSuite : CompanyTestBase
         public Guid CustomerId { get; init; }
 
         public Guid SalesInvoiceId { get; init; }
+
+        public Guid OpenInvoiceId { get; init; }
+
+        public Guid CustomerReceiptId { get; init; }
+
+        public Guid ReturnInvoiceId { get; init; }
+
+        public Guid ReturnInvoiceLineId { get; init; }
+
+        public Guid CreditNoteId { get; init; }
+
+        public Guid DeliveryChallanId { get; init; }
+
+        public Guid DeliveryChallanLineId { get; init; }
+
+        public Guid SyncClientId { get; init; }
 
         public Guid ShareLinkId { get; init; }
     }

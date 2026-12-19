@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { formatDay, formatMoney, formatQuantity } from '@/shared/lib/format'
 import { gstinError } from '@/shared/lib/gstin'
 import type { BillType, InvoiceType, SalesInvoiceCreate, SellableProduct } from './api'
+import type { PaymentMode } from './receipts-api'
 import { GSTIN_MESSAGE, MOBILE, MOBILE_MESSAGE } from './customer-values'
 
 export const BILL_TYPES: [BillType, string][] = [
@@ -68,6 +69,9 @@ export const invoiceSchema = (today: string) =>
   z
     .object({
       billType: z.string(),
+      // Cash bills only: the mode and reference of the automatic receipt (WB-2.2.3).
+      payMode: z.string(),
+      payReference: z.string().trim().max(40, 'Use up to 40 characters.'),
       invoiceDate: z.string().min(1, 'Enter the date.').refine((value) => !value || value >= FIRST_DATE, 'The date cannot be before 1 July 2017.').refine((value) => value <= today, 'The date cannot be in the future.'),
       customerId: z.string(),
       walkInName: z.string().trim().max(120, 'Use up to 120 characters.'),
@@ -96,6 +100,8 @@ export type LineValues = InvoiceValues['lines'][number]
 
 export const emptyInvoice = (today: string): InvoiceValues => ({
   billType: 'cash',
+  payMode: 'cash',
+  payReference: '',
   invoiceDate: today,
   customerId: '',
   walkInName: '',
@@ -162,6 +168,8 @@ export function toInvoiceBody(values: InvoiceValues, gstin: string, dateChosen: 
     })),
     ...(values.charges.length > 0 && { charges: values.charges.map((charge) => ({ label: charge.label.trim(), amount: Number(charge.amount), igstRate: Number(charge.igstRate) })) }),
     ...(Object.values(transport).some(Boolean) && { transport }),
+    // Sent only when it is not the default (cash, no reference): the server then takes cash.
+    ...(values.billType === 'cash' && (values.payMode !== 'cash' || values.payReference.trim()) && { payment: { mode: values.payMode as PaymentMode, reference: values.payReference.trim() || null } }),
   }
 }
 
@@ -179,6 +187,9 @@ export function previewBody(values: InvoiceValues, gstin: string, today: string,
     {
       ...values,
       charges: values.charges.filter((charge) => chargeSchema.safeParse(charge).success),
+      // The figures do not depend on how it is paid.
+      payMode: 'cash',
+      payReference: '',
       walkInName: '',
       walkInMobile: '',
       buyerGstin: gstinError(values.buyerGstin) === null ? values.buyerGstin : '',

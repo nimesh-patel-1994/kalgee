@@ -5,6 +5,14 @@
 > of truth for scope.
 
 
+## 2026-12-19 12:00 - WB-2.2.3 and WB-2.2.4 DONE (replaces the notes below)
+
+- Branch `feature/ms-2.2-sales`; the 2.2.3 and 2.2.4 work is uncommitted (2.2.1 and 2.2.2 are committed as 2c853a5).
+- WB-2.2.2 stays ACTIVE until the CA reviews the invoice layout (`docs/test-results/samples/WB-2.2.2/`) and OQ-86; then mark DONE and add its calibration row.
+- CA questions: OQ-65 to OQ-100 in the Batch-1 and Batch-4 requirement files.
+- Developer: run `docs/demo/MS-2.1.md` then `docs/demo/MS-2.2.md`; `start.cmd` then `smoke.cmd`.
+- Next: WB-2.2.5 (integration: journey J-10, sample seed data, accessibility, demo script).
+
 ## 2026-12-17 22:00 - WB-2.2.1 DONE, WB-2.2.2 built and tested (replaces the usage-limit note below)
 
 - Branch `feature/ms-2.2-sales`; nothing committed on it yet.

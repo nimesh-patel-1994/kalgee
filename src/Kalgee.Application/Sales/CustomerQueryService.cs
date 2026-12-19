@@ -43,8 +43,13 @@ public sealed class CustomerQueryService
         return PageResult<CustomerDto>.From([.. rows.Select(ToDto)], page, total);
     }
 
-    public async Task<CustomerDto> GetAsync(Guid customerId, CancellationToken cancellationToken) =>
-        ToDto(await _db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken) ?? throw new NotFoundException());
+    /// <summary>The customer with what is receivable from them (positive) or their credit (negative), TS-032 step 4.</summary>
+    public async Task<CustomerDto> GetAsync(Guid customerId, CancellationToken cancellationToken)
+    {
+        var customer = await _db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken) ?? throw new NotFoundException();
+        var balances = await ReceivableBalances.ReceivablesAsync(_db, [customer.Id], cancellationToken);
+        return ToDto(customer) with { Balance = balances.GetValueOrDefault(customer.Id) };
+    }
 
     internal static CustomerDto ToDto(Customer c)
     {

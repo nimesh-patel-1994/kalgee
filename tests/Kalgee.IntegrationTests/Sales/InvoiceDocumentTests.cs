@@ -133,7 +133,8 @@ public sealed class InvoiceDocumentTests : SalesTestBase
     {
         var admin = await AsAsync(AshaId);
         var goods = await GoodsAsync(admin, "PDF-3", Held("B1", 50));
-        var invoice = await InvoicedAsync(admin, Bill(Line(goods.ProductId, 2)));
+        // A bill on credit: the QR asks for what is still outstanding (a paid cash bill has none).
+        var invoice = await InvoicedAsync(admin, CreditBill(IdOf(await CustomerAsync(admin)), Line(goods.ProductId, 2)));
         var id = IdOf(invoice);
 
         await SetLogoAsync(admin, Picture(120, 60));

@@ -37,14 +37,25 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
     public byte[] Render(SalesDocumentModel model, InvoiceTemplate format)
     {
         ArgumentNullException.ThrowIfNull(model);
-        var logo = Picture(model.Logo);
+        return Layout(model.Logo, format, logo => A4(model, logo), (logo, height) => Roll(model, logo, height));
+    }
+
+    public byte[] RenderChallan(ChallanDocumentModel model, InvoiceTemplate format)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return Layout(model.Logo, format, logo => ChallanA4(model, logo), (logo, height) => ChallanRoll(model, logo, height));
+    }
+
+    private static byte[] Layout(byte[]? logoBytes, InvoiceTemplate format, Func<LogoPicture?, Document> a4, Func<LogoPicture?, double, Document> roll)
+    {
+        var logo = Picture(logoBytes);
         if (format != InvoiceTemplate.Thermal)
         {
-            return Save(Draw(A4(model, logo)));
+            return Save(Draw(a4(logo)));
         }
 
         // A roll is as long as its content: laid out once on a very long page, then again at the height it used.
-        var measured = Draw(Roll(model, logo, MeasureHeightMm));
+        var measured = Draw(roll(logo, MeasureHeightMm));
         if (measured.DocumentRenderer!.FormattedDocument!.PageCount > 1)
         {
             return Save(measured);
@@ -52,7 +63,7 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
 
         var bottom = measured.DocumentRenderer.GetRenderInfoFromPage(1)!
             .Max(info => info.LayoutInfo.ContentArea.Y!.Point + info.LayoutInfo.ContentArea.Height!.Point);
-        return Save(Draw(Roll(model, logo, Unit.FromPoint(bottom).Millimeter + RollMarginMm + 2)));
+        return Save(Draw(roll(logo, Unit.FromPoint(bottom).Millimeter + RollMarginMm + 2)));
     }
 
     private static PdfDocumentRenderer Draw(Document document)
@@ -69,10 +80,10 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
         return stream.ToArray();
     }
 
-    private static Document NewDocument(SalesInvoiceDto invoice, double fontSize)
+    private static Document NewDocument(string title, double fontSize)
     {
         var document = new Document();
-        document.Info.Title = "Tax invoice " + invoice.Number;
+        document.Info.Title = title;
         var normal = document.Styles[StyleNames.Normal]!;
         normal.Font.Name = EmbeddedFontResolver.Family;
         normal.Font.Size = fontSize;
@@ -83,7 +94,7 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
     {
         var invoice = model.Invoice;
         var inter = invoice.SupplyType == SupplyType.InterState;
-        var document = NewDocument(invoice, 8.5);
+        var document = NewDocument(DocumentTitle(model), 8.5);
         var section = document.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
         section.PageSetup.LeftMargin = Unit.FromCentimeter(1.2);
@@ -92,7 +103,7 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
         section.PageSetup.BottomMargin = Unit.FromCentimeter(1.2);
 
         Logo(section.AddParagraph(), logo, 80, 40);
-        var title = section.AddParagraph(Title(invoice));
+        var title = section.AddParagraph(Title(model));
         title.Format.Font.Size = 15;
         title.Format.Font.Bold = true;
         section.AddParagraph("Original for recipient").Format.SpaceAfter = Unit.FromPoint(6);
@@ -102,7 +113,7 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
         head.AddColumn(Unit.FromCentimeter(9.3));
         var row = head.AddRow();
         Fill(row.Cells[0].Elements, Seller(model));
-        Fill(row.Cells[1].Elements, Heading(invoice));
+        Fill(row.Cells[1].Elements, Heading(model));
         row = head.AddRow();
         row.TopPadding = Unit.FromPoint(6);
         Fill(row.Cells[0].Elements, Party("Billed to", invoice.Buyer));
@@ -176,7 +187,7 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
     {
         var invoice = model.Invoice;
         var inter = invoice.SupplyType == SupplyType.InterState;
-        var document = NewDocument(invoice, 7.5);
+        var document = NewDocument(DocumentTitle(model), 7.5);
         var section = document.AddSection();
         section.PageSetup.PageWidth = Unit.FromMillimeter(RollWidthMm);
         section.PageSetup.PageHeight = Unit.FromMillimeter(heightMm);
@@ -186,13 +197,13 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
         section.PageSetup.BottomMargin = Unit.FromMillimeter(RollMarginMm);
 
         Logo(section.AddParagraph(), logo, RollTextMm, 20);
-        var title = section.AddParagraph(Title(invoice));
+        var title = section.AddParagraph(Title(model));
         title.Format.Font.Size = 10;
         title.Format.Font.Bold = true;
         section.AddParagraph("Original for recipient");
         Fill(section, Seller(model));
         Rule(section);
-        Fill(section, Heading(invoice));
+        Fill(section, Heading(model));
         Rule(section);
         Fill(section, Party("Billed to", invoice.Buyer));
         if (invoice.ShipTo is { } shipTo)
@@ -248,8 +259,150 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
         return document;
     }
 
-    private static string Title(SalesInvoiceDto invoice) =>
-        invoice.Status == SalesInvoiceStatus.Cancelled ? "Tax Invoice – Cancelled" : "Tax Invoice";
+    private static string Title(SalesDocumentModel model) =>
+        model.CreditNote is not null ? "Credit Note"
+        : model.Invoice.Status == SalesInvoiceStatus.Cancelled ? "Tax Invoice – Cancelled"
+        : "Tax Invoice";
+
+    private static string DocumentTitle(SalesDocumentModel model) => (model.CreditNote is null ? "Tax invoice " : "Credit note ") + model.Invoice.Number;
+
+    private static Document ChallanA4(ChallanDocumentModel model, LogoPicture? logo)
+    {
+        var challan = model.Challan;
+        var document = NewDocument("Delivery challan " + challan.Number, 8.5);
+        var section = document.AddSection();
+        section.PageSetup.PageFormat = PageFormat.A4;
+        section.PageSetup.LeftMargin = Unit.FromCentimeter(1.2);
+        section.PageSetup.RightMargin = Unit.FromCentimeter(1.2);
+        section.PageSetup.TopMargin = Unit.FromCentimeter(1.2);
+        section.PageSetup.BottomMargin = Unit.FromCentimeter(1.2);
+
+        Logo(section.AddParagraph(), logo, 80, 40);
+        var title = section.AddParagraph("Delivery Challan");
+        title.Format.Font.Size = 15;
+        title.Format.Font.Bold = true;
+        section.AddParagraph("Not a tax invoice").Format.SpaceAfter = Unit.FromPoint(6);
+
+        var head = section.AddTable();
+        head.AddColumn(Unit.FromCentimeter(9.3));
+        head.AddColumn(Unit.FromCentimeter(9.3));
+        var row = head.AddRow();
+        Fill(row.Cells[0].Elements, ChallanSeller(model));
+        Fill(row.Cells[1].Elements, ChallanHeading(challan));
+        row = head.AddRow();
+        row.TopPadding = Unit.FromPoint(6);
+        Fill(row.Cells[0].Elements, Party("Sent to", model.Consignee));
+
+        Gap(section);
+        var lines = Grid(section, 0.8, 6.2, 3.4, 2.4, 2.8, 3.0);
+        Row(lines, true, 3, "#", "Item", "Batch", "Qty", "Value rate", "Value");
+        lines.Rows[0].HeadingFormat = true;
+        var no = 0;
+        foreach (var line in challan.Lines)
+        {
+            Row(
+                lines,
+                false,
+                3,
+                (++no).ToString(CultureInfo.InvariantCulture),
+                line.ItemName,
+                $"{line.BatchNumber}, exp. {Date(line.ExpiryDate)}",
+                $"{Number(line.Quantity)} {line.UnitCode}",
+                Amount(line.Rate),
+                Amount(SalesTotals.Gross(line.Quantity, line.Rate)));
+        }
+
+        Gap(section);
+        var totals = Grid(section, 6, 3);
+        Row(totals, false, 1, "Value of goods (INR, for information)", Amount(challan.ValueTotal));
+        totals.Rows[totals.Rows.Count - 1].Format.Font.Bold = true;
+        Gap(section);
+        Fill(section, ChallanClosing(challan));
+        var signature = section.AddParagraph("For the seller\n\n\nAuthorised signatory");
+        signature.Format.Alignment = ParagraphAlignment.Right;
+        signature.Format.SpaceBefore = Unit.FromPoint(8);
+        return document;
+    }
+
+    private static Document ChallanRoll(ChallanDocumentModel model, LogoPicture? logo, double heightMm)
+    {
+        var challan = model.Challan;
+        var document = NewDocument("Delivery challan " + challan.Number, 7.5);
+        var section = document.AddSection();
+        section.PageSetup.PageWidth = Unit.FromMillimeter(RollWidthMm);
+        section.PageSetup.PageHeight = Unit.FromMillimeter(heightMm);
+        section.PageSetup.LeftMargin = Unit.FromMillimeter(RollMarginMm);
+        section.PageSetup.RightMargin = Unit.FromMillimeter(RollMarginMm);
+        section.PageSetup.TopMargin = Unit.FromMillimeter(RollMarginMm);
+        section.PageSetup.BottomMargin = Unit.FromMillimeter(RollMarginMm);
+
+        Logo(section.AddParagraph(), logo, RollTextMm, 20);
+        var title = section.AddParagraph("Delivery Challan");
+        title.Format.Font.Size = 10;
+        title.Format.Font.Bold = true;
+        section.AddParagraph("Not a tax invoice");
+        Fill(section, ChallanSeller(model));
+        Rule(section);
+        Fill(section, ChallanHeading(challan));
+        Rule(section);
+        Fill(section, Party("Sent to", model.Consignee));
+        Rule(section);
+        var no = 0;
+        foreach (var line in challan.Lines)
+        {
+            Fill(
+                section,
+                [
+                    $"{(++no).ToString(CultureInfo.InvariantCulture)}. {line.ItemName}",
+                    $"Batch {line.BatchNumber}, exp. {Date(line.ExpiryDate)}",
+                    $"{Number(line.Quantity)} {line.UnitCode} x {Amount(line.Rate)} = {Amount(SalesTotals.Gross(line.Quantity, line.Rate))}",
+                ]);
+        }
+
+        Rule(section);
+        section.AddParagraph($"Value of goods (INR, for information): {Amount(challan.ValueTotal)}").Format.Font.Bold = true;
+        Fill(section, ChallanClosing(challan));
+        var signature = section.AddParagraph("For the seller\n\n\nAuthorised signatory");
+        signature.Format.Alignment = ParagraphAlignment.Right;
+        signature.Format.SpaceBefore = Unit.FromPoint(8);
+        return document;
+    }
+
+    private static List<string> ChallanSeller(ChallanDocumentModel model)
+    {
+        var lines = Party(null, model.Seller);
+        if (model.FssaiLicence is { Length: > 0 } licence)
+        {
+            lines.Add($"FSSAI licence: {licence}");
+        }
+
+        return lines;
+    }
+
+    private static List<string> ChallanHeading(DeliveryChallanDto challan) =>
+    [
+        $"Challan number: {challan.Number}",
+        $"Challan date: {Date(challan.ChallanDate)}",
+        $"Purpose: {PurposeName(challan.Purpose)}",
+    ];
+
+    private static List<string> ChallanClosing(DeliveryChallanDto challan)
+    {
+        var lines = new List<string> { "Goods sent for the purpose above, not sold. They are invoiced when sold and the rest is returned." };
+        if (challan.Notes is { Length: > 0 } notes)
+        {
+            lines.Add($"Notes: {notes}");
+        }
+
+        return lines;
+    }
+
+    private static string PurposeName(ChallanPurpose purpose) => purpose switch
+    {
+        ChallanPurpose.OnApproval => "On approval",
+        ChallanPurpose.Exhibition => "Exhibition",
+        _ => "Other",
+    };
 
     private static List<string> Seller(SalesDocumentModel model)
     {
@@ -262,8 +415,23 @@ public sealed class SalesDocumentPdfRenderer : ISalesDocumentRenderer
         return lines;
     }
 
-    private static List<string> Heading(SalesInvoiceDto invoice)
+    private static List<string> Heading(SalesDocumentModel model)
     {
+        var invoice = model.Invoice;
+        if (model.CreditNote is { } note)
+        {
+            return
+            [
+                $"Credit note number: {invoice.Number}",
+                $"Credit note date: {Date(invoice.InvoiceDate)}",
+                $"Against invoice {note.AgainstNumber} dated {Date(note.AgainstDate)}",
+                $"Place of supply: {invoice.PlaceOfSupplyStateName} ({invoice.PlaceOfSupplyStateCode})",
+                $"Supply: {(invoice.SupplyType == SupplyType.InterState ? "Inter-state (IGST)" : "Within the state (CGST and SGST)")}",
+                $"Invoice type: {invoice.InvoiceType.ToString().ToUpperInvariant()}",
+                $"Reason: {note.Reason}",
+            ];
+        }
+
         var lines = new List<string>
         {
             $"Invoice number: {invoice.Number}",

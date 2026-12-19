@@ -15,6 +15,8 @@ public abstract class SalesTestBase : StockTestBase
     protected const string Preview = "/v1/sales-invoices/preview";
     protected const string Customers = "/v1/customers";
     protected const string Sellable = "/v1/sales/products";
+    protected const string Receipts = "/v1/customer-receipts";
+    protected const string SyncUrl = "/v1/sync/sales-invoices";
 
     protected SalesTestBase(PostgresFixture postgres)
         : base(postgres)
@@ -78,6 +80,44 @@ public abstract class SalesTestBase : StockTestBase
         await ExpectAsync(
             admin.PostAsJsonAsync(Customers, new { name, stateCode = gstin is null ? state : null, gstin, paymentTermsDays = termsDays }),
             HttpStatusCode.Created);
+
+    /// <summary>A bill on credit to a customer.</summary>
+    protected static Dictionary<string, object?> CreditBill(Guid customerId, params object[] lines) =>
+        With(With(Bill(lines), "billType", "credit"), "customerId", customerId);
+
+    protected static Task<HttpResponseMessage> ReceiveAsync(HttpClient client, Guid customerId, decimal amount, string mode = "upi", params (Guid Invoice, decimal Amount)[] allocations) =>
+        SendWithKeyAsync(
+            client,
+            Receipts,
+            new { customerId, amount, mode, reference = "REF-1", allocations = allocations.Select(a => new { salesInvoiceId = a.Invoice, amount = a.Amount }) },
+            Guid.NewGuid());
+
+    protected static Task<JsonElement> ReceivedAsync(HttpClient client, Guid customerId, decimal amount, string mode = "upi", params (Guid Invoice, decimal Amount)[] allocations) =>
+        ExpectAsync(ReceiveAsync(client, customerId, amount, mode, allocations), HttpStatusCode.Created);
+
+    protected static Task<HttpResponseMessage> SettleAsync(HttpClient client, JsonElement receipt, params (Guid Invoice, decimal Amount)[] allocations) =>
+        SendWithKeyAsync(
+            client,
+            $"{Receipts}/{IdOf(receipt)}/allocations",
+            new { allocations = allocations.Select(a => new { salesInvoiceId = a.Invoice, amount = a.Amount }) },
+            Guid.NewGuid());
+
+    /// <summary>Requests released together; their responses (disposed by the caller).</summary>
+    protected static async Task<HttpResponseMessage[]> TogetherAsync(Func<int, Task<HttpResponseMessage>> send, int count = 2)
+    {
+        using var barrier = new Barrier(count);
+        return await Task.WhenAll(Enumerable.Range(0, count).Select(n => Task.Run(() =>
+        {
+            barrier.SignalAndWait();
+            return send(n);
+        })));
+    }
+
+    protected static Task<HttpResponseMessage> SyncAsync(HttpClient client, params object[] items) =>
+        client.PostAsJsonAsync(SyncUrl, new { deviceLabel = "Test phone", items });
+
+    protected static object Queued(Guid clientId, object invoice, DateTimeOffset deviceCreatedAt, string? provisionalNumber = null, string kind = "sales-invoice") =>
+        new { kind, clientId, provisionalNumber, deviceCreatedAt, invoice };
 
     protected static string Gstin(string state) => TestCompanies.Gstin(state, "ABCDE1234F");
 

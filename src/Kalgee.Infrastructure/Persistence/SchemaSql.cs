@@ -301,6 +301,20 @@ public static class SchemaSql
         grant select, delete on customers, sales_invoices, sales_invoice_lines, sales_invoice_charges to kalgee_purge;
         """;
 
+    /// <summary>
+    /// Receipts and allocations (TS-032): the allocations of receipts are append-only for the application role (SEC-BE-027), and the
+    /// purge role may read and delete the two new tables (offboarding).
+    /// </summary>
+    public const string Receivables = """
+        revoke update, delete, truncate on receipt_allocations from kalgee_app;
+        grant select, delete on customer_receipts, receipt_allocations to kalgee_purge;
+        """;
+
+    /// <summary>Credit notes and delivery challans (TS-033): the purge role may read and delete the four new tables (offboarding).</summary>
+    public const string ReturnsAndChallans = """
+        grant select, delete on credit_notes, credit_note_lines, delivery_challans, delivery_challan_lines to kalgee_purge;
+        """;
+
     /// <summary>Invoice documents (TS-031): the purge role gets the share links.</summary>
     public const string InvoiceDocuments = """
         grant select, delete on invoice_share_links to kalgee_purge;

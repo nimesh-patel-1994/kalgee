@@ -9,7 +9,7 @@
 // Run (from apps/admin, with the throwaway database, Mailpit and `npm run dev -- --port 5183` up):
 //   npx playwright test -c playwright.live.config.ts sales.live.spec.ts --project=chrome
 import { spawn, type ChildProcess } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
@@ -222,8 +222,8 @@ const BUYER_EMAIL = `buyer-${RUN}@verify.example.test`
 const BUYER_MOBILE = '9876500000'
 const OFFICE = 'office@verify.example.test'
 
-test('@WB-2.2.1 @WB-2.2.2 walk-in cash bill and a B2B credit invoice (live)', async ({ browser }) => {
-  test.setTimeout(12 * 60_000)
+test('@WB-2.2.1 @WB-2.2.2 @WB-2.2.3 walk-in cash bill, a B2B credit invoice, payments and receivables (live)', async ({ browser }) => {
+  test.setTimeout(25 * 60_000)
   const adminEmail = mail('meera')
   const adminPhrase = phrase()
   await startApi()
@@ -238,7 +238,7 @@ test('@WB-2.2.1 @WB-2.2.2 walk-in cash bill and a B2B credit invoice (live)', as
   const monthly = owner.page.getByRole('group', { name: 'Monthly' })
   await monthly.getByLabel('Price (INR)').fill('999')
   await monthly.getByLabel('Staff limit').fill('5')
-  for (const module of ['Categories', 'Units', 'Tax', 'Products', 'Stock', 'Customers', 'Sales invoices']) {
+  for (const module of ['Categories', 'Units', 'Tax', 'Products', 'Stock', 'Customers', 'Sales invoices', 'Customer receipts']) {
     await monthly.getByRole('checkbox', { name: module, exact: true }).click()
   }
   await owner.page.getByRole('button', { name: 'Create plan' }).click()
@@ -556,6 +556,254 @@ test('@WB-2.2.1 @WB-2.2.2 walk-in cash bill and a B2B credit invoice (live)', as
   await page.getByRole('link', { name: CUSTOMER }).click()
   await heading(page, CUSTOMER)
   await scan(page, 'customer form')
+  const customerId = new URL(page.url()).pathname.split('/').pop()!
+  expect(customerId).toMatch(/^[0-9a-f-]{36}$/)
+
+  // ---- WB-2.2.3: payments and receivables. Stock now: 13 (EARLY 3, LATE 10). Prices: 100 each, 12 % GST. ----
+  const figure = (term: string) => page.getByText(term, { exact: true }).locator('xpath=following-sibling::dd[1]')
+  const rct = (n: number) => `RCT/${year}/${String(n).padStart(5, '0')}`
+  const creditInvoice = async (units: number, expectedNumber: string, expectedTotal: string) => {
+    await newInvoice()
+    await choose(page, 'Bill type', 'Credit')
+    await page.getByLabel('Customer', { exact: true }).fill('Sahyadri')
+    await page.getByRole('list', { name: 'Matching customers' }).getByRole('button', { name: /Sahyadri Traders/ }).click()
+    await scanBarcode(page)
+    await page.getByLabel('Quantity (pcs)').fill(String(units))
+    await expect(preview.getByText(expectedTotal).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Save invoice' }).click()
+    await heading(page, expectedNumber)
+    await expect(figure('Outstanding')).toHaveText(expectedTotal)
+    return new URL(page.url()).pathname
+  }
+  const token = async () => {
+    const seen = page.waitForRequest((r) => new URL(r.url()).pathname.startsWith('/v1/') && Boolean(r.headers().authorization))
+    await page.reload()
+    return (await seen).headers().authorization!.replace(/^Bearer /, '')
+  }
+  type Reply = { status: number; body: any } // eslint-disable-line @typescript-eslint/no-explicit-any
+  const callApi = async (bearer: string, method: string, path: string, body?: unknown): Promise<Reply> => {
+    const response = await fetch(`${API}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json', 'x-forwarded-for': `10.72.${process.pid % 200}.${++address}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const text = await response.text()
+    return { status: response.status, body: text ? JSON.parse(text) : undefined }
+  }
+
+  // Payment terms of 30 days, so an invoice is due 30 days after its date.
+  await page.getByRole('tab', { name: 'Details' }).click()
+  await page.getByLabel('Payment terms (days)').fill('30')
+  await page.getByRole('button', { name: 'Save customer' }).click()
+  await heading(page, 'Customers')
+  await page.goto(`/sales/customers/${customerId}`)
+  await expect(page.getByLabel('Payment terms (days)')).toHaveValue('30')
+
+  // Invoice A: 5 units = 500.00 + 12 % IGST 60.00 = 560.00 on credit.
+  const invoiceA = await creditInvoice(5, number(3), '₹560.00')
+  await expect(page.getByText('Record payment')).toBeVisible()
+  await scan(page, 'credit invoice, nothing paid')
+
+  // A part payment of 200.00 by UPI, set against it from the invoice view: 360.00 is left.
+  await page.getByRole('link', { name: 'Record payment' }).click()
+  await expect(page.getByRole('combobox', { name: 'Customer' })).toContainText(CUSTOMER)
+  await page.getByLabel(/^Amount \(₹\)/).fill('200')
+  await choose(page, 'Mode', 'UPI')
+  await page.getByLabel('Reference', { exact: true }).fill('UPI-REF-200')
+  await page.getByLabel(`Amount for ${number(3)}`).fill('200')
+  await expect(page.getByText('Nothing left over')).toBeVisible()
+  await scan(page, 'payment form with an allocation')
+  await page.getByRole('button', { name: 'Save payment' }).click()
+  const receiptUpi = new URL(page.url()).pathname
+  await heading(page, rct(2))
+  await scan(page, 'payment with an allocation')
+  await page.goto(invoiceA)
+  await expect(figure('Outstanding')).toHaveText('₹360.00')
+  await expect(page.getByRole('table', { name: 'Receipts' })).toContainText('UPI')
+  await expect(page.getByRole('table', { name: 'Receipts' })).toContainText('₹200.00')
+  await scan(page, 'invoice with a part payment')
+  // A payment has been set against it: it cannot be cancelled.
+  await page.getByRole('button', { name: 'Cancel invoice' }).click()
+  const refuseDialog = page.getByRole('dialog', { name: 'Cancel this invoice?' })
+  await refuseDialog.getByLabel('Reason').fill('Should be refused')
+  await refuseDialog.getByRole('button', { name: 'Cancel invoice' }).click()
+  await expect(refuseDialog.getByText('A receipt has been set against the invoice, so it cannot be cancelled.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(refuseDialog).toHaveCount(0)
+  await expect(figure('Outstanding')).toHaveText('₹360.00')
+
+  // Invoice B: 2 units = 200.00 + 24.00 = 224.00. An advance of 500.00 by bank transfer, then B is settled from it.
+  const invoiceB = await creditInvoice(2, number(4), '₹224.00')
+  await page.goto('/sales/receipts?record=1&customerId=' + customerId)
+  await page.getByLabel(/^Amount \(₹\)/).fill('500')
+  await choose(page, 'Mode', 'Bank')
+  await page.getByLabel('Reference', { exact: true }).fill('NEFT-500')
+  await expect(page.getByText('Advance after saving: ₹500.00 (estimate)')).toBeVisible()
+  await page.getByRole('button', { name: 'Save payment' }).click()
+  await heading(page, rct(3))
+  await expect(figure('Advance')).toHaveText('₹500.00')
+  await page.getByLabel(`Amount for ${number(4)}`).fill('224')
+  await page.getByRole('button', { name: 'Settle invoices from advance' }).click()
+  await expect(page.getByText('Advance available: ₹276.00.')).toBeVisible()
+  await expect(figure('Advance')).toHaveText('₹276.00')
+  await expect(figure('Set against invoices')).toHaveText('₹224.00')
+  await scan(page, 'advance after settling')
+  await page.goto(invoiceB)
+  await expect(figure('Outstanding')).toHaveText('₹0.00')
+  await page.goto(invoiceA)
+  await expect(figure('Outstanding')).toHaveText('₹360.00')
+
+  // A cash bill paid in cash records its own receipt (nothing outstanding) and is cancelled from its screen on the same day.
+  await newInvoice()
+  await scanBarcode(page)
+  await expect(preview.getByText('₹112.00').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Save invoice' }).click()
+  await heading(page, number(5))
+  await expect(figure('Outstanding')).toHaveText('₹0.00')
+  await expect(page.getByRole('table', { name: 'Receipts' })).toContainText('Cash')
+  await expect(page.getByRole('table', { name: 'Receipts' })).toContainText('₹112.00')
+  const cashBill = new URL(page.url()).pathname
+  await onHand(/^5\b/) // 13 - 5 - 2 - 1
+  await page.goto(cashBill)
+  await page.getByRole('button', { name: 'Cancel invoice' }).click()
+  const cancelDialog = page.getByRole('dialog', { name: 'Cancel this invoice?' })
+  await cancelDialog.getByLabel('Reason').fill('Customer changed mind')
+  await cancelDialog.getByRole('button', { name: 'Cancel invoice' }).click()
+  await expect(page.getByText('Reason: Customer changed mind')).toBeVisible()
+  await onHand(/^6\b/)
+
+  await open(page, 'Customer payments')
+  const cashReceipt = page.getByRole('row', { name: new RegExp(rct(4).replaceAll('/', '\\/')) })
+  await expect(cashReceipt).toContainText('Void')
+  await scan(page, 'payment list with a void receipt')
+
+  // The ledger of Sahyadri Traders: A 560.00 and B 224.00 billed (the cancelled INV 2 shows 0), UPI 200.00 and bank 500.00 received.
+  await page.goto(`/sales/customers/${customerId}?tab=ledger`)
+  const ledger = page.getByRole('table', { name: 'Customer ledger' })
+  await expect(ledger).toContainText('UPI')
+  await expect(ledger).toContainText('Bank')
+  await expect(ledger).toContainText('Cancelled')
+  await expect(figure('Closing balance')).toHaveText('₹84.00')
+  await scan(page, 'customer ledger')
+  await open(page, 'Receivable ageing')
+  await expect(page.getByRole('table', { name: 'Totals of all customers' }).getByRole('row', { name: /^Totals/ })).toContainText('₹84.00')
+  await scan(page, 'receivable ageing')
+
+  // Turnover without GST: INV 1 200.00 (B2C), A 500.00 and B 200.00 (B2B); the two cancelled bills do not count.
+  await open(page, 'Sales invoices')
+  const turnover = page.getByRole('region', { name: 'Turnover' })
+  const turn = (term: string) => turnover.getByText(term, { exact: true }).locator('xpath=following-sibling::dd[1]')
+  await expect(turn('B2B')).toHaveText('₹700.00')
+  await expect(turn('B2C')).toHaveText('₹200.00')
+  await expect(turn('Total')).toHaveText('₹900.00')
+  await turnover.getByRole('button', { name: 'Show months' }).click()
+  await scan(page, 'invoice list with the turnover')
+  await expect(page.getByRole('table', { name: 'Sales invoices' }).getByRole('row', { name: new RegExp(`${number(3).replaceAll('/', '\\/')}`) })).toContainText('₹360.00')
+
+  // ---- The API: balances, ageing by days past due, and the offline sync upload. ----
+  const bearer = await token()
+  const found = await callApi(bearer, 'GET', '/v1/products?q=' + encodeURIComponent(PRODUCT))
+  const productId = (found.body.items as { id: string; name: string }[]).find((p) => p.name === PRODUCT)!.id
+  const ledgerApi = await callApi(bearer, 'GET', `/v1/customers/${customerId}/ledger`)
+  expect(ledgerApi.status).toBe(200)
+  expect([ledgerApi.body.openingBalance, ledgerApi.body.closingBalance]).toEqual([0, 84])
+  const rows = ledgerApi.body.items as { documentType: string; number: string; mode: string | null; debit: number; credit: number; balance: number }[]
+  expect(rows.map((r) => [r.documentType, r.number, r.mode, r.debit, r.credit, r.balance])).toEqual([
+    ['invoice', number(2), null, 0, 0, 0],
+    ['invoice', number(3), null, 560, 0, 560],
+    ['receipt', rct(2), 'upi', 0, 200, 360],
+    ['invoice', number(4), null, 224, 0, 584],
+    ['receipt', rct(3), 'bank', 0, 500, 84],
+  ])
+
+  const ageing = async (asOf?: string) => {
+    const reply = await callApi(bearer, 'GET', `/v1/receivables/ageing${asOf ? `?asOf=${asOf}` : ''}`)
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200)
+    const row = (reply.body.items as { customerId: string }[]).find((i) => i.customerId === customerId)
+    return { row, totals: reply.body.totals as Record<string, unknown> }
+  }
+  const bucket = (row: Record<string, unknown> | undefined) => [row?.notDue, row?.days1To30, row?.days31To60, row?.days61To90, row?.over90, row?.unallocatedCredit, row?.net]
+  // A is due 30 days after today. Seen from later dates the same 360.00 moves from "not due" to the age buckets.
+  expect(bucket((await ageing()).row)).toEqual([360, 0, 0, 0, 0, 276, 84])
+  expect(bucket((await ageing(inDays(30))).row)).toEqual([360, 0, 0, 0, 0, 276, 84]) // due today: not overdue yet
+  expect(bucket((await ageing(inDays(40))).row)).toEqual([0, 360, 0, 0, 0, 276, 84]) // 10 days overdue
+  expect(bucket((await ageing(inDays(75))).row)).toEqual([0, 0, 360, 0, 0, 276, 84]) // 45 days overdue
+  expect(bucket((await ageing(inDays(100))).row)).toEqual([0, 0, 0, 360, 0, 276, 84]) // 70 days
+  expect(bucket((await ageing(inDays(130))).row)).toEqual([0, 0, 0, 0, 360, 276, 84]) // 100 days
+  expect(bucket((await ageing()).totals)).toEqual([360, 0, 0, 0, 0, 276, 84])
+
+  // The sync upload: four invoices in one request (stock: 6 left). The device time of the first is 3 days old.
+  const sold = (units: number) => ({ billType: 'cash', walkIn: { name: 'Sync walk-in' }, lines: [{ productId, quantity: units }], payment: { mode: 'cash' } })
+  const id = () => randomUUID()
+  const [c1, c2, c3, c6] = [id(), id(), id(), id()]
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
+  const item = (clientId: string, deviceCreatedAt: string, units: number) => ({ kind: 'sales-invoice', clientId, provisionalNumber: `DEV-${clientId.slice(0, 4)}`, deviceCreatedAt, invoice: sold(units) })
+  const device1 = ago(3 * 86_400_000)
+  const first = await callApi(bearer, 'POST', '/v1/sync/sales-invoices', {
+    deviceLabel: 'Verify phone',
+    items: [item(c1, device1, 2), item(c2, ago(3_600_000), 3), item(c3, ago(60_000), 5), item(c1, device1, 2)],
+  })
+  expect(first.status, JSON.stringify(first.body)).toBe(200)
+  const r = first.body.results as { clientId: string; result: string; salesInvoiceId: string | null; number: string | null; code: string | null; deviceCreatedAt: string | null; createdAt: string | null }[]
+  expect(r.map((x) => [x.clientId, x.result]), JSON.stringify(first.body)).toEqual([[c1, 'accepted'], [c2, 'accepted'], [c3, 'conflict'], [c1, 'accepted']])
+  expect(r[0]!.number).toBe(number(6))
+  expect(r[1]!.number).toBe(number(7))
+  expect(r[2]!.code).toBe('insufficient-stock')
+  expect(r[2]!.number).toBeNull()
+  // The same queued invoice twice in one upload is one invoice: both answers name it.
+  expect(r[3]).toMatchObject({ salesInvoiceId: r[0]!.salesInvoiceId, number: r[0]!.number })
+  expect(new Date(r[0]!.deviceCreatedAt!).getTime()).toBe(new Date(device1).getTime())
+  expect(new Date(r[0]!.createdAt!).getTime()).toBeGreaterThan(Date.now() - 120_000)
+
+  // A later upload: the first again (replay), a device time 10 days old and one 10 minutes ahead are refused.
+  const second = await callApi(bearer, 'POST', '/v1/sync/sales-invoices', {
+    items: [item(c1, device1, 2), item(id(), ago(10 * 86_400_000), 1), item(id(), new Date(Date.now() + 600_000).toISOString(), 1)],
+  })
+  expect(second.status, JSON.stringify(second.body)).toBe(200)
+  const r2 = second.body.results as { result: string; salesInvoiceId: string | null; number: string | null; code: string | null }[]
+  expect(r2.map((x) => x.result)).toEqual(['accepted', 'rejected', 'rejected'])
+  expect(r2[0]).toMatchObject({ salesInvoiceId: r[0]!.salesInvoiceId, number: number(6) })
+  expect(r2[1]!.code).toBe('device-time-out-of-range')
+  expect(r2[2]!.code).toBe('device-time-out-of-range')
+  // The refused attempts used no numbers; two requests for the last unit at once leave one invoice.
+  const [x, y] = await Promise.all([0, 1].map(() => callApi(bearer, 'POST', '/v1/sync/sales-invoices', { items: [item(c6, ago(1000), 1)] })))
+  const outcomes = [x!, y!].map((o) => (o.body.results as { result: string; code: string | null; number: string | null }[])[0]!)
+  expect(outcomes.filter((o) => o.result === 'accepted').map((o) => o.number)).not.toHaveLength(0)
+  const settled = await callApi(bearer, 'POST', '/v1/sync/sales-invoices', { items: [item(c6, ago(1000), 1)] })
+  expect((settled.body.results as { result: string; number: string }[])[0]).toMatchObject({ result: 'accepted', number: number(8) })
+
+  // Exactly the accepted invoices exist: INV 1 to 8, and the listing holds each number once.
+  const listed = await callApi(bearer, 'GET', '/v1/sales-invoices?pageSize=100')
+  const numbers = (listed.body.items as { number: string; source: string }[]).map((i) => i.number).sort()
+  expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(number))
+  expect((listed.body.items as { number: string; source: string }[]).filter((i) => i.source === 'sync').map((i) => i.number).sort()).toEqual([number(6), number(7), number(8)])
+  const view = await callApi(bearer, 'GET', `/v1/sales-invoices/${r[0]!.salesInvoiceId}`)
+  expect(new Date(view.body.deviceCreatedAt).getTime()).toBe(new Date(device1).getTime())
+  expect(view.body.createdAt).not.toBe(view.body.deviceCreatedAt)
+  expect(view.body.provisionalNumber).toBe(`DEV-${c1.slice(0, 4)}`)
+  expect([view.body.grandTotal, view.body.outstanding]).toEqual([224, 0])
+
+  // The accepted offline invoice on screen: both times. Stock is spent (6 - 2 - 3 - 1 = 0), the turnover has the three.
+  await page.goto(`/sales/invoices/${r[0]!.salesInvoiceId}`)
+  await heading(page, number(6))
+  await expect(page.getByText('Created on device')).toBeVisible()
+  await expect(page.getByText(`device reference DEV-${c1.slice(0, 4)}`)).toBeVisible()
+  await scan(page, 'invoice created on a device')
+  await onHand(/^0\b/)
+  await open(page, 'Sales invoices')
+  // B2C: 200 (INV 1) + 200 + 300 + 100 (the synced); B2B: 700.
+  await expect(turn('B2B')).toHaveText('₹700.00')
+  await expect(turn('B2C')).toHaveText('₹800.00')
+  await expect(turn('Total')).toHaveText('₹1,500.00')
+  const turnoverApi = await callApi(bearer, 'GET', '/v1/sales/turnover')
+  expect([turnoverApi.body.financialYear, turnoverApi.body.net.b2b, turnoverApi.body.net.b2c, turnoverApi.body.net.total]).toEqual([year, 700, 800, 1500])
+  expect(turnoverApi.body.creditNotes.total).toBe(0)
+  const monthTotal = (turnoverApi.body.months as { net: { total: number } }[]).reduce((sum, m) => sum + m.net.total, 0)
+  expect(monthTotal).toBe(1500)
+  // The ledger and the ageing of the customer did not move.
+  expect((await callApi(bearer, 'GET', `/v1/customers/${customerId}/ledger`)).body.closingBalance).toBe(84)
+  void receiptUpi
+
   await admin.context.close()
   expect(failures).toEqual([])
 })

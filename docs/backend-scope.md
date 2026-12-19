@@ -422,32 +422,32 @@ Every item follows TS-030 to TS-034 and the "Shared rules for MS-2.2" there (per
   - Operations: createInvoiceShareLink, listInvoiceShareLinks, revokeInvoiceShareLink, emailSalesInvoice, getSharedInvoice.
   - Files/modules expected: `Domain/Sales/InvoiceShareLink.cs`, `ShareMessage.cs` (pure: message ≤ 300, `wa.me` URL, `sms:` URI, encoding); `Application/Sales/InvoiceShareService.cs` (CSPRNG token, SHA-256 hash, `Share:PublicBaseUrl` option validated at start-up); `SharedInvoiceLookup` (`[AllowCrossTenantQuery("share token lookup by hash")]`, returns company and invoice id only, then the request runs in that tenant scope); `EmailTemplate.InvoiceShare` + sender name and reply-to in `SmtpEmailSender`; rate-limit policies `shared-document` (30/min per IP) and `invoice-email` (200/day per company); `SharedDocumentEndpoints.cs` (anonymous, security headers of TS-031 step 8).
   - Done when: BE-T-208 and BE-T-209 pass; BE-T-073 covers the token route (uniform 404 for another company's token is impossible by design: the token decides the tenant).
-- BE-088 [NEW 2026-12-17 09:00] @PH-2 @WB-2.2.3 Customer receipts with allocation, settle from advance, automatic receipt of a cash bill; migration `Ms22Receivables`
+- BE-088 [IMPLEMENTED 2026-12-18 20:00] @PH-2 @WB-2.2.3 Customer receipts with allocation, settle from advance, automatic receipt of a cash bill; migration `Ms22Receivables`
   - Implements: REQ-044, TS-032 (steps 1 to 4), OQ-80, OQ-92
   - Operations: createCustomerReceipt, listCustomerReceipts, getCustomerReceipt, allocateCustomerReceipt; createSalesInvoice (`payment`, cash bills); getSalesInvoice and listSalesInvoices gain outstanding, paid amount, receipts, `open`/`paid` filters; getCustomer gains `balance`.
   - Files/modules expected: `Domain/Sales/CustomerReceipt.cs`, `ReceiptAllocation.cs`, `CustomerBalance.cs` (pure); `Application/Sales/CustomerReceiptService.cs` (invoices locked in id order, then the receipt, then `RCT`); `SalesInvoiceService` cash-bill receipt after the `SI` number; migration `Ms22Receivables` (`receipt_allocations` revoke update/delete).
   - Done when: BE-T-210 (balances), BE-T-211, BE-T-212 and BE-T-213 pass.
-- BE-089 [NEW 2026-12-17 09:00] @PH-2 @WB-2.2.3 Customer ledger, receivable ageing and turnover
+- BE-089 [IMPLEMENTED 2026-12-18 20:00] @PH-2 @WB-2.2.3 Customer ledger, receivable ageing and turnover
   - Implements: REQ-044, REQ-086 (groundwork), TS-032 (steps 5 to 7), OQ-93, OQ-94
   - Operations: getCustomerLedger, getReceivableAgeing, getSalesTurnover.
   - Files/modules expected: `Domain/Sales/ReceivableAgeing.cs` (pure, buckets shared with `PayableAgeing`); `Application/Sales/CustomerLedgerService.cs` (TS-032.Q1, Q2), `SalesTurnoverService.cs` (TS-032.Q3).
   - Done when: BE-T-210 (ageing), BE-T-214 and BE-T-215 pass.
-- BE-090 [NEW 2026-12-17 09:00] @PH-2 @WB-2.2.3 Offline invoice sync endpoint
+- BE-090 [IMPLEMENTED 2026-12-18 20:00] @PH-2 @WB-2.2.3 Offline invoice sync endpoint
   - Implements: REQ-146, TS-032 (steps 8, 9), OQ-86, OQ-87
   - Operations: syncSalesInvoices; getSalesInvoice shows `deviceCreatedAt`, `source`, `provisionalNumber`.
   - Files/modules expected: `Domain/Sales/DeviceTimeRule.cs` (pure), `SyncItemResult.cs`; `Application/Sales/SalesSyncService.cs` (item by item, own transaction each, `clientId` replay through `ux_sales_invoices_company_client`, race loser reads the winner, 422 mapped to conflict or rejected); endpoint `SyncEndpoints.cs`.
   - Done when: BE-T-216 and BE-T-217 pass.
-- BE-091 [NEW 2026-12-17 09:00] @PH-2 @WB-2.2.4 Credit notes: stock back to the same batch, pro-rata reversal at stored rates, type inherited, PDF; migration `Ms22ReturnsAndChallans`
+- BE-091 [IMPLEMENTED 2026-12-19 12:00] @PH-2 @WB-2.2.4 Credit notes: stock back to the same batch, pro-rata reversal at stored rates, type inherited, PDF; migration `Ms22ReturnsAndChallans`
   - Implements: REQ-045, TS-033 (step 1), OQ-95
   - Operations: createCreditNote, listCreditNotes, getCreditNote, getCreditNotePdf.
   - Files/modules expected: `Domain/Sales/CreditNote.cs`, `CreditNoteLine.cs`, `CreditNoteReversal.cs` (pure, as `DebitNote`); `Application/Sales/CreditNoteService.cs` (invoice lock, `PostAsync(Return, IncreaseLine…)` for restocked lines, `SourceType = credit-note`, `CN` last); renderer variant; migration `Ms22ReturnsAndChallans` (all 2.2.4 tables and FKs).
   - Done when: BE-T-218, BE-T-219 and BE-T-220 pass.
-- BE-092 [NEW 2026-12-17 09:00] @PH-2 @WB-2.2.4 Delivery challans, invoice from a challan, return of unsold stock, PDF
+- BE-092 [IMPLEMENTED 2026-12-19 12:00] @PH-2 @WB-2.2.4 Delivery challans, invoice from a challan, return of unsold stock, PDF
   - Implements: REQ-088, TS-033 (steps 2 to 4), OQ-96
   - Operations: createDeliveryChallan, listDeliveryChallans, getDeliveryChallan, returnDeliveryChallanStock, getDeliveryChallanPdf; createSalesInvoice (`deliveryChallanId`, lines with `deliveryChallanLineId`, no stock posting).
   - Files/modules expected: `Domain/Sales/DeliveryChallan.cs`, `DeliveryChallanLine.cs`, `ChallanRules.cs` (pure); `Application/Sales/DeliveryChallanService.cs` (`Issue` with `SellableOn`, `SourceType = delivery-challan`; returns `IncreaseLine`, `SourceType = delivery-challan-return`); `SalesInvoiceService` challan path (challan row lock first).
   - Done when: BE-T-221 and BE-T-222 pass.
-- BE-093 [NEW 2026-12-17 09:00] @PH-2 @WB-2.2.4 B2B/B2C sales tax summary and the switched-off 6-digit HSN hook
+- BE-093 [IMPLEMENTED 2026-12-19 12:00] @PH-2 @WB-2.2.4 B2B/B2C sales tax summary and the switched-off 6-digit HSN hook
   - Implements: REQ-045, REQ-087 (hook only), TS-033 (steps 5, 6), OQ-97
   - Operations: getSalesTaxSummary.
   - Files/modules expected: `Application/Sales/SalesTaxSummaryService.cs` (TS-033.Q1); `Domain/Sales/HsnDigitsPolicy.cs` (pure); port `IHsnRequirement` + `NoSixDigitHsnRequirement` registered; called in invoice and challan creation.

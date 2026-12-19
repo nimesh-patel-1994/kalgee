@@ -77,6 +77,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Extra configuration; set before the first client is created.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
 
+    /// <summary>Test doubles for the services of the application, applied after its own registrations.</summary>
+    public List<Action<IServiceCollection>> ServiceOverrides { get; } = [];
+
     /// <summary>Holds back the processing of import jobs (see <see cref="InlineImportDispatcher"/>).</summary>
     public ImportSwitch Imports { get; } = new();
 
@@ -110,7 +113,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             .Append(SchemaSql.ImportGrants)
             .Append(SchemaSql.ProductIndexes).Append(SchemaSql.ProductGrants).Append(SchemaSql.StockEngine)
             .Append(SchemaSql.StockMasters).Append(SchemaSql.PurchaseOrders).Append(SchemaSql.GoodsReceiptGrants)
-            .Append(SchemaSql.PurchaseBills).Append(SchemaSql.PayablesAndReturns).Append(SchemaSql.Sales).Append(SchemaSql.InvoiceDocuments))
+            .Append(SchemaSql.PurchaseBills).Append(SchemaSql.PayablesAndReturns).Append(SchemaSql.Sales).Append(SchemaSql.InvoiceDocuments).Append(SchemaSql.Receivables).Append(SchemaSql.ReturnsAndChallans))
         {
             await owner.Database.ExecuteSqlRawAsync(sql);
         }
@@ -172,6 +175,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<IPaymentGateway>(Gateway);
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
+            foreach (var overrides in ServiceOverrides)
+            {
+                overrides(services);
+            }
+
             if (!KeepDatabaseSslGuard && services.SingleOrDefault(d => d.ImplementationType == typeof(DatabaseSslGuard)) is { } sslGuard)
             {
                 services.Remove(sslGuard);

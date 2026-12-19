@@ -1,4 +1,4 @@
-// UI-075: the company's sales invoices, newest first.
+// UI-075, UI-080: the company's sales invoices, newest first.
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { writeMessage } from '@/features/access/messages'
@@ -17,6 +17,7 @@ import { TextLink } from '@/shared/ui/text-link'
 import { useDebounced } from '@/shared/use-debounced'
 import { useEveryCustomerQuery, useInvoicesQuery, type InvoiceListParams, type SalesInvoiceSummary } from './api'
 import { StatusBadge, TypeBadge } from './InvoiceBadges'
+import { TurnoverCard } from './TurnoverCard'
 import { BILL_TYPES, billTypeLabel } from './invoice-values'
 
 const ALL = 'all'
@@ -30,6 +31,7 @@ const columns: Columns<SalesInvoiceSummary> = [
   { id: 'type', header: 'Type', cell: ({ row }) => <TypeBadge type={row.original.invoiceType} /> },
   { id: 'status', header: 'Status', cell: ({ row }) => <StatusBadge status={row.original.status} /> },
   { id: 'total', header: 'Total', cell: ({ row }) => formatMoney(row.original.grandTotal) },
+  { id: 'outstanding', header: 'Outstanding', cell: ({ row }) => (row.original.outstanding == null ? '' : formatMoney(row.original.outstanding)) },
   { id: 'due', header: 'Due date', cell: ({ row }) => row.original.dueDate && formatDay(row.original.dueDate) },
 ]
 
@@ -89,6 +91,7 @@ export default function SalesInvoicesPage() {
       <PageHeader title="Sales invoices" crumbs={[{ label: 'Home', to: '/' }, { label: 'Sales invoices' }]}>
         {(filtered || Boolean(list.data?.totalCount)) && newButton}
       </PageHeader>
+      <TurnoverCard />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         {input('q', 'Number or buyer', 'search')}
         {input('fromDate', 'From date', 'date')}
@@ -120,6 +123,8 @@ export default function SalesInvoicesPage() {
             [ALL, 'All statuses'],
             ['issued', 'Issued'],
             ['cancelled', 'Cancelled'],
+            ['open', 'Open'],
+            ['paid', 'Paid'],
           ]}
         />
       </div>

@@ -1,6 +1,6 @@
-// UI-077, UI-078: one saved invoice with the server's stored rates and amounts, its cancellation, PDF and sharing.
+// UI-077, UI-078, UI-079, UI-080, UI-081: one saved invoice with the server's stored rates and amounts, its cancellation, PDF and sharing, what was received, the goods returned and the device time of a synced one.
 import { Fragment, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { writeMessage } from '@/features/access/messages'
 import { usePermission } from '@/features/access/permissions'
 import { problemOf } from '@/features/auth/messages'
@@ -9,11 +9,14 @@ import { formatDateTime, formatDay, formatMoney, formatQuantity, formatUnitPrice
 import { PageHeader } from '@/shared/page-header'
 import { ErrorWithRetry, LoadingRows } from '@/shared/states'
 import { Button } from '@/shared/ui/button'
+import { TextLink } from '@/shared/ui/text-link'
 import { useInvoiceQuery, type SalesInvoice } from './api'
 import { CancelInvoiceDialog } from './CancelInvoiceDialog'
+import { CreditNoteForm } from './CreditNoteForm'
 import { StatusBadge, TypeBadge } from './InvoiceBadges'
 import { InvoicePrintMenu } from './InvoicePrintMenu'
 import { batchLabel, billTypeLabel } from './invoice-values'
+import { modeName } from './receipt-values'
 import { ShareInvoiceDialog } from './ShareInvoiceDialog'
 
 type Line = SalesInvoice['lines'][number]
@@ -32,14 +35,20 @@ function Party({ title, party }: { title: string; party: SalesInvoice['buyer'] }
   )
 }
 
-function InvoiceView({ invoice, onReload }: { invoice: SalesInvoice; onReload: () => void }) {
+function InvoiceView({ invoice, onReload }: { invoice: SalesInvoice; onReload: () => Promise<unknown> }) {
   const canCancel = usePermission('sales_invoices', 'edit')
   const [cancelling, setCancelling] = useState(false)
   const canShare = usePermission('sales_invoices', 'create')
+  const canReceive = usePermission('customer_receipts', 'create')
+  const canViewReceipts = usePermission('customer_receipts', 'view')
+  const canReturn = usePermission('sales_returns', 'create')
+  const canViewNotes = usePermission('sales_returns', 'view')
+  const [returning, setReturning] = useState(false)
+  const returnable = invoice.status === 'issued' && invoice.lines.some((line) => line.quantity - line.returnedQty > 0)
   const [sharing, setSharing] = useState(false)
   const shareButton = useRef<HTMLButtonElement>(null)
-  // Only on the invoice date, with nothing received and nothing returned (OQ-69); the server decides again.
-  const cancellable = invoice.status === 'issued' && invoice.invoiceDate === companyToday() && !invoice.paidAmount && !invoice.creditNotes?.length
+  // Only on the invoice date, with nothing returned (OQ-69). A cash bill is paid by its own receipt and stays cancellable; a payment set against another bill is refused by the server, which says why in the dialog.
+  const cancellable = invoice.status === 'issued' && invoice.invoiceDate === companyToday() && !invoice.creditNotes?.length && !invoice.deliveryChallanId
   const inter = invoice.supplyType === 'inter-state'
   const taxHeadings = inter ? ['IGST'] : ['CGST', 'SGST']
   const taxCells = (tax: Line['tax']) =>
@@ -65,7 +74,13 @@ function InvoiceView({ invoice, onReload }: { invoice: SalesInvoice; onReload: (
     ['Place of supply', `${invoice.placeOfSupplyStateName ?? ''} (${invoice.placeOfSupplyStateCode})`],
     ['Supply', inter ? 'Inter-state (IGST)' : 'Intra-state (CGST and SGST)'],
     ['Due date', invoice.dueDate && formatDay(invoice.dueDate)],
-    ['Created', formatDateTime(invoice.createdAt)],
+    // A synced invoice keeps the time of the device apart from the time the server got it (REQ-146).
+    ...(invoice.source === 'sync' && invoice.deviceCreatedAt
+      ? ([
+          ['Created on device', `${formatDateTime(invoice.deviceCreatedAt)}${invoice.provisionalNumber ? ` (device reference ${invoice.provisionalNumber})` : ''}`],
+          ['Synced', formatDateTime(invoice.createdAt)],
+        ] as [string, React.ReactNode][])
+      : ([['Created', formatDateTime(invoice.createdAt)]] as [string, React.ReactNode][])),
     ['Notes', invoice.notes],
     ['Transporter', invoice.transport?.transporterName],
     ['Transporter ID', invoice.transport?.transporterId],
@@ -83,6 +98,13 @@ function InvoiceView({ invoice, onReload }: { invoice: SalesInvoice; onReload: (
     ['Other charges', invoice.chargesTotal],
     ['Round-off', invoice.roundOff],
     ['Total', invoice.grandTotal],
+    // What was received is known from WB-2.2.3; a cancelled invoice owes nothing.
+    ...(invoice.outstanding != null && invoice.status === 'issued'
+      ? ([
+          ['Received', invoice.paidAmount ?? 0],
+          ['Outstanding', invoice.outstanding],
+        ] as [string, number][])
+      : []),
   ]
 
   return (
@@ -101,12 +123,21 @@ function InvoiceView({ invoice, onReload }: { invoice: SalesInvoice; onReload: (
             Share
           </Button>
         )}
+        {canReceive && invoice.customerId && invoice.status === 'issued' && (invoice.outstanding ?? 0) > 0 && (
+          <Button asChild variant="outline">
+            <Link to={`/sales/receipts?record=1&customerId=${invoice.customerId}`}>Record payment</Link>
+          </Button>
+        )}
+        {canReturn && returnable && !returning && <Button onClick={() => setReturning(true)}>Return goods</Button>}
+        {invoice.deliveryChallanId && invoice.status === 'issued' && <p className="self-center text-sm text-muted-foreground">This invoice is from a delivery challan and cannot be cancelled. Raise a credit note instead.</p>}
+        {!invoice.deliveryChallanId && invoice.status === 'issued' && Boolean(invoice.creditNotes?.length) && <p className="self-center text-sm text-muted-foreground">This invoice has a credit note and cannot be cancelled.</p>}
         {canCancel && cancellable && (
           <Button variant="destructive" onClick={() => setCancelling(true)}>
             Cancel invoice
           </Button>
         )}
       </div>
+      {returning && <CreditNoteForm invoice={invoice} onRefresh={onReload} onCancel={() => setReturning(false)} onSaved={() => setReturning(false)} />}
       {sharing && (
         <ShareInvoiceDialog
           invoice={invoice}
@@ -191,6 +222,48 @@ function InvoiceView({ invoice, onReload }: { invoice: SalesInvoice; onReload: (
           </div>
         ))}
       </dl>
+      {invoice.receipts && invoice.receipts.length > 0 && (
+        <section aria-label="Payments received" className="grid gap-2">
+          <h2 className="text-lg font-semibold">Payments received</h2>
+          <div className="overflow-x-auto rounded-lg border">
+            <table aria-label="Receipts" className="w-full text-right text-sm">
+              <thead>
+                <tr>
+                  {['Receipt', 'Received on', 'Mode', 'Amount'].map((heading) => (
+                    <th key={heading} scope="col" className="p-2 first:text-left">
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {invoice.receipts.map((receipt) => (
+                  <tr key={receipt.customerReceiptId} className="border-t">
+                    <th scope="row" className="p-2 text-left font-normal">
+                      {canViewReceipts ? <TextLink to={`/sales/receipts/${receipt.customerReceiptId}`}>{receipt.number}</TextLink> : receipt.number}
+                    </th>
+                    <td className="p-2">{formatDay(receipt.receivedOn)}</td>
+                    <td className="p-2">{modeName(receipt.mode)}</td>
+                    <td className="p-2">{formatMoney(receipt.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {invoice.creditNotes && invoice.creditNotes.length > 0 && (
+        <section aria-label="Credit notes" className="grid gap-2">
+          <h2 className="text-lg font-semibold">Credit notes</h2>
+          <ul className="grid gap-1">
+            {invoice.creditNotes.map((note) => (
+              <li key={note.creditNoteId}>
+                {canViewNotes ? <TextLink to={`/sales/credit-notes/${note.creditNoteId}`}>{note.number}</TextLink> : note.number}, {formatMoney(note.grandTotal)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <p>
         {invoice.pricesIncludeTax ? 'Rates include GST.' : 'Rates are without GST.'} {invoice.amountInWords}
       </p>
@@ -204,7 +277,7 @@ export default function SalesInvoicePage() {
   const title = invoice.data?.number ?? 'Sales invoice'
 
   function content() {
-    if (invoice.data) return <InvoiceView key={invoice.data.id} invoice={invoice.data} onReload={() => void invoice.refetch()} />
+    if (invoice.data) return <InvoiceView key={invoice.data.id} invoice={invoice.data} onReload={() => invoice.refetch()} />
     if (!invoice.isError) return <LoadingRows label="Loading invoice" />
     return <ErrorWithRetry message={`The invoice could not be loaded. ${writeMessage(problemOf(invoice.error))}`} onRetry={() => void invoice.refetch()} />
   }

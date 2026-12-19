@@ -409,6 +409,12 @@ internal sealed class HoldingNumberGenerator
 /// <summary>Dates of a company: expiry and the holding numbers count in its own timezone.</summary>
 internal static class CompanyCalendar
 {
+    public static async Task<TimeZoneInfo> ZoneAsync(IAppDbContext db, Guid companyId, CancellationToken cancellationToken)
+    {
+        var timezone = await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.Timezone).FirstAsync(cancellationToken);
+        return TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var found) ? found : TimeZoneInfo.Utc;
+    }
+
     public static async Task<DateOnly> TodayAsync(IAppDbContext db, Guid companyId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var timezone = await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.Timezone).FirstAsync(cancellationToken);

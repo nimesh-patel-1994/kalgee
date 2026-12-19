@@ -27,6 +27,8 @@ namespace Kalgee.IntegrationTests.CompanySetup;
 [Trait("Batch", "WB-1.4.3")]
 [Trait("Batch", "WB-2.1.4")]
 [Trait("Batch", "WB-2.2.1")]
+[Trait("Batch", "WB-2.2.3")]
+[Trait("Batch", "WB-2.2.4")]
 [Trait("Scenario", "BE-T-148")]
 public sealed class CompanySetupOffboardingTests : CompanyTestBase
 {
@@ -43,7 +45,8 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
         "inventory_lots", "stock_batches", "stock_movements", "stock_adjustments", "approval_requests",
         "raw_materials", "packing_items", "labels", "price_history", "alerts", "purchase_orders", "purchase_order_lines",
         "goods_receipts", "goods_receipt_lines", "purchase_bills", "purchase_bill_lines", "debit_notes", "debit_note_lines", "supplier_payments",
-        "payment_allocations", "customers", "sales_invoices", "sales_invoice_lines", "sales_invoice_charges"];
+        "payment_allocations", "customers", "sales_invoices", "sales_invoice_lines", "sales_invoice_charges", "customer_receipts", "receipt_allocations",
+        "credit_notes", "credit_note_lines", "delivery_challans", "delivery_challan_lines"];
 
     private readonly string _masterKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
@@ -180,6 +183,10 @@ public sealed class CompanySetupOffboardingTests : CompanyTestBase
             charges = new[] { new { label = "Packing", amount = 1, igstRate = 0 } },
         });
         await ExpectAsync(admin.PostAsJsonAsync($"/v1/sales-invoices/{salesInvoiceId}/share-links", new { channel = "link" }), HttpStatusCode.Created);
+        // A return of the sale and a challan, which the purge removes before the invoice and the stock (WB-2.2.4).
+        var saleLineId = (await ExpectAsync(admin.GetAsync($"/v1/sales-invoices/{salesInvoiceId}"), HttpStatusCode.OK)).GetProperty("lines")[0].GetProperty("id").GetGuid();
+        await CreateAsync(admin, "/v1/credit-notes", new { salesInvoiceId, reason = "Customer returned it", lines = new[] { new { salesInvoiceLineId = saleLineId, quantity = 1 } } });
+        await CreateAsync(admin, "/v1/delivery-challans", new { purpose = "exhibition", consigneeName = "Sample Fair", lines = new[] { new { productId, quantity = 1 } } });
 
         var role = await AddRoleAsync(companyId, "Stock clerk", "stock:view", "stock:edit");
         var clerk = await AsAsync(await AddStaffAsync(companyId, $"Clerk {companyId:N}", role));

@@ -231,6 +231,24 @@ public sealed class OpenApiContractTests
         ("post", "/v1/sales-invoices"),
         ("get", "/v1/sales-invoices/{salesInvoiceId}"),
         ("post", "/v1/sales-invoices/{salesInvoiceId}/cancel"),
+        ("get", "/v1/customer-receipts"),
+        ("post", "/v1/customer-receipts"),
+        ("get", "/v1/customer-receipts/{customerReceiptId}"),
+        ("post", "/v1/customer-receipts/{customerReceiptId}/allocations"),
+        ("get", "/v1/customers/{customerId}/ledger"),
+        ("get", "/v1/receivables/ageing"),
+        ("get", "/v1/sales/turnover"),
+        ("post", "/v1/sync/sales-invoices"),
+        ("get", "/v1/credit-notes"),
+        ("post", "/v1/credit-notes"),
+        ("get", "/v1/credit-notes/{creditNoteId}"),
+        ("get", "/v1/credit-notes/{creditNoteId}/pdf"),
+        ("get", "/v1/delivery-challans"),
+        ("post", "/v1/delivery-challans"),
+        ("get", "/v1/delivery-challans/{deliveryChallanId}"),
+        ("post", "/v1/delivery-challans/{deliveryChallanId}/returns"),
+        ("get", "/v1/delivery-challans/{deliveryChallanId}/pdf"),
+        ("get", "/v1/sales/tax-summary"),
     ];
 
     [Fact]
@@ -352,7 +370,7 @@ public sealed class OpenApiContractTests
         var contract = new Document(LoadContract());
 
         var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/debit-notes", StringComparison.Ordinal)
-            || o.Path.StartsWith("/v1/supplier-payments", StringComparison.Ordinal) || o.Path.EndsWith("/ledger", StringComparison.Ordinal)
+            || o.Path.StartsWith("/v1/supplier-payments", StringComparison.Ordinal) || (o.Path.EndsWith("/ledger", StringComparison.Ordinal) && o.Path.StartsWith("/v1/suppliers", StringComparison.Ordinal))
             || o.Path == "/v1/payables/ageing" || (o.Path.EndsWith("/pdf", StringComparison.Ordinal) && o.Path.StartsWith("/v1/purchase-bills", StringComparison.Ordinal))).ToList();
         Assert.Equal(10, operations.Count);
         foreach (var (method, path) in operations)
@@ -377,9 +395,59 @@ public sealed class OpenApiContractTests
         var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
         var contract = new Document(LoadContract());
 
-        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/customers", StringComparison.Ordinal)
-            || o.Path.StartsWith("/v1/sales", StringComparison.Ordinal)).ToList();
+        var operations = ImplementedOperations.Where(o => (o.Path.StartsWith("/v1/customers", StringComparison.Ordinal)
+            || o.Path.StartsWith("/v1/sales", StringComparison.Ordinal)) && o.Path is not ("/v1/customers/{customerId}/ledger" or "/v1/sales/turnover" or "/v1/sales/tax-summary")).ToList();
         Assert.Equal(11, operations.Count);
+        foreach (var (method, path) in operations)
+        {
+            CompareOperation(
+                $"{method.ToUpperInvariant()} {path}",
+                generated.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                contract.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                generated,
+                contract);
+        }
+    }
+
+    /// <summary>Receipts, the customer ledger, the receivable ageing, the turnover and the offline sync (WB-2.2.3), checked on their own under the batch.</summary>
+    [Fact]
+    [Trait("Scenario", "BE-T-012")]
+    [Trait("Batch", "WB-2.2.3")]
+    public async Task ReceivableOperations_MatchTheContract()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
+        var contract = new Document(LoadContract());
+
+        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/customer-receipts", StringComparison.Ordinal)
+            || o.Path is "/v1/customers/{customerId}/ledger" or "/v1/receivables/ageing" or "/v1/sales/turnover" or "/v1/sync/sales-invoices").ToList();
+        Assert.Equal(8, operations.Count);
+        foreach (var (method, path) in operations)
+        {
+            CompareOperation(
+                $"{method.ToUpperInvariant()} {path}",
+                generated.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                contract.Root.GetProperty("paths").GetProperty(path).GetProperty(method),
+                generated,
+                contract);
+        }
+    }
+
+    /// <summary>Credit notes, delivery challans and the tax summary (WB-2.2.4), checked on their own under the batch.</summary>
+    [Fact]
+    [Trait("Scenario", "BE-T-012")]
+    [Trait("Batch", "WB-2.2.4")]
+    public async Task ReturnOperations_MatchTheContract()
+    {
+        await using var factory = new ApiFactory("Host=127.0.0.1;Port=1;Database=none;Username=none", withTestModel: false);
+        using var client = factory.CreateClient();
+        var generated = new Document(await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json"));
+        var contract = new Document(LoadContract());
+
+        var operations = ImplementedOperations.Where(o => o.Path.StartsWith("/v1/credit-notes", StringComparison.Ordinal)
+            || o.Path.StartsWith("/v1/delivery-challans", StringComparison.Ordinal) || o.Path == "/v1/sales/tax-summary").ToList();
+        Assert.Equal(10, operations.Count);
         foreach (var (method, path) in operations)
         {
             CompareOperation(

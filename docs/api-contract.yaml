@@ -5010,7 +5010,7 @@ paths:
       tags: [Sales]
       operationId: createSalesInvoice
       summary: 'Issue a GST invoice: FEFO batches (expired left out), stock deducted all-or-nothing, tax by place of supply, B2B/B2C stored, next number of the financial-year series taken last; from a delivery challan no stock moves (WB-2.2.1; challan lines WB-2.2.4; cash-bill payment WB-2.2.3)'
-      description: '422 `insufficient-stock` (extensions `itemName`, `available`, `requested`, `unitCode`, `lineIndex`), `batch-expired`, `price-above-mrp`, `customer-required`, `customer-inactive`, `b2b-needs-gstin`, `product-not-sellable`, `rate-not-in-tax-master`, `invoice-date-before-last`, `invoice-number-too-long`, `challan-quantity-exceeded`, `hsn-six-digits-required` (never in PH-2), `idempotency-key-reused`; 409 `stock-busy` (Retry-After 1), `idempotency-in-progress`; 400 `payment-not-allowed` (payment on a non-cash bill)'
+      description: '422 `insufficient-stock` (extensions `itemName`, `available`, `requested`, `unitCode`, `lineIndex`), `batch-expired`, `price-above-mrp`, `customer-required`, `customer-inactive`, `b2b-needs-gstin`, `product-not-sellable`, `rate-not-in-tax-master`, `invoice-date-before-last`, `invoice-number-too-long`, `challan-quantity-exceeded`, `challan-closed` (the challan named is closed), `hsn-six-digits-required` (never in PH-2), `idempotency-key-reused`; 409 `stock-busy` (Retry-After 1), `idempotency-in-progress`; 400 `payment-not-allowed` (payment on a non-cash bill)'
       x-status: NEW 2026-12-17 09:00
       x-implements: [REQ-041, REQ-042, REQ-043, REQ-085, REQ-088, REQ-146]
       x-permission: sales_invoices:create
@@ -5044,8 +5044,8 @@ paths:
     post:
       tags: [Sales]
       operationId: cancelSalesInvoice
-      summary: 'Cancel on the invoice date only, with no receipt and no credit note; stock back to the same batches; the number stays used (TS-030 step 7, OQ-69; WB-2.2.1)'
-      description: '422 `invoice-not-cancellable` (`detail` says why), `idempotency-key-reused`; 409 `conflict-version`, `stock-busy`, `idempotency-in-progress`'
+      summary: 'Cancel on the invoice date only, with no receipt set against it other than the bill''s own automatic one, and no credit note; stock back to the same batches; the number stays used (TS-030 step 7, OQ-69; WB-2.2.1)'
+      description: '422 `invoice-not-cancellable` (`detail` says why), `idempotency-key-reused`; 409 `conflict-version`, `stock-busy`, `idempotency-in-progress`. The automatic receipt of a cash bill is voided by a same-day cancel (receipt `status` void); any other allocation blocks the cancel. For a non-cash payment mode on a cash bill no refund is recorded anywhere: accepted until Release 2 (cash refunds).'
       x-status: NEW 2026-12-17 09:00
       x-implements: [REQ-041]
       x-permission: sales_invoices:edit
@@ -5251,7 +5251,7 @@ paths:
       parameters:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PageSize' }
-        - { name: asOf, in: query, schema: { type: string, format: date }, description: 'Default company today' }
+        - { name: asOf, in: query, schema: { type: string, format: date }, description: 'Default company today. Invoices, receipts and allocations after the end of that day are left out, so balances and buckets are those of that day' }
       responses:
         "200": { description: 'Ageing', content: { application/json: { schema: { $ref: '#/components/schemas/ReceivableAgeing' } } } }
         "400": { $ref: '#/components/responses/ValidationProblem' }
@@ -8962,10 +8962,11 @@ components:
         allocations: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/ReceiptAllocationWrite' } }
     CustomerReceipt:
       type: object
-      required: [id, number, receivedOn, amount, mode, allocatedAmount, unallocatedAmount, allocations]
+      required: [id, number, status, receivedOn, amount, mode, allocatedAmount, unallocatedAmount, allocations]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, example: 'RCT/2627/00001' }
+        status: { type: string, enum: [active, void], description: 'Derived: void for the automatic receipt of a cancelled cash bill (left out of balances and ageing)' }
         customerId: { type: string, format: uuid, nullable: true, description: 'Null for the receipt of a walk-in cash bill' }
         customerName: { type: string, nullable: true }
         salesInvoiceId: { type: string, format: uuid, nullable: true, description: 'Set on the automatic receipt of a cash bill' }
@@ -9089,7 +9090,7 @@ components:
         number: { type: string, nullable: true, description: 'Final GST number (accepted)' }
         createdAt: { type: string, format: date-time, nullable: true }
         deviceCreatedAt: { type: string, format: date-time, nullable: true }
-        code: { type: string, nullable: true, description: 'conflict: insufficient-stock, batch-expired, price-above-mrp; rejected: the problem code' }
+        code: { type: string, nullable: true, description: 'conflict: insufficient-stock, batch-expired, price-above-mrp; rejected: the problem code; rejected with stock-busy (problem status 409): the stock was locked by another request, nothing was recorded, send the item again' }
         problem: { allOf: [ { $ref: '#/components/schemas/Problem' } ], nullable: true }
     SalesSyncResponse:
       type: object
@@ -9247,6 +9248,16 @@ components:
         sgst: { type: number, format: double }
         igst: { type: number, format: double }
         total: { type: number, format: double }
+    SalesTaxNet:
+      type: object
+      description: 'Invoices less credit notes: money only, no count (a count of the difference means nothing)'
+      required: [taxable, cgst, sgst, igst, total]
+      properties:
+        taxable: { type: number, format: double }
+        cgst: { type: number, format: double }
+        sgst: { type: number, format: double }
+        igst: { type: number, format: double }
+        total: { type: number, format: double }
     SalesTaxRow:
       type: object
       required: [invoiceType, invoices, creditNotes, net]
@@ -9254,7 +9265,7 @@ components:
         invoiceType: { $ref: '#/components/schemas/InvoiceType' }
         invoices: { $ref: '#/components/schemas/SalesTaxAmounts' }
         creditNotes: { $ref: '#/components/schemas/SalesTaxAmounts' }
-        net: { $ref: '#/components/schemas/SalesTaxAmounts' }
+        net: { $ref: '#/components/schemas/SalesTaxNet' }
     SalesTaxSummary:
       type: object
       required: [fromDate, toDate, rows, total, cancelledCount]
@@ -9262,5 +9273,5 @@ components:
         fromDate: { type: string, format: date }
         toDate: { type: string, format: date }
         rows: { type: array, items: { $ref: '#/components/schemas/SalesTaxRow' } }
-        total: { $ref: '#/components/schemas/SalesTaxAmounts' }
+        total: { $ref: '#/components/schemas/SalesTaxNet' }
         cancelledCount: { type: integer }

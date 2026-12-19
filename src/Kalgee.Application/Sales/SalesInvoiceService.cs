@@ -11,6 +11,7 @@ using Kalgee.Domain.Billing;
 using Kalgee.Domain.Companies;
 using Kalgee.Domain.CompanySetup;
 using Kalgee.Domain.Products;
+using Kalgee.Domain.Purchasing;
 using Kalgee.Domain.Sales;
 using Kalgee.Domain.Stock;
 using Kalgee.Domain.Tax;
@@ -35,6 +36,7 @@ public sealed class SalesInvoiceService
     private readonly SalesInvoiceQueryService _queries;
     private readonly DocumentNumberService _numbers;
     private readonly StockPostingService _stock;
+    private readonly IHsnRequirement _hsn;
     private readonly RequestContext _request;
     private readonly IClock _clock;
     private readonly IIdempotencyContext _idempotency;
@@ -44,6 +46,7 @@ public sealed class SalesInvoiceService
         SalesInvoiceQueryService queries,
         DocumentNumberService numbers,
         StockPostingService stock,
+        IHsnRequirement hsn,
         RequestContext request,
         IClock clock,
         IIdempotencyContext idempotency)
@@ -52,6 +55,7 @@ public sealed class SalesInvoiceService
         _queries = queries;
         _numbers = numbers;
         _stock = stock;
+        _hsn = hsn;
         _request = request;
         _clock = clock;
         _idempotency = idempotency;
@@ -63,11 +67,15 @@ public sealed class SalesInvoiceService
     public async Task<SalesInvoicePreviewDto> PreviewAsync(SalesInvoiceRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var challan = await ChallanSourceAsync(request, forUpdate: false, cancellationToken);
+        request = challan?.Request ?? request;
         var draft = await DraftAsync(request, cancellationToken);
         await EnsureNotBeforeLastAsync(draft.InvoiceDate, cancellationToken);
 
         var problems = new List<SalesPreviewProblemDto>();
-        var parts = await PreviewPartsAsync(request, draft, problems, cancellationToken);
+        var parts = challan is null
+            ? await PreviewPartsAsync(request, draft, problems, cancellationToken)
+            : await ChallanPartsAsync(challan, request, draft, problems, cancellationToken);
         var priced = Price(request, draft, parts);
         foreach (var line in priced.Lines)
         {
@@ -106,34 +114,79 @@ public sealed class SalesInvoiceService
             sums.GrandTotal);
     }
 
-    public async Task<SalesInvoiceDto> CreateAsync(SalesInvoiceRequest request, CancellationToken cancellationToken)
+    public Task<SalesInvoiceDto> CreateAsync(SalesInvoiceRequest request, CancellationToken cancellationToken) =>
+        CreateCoreAsync(request, null, cancellationToken);
+
+    /// <summary>
+    /// One queued invoice of the offline sync (TS-032 step 8): the same rules and locks as <see cref="CreateAsync"/>, with the client id
+    /// as its identity. A repeated client id returns the invoice made the first time, also when two uploads race: the second waits on
+    /// the client id lock and then finds the first.
+    /// </summary>
+    public Task<SalesInvoiceDto> CreateSyncedAsync(SalesInvoiceRequest request, SalesSyncOrigin origin, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        return CreateCoreAsync(request, origin, cancellationToken);
+    }
+
+    private async Task<SalesInvoiceDto> CreateCoreAsync(SalesInvoiceRequest request, SalesSyncOrigin? origin, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        if (origin is not null)
+        {
+            try
+            {
+                await _db.LockSyncClientAsync(CompanyId, origin.ClientId, cancellationToken);
+            }
+            catch (DbException ex) when (ex.SqlState == LockNotAvailable)
+            {
+                throw new ConflictException(StockProblemCodes.StockBusy, "The same invoice is being uploaded by another request. Try again.")
+                {
+                    RetryAfterSeconds = 1,
+                };
+            }
+
+            if (await _db.SalesInvoices.AsNoTracking().FirstOrDefaultAsync(i => i.ClientId == origin.ClientId, cancellationToken) is { } first)
+            {
+                return await _queries.ToDtoAsync(first, cancellationToken);
+            }
+        }
+
+        // An invoice from a challan locks the challan row first (lock order) and moves no stock: it left with the challan.
+        var challan = await ChallanSourceAsync(request, forUpdate: true, cancellationToken);
+        request = challan?.Request ?? request;
         var draft = await DraftAsync(request, cancellationToken);
         var invoiceId = Guid.CreateVersion7();
 
-        // Stock first: the engine locks the items in id order, takes FEFO batches that have not expired and refuses a shortfall.
-        var order = AllocationOrder(request);
-        var posted = await _stock.PostAsync(
-            new StockPostingRequest(
-                MovementSource.Sale,
-                [.. order.Select(i => (StockLine)new IssueLine(draft.ItemOf(request.Lines[i]).Id, request.Lines[i].Quantity, request.Lines[i].BatchId)
+        List<Part> parts;
+        if (challan is not null)
+        {
+            parts = await ChallanPartsAsync(challan, request, draft, null, cancellationToken);
+        }
+        else
+        {
+            // Stock first: the engine locks the items in id order, takes FEFO batches that have not expired and refuses a shortfall.
+            var order = AllocationOrder(request);
+            var posted = await _stock.PostAsync(
+                new StockPostingRequest(
+                    MovementSource.Sale,
+                    [.. order.Select(i => (StockLine)new IssueLine(draft.ItemOf(request.Lines[i]).Id, request.Lines[i].Quantity, request.Lines[i].BatchId)
+                    {
+                        SellableOn = draft.Today,
+                        RequestLine = i,
+                    })])
                 {
-                    SellableOn = draft.Today,
-                    RequestLine = i,
-                })])
-            {
-                SourceType = SourceType,
-                SourceId = invoiceId,
-            },
-            cancellationToken);
+                    SourceType = SourceType,
+                    SourceId = invoiceId,
+                },
+                cancellationToken);
 
-        // One stored line per batch taken (OQ-71), in request order.
-        var parts = posted.Movements
-            .Select((m, i) => new Part(order[posted.LineOfMovement[i]], (StockBatch)posted.Holdings[m.StockBatchId!.Value], -m.QtyDelta))
-            .OrderBy(p => p.RequestLine)
-            .ToList();
+            // One stored line per batch taken (OQ-71), in request order.
+            parts = [.. posted.Movements
+                .Select((m, i) => new Part(order[posted.LineOfMovement[i]], (StockBatch)posted.Holdings[m.StockBatchId!.Value], -m.QtyDelta))
+                .OrderBy(p => p.RequestLine)];
+        }
+
         var priced = Price(request, draft, parts);
         if (priced.Lines.FirstOrDefault(l => !IsWithinMrp(l, draft)) is { } above)
         {
@@ -154,7 +207,11 @@ public sealed class SalesInvoiceService
             ?? new CompanySettings().InvoicePrefix;
         var number = await _numbers.NextAsync(
             DocumentNumberService.SalesInvoice, prefix, CompanyId, draft.InvoiceDate, _clock.UtcNow, cancellationToken);
-        await EnsureNotBeforeLastAsync(draft.InvoiceDate, cancellationToken);
+        if (origin is null)
+        {
+            // An offline bill keeps the date of the device (OQ-87), so it may be older than the last one made online.
+            await EnsureNotBeforeLastAsync(draft.InvoiceDate, cancellationToken);
+        }
 
         var transport = request.Transport;
         var invoice = new SalesInvoice(invoiceId)
@@ -190,10 +247,17 @@ public sealed class SalesInvoiceService
             TransporterId = transport?.TransporterId.TrimToNull(),
             VehicleNumber = transport?.VehicleNumber.TrimToNull(),
             EwayBillNumber = transport?.EwayBillNumber.TrimToNull(),
-            Source = SalesSource.Web,
-            DeviceCreatedAt = request.DeviceCreatedAt?.ToUniversalTime(),
+            DeliveryChallanId = challan?.Challan.Id,
+            Source = origin is null ? SalesSource.Web : SalesSource.Sync,
+            ClientId = origin?.ClientId,
+            ProvisionalNumber = origin?.ProvisionalNumber,
+            DeviceCreatedAt = (origin?.DeviceCreatedAt ?? request.DeviceCreatedAt)?.ToUniversalTime(),
         };
         _db.SalesInvoices.Add(invoice);
+        if (request.BillType == BillType.Cash && sums.GrandTotal > 0)
+        {
+            await AddCashReceiptAsync(invoice, draft.Customer?.Id, request.Payment, cancellationToken);
+        }
 
         var infos = await StockItemNames.ReadAsync(_db, [.. draft.Items.Values], cancellationToken);
         for (var i = 0; i < priced.Lines.Count; i++)
@@ -211,6 +275,7 @@ public sealed class SalesInvoiceService
                 ProductId = product.Id,
                 StockItemId = item.Id,
                 StockBatchId = batch.Id,
+                DeliveryChallanLineId = challan?.LineOf(line.Part.RequestLine).Id,
                 BatchNumber = batch.Number,
                 ExpiryDate = batch.ExpiryDate!.Value,
                 Mrp = batch.Mrp,
@@ -251,6 +316,7 @@ public sealed class SalesInvoiceService
             });
         }
 
+        challan?.Invoiced(request.Lines);
         await _db.SaveChangesAsync(cancellationToken);
         var dto = await _queries.ToDtoAsync(invoice, cancellationToken);
         await _idempotency.CompleteInTransactionAsync(201, dto, cancellationToken);
@@ -280,10 +346,28 @@ public sealed class SalesInvoiceService
 
         var invoice = await _db.SalesInvoices.FirstAsync(i => i.Id == salesInvoiceId, cancellationToken);
         var today = await CompanyCalendar.TodayAsync(_db, CompanyId, _clock.UtcNow, cancellationToken);
-        // shortcut(BE-085): no receipt or credit note exists yet; upgrade with WB-2.2.3 and WB-2.2.4 to refuse an invoice that has one.
         if (SalesInvoiceRules.CancelRefusal(invoice.Status, invoice.InvoiceDate, today) is { } refusal)
         {
             throw new BusinessRuleException(SalesProblemCodes.InvoiceNotCancellable, refusal);
+        }
+
+        // A return has been booked against it: the credit note is the record, so the invoice stays (TS-030 step 7, TS-033).
+        if (await _db.CreditNotes.AnyAsync(n => n.SalesInvoiceId == invoice.Id, cancellationToken))
+        {
+            throw new BusinessRuleException(SalesProblemCodes.InvoiceNotCancellable, "A credit note has been raised against the invoice, so it cannot be cancelled.");
+        }
+
+        // The stock of an invoice from a challan left with the challan, so a cancel could not put it back: raise a credit note instead.
+        if (invoice.DeliveryChallanId is not null)
+        {
+            throw new BusinessRuleException(SalesProblemCodes.InvoiceNotCancellable, "An invoice made from a delivery challan cannot be cancelled. Raise a credit note instead.");
+        }
+
+        // The automatic receipt of a cash bill goes with it; a receipt someone allocated to the invoice stops the cancel (TS-030 step 7).
+        if (await _db.ReceiptAllocations.AnyAsync(
+            a => a.SalesInvoiceId == invoice.Id && !_db.CustomerReceipts.Any(r => r.Id == a.CustomerReceiptId && r.SalesInvoiceId == invoice.Id), cancellationToken))
+        {
+            throw new BusinessRuleException(SalesProblemCodes.InvoiceNotCancellable, "A receipt has been set against the invoice, so it cannot be cancelled.");
         }
 
         RowVersion.Ensure(invoice, request.Version);
@@ -305,11 +389,37 @@ public sealed class SalesInvoiceService
         return dto;
     }
 
+    /// <summary>The receipt of a cash bill for its grand total, fully allocated to it (OQ-80, TS-032 step 2); the number comes after the invoice's.</summary>
+    private async Task AddCashReceiptAsync(SalesInvoice invoice, Guid? customerId, SalesPaymentRequest? payment, CancellationToken cancellationToken)
+    {
+        var now = _clock.UtcNow;
+        var number = await _numbers.NextAsync(CustomerReceipt.SeriesCode, CompanyId, invoice.InvoiceDate, now, cancellationToken);
+        var receipt = new CustomerReceipt
+        {
+            Number = number,
+            CustomerId = customerId,
+            SalesInvoiceId = invoice.Id,
+            ReceivedOn = invoice.InvoiceDate,
+            Amount = invoice.GrandTotal,
+            Mode = payment?.Mode ?? PaymentMode.Cash,
+            Reference = payment?.Reference.TrimToNull(),
+            AllocatedAmount = invoice.GrandTotal,
+        };
+        _db.CustomerReceipts.Add(receipt);
+        _db.ReceiptAllocations.Add(new ReceiptAllocation
+        {
+            CustomerReceiptId = receipt.Id,
+            SalesInvoiceId = invoice.Id,
+            Amount = invoice.GrandTotal,
+            AllocatedAt = now,
+        });
+    }
+
     /// <summary>Request lines with a chosen batch first, so that FEFO lines cannot use up what was chosen.</summary>
     private static List<int> AllocationOrder(SalesInvoiceRequest request) =>
         [.. Enumerable.Range(0, request.Lines.Count).OrderBy(i => request.Lines[i].BatchId is null)];
 
-    private static string? BillingAddress(Customer c)
+    internal static string? BillingAddress(Customer c)
     {
         var text = string.Join(", ", new[] { c.BillingLine1, c.BillingLine2, c.BillingCity, c.BillingPincode }.Where(p => p is not null));
         return text.Length == 0 ? null : text[..Math.Min(text.Length, SalesInvoiceRules.MaxAddressLength)];
@@ -428,6 +538,9 @@ public sealed class SalesInvoiceService
             NewHoldings.EnsureQuantity(request.Lines[i].Quantity, infos[items[request.Lines[i].ProductId!.Value].Id], $"lines[{i}].quantity");
         }
 
+        await HsnRequirementCheck.EnsureAsync(
+            _hsn, CompanyId, invoiceDate, request.Lines.Select((l, i) => (i, products[l.ProductId!.Value].Name, products[l.ProductId!.Value].HsnCode)), cancellationToken);
+
         if (request.Charges is { Count: > 0 } charges)
         {
             await PurchaseRates.EnsureKnownAsync(_db, charges.Select(c => c.IgstRate), cancellationToken);
@@ -476,6 +589,103 @@ public sealed class SalesInvoiceService
         {
             throw new BusinessRuleException(SalesProblemCodes.InvoiceDateBeforeLast, "The invoice date is before the date of the last invoice.");
         }
+    }
+
+    /// <summary>
+    /// The challan of an invoice from a challan, with its lines read after the row lock when <paramref name="forUpdate"/> (TS-033 step 3):
+    /// every quantity within what is open, the customer the challan's, and the request completed with the product and batch of each
+    /// challan line. Null for a direct sale.
+    /// </summary>
+    private async Task<ChallanSource?> ChallanSourceAsync(SalesInvoiceRequest request, bool forUpdate, CancellationToken cancellationToken)
+    {
+        if (request.DeliveryChallanId is not { } challanId)
+        {
+            return null;
+        }
+
+        if (forUpdate)
+        {
+            await ReceivableLocks.ChallanAsync(_db, CompanyId, challanId, cancellationToken);
+        }
+
+        var challan = await _db.DeliveryChallans.FirstOrDefaultAsync(c => c.Id == challanId, cancellationToken) ?? throw new NotFoundException();
+        if (challan.Status == ChallanStatus.Closed)
+        {
+            throw new BusinessRuleException(SalesProblemCodes.ChallanClosed, "The challan is closed: nothing of it is left to invoice.");
+        }
+
+        var all = await _db.DeliveryChallanLines.Where(l => l.DeliveryChallanId == challan.Id).ToListAsync(cancellationToken);
+        var byId = all.ToDictionary(l => l.Id);
+        if (challan.CustomerId is { } challanCustomer && (request.WalkIn is not null || (request.CustomerId is { } given && given != challanCustomer)))
+        {
+            throw new ValidationFailedException("customerId", "The challan was sent to another customer.");
+        }
+
+        var requested = new List<DeliveryChallanLine>(request.Lines.Count);
+        for (var i = 0; i < request.Lines.Count; i++)
+        {
+            var input = request.Lines[i];
+            // A line of another challan or company is not found.
+            var line = byId.GetValueOrDefault(input.DeliveryChallanLineId!.Value) ?? throw new NotFoundException();
+            if (input.ProductId is { } productId && productId != line.ProductId)
+            {
+                throw new ValidationFailedException($"lines[{i}].productId", "The product is not the product of the challan line.");
+            }
+
+            if (ChallanRules.Refusal(input.Quantity, line.OpenQty) is { } refusal)
+            {
+                throw new BusinessRuleException(SalesProblemCodes.ChallanQuantityExceeded, refusal)
+                {
+                    Extensions = new Dictionary<string, object>
+                    {
+                        ["lineIndex"] = i,
+                        ["deliveryChallanLineId"] = line.Id,
+                        ["open"] = line.OpenQty,
+                        ["requested"] = input.Quantity,
+                    },
+                };
+            }
+
+            requested.Add(line);
+        }
+
+        var effective = request with
+        {
+            CustomerId = challan.CustomerId ?? request.CustomerId,
+            Lines = [.. request.Lines.Select((l, i) => l with { ProductId = requested[i].ProductId, BatchId = requested[i].StockBatchId })],
+        };
+        return new ChallanSource(challan, all, requested, effective);
+    }
+
+    /// <summary>The batches of the challan lines being invoiced; an expired one is refused (a problem in a preview).</summary>
+    private async Task<List<Part>> ChallanPartsAsync(
+        ChallanSource challan, SalesInvoiceRequest request, Draft draft, List<SalesPreviewProblemDto>? problems, CancellationToken cancellationToken)
+    {
+        var batchIds = Enumerable.Range(0, request.Lines.Count).Select(i => challan.LineOf(i).StockBatchId).Distinct().ToList();
+        var batches = await _db.StockBatches.AsNoTracking().Where(b => batchIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, cancellationToken);
+        var parts = new List<Part>(request.Lines.Count);
+        for (var i = 0; i < request.Lines.Count; i++)
+        {
+            var batch = batches[challan.LineOf(i).StockBatchId];
+            if (FefoAllocator.IsExpired(batch.ExpiryDate, draft.Today))
+            {
+                var message = $"Batch {batch.Number} has expired and cannot be sold.";
+                if (problems is null)
+                {
+                    throw new BusinessRuleException(StockProblemCodes.BatchExpired, message)
+                    {
+                        Extensions = new Dictionary<string, object> { ["lineIndex"] = i },
+                    };
+                }
+
+                problems.Add(new SalesPreviewProblemDto(i, SalesPreviewProblemCode.BatchExpired, message));
+                continue;
+            }
+
+            parts.Add(new Part(i, batch, request.Lines[i].Quantity));
+        }
+
+        return parts;
     }
 
     /// <summary>The FEFO split of each line as the engine would take it, on a read without locks.</summary>
@@ -536,6 +746,29 @@ public sealed class SalesInvoiceService
             ?? await _db.TaxSystems.Where(s => s.Code == TaxSystem.IndiaGst).Select(s => s.Id).SingleAsync(cancellationToken);
         return await _db.TaxRates.AsNoTracking().Where(r => r.TaxSystemId == systemId).Select(r => r.Rate).Distinct().OrderBy(r => r)
             .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The challan an invoice is made from, its lines, and the request completed from them.</summary>
+    private sealed class ChallanSource(
+        DeliveryChallan challan, IReadOnlyList<DeliveryChallanLine> all, IReadOnlyList<DeliveryChallanLine> requested, SalesInvoiceRequest effective)
+    {
+        public DeliveryChallan Challan => challan;
+
+        public SalesInvoiceRequest Request => effective;
+
+        /// <summary>The challan line of a request line.</summary>
+        public DeliveryChallanLine LineOf(int requestLine) => requested[requestLine];
+
+        /// <summary>The quantities are invoiced; the challan closes when nothing is open on any line.</summary>
+        public void Invoiced(IReadOnlyList<SalesLineRequest> lines)
+        {
+            for (var i = 0; i < lines.Count; i++)
+            {
+                requested[i].InvoicedQty += lines[i].Quantity;
+            }
+
+            challan.Status = ChallanRules.StatusOf(all.Select(l => (l.Quantity, l.InvoicedQty, l.ReturnedQty)));
+        }
     }
 
     /// <summary>A quantity of one batch for one request line.</summary>

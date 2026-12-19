@@ -25,6 +25,14 @@ public static class SalesProblemCodes
     public const string InvoiceDateBeforeLast = "invoice-date-before-last";
     public const string InvoiceNotCancellable = "invoice-not-cancellable";
     public const string PaymentNotAllowed = "payment-not-allowed";
+    public const string AllocationExceedsOutstanding = "allocation-exceeds-outstanding";
+    public const string AllocationExceedsReceipt = "allocation-exceeds-receipt";
+    public const string AllocationCustomerMismatch = "allocation-customer-mismatch";
+    public const string InvoiceCancelled = "invoice-cancelled";
+    public const string ReturnExceedsSold = "return-exceeds-sold";
+    public const string ChallanQuantityExceeded = "challan-quantity-exceeded";
+    public const string ChallanClosed = "challan-closed";
+    public const string HsnSixDigitsRequired = "hsn-six-digits-required";
 }
 
 public sealed record SalesLineRequest
@@ -33,7 +41,7 @@ public sealed record SalesLineRequest
 
     public Guid? BatchId { get; init; }
 
-    /// <summary>From WB-2.2.4.</summary>
+    /// <summary>The challan line to invoice, in an invoice from a challan (the product and batch are then the challan's).</summary>
     public Guid? DeliveryChallanLineId { get; init; }
 
     public required decimal Quantity { get; init; }
@@ -104,7 +112,7 @@ public sealed record SalesInvoiceRequest
 
     public InvoiceType? InvoiceType { get; init; }
 
-    /// <summary>From WB-2.2.4.</summary>
+    /// <summary>Invoices the sold units of this challan; every line then names its challan line.</summary>
     public Guid? DeliveryChallanId { get; init; }
 
     public required IReadOnlyList<SalesLineRequest> Lines { get; init; }
@@ -117,7 +125,6 @@ public sealed record SalesInvoiceRequest
 
     public DateTimeOffset? DeviceCreatedAt { get; init; }
 
-    // shortcut(BE-084): the payment of a cash bill is accepted and ignored; upgrade when WB-2.2.3 adds receipts.
     public SalesPaymentRequest? Payment { get; init; }
 }
 
@@ -160,7 +167,6 @@ public record SalesInvoiceSummaryDto(
 {
     public Guid? CustomerId { get; init; }
 
-    /// <summary>From WB-2.2.3.</summary>
     public decimal? Outstanding { get; init; }
 
     public DateOnly DueDate { get; init; }
@@ -248,10 +254,8 @@ public sealed record SalesInvoiceDto(
 
     public string? CancelReason { get; init; }
 
-    /// <summary>From WB-2.2.3.</summary>
     public decimal? PaidAmount { get; init; }
 
-    /// <summary>From WB-2.2.4.</summary>
     public decimal? CreditNoteTotal { get; init; }
 
     public IReadOnlyList<SalesReceiptRefDto> Receipts { get; init; } = [];
@@ -312,8 +316,8 @@ public sealed class SalesLineRequestValidator : AbstractValidator<SalesLineReque
 {
     public SalesLineRequestValidator()
     {
-        RuleFor(l => l.ProductId).NotEmpty().WithMessage("Choose a product.");
-        RuleFor(l => l.DeliveryChallanLineId).Null().WithMessage("Delivery challans are not available yet.");
+        RuleFor(l => l.ProductId).NotEmpty().WithMessage("Choose a product.").When(l => l.DeliveryChallanLineId is null);
+        RuleFor(l => l.BatchId).Null().WithMessage("The batch of a challan line is the challan's.").When(l => l.DeliveryChallanLineId is not null);
         RuleFor(l => l.Quantity).Must(q => StockRules.IsValidQuantity(q, 3)).WithMessage(StockValidation.QuantityMessage);
         RuleFor(l => l.Rate).Must(r => r is >= 0 and <= PurchaseOrderLineRequestValidator.MaxRate && StockRules.HasAtMost(r.Value, 4))
             .WithMessage("Enter a rate from 0 to 99,999,999.9999 with at most 4 decimals.").When(l => l.Rate is not null);
@@ -331,8 +335,17 @@ public sealed class SalesInvoiceRequestValidator : AbstractValidator<SalesInvoic
     {
         RuleFor(r => r.BillType).IsInEnum();
         RuleFor(r => r.InvoiceType).IsInEnum();
-        RuleFor(r => r.DeliveryChallanId).Null().WithMessage("Delivery challans are not available yet.");
         RuleFor(r => r.Lines).Must(l => l is { Count: >= 1 and <= SalesInvoiceRules.MaxLines }).WithMessage("Enter 1 to 100 lines.");
+        RuleFor(r => r.Lines).Must(lines => lines.All(l => l?.DeliveryChallanLineId is not null))
+            .WithMessage("Every line of an invoice from a challan names its challan line.")
+            .When(r => r.DeliveryChallanId is not null && r.Lines is not null);
+        RuleFor(r => r.Lines).Must(lines => lines.All(l => l?.DeliveryChallanLineId is null))
+            .WithMessage("Name the delivery challan to invoice its lines.")
+            .When(r => r.DeliveryChallanId is null && r.Lines is not null);
+        RuleFor(r => r.Lines)
+            .Must(lines => lines.Where(l => l?.DeliveryChallanLineId is not null).GroupBy(l => l.DeliveryChallanLineId).All(g => g.Count() == 1))
+            .WithMessage("Each challan line can be invoiced on one line only.")
+            .When(r => r.Lines is not null);
         RuleForEach(r => r.Lines).NotNull().SetValidator(new SalesLineRequestValidator());
         RuleFor(r => r.Lines)
             .Must(lines => lines.Where(l => l?.BatchId is not null).GroupBy(l => l.BatchId).All(g => g.Count() == 1))
